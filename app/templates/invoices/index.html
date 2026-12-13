@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import status_badge, empty %}
+{% block title %}Facturas{% endblock %}
+{% block page_title %}Facturas{% endblock %}
+{% block page_actions %}
+  {% if direction == 'emitida' %}
+    <a href="{{ url_for('invoices.new', direction='emitida') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nueva factura</a>
+  {% else %}
+    <a href="{{ url_for('invoices.new', direction='recibida') }}" class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Registrar gasto</a>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {{ 'active' if direction == 'emitida' }}" href="{{ url_for('invoices.index', tipo='emitida') }}"><i class="bi bi-arrow-down-left"></i> Emitidas (ingresos)</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if direction == 'recibida' }}" href="{{ url_for('invoices.index', tipo='recibida') }}"><i class="bi bi-arrow-up-right"></i> Recibidas (gastos)</a></li>
+</ul>
+
+<form class="card card-body filters mb-3" method="get">
+  <input type="hidden" name="tipo" value="{{ direction }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-3"><label class="form-label">Buscar</label><input class="form-control" name="q" value="{{ request.args.get('q') or '' }}" placeholder="Número, cliente, concepto…"></div>
+    <div class="col-6 col-md-2"><label class="form-label">Desde</label><input class="form-control" type="date" name="desde" value="{{ request.args.get('desde') or '' }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label">Hasta</label><input class="form-control" type="date" name="hasta" value="{{ request.args.get('hasta') or '' }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label">{{ 'Cliente' if direction == 'emitida' else 'Proveedor' }}</label>
+      <select class="form-select" name="contacto"><option value="">Todos</option>
+        {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if (request.args.get('contacto')|int(0)) == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label">Estado</label>
+      <select class="form-select" name="estado"><option value="">Todos</option>
+        {% for s in (['borrador','emitida','pagada','anulada'] if direction == 'emitida' else ['registrada','pagada']) %}<option value="{{ s }}" {{ 'selected' if request.args.get('estado') == s }}>{{ s|capitalize }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-1 d-grid"><button class="btn btn-outline-primary"><i class="bi bi-funnel"></i></button></div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-4"><div class="card card-body py-2"><div class="small text-muted">Base imponible</div><div class="fw-bold">{{ totals[0]|eur }}</div></div></div>
+  <div class="col-4"><div class="card card-body py-2"><div class="small text-muted">IVA</div><div class="fw-bold">{{ totals[1]|eur }}</div></div></div>
+  <div class="col-4"><div class="card card-body py-2"><div class="small text-muted">Total</div><div class="fw-bold">{{ totals[2]|eur }}</div></div></div>
+</div>
+
+<div class="card">
+  {% if page.items %}
+  <div class="table-responsive">
+  <table class="table table-hover align-middle table-stack">
+    <thead><tr><th>Número</th><th>Fecha</th><th>{{ 'Cliente' if direction == 'emitida' else 'Proveedor' }}</th><th>Concepto</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th><th>Estado</th><th class="text-end">Documento</th></tr></thead>
+    <tbody>
+    {% for inv in page.items %}
+      <tr data-href="{{ url_for('invoices.detail', invoice_id=inv.id) }}">
+        <td data-label="Número" class="fw-semibold">{{ inv.display_number }}{% if inv.invoice_type.startswith('R') %} <span class="badge text-bg-light">Rect.</span>{% endif %}</td>
+        <td data-label="Fecha">{{ inv.issue_date|fdate }}</td>
+        <td data-label="Contacto">{{ inv.contact_name or '—' }}</td>
+        <td data-label="Concepto" class="text-truncate" style="max-width:220px">{{ inv.concept or (inv.lines[0].description if inv.lines else '') }}</td>
+        <td data-label="Base" class="num">{{ inv.base_total|eur }}</td>
+        <td data-label="IVA" class="num">{{ inv.vat_total|eur }}</td>
+        <td data-label="Total" class="num fw-semibold">{{ inv.total|eur }}</td>
+        <td data-label="Estado">{{ status_badge(inv.status) }}</td>
+        <td data-label="Documento" class="text-end">
+          {% set doc = inv.documents|first %}
+          {% if doc %}
+            <button class="btn btn-sm btn-outline-secondary" data-doc="{{ url_for('documents.view', doc_id=doc.id) }}" data-doc-title="{{ inv.display_number }}" data-doc-pdf="{{ 1 if doc.is_pdf else 0 }}" data-doc-invoice="{{ url_for('invoices.detail', invoice_id=inv.id) }}" title="Ver factura física"><i class="bi bi-eye"></i></button>
+          {% elif direction == 'emitida' %}
+            <button class="btn btn-sm btn-outline-secondary" data-doc="{{ url_for('invoices.pdf', invoice_id=inv.id) }}" data-doc-title="{{ inv.display_number }}" data-doc-pdf="1" title="Ver PDF"><i class="bi bi-file-earmark-pdf"></i></button>
+          {% else %}<span class="text-muted small">Sin fichero</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if page.pages > 1 %}
+  <nav class="p-3"><ul class="pagination pagination-sm mb-0 flex-wrap">
+    {% for p in page.iter_pages() %}
+      {% if p %}<li class="page-item {{ 'active' if p == page.page }}"><a class="page-link" href="{{ url_with(page=p) }}">{{ p }}</a></li>
+      {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+    {% endfor %}
+  </ul></nav>
+  {% endif %}
+  {% else %}
+    {% if direction == 'emitida' %}
+      {{ empty('receipt', 'No hay facturas emitidas', 'Crea tu primera factura: la numeración correlativa y los cálculos de IVA e IRPF son automáticos.', url_for('invoices.new', direction='emitida'), 'Crear factura') }}
+    {% else %}
+      {{ empty('inbox', 'No hay facturas recibidas', 'Registra tus gastos y sube el PDF o una foto de la factura para tenerla siempre a mano.', url_for('invoices.new', direction='recibida'), 'Registrar gasto') }}
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}{{ c.name or 'Nuevo contacto' }}{% endblock %}
+{% block page_title %}{{ c.name if c.id else 'Nuevo contacto' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-9">
+<form method="post" class="card"><div class="card-body row g-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next or '' }}">
+  <div class="col-md-8"><label class="form-label">Nombre o razón social *</label><input class="form-control" name="name" value="{{ c.name or '' }}" required></div>
+  <div class="col-md-4"><label class="form-label">Tipo</label><select class="form-select" name="kind">
+    {% for k, l in [('cliente','Cliente'),('proveedor','Proveedor'),('ambos','Cliente y proveedor')] %}<option value="{{ k }}" {{ 'selected' if c.kind == k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label">NIF / NIF-IVA {{ help_tip('Para clientes de la UE usa el NIF-IVA con prefijo de país (p. ej. DE123456789) y verifícalo en VIES.') }}</label><input class="form-control" name="nif" value="{{ c.nif or '' }}"></div>
+  <div class="col-md-4"><label class="form-label">País</label><select class="form-select" name="country">
+    {% for cc in eu_countries + ['US','GB','CH','NO','AD','MX','AR','CO','CL','OTROS'] %}{% if cc != 'OTROS' %}<option value="{{ cc }}" {{ 'selected' if (c.country or 'ES') == cc }}>{{ cc }}</option>{% endif %}{% endfor %}</select></div>
+  <div class="col-md-4 d-flex align-items-end"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_eu_operator" id="eu" {{ 'checked' if c.is_eu_operator }}><label class="form-check-label" for="eu">Operador intracomunitario (VIES)</label></div></div>
+  <div class="col-12"><label class="form-label">Dirección</label><input class="form-control" name="address" value="{{ c.address or '' }}"></div>
+  <div class="col-md-3"><label class="form-label">C.P.</label><input class="form-control" name="postal_code" value="{{ c.postal_code or '' }}"></div>
+  <div class="col-md-5"><label class="form-label">Ciudad</label><input class="form-control" name="city" value="{{ c.city or '' }}"></div>
+  <div class="col-md-4"><label class="form-label">Provincia</label><input class="form-control" name="province" value="{{ c.province or '' }}"></div>
+  <div class="col-md-6"><label class="form-label">E-mail</label><input class="form-control" type="email" name="email" value="{{ c.email or '' }}"></div>
+  <div class="col-md-6"><label class="form-label">Teléfono</label><input class="form-control" name="phone" value="{{ c.phone or '' }}"></div>
+  <div class="col-md-6"><label class="form-label">Referencia catastral {{ help_tip('Solo para arrendadores de tu local: se necesita en el modelo 180.') }}</label><input class="form-control" name="catastral_ref" value="{{ c.catastral_ref or '' }}"></div>
+  <div class="col-12"><label class="form-label">Notas</label><textarea class="form-control" name="notes" rows="2">{{ c.notes or '' }}</textarea></div>
+  <div class="col-12 d-flex gap-2"><button class="btn btn-primary">Guardar</button><a href="{{ url_for('contacts.index') }}" class="btn btn-link">Cancelar</a></div>
+</div></form>
+{% if c.id %}
+<form method="post" action="{{ url_for('contacts.delete', contact_id=c.id) }}" class="mt-3 text-end" data-confirm="¿Eliminar este contacto?">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar contacto</button></form>
+{% endif %}
+</div></div>
+{% endblock %}

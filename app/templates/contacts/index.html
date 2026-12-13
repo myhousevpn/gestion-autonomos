@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import empty %}
+{% block title %}Clientes y proveedores{% endblock %}
+{% block page_title %}Clientes y proveedores{% endblock %}
+{% block page_actions %}<a href="{{ url_for('contacts.form', tipo=kind or 'cliente') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nuevo contacto</a>{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <div class="btn-group">
+    <a class="btn btn-sm {{ 'btn-primary' if not kind else 'btn-outline-primary' }}" href="{{ url_for('contacts.index') }}">Todos</a>
+    <a class="btn btn-sm {{ 'btn-primary' if kind == 'cliente' else 'btn-outline-primary' }}" href="{{ url_for('contacts.index', tipo='cliente') }}">Clientes</a>
+    <a class="btn btn-sm {{ 'btn-primary' if kind == 'proveedor' else 'btn-outline-primary' }}" href="{{ url_for('contacts.index', tipo='proveedor') }}">Proveedores</a>
+  </div>
+  <form class="ms-auto" method="get"><input type="hidden" name="tipo" value="{{ kind or '' }}">
+    <input class="form-control form-control-sm" name="q" value="{{ term }}" placeholder="Buscar por nombre o NIF"></form>
+</div>
+<div class="card">
+{% if contacts %}
+  <div class="table-responsive"><table class="table table-hover align-middle table-stack">
+    <thead><tr><th>Nombre</th><th>NIF</th><th>Tipo</th><th>País</th><th>Ciudad</th><th class="num">Facturado</th><th></th></tr></thead>
+    <tbody>{% for c in contacts %}
+      <tr data-href="{{ url_for('contacts.form', contact_id=c.id) }}">
+        <td data-label="Nombre" class="fw-semibold">{{ c.name }}</td><td data-label="NIF">{{ c.nif or '—' }}</td>
+        <td data-label="Tipo"><span class="badge text-bg-light">{{ c.kind|capitalize }}</span>{% if c.is_foreign_eu %} <span class="badge text-bg-info">UE</span>{% endif %}</td>
+        <td data-label="País">{{ c.country }}</td><td data-label="Ciudad">{{ c.city or '' }}</td>
+        <td data-label="Facturado" class="num">{{ (stats.get(c.id) or 0)|eur }}</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('invoices.index', tipo='emitida' if c.kind != 'proveedor' else 'recibida', contacto=c.id) }}" title="Ver facturas"><i class="bi bi-receipt"></i></a></td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+{% else %}
+  {{ empty('people', 'Sin contactos', 'Añade tus clientes y proveedores para facturar más rápido y para que los modelos 347, 349, 111 y 115 se calculen solos.', url_for('contacts.form'), 'Añadir contacto') }}
+{% endif %}
+</div>
+{% endblock %}

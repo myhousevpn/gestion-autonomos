@@ -1,0 +1,291 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% set emitida = direction == 'emitida' %}
+{% block title %}{{ 'Editar' if inv and inv.id else 'Nueva' }} factura {{ 'emitida' if emitida else 'recibida' }}{% endblock %}
+{% block page_title %}{% if inv and inv.id %}Editar {{ inv.display_number }}{% else %}{{ 'Nueva factura' if emitida else 'Registrar factura recibida (gasto)' }}{% endif %}{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" id="invoiceForm" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card mb-3">
+      <div class="card-header">Datos de la factura</div>
+      <div class="card-body">
+        <div class="row g-3">
+          {% if emitida %}
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Serie {{ help_tip('La numeración es correlativa por serie y año. Usa series distintas para rectificativas o tickets.') }}</label>
+            <select class="form-select" name="series_id" required>
+              {% for s in series %}<option value="{{ s.id }}" {{ 'selected' if (vals.series_id|string) == (s.id|string) or (not vals.series_id and s.is_default) }}>{{ s.code }} — {{ s.description or '' }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Tipo de factura {{ help_tip('Completa (F1) es la habitual. Simplificada (F2) equivale a un ticket, hasta 400 € (o 3.000 € en ciertos sectores).') }}</label>
+            <select class="form-select" name="invoice_type">
+              {% for k, label in invoice_types.items() %}<option value="{{ k }}" {{ 'selected' if vals.invoice_type == k }}>{{ k }} · {{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          {% else %}
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Nº de factura del proveedor *</label>
+            <input class="form-control" name="number" value="{{ vals.number or '' }}" required>
+          </div>
+          {% endif %}
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">{{ 'Fecha de expedición' if emitida else 'Fecha de la factura' }} *</label>
+            <input class="form-control" type="date" name="issue_date" value="{{ vals.issue_date }}" required>
+          </div>
+          <div class="col-12 col-lg-8">
+            <label class="form-label">{{ 'Cliente' if emitida else 'Proveedor' }} *</label>
+            <div class="input-group">
+              <select class="form-select" name="contact_id" id="contactSelect">
+                <option value="">— Selecciona —</option>
+                {% for c in contacts %}<option value="{{ c.id }}" data-country="{{ c.country }}" {{ 'selected' if (vals.contact_id|string) == (c.id|string) }}>{{ c.name }}{% if c.nif %} · {{ c.nif }}{% endif %}</option>{% endfor %}
+              </select>
+              <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#quickContact"><i class="bi bi-person-plus"></i> <span class="d-none d-sm-inline">Nuevo</span></button>
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Categoría</label>
+            <select class="form-select" name="category">
+              {% for k, label in categories.items() %}<option value="{{ k }}" {{ 'selected' if vals.category == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Tipo de operación {{ help_tip('Determina dónde se declara en el 303 y si va al 349. Las ventas a empresas de la UE con NIF-IVA van sin IVA (intracomunitaria).') }}</label>
+            <select class="form-select" name="operation_kind" id="operationKind">
+              {% for k, label in operation_kinds.items() %}<option value="{{ k }}" {{ 'selected' if vals.operation_kind == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-4 intracom-only">
+            <label class="form-label">Clave 349 {{ help_tip('E: entrega de bienes · S: prestación de servicios · A: adquisición de bienes · I: adquisición de servicios. Si lo dejas vacío se deduce de la categoría.') }}</label>
+            <select class="form-select" name="intracom_key">
+              <option value="">Automática</option>
+              {% for k, label in ([('E','E · Entrega de bienes'),('S','S · Prestación de servicios')] if emitida else [('A','A · Adquisición de bienes'),('I','I · Adquisición de servicios')]) %}
+                <option value="{{ k }}" {{ 'selected' if vals.intracom_key == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Retención IRPF (%) {{ help_tip('Si eres profesional y facturas a empresas o autónomos en España, aplica retención: 15 % general, 7 % el año de inicio y los dos siguientes. A particulares no se aplica.') }}</label>
+            <input class="form-control" name="irpf_rate" id="irpfRate" inputmode="decimal" value="{{ vals.irpf_rate }}">
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Fecha de operación <span class="text-muted small">(si es distinta)</span></label>
+            <input class="form-control" type="date" name="operation_date" value="{{ vals.operation_date or '' }}">
+          </div>
+          {% if emitida %}
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Vencimiento</label>
+            <input class="form-control" type="date" name="due_date" value="{{ vals.due_date or '' }}">
+          </div>
+          {% endif %}
+          <div class="col-12">
+            <label class="form-label">Concepto general</label>
+            <input class="form-control" name="concept" value="{{ vals.concept or '' }}" maxlength="255" placeholder="p. ej. Servicios de diseño web — marzo">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center">Líneas
+        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" id="addLine"><i class="bi bi-plus-lg"></i> Añadir línea</button></div>
+      <div class="card-body">
+        <div class="table-responsive-md">
+        <table class="table lines-table align-middle" id="linesTable">
+          <thead><tr><th style="width:38%">Descripción</th><th>Cant.</th><th>Precio (€)</th><th>Dto. %</th><th>IVA</th>
+            <th class="re-col">R.E. %</th><th class="num">Importe</th><th></th></tr></thead>
+          <tbody>
+          {% for l in lines %}
+            <tr>
+              <td class="line-desc"><input class="form-control" name="line_desc" value="{{ l.description }}" placeholder="Descripción del servicio o producto"></td>
+              <td data-label="Cantidad"><input class="form-control calc" name="line_qty" inputmode="decimal" value="{{ l.quantity }}"></td>
+              <td data-label="Precio"><input class="form-control calc" name="line_price" inputmode="decimal" value="{{ l.unit_price }}"></td>
+              <td data-label="Dto. %"><input class="form-control calc" name="line_discount" inputmode="decimal" value="{{ l.discount_pct }}"></td>
+              <td data-label="IVA"><select class="form-select calc vat-select" name="line_vat">
+                {% for r in ['21','10','4','5','2','0'] %}<option value="{{ r }}" {{ 'selected' if l.vat_rate == r }}>{{ r }} %</option>{% endfor %}
+              </select></td>
+              <td data-label="R.E. %" class="re-col"><input class="form-control calc" name="line_surcharge" inputmode="decimal" value="{{ l.surcharge_rate }}"></td>
+              <td data-label="Importe" class="num line-total fw-semibold">0,00 €</td>
+              <td><button type="button" class="btn btn-sm btn-link text-danger remove-line" title="Eliminar línea"><i class="bi bi-trash"></i></button></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <div class="form-check form-switch small">
+          <input class="form-check-input" type="checkbox" id="toggleRE"><label class="form-check-label" for="toggleRE">Mostrar recargo de equivalencia (solo si vendes a comerciantes minoristas en ese régimen)</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header">Otros datos</div>
+      <div class="card-body row g-3">
+        {% if emitida %}
+        <div class="col-md-6"><label class="form-label">Forma de pago</label>
+          <input class="form-control" name="payment_method" value="{{ vals.payment_method or '' }}" list="payMethods" placeholder="Transferencia bancaria">
+          <datalist id="payMethods"><option>Transferencia bancaria</option><option>Bizum</option><option>Tarjeta</option><option>Efectivo</option><option>Domiciliación</option></datalist></div>
+        <div class="col-md-6"><label class="form-label">Mención legal {{ help_tip('Obligatoria en operaciones exentas o con inversión del sujeto pasivo. Ej.: «Operación exenta de IVA según art. 20.Uno.9º LIVA».') }}</label>
+          <input class="form-control" name="legal_mention" value="{{ vals.legal_mention or '' }}"></div>
+        {% else %}
+        <div class="col-md-4">
+          <div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" name="deductible" id="deductible" {{ 'checked' if vals.deductible }}>
+            <label class="form-check-label" for="deductible">Gasto deducible {{ help_tip('Solo son deducibles los gastos vinculados a tu actividad, justificados con factura a tu nombre y registrados en tus libros.') }}</label></div>
+        </div>
+        <div class="col-md-4"><label class="form-label">% deducible {{ help_tip('Ej.: suministros de tu vivienda si trabajas en casa: 30 % de la parte proporcional de metros afectos. Vehículo: normalmente 50 % del IVA.') }}</label>
+          <input class="form-control" name="deductible_pct" inputmode="decimal" value="{{ vals.deductible_pct }}"></div>
+        <div class="col-md-4">
+          <div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" name="is_investment_good" id="inv" {{ 'checked' if vals.is_investment_good }}>
+            <label class="form-check-label" for="inv">Bien de inversión {{ help_tip('Ordenadores, maquinaria, mobiliario… de más de 300 € y uso superior a un año. Se amortizan, no son gasto del año entero.') }}</label></div>
+        </div>
+        <div class="col-md-4">
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="paid" id="paid" {{ 'checked' if vals.paid }}>
+            <label class="form-check-label" for="paid">Ya está pagada</label></div>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Factura física (PDF o foto)</label>
+          <div class="dropzone">
+            <i class="bi bi-cloud-arrow-up fs-2 text-primary"></i>
+            <div class="dz-label small text-muted" data-default="Arrastra aquí el PDF o la foto, o haz clic para seleccionarla">Arrastra aquí el PDF o la foto, o haz clic para seleccionarla</div>
+            <input class="form-control mt-2" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.webp,image/*,application/pdf" capture="environment">
+          </div>
+        </div>
+        {% endif %}
+        <div class="col-12"><label class="form-label">Notas</label><textarea class="form-control" name="notes" rows="2">{{ vals.notes or '' }}</textarea></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card position-sticky" style="top:84px">
+      <div class="card-header">Resumen</div>
+      <div class="card-body">
+        <div class="totals-box mb-3">
+          <div class="row-t"><span>Base imponible</span><span id="tBase" class="num">0,00 €</span></div>
+          <div id="tVatRows"></div>
+          <div class="row-t" id="tReRow" style="display:none"><span>Recargo equivalencia</span><span id="tRe" class="num">0,00 €</span></div>
+          <div class="row-t"><span>Retención IRPF</span><span id="tIrpf" class="num">0,00 €</span></div>
+          <div class="row-t grand"><span>Total</span><span id="tTotal">0,00 €</span></div>
+        </div>
+        <div id="intracomHint" class="explain small mb-3" style="display:none">
+          {% if emitida %}
+          <strong>Operación intracomunitaria:</strong> la factura va <strong>sin IVA</strong> (el cliente lo autoliquida). Comprueba su NIF-IVA en VIES y recuerda declararla en el modelo 349.
+          {% else %}
+          <strong>Adquisición intracomunitaria / ISP:</strong> indica el tipo de IVA aplicable. No lo pagas al proveedor: lo autoliquidas en el 303 como devengado y deducible a la vez.
+          {% endif %}
+        </div>
+        <div class="d-grid gap-2">
+          {% if emitida %}
+            <button class="btn btn-primary" name="action" value="issue" type="submit"><i class="bi bi-send"></i> Guardar y emitir</button>
+            <button class="btn btn-outline-secondary" name="action" value="draft" type="submit"><i class="bi bi-save"></i> Guardar borrador</button>
+            <p class="small text-muted mb-0 mt-1"><i class="bi bi-info-circle"></i> Al emitir se asigna el número definitivo y la factura queda <strong>inalterable</strong>{% if brand and brand.verifactu_enabled %} y registrada en Verifactu{% endif %}.</p>
+          {% else %}
+            <button class="btn btn-primary" type="submit"><i class="bi bi-save"></i> Guardar gasto</button>
+          {% endif %}
+          <a href="{{ url_for('invoices.detail', invoice_id=inv.id) if inv and inv.id else url_for('invoices.index', tipo=direction) }}" class="btn btn-link">Cancelar</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</form>
+
+{# Alta rápida de contacto #}
+<div class="modal fade" id="quickContact" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <form id="quickContactForm">
+      <div class="modal-header"><h5 class="modal-title">Nuevo {{ 'cliente' if emitida else 'proveedor' }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body row g-2">
+        <input type="hidden" name="kind" value="{{ 'cliente' if emitida else 'proveedor' }}">
+        <div class="col-12"><label class="form-label">Nombre o razón social *</label><input class="form-control" name="name" required></div>
+        <div class="col-7"><label class="form-label">NIF / NIF-IVA</label><input class="form-control" name="nif"></div>
+        <div class="col-5"><label class="form-label">País</label><input class="form-control" name="country" value="ES" maxlength="2"></div>
+        <div class="col-12"><label class="form-label">Dirección</label><input class="form-control" name="address"></div>
+        <div class="col-4"><label class="form-label">C.P.</label><input class="form-control" name="postal_code"></div>
+        <div class="col-8"><label class="form-label">Ciudad</label><input class="form-control" name="city"></div>
+        <div class="col-12 text-danger small" id="qcErrors"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary">Guardar</button></div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const tbody = document.querySelector('#linesTable tbody');
+  const parse = v => { v = (v || '').toString().trim().replace('€', '').replace(/\s/g, '');
+    if (v.includes(',') && v.includes('.')) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(',', '.');
+    const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+  const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+  const selfAssessed = {{ 'false' if emitida else 'true' }};
+
+  function recalc() {
+    let base = 0, re = 0; const vat = {};
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const q = parse(tr.querySelector('[name=line_qty]').value), p = parse(tr.querySelector('[name=line_price]').value);
+      const d = parse(tr.querySelector('[name=line_discount]').value), rate = parse(tr.querySelector('[name=line_vat]').value);
+      const sr = parse(tr.querySelector('[name=line_surcharge]').value);
+      const lb = r2(q * p * (100 - d) / 100);
+      tr.querySelector('.line-total').textContent = fmtEur(lb);
+      base += lb; vat[rate] = (vat[rate] || 0) + r2(lb * rate / 100); re += r2(lb * sr / 100);
+    });
+    const kind = document.getElementById('operationKind').value;
+    const irpf = r2(base * parse(document.getElementById('irpfRate').value) / 100);
+    let vatTotal = 0; const rows = document.getElementById('tVatRows'); rows.innerHTML = '';
+    Object.keys(vat).sort((a, b) => b - a).forEach(k => { vatTotal += vat[k];
+      rows.insertAdjacentHTML('beforeend', `<div class="row-t"><span>IVA ${k} %</span><span class="num">${fmtEur(vat[k])}</span></div>`); });
+    const sa = selfAssessed && (kind === 'intracomunitaria' || kind === 'isp');
+    document.getElementById('tBase').textContent = fmtEur(base);
+    document.getElementById('tRe').textContent = fmtEur(re);
+    document.getElementById('tReRow').style.display = re ? '' : 'none';
+    document.getElementById('tIrpf').textContent = '-' + fmtEur(irpf);
+    document.getElementById('tTotal').textContent = fmtEur(base + (sa ? 0 : vatTotal + re) - irpf);
+    document.getElementById('intracomHint').style.display = (kind === 'intracomunitaria' || kind === 'isp') ? '' : 'none';
+    document.querySelectorAll('.intracom-only').forEach(el => el.style.display = kind === 'intracomunitaria' ? '' : 'none');
+  }
+
+  document.getElementById('addLine').addEventListener('click', () => {
+    const tpl = tbody.querySelector('tr').cloneNode(true);
+    tpl.querySelectorAll('input').forEach(i => i.value = i.name === 'line_qty' ? '1' : (i.name === 'line_desc' ? '' : '0'));
+    tpl.querySelector('select').value = '21';
+    tbody.appendChild(tpl); recalc();
+    tpl.querySelector('[name=line_desc]').focus();
+  });
+  tbody.addEventListener('click', e => {
+    const btn = e.target.closest('.remove-line'); if (!btn) return;
+    if (tbody.querySelectorAll('tr').length > 1) { btn.closest('tr').remove(); recalc(); }
+  });
+  document.getElementById('invoiceForm').addEventListener('input', recalc);
+  document.getElementById('invoiceForm').addEventListener('change', recalc);
+  const reToggle = document.getElementById('toggleRE');
+  const showRE = () => document.querySelectorAll('.re-col').forEach(el => el.style.display = reToggle.checked ? '' : 'none');
+  reToggle.checked = {{ 'true' if has_re else 'false' }}; reToggle.addEventListener('change', showRE); showRE();
+  // Auto-suggest intracomunitaria when choosing a contact from another EU country
+  document.getElementById('contactSelect').addEventListener('change', e => {
+    const c = e.target.selectedOptions[0]?.dataset.country;
+    if (c && c !== 'ES') document.getElementById('operationKind').value = 'intracomunitaria';
+    recalc();
+  });
+  recalc();
+
+  // Quick contact creation
+  document.getElementById('quickContactForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = await fetch('{{ url_for('contacts.quick_create') }}', { method: 'POST', body: fd,
+      headers: { 'X-CSRFToken': '{{ csrf_token() }}' } });
+    const data = await res.json();
+    if (!data.ok) { document.getElementById('qcErrors').textContent = data.errors.join(' '); return; }
+    const sel = document.getElementById('contactSelect');
+    const opt = new Option(data.name + (data.nif ? ' · ' + data.nif : ''), data.id, true, true);
+    opt.dataset.country = fd.get('country');
+    sel.add(opt); sel.dispatchEvent(new Event('change'));
+    bootstrap.Modal.getInstance(document.getElementById('quickContact')).hide();
+    e.target.reset();
+  });
+})();
+</script>
+{% endblock %}

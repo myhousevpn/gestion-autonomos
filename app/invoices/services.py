@@ -1,0 +1,212 @@
+"""Invoice business logic: form parsing, numbering, issuing, cancelling, rectifying.
+
+Legal rules enforced here (RD 1619/2012, Reglamento de facturación):
+* Numeración correlativa por serie (y por año si la serie se reinicia).
+* Una factura emitida no se modifica ni se borra: se anula o se rectifica.
+* Los datos del cliente se copian en la factura al emitirla (snapshot).
+"""
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import func
+
+from ..extensions import db
+from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, OPERATION_KINDS, VERIFACTU_INVOICE_TYPES, Contact,
+                      Invoice, InvoiceLine, InvoiceSeries, TaxProfile, utcnow)
+from ..utils import parse_date, parse_decimal
+from ..verifactu import service as verifactu
+
+VALID_VAT_RATES = {Decimal(x) for x in ("0", "2", "4", "5", "7.5", "10", "21")}
+
+
+class InvoiceError(ValueError):
+    pass
+
+
+def contact_snapshot(inv: Invoice, contact: Contact | None) -> None:
+    if not contact:
+        return
+    inv.contact_id = contact.id
+    inv.contact_name = contact.name
+    inv.contact_nif = (contact.nif or "").upper()
+    inv.contact_country = contact.country or "ES"
+    inv.contact_address = ", ".join(filter(None, [contact.address, contact.postal_code, contact.city,
+                                                  contact.province, None if contact.country == "ES" else contact.country]))
+
+
+def parse_lines(form) -> list[InvoiceLine]:
+    """Lines arrive as parallel arrays: line_desc[], line_qty[], line_price[]…"""
+    descs = form.getlist("line_desc")
+    qtys = form.getlist("line_qty")
+    prices = form.getlist("line_price")
+    discounts = form.getlist("line_discount")
+    vats = form.getlist("line_vat")
+    surcharges = form.getlist("line_surcharge")
+    lines = []
+    for i, desc in enumerate(descs):
+        desc = (desc or "").strip()
+        price = parse_decimal(prices[i] if i < len(prices) else "0")
+        if not desc and not price:
+            continue
+        vat = parse_decimal(vats[i] if i < len(vats) else "21")
+        if vat not in VALID_VAT_RATES:
+            raise InvoiceError(f"Tipo de IVA no válido en la línea {i + 1}: {vat} %")
+        lines.append(InvoiceLine(
+            position=i, description=desc or "Concepto",
+            quantity=parse_decimal(qtys[i] if i < len(qtys) else "1", Decimal("1")),
+            unit_price=price,
+            discount_pct=parse_decimal(discounts[i] if i < len(discounts) else "0"),
+            vat_rate=vat,
+            surcharge_rate=parse_decimal(surcharges[i] if i < len(surcharges) else "0"),
+        ))
+    if not lines:
+        raise InvoiceError("Añade al menos una línea con concepto e importe.")
+    return lines
+
+
+def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
+    if inv.is_locked:
+        raise InvoiceError("La factura ya está emitida y no puede modificarse. Emite una rectificativa.")
+    contact_id = form.get("contact_id", type=int)
+    contact = Contact.query.filter_by(id=contact_id, user_id=user_id).first() if contact_id else None
+    if inv.direction == "emitida":
+        series_id = form.get("series_id", type=int)
+        series = InvoiceSeries.query.filter_by(id=series_id, user_id=user_id).first() if series_id else None
+        if not series:
+            raise InvoiceError("Selecciona una serie de facturación.")
+        inv.series_id = series.id
+        inv.invoice_type = form.get("invoice_type", "F1")
+        if inv.invoice_type not in VERIFACTU_INVOICE_TYPES:
+            inv.invoice_type = "F1"
+        if series.is_rectificative and not inv.invoice_type.startswith("R"):
+            inv.invoice_type = "R1"
+        if inv.invoice_type in {"F1", "R1", "R2", "R3", "R4", "F3"} and not contact:
+            raise InvoiceError("Una factura completa necesita un cliente con NIF.")
+        cat = form.get("category") or "servicios"
+        inv.category = cat if cat in INCOME_CATEGORIES else "servicios"
+    else:
+        inv.number = (form.get("number") or "").strip()[:60] or None
+        if not inv.number:
+            raise InvoiceError("Indica el número de la factura del proveedor.")
+        if not contact:
+            raise InvoiceError("Selecciona el proveedor.")
+        cat = form.get("category") or "otros"
+        inv.category = cat if cat in EXPENSE_CATEGORIES else "otros"
+        inv.deductible = form.get("deductible") == "on"
+        inv.deductible_pct = min(max(parse_decimal(form.get("deductible_pct"), Decimal("100")), Decimal(0)), Decimal(100))
+        inv.is_investment_good = form.get("is_investment_good") == "on"
+        inv.status = "pagada" if form.get("paid") == "on" else "registrada"
+
+    contact_snapshot(inv, contact)
+    inv.issue_date = parse_date(form.get("issue_date"), date.today())
+    inv.year = inv.issue_date.year
+    inv.operation_date = parse_date(form.get("operation_date"))
+    inv.due_date = parse_date(form.get("due_date"))
+    kind = form.get("operation_kind", "nacional")
+    inv.operation_kind = kind if kind in OPERATION_KINDS else "nacional"
+    ik = (form.get("intracom_key") or "").strip().upper()[:1]
+    inv.intracom_key = ik if ik in {"E", "A", "S", "I", "T", "M", "H", "R", "D", "C"} else None
+    inv.irpf_rate = parse_decimal(form.get("irpf_rate"), Decimal("0"))
+    if inv.irpf_rate < 0 or inv.irpf_rate > 50:
+        raise InvoiceError("El porcentaje de retención IRPF no es válido.")
+    inv.concept = (form.get("concept") or "").strip()[:255]
+    inv.notes = (form.get("notes") or "").strip()
+    inv.legal_mention = (form.get("legal_mention") or "").strip()[:255]
+    inv.payment_method = (form.get("payment_method") or "").strip()[:60]
+
+    inv.lines.clear()
+    for line in parse_lines(form):
+        inv.lines.append(line)
+    if inv.operation_kind in {"intracomunitaria", "exportacion", "exenta", "no_sujeta"} and inv.direction == "emitida":
+        for line in inv.lines:
+            line.vat_rate = Decimal("0")
+            line.surcharge_rate = Decimal("0")
+    inv.recompute_totals()
+    return inv
+
+
+def next_number(series: InvoiceSeries, year: int) -> tuple[int, str]:
+    q = db.session.query(func.max(Invoice.seq)).filter(Invoice.series_id == series.id)
+    if series.reset_yearly:
+        q = q.filter(Invoice.year == year)
+    seq = (q.scalar() or 0) + 1
+    number = series.number_format.format(serie=series.code, year=year, yy=str(year)[2:], num=seq)
+    return seq, number
+
+
+def check_chronology(inv: Invoice) -> None:
+    """Within a series, dates must follow the numbering order."""
+    q = Invoice.query.filter(Invoice.series_id == inv.series_id, Invoice.status != "borrador",
+                             Invoice.issue_date > inv.issue_date)
+    series = inv.series
+    if series and series.reset_yearly:
+        q = q.filter(Invoice.year == inv.year)
+    later = q.first()
+    if later:
+        raise InvoiceError(f"Ya existe la factura {later.number} con fecha posterior ({later.issue_date:%d/%m/%Y}) "
+                           "en esta serie. La numeración debe ser correlativa en el tiempo.")
+
+
+def issue(inv: Invoice) -> Invoice:
+    """Assign the definitive number, lock the invoice and create the Verifactu record."""
+    if inv.direction != "emitida" or inv.status != "borrador":
+        raise InvoiceError("Solo se pueden emitir borradores de facturas emitidas.")
+    profile = TaxProfile.query.filter_by(user_id=inv.user_id).first()
+    if not profile or not profile.complete:
+        raise InvoiceError("Completa tus datos fiscales (NIF, nombre, dirección) en Ajustes antes de emitir.")
+    if not inv.lines:
+        raise InvoiceError("La factura no tiene líneas.")
+    check_chronology(inv)
+    seq, number = next_number(inv.series, inv.issue_date.year)
+    inv.seq, inv.number, inv.year = seq, number, inv.issue_date.year
+    inv.status = "emitida"
+    inv.issued_at = utcnow()
+    db.session.flush()
+    verifactu.register_alta(inv)
+    return inv
+
+
+def cancel(inv: Invoice) -> Invoice:
+    """Anulación: solo para facturas emitidas por error (p. ej. duplicadas).
+
+    Si la operación existió, lo correcto es una rectificativa, no anular.
+    """
+    if inv.direction != "emitida" or inv.status not in {"emitida", "pagada"}:
+        raise InvoiceError("Solo se pueden anular facturas emitidas.")
+    inv.status = "anulada"
+    verifactu.register_anulacion(inv)
+    return inv
+
+
+def create_rectificative(original: Invoice, reason: str) -> Invoice:
+    series = InvoiceSeries.query.filter_by(user_id=original.user_id, is_rectificative=True, active=True).first()
+    if not series:
+        series = InvoiceSeries(user_id=original.user_id, code="R", description="Facturas rectificativas",
+                               is_rectificative=True)
+        db.session.add(series)
+        db.session.flush()
+    inv = Invoice(user_id=original.user_id, direction="emitida", status="borrador", series_id=series.id,
+                  invoice_type="R5" if original.invoice_type == "F2" else "R1", rectified_invoice_id=original.id,
+                  rectification_reason=reason, issue_date=date.today(), year=date.today().year,
+                  contact_id=original.contact_id, contact_name=original.contact_name,
+                  contact_nif=original.contact_nif, contact_address=original.contact_address,
+                  contact_country=original.contact_country, category=original.category,
+                  operation_kind=original.operation_kind, irpf_rate=original.irpf_rate,
+                  concept=f"Rectificación de la factura {original.number}",
+                  legal_mention=f"Rectifica la factura {original.number} de {original.issue_date:%d/%m/%Y}. Motivo: {reason}"[:255])
+    for line in original.lines:
+        inv.lines.append(InvoiceLine(position=line.position, description=line.description,
+                                     quantity=-Decimal(line.quantity), unit_price=line.unit_price,
+                                     discount_pct=line.discount_pct, vat_rate=line.vat_rate,
+                                     surcharge_rate=line.surcharge_rate))
+    inv.recompute_totals()
+    db.session.add(inv)
+    return inv
+
+
+def default_irpf_rate(profile: TaxProfile | None) -> Decimal:
+    if not profile:
+        return Decimal("15")
+    return Decimal("7") if profile.nuevo_autonomo else Decimal(profile.irpf_default_rate or 15)

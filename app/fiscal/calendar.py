@@ -1,0 +1,155 @@
+"""Calendario del contribuyente: plazos oficiales de presentación.
+
+Reglas generales (territorio común, AEAT):
+
+* Trimestrales: 1T → 1-20 abril · 2T → 1-20 julio · 3T → 1-20 octubre.
+  4T → 1-30 enero (303, 130, 131, 349) o 1-20 enero (111, 115).
+* Anuales: 390 → 1-30 enero · 190 y 180 → 1-31 enero · 347 → febrero ·
+  100 (Renta) → abril a 30 de junio.
+* Si el último día es sábado, domingo o festivo nacional, el plazo se
+  traslada al siguiente día hábil (art. 30 Ley 39/2015 y Orden de cada modelo).
+* Con domiciliación bancaria el plazo de presentación termina 5 días antes.
+
+Los festivos autonómicos/locales pueden alargar un día algunos plazos: la app
+usa los nacionales para ir sobre seguro (nunca te avisará tarde).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from .catalog import MODELS
+from .ccaa import is_foral, uses_iva
+
+
+@dataclass
+class Deadline:
+    model: str
+    fiscal_year: int
+    period: str
+    start: date
+    end: date
+    domiciliation_end: date | None = None
+    approximate: bool = False
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def key(self) -> str:
+        return f"{self.model}-{self.fiscal_year}-{self.period}"
+
+    @property
+    def title(self) -> str:
+        from ..utils import period_label
+
+        return f"Modelo {self.model} · {period_label(self.period)} {self.fiscal_year}"
+
+    @property
+    def name(self) -> str:
+        return MODELS[self.model].short
+
+
+def _easter(year: int) -> date:
+    """Anonymous Gregorian algorithm (Meeus/Jones/Butcher)."""
+    a = year % 19
+    b, c = divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7  # noqa: E741
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return date(year, month, day + 1)
+
+
+def national_holidays(year: int) -> set[date]:
+    good_friday = _easter(year) - timedelta(days=2)
+    fixed = [(1, 1), (1, 6), (5, 1), (8, 15), (10, 12), (11, 1), (12, 6), (12, 8), (12, 25)]
+    return {date(year, m, d) for m, d in fixed} | {good_friday}
+
+
+def next_business_day(d: date) -> date:
+    holidays = national_holidays(d.year)
+    while d.weekday() >= 5 or d in holidays:
+        d += timedelta(days=1)
+        if d.month == 1 and d.day == 1:
+            holidays = national_holidays(d.year)
+    return d
+
+
+def _mk(model: str, fy: int, period: str, start: date, end: date, domic: bool = True,
+        approximate: bool = False) -> Deadline:
+    end = next_business_day(end)
+    return Deadline(model=model, fiscal_year=fy, period=period, start=start, end=end,
+                    domiciliation_end=(end - timedelta(days=5)) if domic else None,
+                    approximate=approximate)
+
+
+def applicable_models(profile) -> list[str]:
+    """Modelos periódicos que aplican según el perfil fiscal del usuario."""
+    if profile is None:
+        return ["303", "390", "130", "100", "347"]
+    ccaa = profile.comunidad_autonoma
+    models: list[str] = []
+    iva_ok = uses_iva(ccaa) and profile.regimen_iva not in {"exento", "recargo_equivalencia"}
+    if iva_ok:
+        models += ["303", "390"]
+    if profile.regimen_irpf == "modulos":
+        models.append("131")
+    elif profile.obligado_130:
+        models.append("130")
+    if profile.obligado_111:
+        models += ["111", "190"]
+    if profile.obligado_115:
+        models += ["115", "180"]
+    if profile.obligado_349:
+        models.append("349")
+    if profile.obligado_347:
+        models.append("347")
+    models.append("100")
+    return models
+
+
+def deadlines_for_fiscal_year(fy: int, models: list[str] | None = None) -> list[Deadline]:
+    """All deadlines that correspond to fiscal year ``fy`` (some fall in fy+1)."""
+    models = models or list(MODELS)
+    out: list[Deadline] = []
+    for model in models:
+        if model in {"303", "130", "131", "349", "111", "115"}:
+            for q, (m, last) in enumerate([(4, 20), (7, 20), (10, 20)], start=1):
+                out.append(_mk(model, fy, f"{q}T", date(fy, m, 1), date(fy, m, last)))
+            last_jan = 20 if model in {"111", "115"} else 30
+            out.append(_mk(model, fy, "4T", date(fy + 1, 1, 1), date(fy + 1, 1, last_jan)))
+        elif model == "390":
+            out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 1, 30), domic=False))
+        elif model in {"190", "180"}:
+            out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 1, 31), domic=False))
+        elif model == "347":
+            feb_end = date(fy + 1, 3, 1) - timedelta(days=1)
+            out.append(_mk(model, fy, "0A", date(fy + 1, 2, 1), feb_end, domic=False))
+        elif model == "100":
+            d = _mk(model, fy, "0A", date(fy + 1, 4, 1), date(fy + 1, 6, 30), approximate=True)
+            d.notes.append("La AEAT publica cada año la fecha exacta de inicio de la campaña de Renta.")
+            out.append(d)
+    for d in out:
+        if d.model in {"130", "131", "303", "111", "115"} and d.domiciliation_end:
+            d.notes.append(f"Si domicilias el pago, presenta antes del {d.domiciliation_end:%d/%m/%Y}.")
+    return sorted(out, key=lambda d: (d.end, d.model))
+
+
+def deadlines_between(start: date, end: date, profile=None) -> list[Deadline]:
+    models = applicable_models(profile)
+    result: list[Deadline] = []
+    for fy in range(start.year - 1, end.year + 1):
+        for d in deadlines_for_fiscal_year(fy, models):
+            if d.end >= start and d.start <= end:
+                if profile is not None and is_foral(profile.comunidad_autonoma) and d.model != "100":
+                    d.notes.append("Territorio foral: confirma el plazo en tu Hacienda Foral.")
+                result.append(d)
+    return sorted(result, key=lambda d: (d.end, d.model))
+
+
+def upcoming(profile, today: date | None = None, days: int = 60) -> list[Deadline]:
+    today = today or date.today()
+    return [d for d in deadlines_between(today, today + timedelta(days=days), profile) if d.end >= today]

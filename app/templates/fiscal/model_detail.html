@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import result_badge, status_badge, doc_button %}
+{% block title %}Modelo {{ model.code }}{% endblock %}
+{% block page_title %}Modelo {{ model.code }} <span class="text-muted fw-normal fs-6 d-none d-md-inline">· {{ model.short }}</span>{% endblock %}
+{% block page_actions %}
+  <a href="{{ model.url }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-up-right"></i> Abrir en la AEAT</a>
+{% endblock %}
+{% block content %}
+{% set qs = {'ejercicio': year, 'periodo': period} %}
+{% if foral %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> Tu domicilio fiscal está en un <strong>territorio foral</strong>: este modelo se presenta ante tu Hacienda Foral, con sus propios formularios. Usa este cálculo como referencia.</div>{% endif %}
+{% if no_iva %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> En tu territorio no se aplica el IVA (IGIC en Canarias, IPSI en Ceuta y Melilla): <strong>no presentas este modelo</strong>. Consulta la <a href="{{ url_for('fiscal.help_page') }}">Ayuda</a>.</div>{% endif %}
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <form method="get" class="card card-body mb-3 filters">
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-3"><label class="form-label">Ejercicio</label>
+          <select class="form-select" name="ejercicio" onchange="this.form.submit()">{% for y in years %}<option {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-3"><label class="form-label">Periodo</label>
+          <select class="form-select" name="periodo" onchange="this.form.submit()">{% for p, label in periods %}<option value="{{ p }}" {{ 'selected' if p == period }}>{{ label }}</option>{% endfor %}</select></div>
+        {% if deadline %}
+        <div class="col-md-6 small">
+          <div class="text-muted">Plazo de presentación</div>
+          <div class="fw-semibold">Del {{ deadline.start|fdate }} al {{ deadline.end|fdate }}{% if deadline.approximate %} (aprox.){% endif %}</div>
+          {% if deadline.domiciliation_end %}<div class="text-muted">Con domiciliación: hasta el {{ deadline.domiciliation_end|fdate }}</div>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </form>
+
+    {% set extra = {
+      '303': [('compensar_anteriores', 'Cuotas a compensar de periodos anteriores (€)', 'Saldo negativo de 303 anteriores pendiente de aplicar. Se sugiere automáticamente si marcaste el anterior como «a compensar».')],
+      '130': [('amortizaciones', 'Amortizaciones del periodo acumuladas (€)', 'Parte proporcional del coste de tus bienes de inversión (ordenador, mobiliario…) según las tablas de amortización.'),
+              ('deduccion_vivienda', 'Deducción vivienda habitual — régimen transitorio (€)', 'Solo si compraste tu vivienda antes de 2013 y aplicas la deducción.'),
+              ('complementaria', 'Resultado de la declaración anterior si es complementaria (€)', '')],
+      '131': [('rendimiento_neto_modulos', 'Rendimiento neto previo según módulos (€/año)', 'Calculado con los signos, índices y módulos de tu actividad para este año.'),
+              ('deducciones', 'Otras deducciones / complementaria (€)', '')],
+      '111': [('trabajo_perceptores', 'Nº de empleados (nóminas)', ''), ('trabajo_base', 'Importe bruto de las nóminas (€)', ''),
+              ('trabajo_retenciones', 'Retenciones practicadas en nóminas (€)', ''), ('complementaria', 'Complementaria: resultado anterior (€)', '')],
+      '115': [('complementaria', 'Complementaria: resultado anterior (€)', '')],
+      '100': [('amortizaciones', 'Amortizaciones del año (€)', 'Amortización fiscal de tus bienes de inversión.')],
+    } %}
+    {% if extra.get(model.code) %}
+    <form method="get" class="card mb-3" id="inputsForm">
+      <div class="card-header"><i class="bi bi-sliders"></i> Datos adicionales <span class="small text-muted fw-normal">— lo que la app no puede saber por tus facturas</span></div>
+      <div class="card-body row g-2">
+        <input type="hidden" name="ejercicio" value="{{ year }}"><input type="hidden" name="periodo" value="{{ period }}">
+        {% for key, label, tip in extra[model.code] %}
+          <div class="col-md-6"><label class="form-label small">{{ label }}</label>
+            <input class="form-control form-control-sm" name="inp_{{ key }}" value="{{ result.inputs.get(key, '') }}" inputmode="decimal">
+            {% if tip %}<div class="form-text">{{ tip }}</div>{% endif %}</div>
+        {% endfor %}
+        {% if model.code == '130' %}
+          <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_dificil_justificacion" value="0">
+            <input class="form-check-input" type="checkbox" name="inp_dificil_justificacion" value="1" id="dj" {{ 'checked' if result.inputs.get('dificil_justificacion') == '1' }}>
+            <label class="form-check-label small" for="dj">Aplicar 5 % de gastos de difícil justificación (solo estimación directa simplificada, máx. 2.000 €/año)</label></div></div>
+        {% endif %}
+        {% if model.code == '131' %}
+          <div class="col-md-6"><label class="form-label small">Personal asalariado</label>
+            <select class="form-select form-select-sm" name="inp_asalariados">
+              {% for v, l in [('0','Ninguno (2 %)'),('1','Uno (3 %)'),('2','Más de uno (4 %)')] %}<option value="{{ v }}" {{ 'selected' if result.inputs.get('asalariados', '0')|string == v }}>{{ l }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div class="col-12"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Recalcular</button></div>
+      </div>
+    </form>
+    {% endif %}
+
+    {% set ns = namespace(section=None) %}
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center"><i class="bi bi-grid-3x3-gap me-2"></i> Casillas del borrador
+        <div class="ms-auto dropdown">
+          <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-download"></i> Exportar</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" data-doc="{{ url_for('fiscal.export', code=model.code, fmt='pdf', **qs) }}{% for k, v in result.inputs.items() %}&inp_{{ k }}={{ v }}{% endfor %}" data-doc-pdf="1" data-doc-title="Borrador modelo {{ model.code }}" href="#"><i class="bi bi-file-earmark-pdf"></i> Ver borrador PDF</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('fiscal.export', code=model.code, fmt='pdf', **qs) }}{% for k, v in result.inputs.items() %}&inp_{{ k }}={{ v }}{% endfor %}" target="_blank"><i class="bi bi-filetype-pdf"></i> Descargar PDF</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('fiscal.export', code=model.code, fmt='csv', **qs) }}{% for k, v in result.inputs.items() %}&inp_{{ k }}={{ v }}{% endfor %}"><i class="bi bi-filetype-csv"></i> CSV (Excel)</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('fiscal.export', code=model.code, fmt='json', **qs) }}{% for k, v in result.inputs.items() %}&inp_{{ k }}={{ v }}{% endfor %}"><i class="bi bi-filetype-json"></i> JSON</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="card-body">
+        {% for b in result.boxes %}
+          {% if b.section != ns.section %}{% set ns.section = b.section %}<div class="fw-bold mt-3 mb-1 text-uppercase small text-muted">{{ b.section }}</div>{% endif %}
+          <div class="box-row {{ 'key' if b.code in ['27','45','46','71','07','19','30','05','03','RN','108'] }}">
+            <span class="box-code">[{{ b.code }}]</span><span>{{ b.label }}</span>
+            <span class="box-val">{% if b.kind == 'money' %}{{ b.value|eur }}{% elif b.kind == 'pct' %}{{ b.value|pct }}{% else %}{{ b.value }}{% endif %}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% for t in result.tables %}
+    <div class="card mb-3"><div class="card-header">{{ t.title }}</div>
+      {% if t.rows %}
+      <div class="table-responsive"><table class="table table-sm align-middle table-stack">
+        <thead><tr>{% for c in t.columns %}<th class="{{ 'num' if loop.index > 2 }}">{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for r in t.rows %}<tr>{% for k in t['keys'] %}<td data-label="{{ t.columns[loop.index0] }}" class="{{ 'num' if loop.index > 2 }}">{% if r[k] is number and k not in ['facturas'] %}{{ r[k]|eur }}{% else %}{{ r[k] if r[k] is not none else '' }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<div class="card-body text-muted small">Sin datos en este periodo.</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="col-xl-4">
+    <div class="result-banner mb-3">
+      <div class="small opacity-75">Resultado · {{ period|period_label }} {{ year }}</div>
+      <div class="amount">{{ result.result|eur }}</div>
+      <div>{{ result_badge(result.result_type) }}</div>
+      {% if result.summary %}<div class="small opacity-75 mt-2">{{ result.summary }}</div>{% endif %}
+    </div>
+
+    {% for w in result.warnings %}<div class="alert alert-warning small py-2"><i class="bi bi-info-circle"></i> {{ w }}</div>{% endfor %}
+
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-flag me-2"></i> Estado de la presentación</div>
+      <div class="card-body">
+        {% if filing and filing.status == 'presentado' %}
+          <div class="mb-2">{{ status_badge('presentado') }} el {{ filing.presented_at|fdate }}</div>
+          <div class="small">Importe declarado: <strong>{{ filing.result_amount|eur }}</strong> {{ result_badge(filing.result_type) }}</div>
+          {% if filing.csv_code %}<div class="small">CSV: <code>{{ filing.csv_code }}</code></div>{% endif %}
+          {% if filing.receipt_number %}<div class="small">Nº justificante: <code>{{ filing.receipt_number }}</code></div>{% endif %}
+          {% for d in filing.documents %}<div class="mt-2">{{ doc_button(d, 'Ver justificante') }}</div>{% endfor %}
+          <form method="post" action="{{ url_for('fiscal.unmark_filed', code=model.code) }}" class="mt-3" data-confirm="¿Volver a marcarlo como pendiente?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ejercicio" value="{{ year }}"><input type="hidden" name="periodo" value="{{ period }}">
+            <button class="btn btn-sm btn-outline-secondary">Desmarcar</button></form>
+        {% else %}
+          <p class="small text-muted">{{ 'Borrador guardado el ' ~ (filing.updated_at|fdate) if filing and filing.status == 'borrador' else 'Aún no lo has marcado como presentado.' }}</p>
+          <ol class="small ps-3">
+            <li>Revisa las casillas y descarga el borrador si lo necesitas.</li>
+            <li>Pulsa <a href="{{ model.url }}" target="_blank" rel="noopener">Abrir en la AEAT</a> y presenta el modelo.</li>
+            <li>Vuelve aquí y márcalo como presentado.</li>
+          </ol>
+          <form method="post" action="{{ url_for('fiscal.save_draft', code=model.code) }}" class="mb-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ejercicio" value="{{ year }}"><input type="hidden" name="periodo" value="{{ period }}">
+            {% for k, v in result.inputs.items() %}<input type="hidden" name="inp_{{ k }}" value="{{ v }}">{% endfor %}
+            <button class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-save"></i> Guardar borrador</button></form>
+          <button class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#filedModal"><i class="bi bi-check2-all"></i> Marcar como presentado</button>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="accordion" id="explain">
+      {% for key, title, icon in [('what','¿Para qué sirve?','question-circle'),('who','¿Quién lo presenta?','person-check'),('when','¿Cuándo?','calendar-event'),('how','¿Cómo se calcula?','calculator')] %}
+      <div class="accordion-item">
+        <h2 class="accordion-header"><button class="accordion-button {{ '' if loop.first else 'collapsed' }}" type="button" data-bs-toggle="collapse" data-bs-target="#ex{{ key }}"><i class="bi bi-{{ icon }} me-2"></i> {{ title }}</button></h2>
+        <div id="ex{{ key }}" class="accordion-collapse collapse {{ 'show' if loop.first }}" data-bs-parent="#explain"><div class="accordion-body small">{{ model[key] }}</div></div>
+      </div>
+      {% endfor %}
+      {% if model.tips %}
+      <div class="accordion-item">
+        <h2 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#extips"><i class="bi bi-lightbulb me-2"></i> Consejos</button></h2>
+        <div id="extips" class="accordion-collapse collapse" data-bs-parent="#explain"><div class="accordion-body small"><ul class="mb-0 ps-3">{% for t in model.tips %}<li>{{ t }}</li>{% endfor %}</ul></div></div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="filedModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="{{ url_for('fiscal.mark_filed', code=model.code) }}" enctype="multipart/form-data">
+      <div class="modal-header"><h5 class="modal-title">Marcar modelo {{ model.code }} como presentado</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body row g-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ejercicio" value="{{ year }}"><input type="hidden" name="periodo" value="{{ period }}">
+        {% for k, v in result.inputs.items() %}<input type="hidden" name="inp_{{ k }}" value="{{ v }}">{% endfor %}
+        <div class="col-6"><label class="form-label">Fecha de presentación</label><input type="date" class="form-control" name="presented_at" value="{{ today.isoformat() }}"></div>
+        <div class="col-6"><label class="form-label">Importe declarado (€)</label><input class="form-control" name="amount" value="{{ result.result }}" inputmode="decimal"></div>
+        <div class="col-6"><label class="form-label">Resultado</label><select class="form-select" name="result_type">
+          {% for k, l in [('ingresar','A ingresar'),('devolver','A devolver'),('compensar','A compensar'),('cero','Sin actividad / cero'),('negativa','Negativa'),('informativa','Informativa')] %}<option value="{{ k }}" {{ 'selected' if result.result_type == k }}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="col-6"><label class="form-label">CSV del justificante</label><input class="form-control" name="csv_code" placeholder="Código Seguro de Verificación"></div>
+        <div class="col-12"><label class="form-label">Nº de justificante</label><input class="form-control" name="receipt_number"></div>
+        <div class="col-12"><label class="form-label">Justificante (PDF)</label><input class="form-control" type="file" name="receipt" accept=".pdf,.png,.jpg,.jpeg"></div>
+        <div class="col-12"><label class="form-label">Notas</label><textarea class="form-control" name="notes" rows="2"></textarea></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-success"><i class="bi bi-check2-all"></i> Guardar</button></div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

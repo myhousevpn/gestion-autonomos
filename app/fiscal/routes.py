@@ -1,0 +1,301 @@
+"""Modelos AEAT, calendario fiscal y ayuda."""
+from __future__ import annotations
+
+import calendar as pycal
+import csv
+import io
+import json
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+
+from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from ..documents.storage import UploadError, save_upload
+from ..extensions import db
+from ..models import TaxFiling, TaxProfile, UserSettings, utcnow
+from ..pdf import filing_pdf
+from ..security import audit
+from ..utils import parse_date, parse_decimal, period_label, quarter_of
+from .calculators import calculate
+from .calendar import applicable_models, deadlines_between, deadlines_for_fiscal_year, upcoming
+from .catalog import MODELS, get_model
+from .ccaa import CCAA, FORAL, NO_IVA, particularities_for
+
+bp = Blueprint("fiscal", __name__)
+
+
+def _inputs(source) -> dict:
+    """Collect ``inp_*`` fields (last value wins: hidden '0' + checkbox '1' pattern)."""
+    return {k[4:]: source.getlist(k)[-1] for k in source.keys() if k.startswith("inp_")}
+
+
+def _profile() -> TaxProfile | None:
+    return TaxProfile.query.filter_by(user_id=current_user.id).first()
+
+
+def periods_for(code: str) -> list[tuple[str, str]]:
+    m = MODELS[code]
+    if m.periodicity == "trimestral":
+        return [(f"{q}T", period_label(f"{q}T")) for q in range(1, 5)]
+    if m.periodicity == "censal":
+        return [("AL", "Alta"), ("MO", "Modificación"), ("BA", "Baja")]
+    return [("0A", "Anual")]
+
+
+def default_period(code: str, today: date | None = None) -> tuple[int, str]:
+    """The period you'd most likely be filing *now*."""
+    today = today or date.today()
+    m = MODELS[code]
+    if m.periodicity == "trimestral":
+        q = quarter_of(today) - 1
+        return (today.year - 1, "4T") if q == 0 else (today.year, f"{q}T")
+    if m.periodicity == "censal":
+        return today.year, "MO"
+    # Annual returns are filed the following year (Renta until June)
+    return (today.year - 1 if today.month <= 6 else today.year), "0A"
+
+
+def filings_map(user_id: int) -> dict[str, TaxFiling]:
+    return {f"{f.model}-{f.year}-{f.period}": f for f in TaxFiling.query.filter_by(user_id=user_id).all()}
+
+
+def deadline_status(d, filings: dict, today: date | None = None) -> str:
+    today = today or date.today()
+    f = filings.get(d.key)
+    if f and f.status == "presentado":
+        return "presentado"
+    if d.end < today:
+        return "vencido"
+    if d.start <= today:
+        return "en_plazo"
+    return "proximo"
+
+
+# ---------------------------------------------------------------------------
+# Models overview & detail
+# ---------------------------------------------------------------------------
+@bp.route("/modelos")
+@login_required
+def models_index():
+    profile = _profile()
+    applicable = set(applicable_models(profile)) | {"036"}
+    year = request.args.get("ejercicio", type=int) or date.today().year
+    filings = filings_map(current_user.id)
+    status = {}
+    for code in MODELS:
+        if MODELS[code].periodicity == "trimestral":
+            status[code] = [(p, filings.get(f"{code}-{year}-{p}")) for p, _ in periods_for(code)]
+        elif MODELS[code].periodicity == "anual":
+            status[code] = [("0A", filings.get(f"{code}-{year}-0A"))]
+        else:
+            status[code] = []
+    return render_template("fiscal/models_index.html", models=MODELS, applicable=applicable, status=status,
+                           year=year, upcoming=upcoming(profile, days=45), filings=filings)
+
+
+@bp.route("/modelos/<code>", methods=["GET", "POST"])
+@login_required
+def model_detail(code):
+    model = get_model(code) or abort(404)
+    dy, dp = default_period(code)
+    year = request.values.get("ejercicio", type=int) or dy
+    period = request.values.get("periodo") or dp
+    if period not in dict(periods_for(code)):
+        period = periods_for(code)[0][0]
+    inputs = _inputs(request.values)
+    filing = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first()
+    if not inputs and filing and filing.data_json and filing.status != "pendiente":
+        try:
+            inputs = json.loads(filing.data_json).get("inputs", {})
+        except ValueError:
+            inputs = {}
+    result = calculate(code, current_user.id, year, period, inputs)
+    profile = _profile()
+    deadline = next((d for d in deadlines_for_fiscal_year(year, [code]) if d.period == period), None)
+    foral = profile is not None and profile.comunidad_autonoma in FORAL
+    no_iva = profile is not None and profile.comunidad_autonoma in NO_IVA and code in {"303", "390"}
+    return render_template("fiscal/model_detail.html", model=model, result=result, year=year, period=period,
+                           periods=periods_for(code), filing=filing, deadline=deadline, foral=foral, no_iva=no_iva,
+                           today=date.today(),
+                           years=list(range(date.today().year + 1, date.today().year - 6, -1)))
+
+
+def _get_or_create_filing(code, year, period) -> TaxFiling:
+    f = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first()
+    if not f:
+        f = TaxFiling(user_id=current_user.id, model=code, year=year, period=period)
+        db.session.add(f)
+    return f
+
+
+@bp.route("/modelos/<code>/guardar", methods=["POST"])
+@login_required
+def save_draft(code):
+    get_model(code) or abort(404)
+    year = request.form.get("ejercicio", type=int)
+    period = request.form.get("periodo")
+    inputs = _inputs(request.form)
+    result = calculate(code, current_user.id, year, period, inputs)
+    f = _get_or_create_filing(code, year, period)
+    if f.status == "presentado":
+        flash("Este modelo ya está marcado como presentado. Desmárcalo si necesitas recalcularlo.", "warning")
+    else:
+        f.status = "borrador"
+        f.data_json = json.dumps(result.to_dict(), ensure_ascii=False)
+        f.result_amount = result.result
+        f.result_type = result.result_type
+        db.session.commit()
+        flash("Borrador guardado. Los datos quedan congelados para tu referencia.", "success")
+    return redirect(url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
+
+
+@bp.route("/modelos/<code>/presentado", methods=["POST"])
+@login_required
+def mark_filed(code):
+    get_model(code) or abort(404)
+    year = request.form.get("ejercicio", type=int)
+    period = request.form.get("periodo")
+    inputs = _inputs(request.form)
+    result = calculate(code, current_user.id, year, period, inputs)
+    f = _get_or_create_filing(code, year, period)
+    f.status = "presentado"
+    presented = parse_date(request.form.get("presented_at"), date.today())
+    f.presented_at = datetime.combine(presented, datetime.min.time())
+    f.csv_code = (request.form.get("csv_code") or "").strip()[:64] or None
+    f.receipt_number = (request.form.get("receipt_number") or "").strip()[:64] or None
+    amount = parse_decimal(request.form.get("amount"), None)
+    f.result_amount = amount if amount is not None else result.result
+    rtype = request.form.get("result_type") or result.result_type
+    f.result_type = rtype if rtype in {"ingresar", "devolver", "compensar", "cero", "negativa", "informativa"} else result.result_type
+    f.notes = (request.form.get("notes") or "").strip() or None
+    f.data_json = json.dumps(result.to_dict(), ensure_ascii=False)
+    db.session.flush()
+    receipt = request.files.get("receipt")
+    if receipt and receipt.filename:
+        try:
+            save_upload(current_user.id, receipt, filing_id=f.id, kind="justificante")
+        except UploadError as exc:
+            flash(f"Justificante no guardado: {exc}", "warning")
+    audit("filing_presented", f"{code} {year} {period}")
+    db.session.commit()
+    flash(f"Modelo {code} ({period_label(period)} {year}) marcado como presentado.", "success")
+    return redirect(request.form.get("next") or url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
+
+
+@bp.route("/modelos/<code>/desmarcar", methods=["POST"])
+@login_required
+def unmark_filed(code):
+    year = request.form.get("ejercicio", type=int)
+    period = request.form.get("periodo")
+    f = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first_or_404()
+    f.status = "borrador"
+    f.presented_at = None
+    audit("filing_unmarked", f"{code} {year} {period}")
+    db.session.commit()
+    flash("El modelo vuelve a estar pendiente.", "info")
+    return redirect(url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
+
+
+@bp.route("/modelos/<code>/exportar.<fmt>")
+@login_required
+def export(code, fmt):
+    model = get_model(code) or abort(404)
+    year = request.args.get("ejercicio", type=int) or default_period(code)[0]
+    period = request.args.get("periodo") or default_period(code)[1]
+    inputs = _inputs(request.args)
+    result = calculate(code, current_user.id, year, period, inputs)
+    base = f"modelo-{code}-{year}-{period}"
+    if fmt == "json":
+        return Response(json.dumps(result.to_dict(), ensure_ascii=False, indent=2), mimetype="application/json",
+                        headers={"Content-Disposition": f"attachment; filename={base}.json"})
+    if fmt == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(["Casilla", "Descripción", "Valor", "Sección"])
+        for b in result.boxes:
+            val = str(b.value).replace(".", ",") if isinstance(b.value, Decimal) else b.value
+            w.writerow([b.code, b.label, val, b.section])
+        for t in result.tables:
+            w.writerow([])
+            w.writerow([t["title"]])
+            w.writerow(t["columns"])
+            for r in t["rows"]:
+                w.writerow([str(r[k]).replace(".", ",") if isinstance(r[k], Decimal) else r[k] for k in t["keys"]])
+        return Response("﻿" + buf.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": f"attachment; filename={base}.csv"})
+    if fmt == "pdf":
+        data = filing_pdf(result, model, _profile(), UserSettings.query.filter_by(user_id=current_user.id).first())
+        return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f"inline; filename={base}.pdf"})
+    abort(404)
+
+
+# ---------------------------------------------------------------------------
+# Calendar
+# ---------------------------------------------------------------------------
+@bp.route("/calendario")
+@login_required
+def calendar_view():
+    today = date.today()
+    year = request.args.get("anio", type=int) or today.year
+    month = request.args.get("mes", type=int) or today.month
+    month = min(max(month, 1), 12)
+    profile = _profile()
+    only = request.args.get("modelo")
+    start = date(year, month, 1)
+    end = date(year, month, pycal.monthrange(year, month)[1])
+    all_year = deadlines_between(date(year, 1, 1), date(year, 12, 31), profile)
+    if only:
+        all_year = [d for d in all_year if d.model == only]
+    filings = filings_map(current_user.id)
+    items = [{"d": d, "status": deadline_status(d, filings, today)} for d in all_year]
+    month_items = [i for i in items if i["d"].end >= start and i["d"].start <= end]
+    # Grid: weeks starting on Monday
+    cal = pycal.Calendar(firstweekday=0)
+    weeks = cal.monthdatescalendar(year, month)
+    by_day: dict[date, list] = {}
+    for i in month_items:
+        by_day.setdefault(i["d"].end, []).append(i)
+    prev_m = (date(year, month, 1) - timedelta(days=1))
+    next_m = (end + timedelta(days=1))
+    return render_template("fiscal/calendar.html", weeks=weeks, by_day=by_day, items=items, month_items=month_items,
+                           year=year, month=month, today=today, prev_m=prev_m, next_m=next_m,
+                           models=MODELS, applicable=applicable_models(profile), only=only)
+
+
+@bp.route("/calendario.ics")
+@login_required
+def calendar_ics():
+    """Exporta los plazos (año actual y siguiente) para Google Calendar, Outlook o Apple Calendar."""
+    profile = _profile()
+    today = date.today()
+    items = deadlines_between(date(today.year, 1, 1), date(today.year + 1, 12, 31), profile)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//GestionAutonomos//ES", "CALSCALE:GREGORIAN",
+             "X-WR-CALNAME:Plazos fiscales autónomo"]
+    for d in items:
+        model = MODELS[d.model]
+        desc = f"{model.name}. Plazo: {d.start:%d/%m/%Y} - {d.end:%d/%m/%Y}. Presentación: {model.url}"
+        lines += ["BEGIN:VEVENT", f"UID:{d.key}-{current_user.id}@gestion-autonomos", f"DTSTAMP:{stamp}",
+                  f"DTSTART;VALUE=DATE:{d.end:%Y%m%d}", f"DTEND;VALUE=DATE:{(d.end + timedelta(days=1)):%Y%m%d}",
+                  f"SUMMARY:Último día modelo {d.model} ({period_label(d.period)} {d.fiscal_year})",
+                  "DESCRIPTION:" + desc.replace(",", "\\,").replace(";", "\\;"),
+                  "BEGIN:VALARM", "TRIGGER:-P5D", "ACTION:DISPLAY", f"DESCRIPTION:Modelo {d.model} vence en 5 días",
+                  "END:VALARM", "END:VEVENT"]
+    lines.append("END:VCALENDAR")
+    return Response("\r\n".join(lines) + "\r\n", mimetype="text/calendar",
+                    headers={"Content-Disposition": "attachment; filename=plazos-fiscales.ics"})
+
+
+# ---------------------------------------------------------------------------
+# Help
+# ---------------------------------------------------------------------------
+@bp.route("/ayuda")
+@login_required
+def help_page():
+    profile = _profile()
+    ccaa = request.args.get("ccaa") or (profile.comunidad_autonoma if profile else "MD")
+    if ccaa not in CCAA:
+        ccaa = "MD"
+    return render_template("fiscal/help.html", models=MODELS, ccaa=ccaa, ccaa_list=CCAA,
+                           particularities=particularities_for(ccaa), is_foral=ccaa in FORAL, no_iva=ccaa in NO_IVA)

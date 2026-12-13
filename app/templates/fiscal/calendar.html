@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import status_badge %}
+{% block title %}Calendario fiscal{% endblock %}
+{% block page_title %}Calendario fiscal{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('fiscal.calendar_ics') }}" title="Importa los plazos en Google Calendar, Outlook o Apple Calendar"><i class="bi bi-calendar-plus"></i> <span class="d-none d-sm-inline">Añadir a mi calendario (.ics)</span></a>
+{% endblock %}
+{% block content %}
+<div class="explain small mb-3">
+  <strong>Plazos oficiales de la AEAT</strong> para los modelos que te corresponden según tu perfil. Si el último día cae en sábado, domingo o festivo nacional, el plazo pasa al siguiente día hábil.
+  Si <strong>domicilias</strong> el pago, el plazo de presentación termina 5 días antes.
+  <span class="d-inline-flex gap-2 ms-1 flex-wrap mt-1">
+    <span class="cal-event s-proximo d-inline-block">Próximo</span><span class="cal-event s-en_plazo d-inline-block">En plazo</span>
+    <span class="cal-event s-presentado d-inline-block">Presentado</span><span class="cal-event s-vencido d-inline-block">Vencido sin marcar</span>
+  </span>
+</div>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('fiscal.calendar_view', anio=prev_m.year, mes=prev_m.month, modelo=only) }}"><i class="bi bi-chevron-left"></i></a>
+  <h2 class="h5 mb-0 fw-bold text-capitalize" style="min-width:170px;text-align:center">{{ MONTHS_ES[month-1] }} {{ year }}</h2>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('fiscal.calendar_view', anio=next_m.year, mes=next_m.month, modelo=only) }}"><i class="bi bi-chevron-right"></i></a>
+  <a class="btn btn-link btn-sm" href="{{ url_for('fiscal.calendar_view', modelo=only) }}">Hoy</a>
+  <form class="ms-auto" method="get">
+    <input type="hidden" name="anio" value="{{ year }}"><input type="hidden" name="mes" value="{{ month }}">
+    <select class="form-select form-select-sm" name="modelo" onchange="this.form.submit()">
+      <option value="">Todos mis modelos</option>
+      {% for code in applicable %}<option value="{{ code }}" {{ 'selected' if only == code }}>{{ code }} · {{ models[code].short }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="cal-wrap mb-3">
+      <div class="cal-grid">
+        {% for w in ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'] %}<div class="cal-head">{{ w }}</div>{% endfor %}
+        {% for week in weeks %}{% for day in week %}
+          <div class="cal-cell {{ 'other' if day.month != month }} {{ 'today' if day == today }}">
+            <div class="cal-day">{{ day.day }}</div>
+            {% for i in by_day.get(day, []) %}
+              <a class="cal-event s-{{ i.status }}" href="{{ url_for('fiscal.model_detail', code=i.d.model, ejercicio=i.d.fiscal_year, periodo=i.d.period) }}"
+                 title="Modelo {{ i.d.model }} · {{ i.d.period|period_label }} {{ i.d.fiscal_year }} · {{ i.d.start|fdate }} – {{ i.d.end|fdate }}">{{ i.d.model }} {{ i.d.period if i.d.period != '0A' else '' }}</a>
+            {% endfor %}
+          </div>
+        {% endfor %}{% endfor %}
+      </div>
+    </div>
+    {# Lista del mes (visible siempre; en móvil sustituye a la cuadrícula) #}
+    <div class="card">
+      <div class="card-header">Vencimientos de {{ MONTHS_ES[month-1] }}</div>
+      <div class="list-group list-group-flush">
+        {% for i in month_items %}
+          <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" href="{{ url_for('fiscal.model_detail', code=i.d.model, ejercicio=i.d.fiscal_year, periodo=i.d.period) }}">
+            <div class="text-center" style="min-width:50px"><div class="fw-bold fs-5 lh-1">{{ i.d.end.day }}</div><div class="small text-muted">{{ MONTHS_SHORT_ES[i.d.end.month-1] }}</div></div>
+            <div class="flex-grow-1"><div class="fw-semibold">Modelo {{ i.d.model }} · {{ models[i.d.model].short }}</div>
+              <div class="small text-muted">{{ i.d.period|period_label }} {{ i.d.fiscal_year }} · del {{ i.d.start|fdate }} al {{ i.d.end|fdate }}{% for n in i.d.notes %}<br>{{ n }}{% endfor %}</div></div>
+            {{ status_badge(i.status) }}
+          </a>
+        {% else %}<div class="p-3 text-muted small">No hay vencimientos este mes.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card">
+      <div class="card-header">Todo {{ year }}</div>
+      <div class="card-body" style="max-height:900px;overflow:auto">
+        {% for i in items %}
+          <div class="timeline-item s-{{ i.status }}">
+            <div class="small text-muted">{{ i.d.end|fdate(true) }}</div>
+            <a class="fw-semibold" href="{{ url_for('fiscal.model_detail', code=i.d.model, ejercicio=i.d.fiscal_year, periodo=i.d.period) }}">Modelo {{ i.d.model }}</a>
+            <span class="small">· {{ i.d.period|period_label }} {{ i.d.fiscal_year }}</span>
+            <div>{{ status_badge(i.status) }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% block title %}Ayuda{% endblock %}
+{% block page_title %}Ayuda fiscal para autónomos{% endblock %}
+{% block page_actions %}
+<form method="get" class="d-flex align-items-center gap-2">
+  <label class="small text-muted d-none d-md-inline" for="ccaaSel">Comunidad autónoma</label>
+  <select class="form-select form-select-sm" id="ccaaSel" name="ccaa" onchange="this.form.submit()">
+    {% for code, name in ccaa_list.items()|sort(attribute='1') %}<option value="{{ code }}" {{ 'selected' if code == ccaa }}>{{ name }}</option>{% endfor %}
+  </select>
+</form>
+{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-3 d-none d-lg-block">
+    <nav class="help-nav nav flex-column">
+      <a class="nav-link" href="#ccaa"><i class="bi bi-geo-alt"></i> Tu comunidad</a>
+      <a class="nav-link" href="#cuando"><i class="bi bi-calendar3"></i> Cuándo se presenta cada modelo</a>
+      <a class="nav-link" href="#modelos"><i class="bi bi-file-earmark-text"></i> Los modelos uno a uno</a>
+      <a class="nav-link" href="#obligaciones"><i class="bi bi-list-check"></i> Obligaciones generales</a>
+      <a class="nav-link" href="#regimenes"><i class="bi bi-signpost-split"></i> Directa vs. módulos</a>
+      <a class="nav-link" href="#facturas"><i class="bi bi-receipt"></i> Facturar bien</a>
+      <a class="nav-link" href="#verifactu"><i class="bi bi-shield-check"></i> Verifactu</a>
+      <a class="nav-link" href="#recordatorios"><i class="bi bi-alarm"></i> Recordatorios importantes</a>
+    </nav>
+  </div>
+  <div class="col-lg-9">
+    <div class="alert alert-light border small"><i class="bi bi-info-circle"></i> Esta guía es divulgativa y está pensada para el día a día. No sustituye al asesoramiento profesional ni a la información oficial de la <a href="https://sede.agenciatributaria.gob.es" target="_blank" rel="noopener">Agencia Tributaria</a> y la <a href="https://portal.seg-social.gob.es" target="_blank" rel="noopener">Seguridad Social</a>.</div>
+
+    <section id="ccaa" class="card mb-4"><div class="card-body">
+      <h2 class="h5 fw-bold"><i class="bi bi-geo-alt text-primary"></i> Particularidades de {{ ccaa_list[ccaa] }}</h2>
+      {% if is_foral %}<div class="alert alert-warning small"><strong>Territorio foral.</strong> Tu IRPF y tu IVA se gestionan en tu Hacienda Foral, no en la AEAT. Los plazos y formularios de esta app son de territorio común: tómalos como referencia.</div>{% endif %}
+      {% if no_iva %}<div class="alert alert-warning small"><strong>No se aplica el IVA.</strong> No presentarás los modelos 303 ni 390.</div>{% endif %}
+      {% for title, text in particularities %}<h3 class="h6 fw-semibold mt-3">{{ title }}</h3><p class="small mb-1">{{ text }}</p>{% endfor %}
+    </div></section>
+
+    <section id="cuando" class="card mb-4"><div class="card-body">
+      <h2 class="h5 fw-bold"><i class="bi bi-calendar3 text-primary"></i> ¿Cuándo se presenta cada modelo?</h2>
+      <div class="table-responsive"><table class="table table-sm align-middle small">
+        <thead><tr><th>Modelo</th><th>Qué es</th><th>Periodicidad</th><th>Plazo</th></tr></thead>
+        <tbody>{% for code, m in models.items() %}<tr><td><a href="{{ url_for('fiscal.model_detail', code=code) }}" class="fw-bold">{{ code }}</a></td><td>{{ m.short }}</td><td>{{ m.periodicity|capitalize }}</td><td>{{ m.when }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="small text-muted mb-0">Resumen trimestral típico de un autónomo en estimación directa: <strong>303</strong> (IVA) + <strong>130</strong> (IRPF), y además <strong>111</strong>/<strong>115</strong> si practicas retenciones y <strong>349</strong> si operas con la UE. En enero, además, los resúmenes anuales <strong>390</strong>, <strong>190</strong> y <strong>180</strong>; en febrero, el <strong>347</strong>; y de abril a junio, la <strong>Renta</strong>.</p>
+    </div></section>
+
+    <section id="modelos" class="mb-4">
+      <h2 class="h5 fw-bold mb-3"><i class="bi bi-file-earmark-text text-primary"></i> Los modelos, uno a uno</h2>
+      <div class="accordion" id="accModels">
+        {% for code, m in models.items() %}
+        <div class="accordion-item">
+          <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#m{{ code }}"><span class="fw-bold me-2">{{ code }}</span> {{ m.name.split('—')[1] if '—' in m.name else m.name }}</button></h3>
+          <div id="m{{ code }}" class="accordion-collapse collapse" data-bs-parent="#accModels"><div class="accordion-body small">
+            <p><strong>¿Para qué sirve?</strong> {{ m.what }}</p>
+            <p><strong>¿Quién?</strong> {{ m.who }}</p>
+            <p><strong>¿Cuándo?</strong> {{ m.when }}</p>
+            <p><strong>¿Cómo?</strong> {{ m.how }}</p>
+            {% if m.tips %}<ul>{% for t in m.tips %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+            <a class="btn btn-sm btn-primary" href="{{ url_for('fiscal.model_detail', code=code) }}">Preparar en la app</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ m.url }}" target="_blank" rel="noopener">Sede AEAT <i class="bi bi-box-arrow-up-right"></i></a>
+          </div></div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section id="obligaciones" class="card mb-4"><div class="card-body small">
+      <h2 class="h5 fw-bold"><i class="bi bi-list-check text-primary"></i> Obligaciones generales</h2>
+      <h3 class="h6 fw-semibold mt-3">Con Hacienda (AEAT)</h3>
+      <ul>
+        <li><strong>Alta censal</strong> con el modelo 036 antes de empezar la actividad, indicando epígrafe IAE y regímenes de IVA e IRPF.</li>
+        <li><strong>Facturar</strong> cada operación con todos los requisitos legales y <strong>conservar</strong> facturas emitidas y recibidas al menos <strong>4 años</strong> (plazo de prescripción; 6 años a efectos mercantiles).</li>
+        <li><strong>Llevar los libros registro</strong>: facturas emitidas, recibidas, bienes de inversión y, en estimación directa, ingresos y gastos. Esta app los genera a partir de tus facturas.</li>
+        <li><strong>Declaraciones periódicas</strong> (303, 130/131, 111, 115, 349) y <strong>anuales</strong> (390, 190, 180, 347, Renta).</li>
+        <li><strong>Comunicar cambios</strong> (domicilio, actividad, cuenta bancaria…) con un 036 de modificación en el plazo de un mes.</li>
+        <li>Disponer de <strong>certificado digital, Cl@ve o DNIe</strong> para presentar los modelos telemáticamente (obligatorio para autónomos).</li>
+      </ul>
+      <h3 class="h6 fw-semibold mt-3">Con la Seguridad Social (RETA)</h3>
+      <ul>
+        <li><strong>Alta en el RETA</strong> como máximo el mismo día de inicio de la actividad (Importass o sede de la TGSS).</li>
+        <li><strong>Cuota mensual</strong> en función de tus <strong>rendimientos netos reales</strong> (sistema de cotización por ingresos reales desde 2023): eliges una base según tu previsión de ingresos y puedes cambiarla hasta 6 veces al año.</li>
+        <li><strong>Regularización anual</strong>: con los datos de tu Renta, la Seguridad Social compara tus rendimientos reales con la base elegida y te devuelve o te reclama la diferencia.</li>
+        <li><strong>Tarifa plana</strong> para nuevos autónomos: cuota reducida durante los primeros 12 meses (prorrogable otros 12 si tus ingresos son bajos). Consulta el importe vigente en la Seguridad Social.</li>
+        <li>La cuota de autónomos es <strong>gasto deducible</strong> en tu IRPF: regístrala como gasto con la categoría «Cuota de autónomos (RETA)».</li>
+      </ul>
+      <a class="btn btn-sm btn-outline-secondary" href="https://portal.seg-social.gob.es/wps/portal/importass/importass" target="_blank" rel="noopener">Importass (Seguridad Social) <i class="bi bi-box-arrow-up-right"></i></a>
+    </div></section>
+
+    <section id="regimenes" class="card mb-4"><div class="card-body small">
+      <h2 class="h5 fw-bold"><i class="bi bi-signpost-split text-primary"></i> Estimación directa vs. módulos</h2>
+      <div class="table-responsive"><table class="table table-sm table-bordered">
+        <thead><tr><th></th><th>Estimación directa (simplificada / normal)</th><th>Estimación objetiva (módulos)</th></tr></thead>
+        <tbody>
+          <tr><th>¿Cómo se calcula el IRPF?</th><td>Ingresos reales − gastos deducibles reales.</td><td>Según «signos, índices o módulos» (metros del local, empleados, potencia…), con independencia de lo que ganes.</td></tr>
+          <tr><th>Modelo trimestral</th><td>130 (20 % del beneficio acumulado).</td><td>131 (2-4 % del rendimiento según módulos).</td></tr>
+          <tr><th>IVA</th><td>Régimen general (303 con IVA real).</td><td>Normalmente régimen simplificado de IVA (cuotas fijas por módulos).</td></tr>
+          <tr><th>¿Quién puede?</th><td>Cualquier autónomo. La simplificada, si la cifra de negocio no supera 600.000 €.</td><td>Solo actividades incluidas en la Orden de módulos y por debajo de los límites de facturación (con carácter general, 250.000 €).</td></tr>
+          <tr><th>Ventajas</th><td>Pagas por lo que realmente ganas. En simplificada, 5 % de gastos de difícil justificación (máx. 2.000 €).</td><td>Sencillez y previsibilidad; puede salir a cuenta si ganas mucho más que lo que fijan los módulos.</td></tr>
+          <tr><th>Inconvenientes</th><td>Más contabilidad: hay que registrar y justificar todo.</td><td>Pagas aunque tengas pérdidas. Muchos profesionales no pueden acogerse.</td></tr>
+          <tr><th>Cambio de régimen</th><td colspan="2">Se solicita en diciembre (036) para el año siguiente. La renuncia a módulos vincula al menos 3 años.</td></tr>
+        </tbody>
+      </table></div>
+    </div></section>
+
+    <section id="facturas" class="card mb-4"><div class="card-body small">
+      <h2 class="h5 fw-bold"><i class="bi bi-receipt text-primary"></i> Facturar bien</h2>
+      <ul>
+        <li>Una factura completa debe incluir: número y serie correlativos, fecha, datos fiscales completos de emisor y destinatario (nombre, NIF, domicilio), descripción, base imponible, tipo y cuota de IVA, y total.</li>
+        <li><strong>Retención de IRPF</strong>: si eres profesional (p. ej. diseñador, abogado, consultor) y facturas a empresas o autónomos en España, aplica un 15 % (7 % el año de alta y los dos siguientes).</li>
+        <li><strong>Clientes de la UE</strong> con NIF-IVA válido: factura sin IVA («inversión del sujeto pasivo») e inclúyelos en el 349. Debes estar dado de alta en el ROI.</li>
+        <li><strong>Clientes fuera de la UE</strong>: los servicios normalmente no llevan IVA español (no sujetos por reglas de localización).</li>
+        <li>Una factura emitida <strong>no se modifica ni se borra</strong>: si hay un error, se emite una <strong>factura rectificativa</strong>.</li>
+        <li>Las facturas recibidas deben estar <strong>a tu nombre y con tu NIF</strong> para poder deducir el gasto y el IVA. Un ticket simplificado sin tus datos no permite deducir el IVA.</li>
+      </ul>
+    </div></section>
+
+    <section id="verifactu" class="card mb-4"><div class="card-body small">
+      <h2 class="h5 fw-bold"><i class="bi bi-shield-check text-primary"></i> Verifactu</h2>
+      <p>Verifactu es el sistema de la AEAT que obliga a que los programas de facturación generen <strong>registros inalterables y encadenados</strong> de cada factura (con una huella SHA-256) e incluyan un <strong>código QR</strong> que el cliente puede escanear para comprobar la factura en Hacienda.</p>
+      <p><strong>Fechas:</strong> el Real Decreto-ley 43/2026 (BOE de 25 de noviembre de 2026) ha aplazado la obligación hasta el <strong>6 de octubre de 2028</strong>, tanto para sociedades como para autónomos, para hacerla coincidir con la factura electrónica obligatoria entre empresas. Comprueba siempre la normativa vigente: el calendario ha cambiado varias veces.</p>
+      <p>Esta app ya tiene implementada toda la estructura (registros de alta y anulación, encadenamiento, huella, QR y XML). Cuando quieras, actívala con un solo botón en <a href="{{ url_for('settings.index', tab='verifactu') }}">Ajustes → Verifactu</a>. Una vez activada no se puede desactivar durante el ejercicio.</p>
+      <p class="mb-0">En el <strong>País Vasco</strong> no aplica Verifactu sino <strong>TicketBAI</strong> (y BATUZ en Bizkaia); en <strong>Navarra</strong>, su propia normativa foral.</p>
+    </div></section>
+
+    <section id="recordatorios" class="card mb-4"><div class="card-body small">
+      <h2 class="h5 fw-bold"><i class="bi bi-alarm text-primary"></i> Recordatorios importantes</h2>
+      <ul class="mb-0">
+        <li>Presentar <strong>fuera de plazo</strong> sin requerimiento tiene recargos del 1 % + 1 % por mes de retraso (a partir de 12 meses, 15 % + intereses). Con requerimiento, sanciones mayores.</li>
+        <li>El 303 se presenta <strong>aunque no hayas tenido actividad</strong> en el trimestre (con resultado cero).</li>
+        <li><strong>Aparta cada mes</strong> el IVA cobrado y alrededor de un 20 % de tu beneficio para el 130: no es dinero tuyo.</li>
+        <li>Si no puedes pagar, presenta igualmente el modelo y solicita <strong>aplazamiento o fraccionamiento</strong> (hasta 50.000 € sin garantías).</li>
+        <li>Guarda el <strong>justificante (CSV)</strong> de cada presentación: márcalo en la app y súbelo como PDF.</li>
+        <li>Revisa en diciembre si te interesa cambiar de régimen o de base de cotización para el año siguiente.</li>
+        <li>Exporta el calendario (<a href="{{ url_for('fiscal.calendar_ics') }}">.ics</a>) a tu agenda o activa los avisos por e-mail en Ajustes.</li>
+      </ul>
+    </div></section>
+  </div>
+</div>
+{% endblock %}

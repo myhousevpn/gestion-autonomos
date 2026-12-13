@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import status_badge %}
+{% block title %}Modelos AEAT{% endblock %}
+{% block page_title %}Modelos de Hacienda{% endblock %}
+{% block page_actions %}
+<form method="get" class="d-flex gap-2 align-items-center">
+  <label class="small text-muted d-none d-sm-inline">Ejercicio</label>
+  <select class="form-select form-select-sm" name="ejercicio" onchange="this.form.submit()">
+    {% for y in range(year + 1, year - 5, -1) %}<option {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}
+  </select>
+</form>
+{% endblock %}
+{% block content %}
+<div class="explain mb-4">
+  <h6><i class="bi bi-lightbulb"></i> ¿Cómo funciona?</h6>
+  <p>La app calcula un <strong>borrador</strong> de cada modelo con tus facturas. Revísalo, pulsa <strong>«Abrir en la AEAT»</strong> para presentarlo en la Sede electrónica (con certificado, Cl@ve o DNIe) y, cuando lo hayas enviado, <strong>márcalo como presentado</strong> guardando el justificante. Los modelos resaltados son los que te corresponden según tu <a href="{{ url_for('settings.index', tab='perfil') }}">perfil fiscal</a>.</p>
+</div>
+
+{% if upcoming %}
+<div class="card mb-4"><div class="card-header"><i class="bi bi-alarm"></i> Próximos 45 días</div>
+  <div class="card-body d-flex flex-wrap gap-2">
+    {% for d in upcoming %}
+      {% set f = filings.get(d.key) %}
+      <a class="btn btn-sm {{ 'btn-success' if f and f.status == 'presentado' else 'btn-outline-primary' }}" href="{{ url_for('fiscal.model_detail', code=d.model, ejercicio=d.fiscal_year, periodo=d.period) }}">
+        {{ d.model }} · {{ d.period|period_label }} {{ d.fiscal_year }} — hasta {{ d.end|fdate }}</a>
+    {% endfor %}
+  </div></div>
+{% endif %}
+
+{% for group, title in [('IVA', 'IVA'), ('IRPF', 'IRPF'), ('Informativa', 'Declaraciones informativas'), ('Censal', 'Censal')] %}
+<h2 class="section-title mt-2">{{ title }}</h2>
+<div class="row g-3 mb-4">
+  {% for code, m in models.items() if m.tax == group %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 model-card {{ '' if code in applicable else 'opacity-75' }}">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex align-items-start gap-3 mb-2">
+          <div class="model-code">{{ code }}</div>
+          <div class="flex-grow-1">
+            <div class="fw-semibold">{{ m.short }}</div>
+            <div class="small text-muted">{{ m.periodicity|capitalize }}{% if not m.autoliquidacion %} · informativa{% endif %}</div>
+          </div>
+          {% if code in applicable %}<span class="badge text-bg-primary">Te aplica</span>{% endif %}
+        </div>
+        <p class="small text-muted flex-grow-1">{{ m.what[:170] }}{% if m.what|length > 170 %}…{% endif %}</p>
+        {% if status[code] %}
+        <div class="period-dots mb-3">
+          {% for p, f in status[code] %}
+            <span class="period-dot {{ 'done' if f and f.status == 'presentado' else ('draft' if f and f.status == 'borrador' else '') }}" title="{{ f.status if f else 'pendiente' }}">
+              {% if f and f.status == 'presentado' %}<i class="bi bi-check2"></i>{% endif %} {{ p|period_label if p != '0A' else 'Anual' }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('fiscal.model_detail', code=code) }}" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-calculator"></i> Preparar</a>
+          <a href="{{ m.url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" title="Abrir en la Sede de la AEAT"><i class="bi bi-box-arrow-up-right"></i> AEAT</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

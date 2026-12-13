@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Auditoría{% endblock %}
+{% block page_title %}Registro de auditoría{% endblock %}
+{% block content %}
+<div class="card"><div class="table-responsive"><table class="table table-sm align-middle table-stack mb-0">
+  <thead><tr><th>Fecha (UTC)</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead>
+  <tbody>{% for l in logs %}<tr><td data-label="Fecha">{{ l.created_at|fdatetime }}</td><td data-label="Usuario">{{ users[l.user_id].email if l.user_id in users else '—' }}</td>
+    <td data-label="Acción"><code>{{ l.action }}</code></td><td data-label="Detalle" class="small">{{ l.detail }}</td><td data-label="IP" class="small">{{ l.ip }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

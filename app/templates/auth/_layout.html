@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block body_class %}auth{% endblock %}
+{% block public_content %}
+<div class="auth-wrap">
+  <div class="card auth-card shadow-sm">
+    <div class="card-body">
+      <div class="auth-logo"><i class="bi bi-{% block auth_icon %}shield-lock{% endblock %}"></i></div>
+      {% block auth_body %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block content %}{{ self.public_content() }}{% endblock %}

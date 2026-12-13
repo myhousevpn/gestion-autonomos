@@ -1,0 +1,131 @@
+"""User administration (role ``admin`` only).
+
+Admins can create any number of users. New users receive a temporary password,
+must change it on first login and must configure 2FA before accessing anything.
+"""
+from __future__ import annotations
+
+import secrets
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+
+from ..auth.routes import ensure_user_rows
+from ..extensions import db
+from ..models import AuditLog, RecoveryCode, User
+from ..security import admin_required, audit, hash_password
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+
+def _temp_password() -> str:
+    # Satisfies the password policy: letters both cases + digits, 16 chars.
+    while True:
+        pwd = secrets.token_urlsafe(12)
+        if any(c.islower() for c in pwd) and any(c.isupper() for c in pwd) and any(c.isdigit() for c in pwd):
+            return pwd
+
+
+@bp.route("/usuarios")
+@login_required
+@admin_required
+def users():
+    return render_template("admin/users.html", users=User.query.order_by(User.created_at).all())
+
+
+@bp.route("/usuarios/nuevo", methods=["POST"])
+@login_required
+@admin_required
+def create_user():
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    role = request.form.get("role", "user")
+    if role not in {"admin", "user"} or not name or "@" not in email:
+        flash("Datos no válidos.", "danger")
+        return redirect(url_for("admin.users"))
+    if User.query.filter_by(email=email).first():
+        flash("Ya existe un usuario con ese e-mail.", "danger")
+        return redirect(url_for("admin.users"))
+    temp = _temp_password()
+    user = User(name=name, email=email, role=role, password_hash=hash_password(temp), must_change_password=True)
+    db.session.add(user)
+    db.session.flush()
+    ensure_user_rows(user)
+    audit("user_created", f"{email} ({role})")
+    db.session.commit()
+    flash(f"Usuario creado. Contraseña temporal (cópiala ahora, no se volverá a mostrar): {temp}", "success")
+    return redirect(url_for("admin.users"))
+
+
+def _get_other_user(user_id: int) -> User:
+    user = db.session.get(User, user_id) or abort(404)
+    if user.id == current_user.id:
+        flash("No puedes modificar tu propia cuenta desde aquí.", "warning")
+        abort(400)
+    return user
+
+
+@bp.route("/usuarios/<int:user_id>/rol", methods=["POST"])
+@login_required
+@admin_required
+def change_role(user_id):
+    user = _get_other_user(user_id)
+    role = request.form.get("role")
+    if role in {"admin", "user"}:
+        user.role = role
+        audit("user_role", f"{user.email} -> {role}")
+        db.session.commit()
+        flash("Rol actualizado.", "success")
+    return redirect(url_for("admin.users"))
+
+
+@bp.route("/usuarios/<int:user_id>/activo", methods=["POST"])
+@login_required
+@admin_required
+def toggle_active(user_id):
+    user = _get_other_user(user_id)
+    user.is_active_flag = not user.is_active_flag
+    audit("user_active", f"{user.email} -> {user.is_active_flag}")
+    db.session.commit()
+    flash("Usuario " + ("activado." if user.is_active_flag else "desactivado."), "success")
+    return redirect(url_for("admin.users"))
+
+
+@bp.route("/usuarios/<int:user_id>/reset-2fa", methods=["POST"])
+@login_required
+@admin_required
+def reset_2fa(user_id):
+    user = _get_other_user(user_id)
+    user.totp_secret_enc = None
+    user.totp_confirmed = False
+    user.totp_last_counter = None
+    RecoveryCode.query.filter_by(user_id=user.id).delete()
+    audit("user_reset_2fa", user.email)
+    db.session.commit()
+    flash("2FA restablecido: el usuario deberá configurarlo de nuevo en su próximo acceso.", "success")
+    return redirect(url_for("admin.users"))
+
+
+@bp.route("/usuarios/<int:user_id>/reset-password", methods=["POST"])
+@login_required
+@admin_required
+def reset_password(user_id):
+    user = _get_other_user(user_id)
+    temp = _temp_password()
+    user.password_hash = hash_password(temp)
+    user.must_change_password = True
+    user.failed_logins = 0
+    user.locked_until = None
+    audit("user_reset_password", user.email)
+    db.session.commit()
+    flash(f"Contraseña temporal para {user.email}: {temp}", "success")
+    return redirect(url_for("admin.users"))
+
+
+@bp.route("/auditoria")
+@login_required
+@admin_required
+def audit_log():
+    logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(300).all()
+    users = {u.id: u for u in User.query.all()}
+    return render_template("admin/audit.html", logs=logs, users=users)

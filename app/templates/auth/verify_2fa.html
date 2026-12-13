@@ -1,0 +1,18 @@
+{% extends 'auth/_layout.html' %}
+{% block title %}Verificación 2FA{% endblock %}
+{% block auth_icon %}key{% endblock %}
+{% block auth_body %}
+<h1 class="h5 text-center fw-bold">Código de verificación</h1>
+<p class="text-center text-muted small">Abre tu app de autenticación e introduce el código de 6 dígitos.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input class="form-control otp-input mb-3" name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" placeholder="000000" autofocus>
+  <button class="btn btn-primary w-100">Entrar</button>
+  <details class="mt-3 small">
+    <summary class="text-muted">¿Has perdido el móvil? Usa un código de recuperación</summary>
+    <input class="form-control mt-2" name="recovery" placeholder="abc123-def456" autocomplete="off">
+    <div class="form-text">Cada código de recuperación solo sirve una vez.</div>
+  </details>
+</form>
+<p class="text-center mt-3 mb-0"><a class="small" href="{{ url_for('auth.login') }}">Volver</a></p>
+{% endblock %}

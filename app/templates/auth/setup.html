@@ -1,0 +1,16 @@
+{% extends 'auth/_layout.html' %}
+{% block title %}Configuración inicial{% endblock %}
+{% block auth_icon %}rocket-takeoff{% endblock %}
+{% block auth_body %}
+<h1 class="h4 text-center fw-bold">Bienvenido 👋</h1>
+<p class="text-center text-muted">Crea la cuenta del <strong>administrador</strong>. Podrás añadir más usuarios después.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3"><label class="form-label">Nombre</label><input class="form-control" name="name" value="{{ name or '' }}" required></div>
+  <div class="mb-3"><label class="form-label">E-mail</label><input class="form-control" type="email" name="email" value="{{ email or '' }}" autocomplete="username" required></div>
+  <div class="mb-3"><label class="form-label">Contraseña</label><input class="form-control" type="password" name="password" autocomplete="new-password" minlength="12" required>
+    <div class="form-text">Mínimo 12 caracteres, con mayúsculas, minúsculas y números.</div></div>
+  <div class="mb-3"><label class="form-label">Repite la contraseña</label><input class="form-control" type="password" name="password2" autocomplete="new-password" required></div>
+  <button class="btn btn-primary w-100">Crear administrador</button>
+</form>
+{% endblock %}

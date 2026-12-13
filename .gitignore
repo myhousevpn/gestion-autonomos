@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+instance/*
+!instance/.gitkeep
+*.sqlite
+*.db
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+*.pem
+*.p12
+*.pfx

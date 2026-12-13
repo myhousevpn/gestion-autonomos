@@ -1,0 +1,109 @@
+"""Application configuration.
+
+All settings are read from environment variables (optionally loaded from a
+``.env`` file) so the same code runs locally, in tests and on PythonAnywhere.
+"""
+from __future__ import annotations
+
+import os
+from datetime import timedelta
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+INSTANCE_DIR = BASE_DIR / "instance"
+
+
+def _bool(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name)
+    if value is None or value == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on", "si", "sí"}
+
+
+class Config:
+    # --- Core -------------------------------------------------------------
+    SECRET_KEY = os.environ.get("SECRET_KEY") or ""
+    ENV_NAME = os.environ.get("FLASK_ENV", "production")
+    DEBUG = False
+    TESTING = False
+
+    # --- Database ---------------------------------------------------------
+    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or f"sqlite:///{INSTANCE_DIR / 'app.db'}"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # PythonAnywhere closes idle MySQL connections after 300s: recycle before that.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_recycle": 280, "pool_pre_ping": True}
+
+    # --- Uploads ----------------------------------------------------------
+    UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER") or str(INSTANCE_DIR / "uploads")
+    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "15")) * 1024 * 1024
+    ALLOWED_UPLOAD_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "webp"}
+    LOGO_MAX_BYTES = 2 * 1024 * 1024
+
+    # --- Sessions & cookies -----------------------------------------------
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = _bool("SESSION_COOKIE_SECURE", True)
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_DURATION = timedelta(days=0)  # "remember me" disabled on purpose
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+
+    # --- CSRF -------------------------------------------------------------
+    WTF_CSRF_TIME_LIMIT = 8 * 3600
+
+    # --- Rate limiting ----------------------------------------------------
+    RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    RATELIMIT_HEADERS_ENABLED = True
+    LOGIN_MAX_FAILED = 8               # failed attempts before lockout
+    LOGIN_LOCKOUT_MINUTES = 15
+
+    # --- 2FA --------------------------------------------------------------
+    TOTP_ISSUER = os.environ.get("TOTP_ISSUER", "Gestión Autónomos")
+    TOTP_VALID_WINDOW = 1              # accept ±30 s of clock drift
+
+    # --- Public URL (MCP links, ICS) --------------------------------------
+    PUBLIC_BASE_URL = (os.environ.get("PUBLIC_BASE_URL") or "").rstrip("/")
+
+    # --- Fiscal defaults --------------------------------------------------
+    # Gastos de difícil justificación en estimación directa simplificada.
+    DIFICIL_JUSTIFICACION_PCT = 5
+    DIFICIL_JUSTIFICACION_MAX = 2000
+
+    # --- Verifactu --------------------------------------------------------
+    VERIFACTU_CERT_PEM = os.environ.get("VERIFACTU_CERT_PEM", "")
+    VERIFACTU_KEY_PEM = os.environ.get("VERIFACTU_KEY_PEM", "")
+    VERIFACTU_SOFTWARE_NAME = "GestionAutonomosFlask"
+    VERIFACTU_SOFTWARE_ID = "GA"
+    VERIFACTU_SOFTWARE_VERSION = "1.0.0"
+
+    # --- Mail (optional, for reminders) -----------------------------------
+    MAIL_SERVER = os.environ.get("MAIL_SERVER", "")
+    MAIL_PORT = int(os.environ.get("MAIL_PORT", "587") or 587)
+    MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
+    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
+    MAIL_USE_TLS = _bool("MAIL_USE_TLS", True)
+    MAIL_FROM = os.environ.get("MAIL_FROM", "")
+
+
+class DevelopmentConfig(Config):
+    DEBUG = True
+    SESSION_COOKIE_SECURE = False
+    REMEMBER_COOKIE_SECURE = False
+
+
+class TestingConfig(Config):
+    TESTING = True
+    SECRET_KEY = "test-secret-key-not-for-production-0123456789"
+    SQLALCHEMY_DATABASE_URI = "sqlite://"
+    SQLALCHEMY_ENGINE_OPTIONS = {}
+    WTF_CSRF_ENABLED = False
+    SESSION_COOKIE_SECURE = False
+    RATELIMIT_ENABLED = False
+
+
+def get_config(name: str | None = None):
+    name = (name or os.environ.get("FLASK_ENV") or "production").lower()
+    return {
+        "development": DevelopmentConfig,
+        "testing": TestingConfig,
+    }.get(name, Config)

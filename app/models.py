@@ -1,0 +1,597 @@
+"""Database models.
+
+Every business table carries ``user_id``: each autónomo only ever sees his own
+data (multi-tenant by user). Monetary amounts use ``Numeric(12, 2)`` and are
+handled as ``Decimal`` in Python — never floats.
+"""
+from __future__ import annotations
+
+import hashlib
+import secrets
+from datetime import date, datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
+
+from flask_login import UserMixin
+from sqlalchemy import event
+from sqlalchemy.orm import Session
+
+from .extensions import db
+
+TWO = Decimal("0.01")
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def money(value) -> Decimal:
+    """Round any number to 2 decimals using commercial rounding (half up)."""
+    if value is None:
+        return Decimal("0.00")
+    return Decimal(str(value)).quantize(TWO, rounding=ROUND_HALF_UP)
+
+
+# ---------------------------------------------------------------------------
+# Users & security
+# ---------------------------------------------------------------------------
+class User(UserMixin, db.Model):
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(150), nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(20), nullable=False, default="user")  # admin | user
+    is_active_flag = db.Column("is_active", db.Boolean, nullable=False, default=True)
+
+    # 2FA (TOTP). The secret is stored encrypted (see security.encrypt_secret).
+    totp_secret_enc = db.Column(db.Text)
+    totp_confirmed = db.Column(db.Boolean, nullable=False, default=False)
+    totp_last_counter = db.Column(db.Integer)  # anti-replay: last accepted time-step
+
+    # Brute-force protection
+    failed_logins = db.Column(db.Integer, nullable=False, default=0)
+    locked_until = db.Column(db.DateTime)
+    must_change_password = db.Column(db.Boolean, nullable=False, default=False)
+
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    last_login_at = db.Column(db.DateTime)
+
+    profile = db.relationship("TaxProfile", uselist=False, back_populates="user", cascade="all, delete-orphan")
+    settings = db.relationship("UserSettings", uselist=False, back_populates="user", cascade="all, delete-orphan")
+    recovery_codes = db.relationship("RecoveryCode", back_populates="user", cascade="all, delete-orphan")
+
+    @property
+    def is_active(self) -> bool:  # used by Flask-Login
+        return bool(self.is_active_flag)
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
+
+    def is_locked(self) -> bool:
+        return bool(self.locked_until and self.locked_until > utcnow())
+
+
+class RecoveryCode(db.Model):
+    """One-time backup codes in case the user loses the authenticator app."""
+
+    __tablename__ = "recovery_codes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    code_hash = db.Column(db.String(255), nullable=False)
+    used_at = db.Column(db.DateTime)
+    user = db.relationship("User", back_populates="recovery_codes")
+
+
+class ApiToken(db.Model):
+    """Personal access tokens for the MCP server (Claude, ChatGPT…)."""
+
+    __tablename__ = "api_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(100), nullable=False)
+    prefix = db.Column(db.String(16), nullable=False)
+    token_hash = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    can_write = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    last_used_at = db.Column(db.DateTime)
+    revoked_at = db.Column(db.DateTime)
+
+    user = db.relationship("User")
+
+    @staticmethod
+    def hash_token(raw: str) -> str:
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    @classmethod
+    def generate(cls, user_id: int, name: str, can_write: bool = True) -> tuple["ApiToken", str]:
+        raw = "ga_" + secrets.token_urlsafe(32)
+        token = cls(user_id=user_id, name=name, prefix=raw[:10], token_hash=cls.hash_token(raw), can_write=can_write)
+        return token, raw
+
+
+class AuditLog(db.Model):
+    """Security & business audit trail (logins, 2FA, Verifactu activation…)."""
+
+    __tablename__ = "audit_log"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    action = db.Column(db.String(80), nullable=False)
+    detail = db.Column(db.Text)
+    ip = db.Column(db.String(64))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+
+# ---------------------------------------------------------------------------
+# Fiscal profile & settings
+# ---------------------------------------------------------------------------
+class TaxProfile(db.Model):
+    """Datos fiscales del autónomo (aparecen en facturas y en los modelos)."""
+
+    __tablename__ = "tax_profiles"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+
+    nif = db.Column(db.String(20))
+    nombre_fiscal = db.Column(db.String(200))
+    nombre_comercial = db.Column(db.String(200))
+    direccion = db.Column(db.String(255))
+    codigo_postal = db.Column(db.String(10))
+    municipio = db.Column(db.String(120))
+    provincia = db.Column(db.String(120))
+    comunidad_autonoma = db.Column(db.String(40), default="MD")  # see fiscal/ccaa.py
+    telefono = db.Column(db.String(30))
+    email_facturacion = db.Column(db.String(255))
+    iban = db.Column(db.String(40))
+    epigrafe_iae = db.Column(db.String(20))
+    actividad = db.Column(db.String(255))
+    fecha_alta = db.Column(db.Date)
+
+    # Regímenes
+    regimen_irpf = db.Column(db.String(30), nullable=False, default="directa_simplificada")
+    # directa_simplificada | directa_normal | modulos
+    regimen_iva = db.Column(db.String(30), nullable=False, default="general")
+    # general | simplificado | recargo_equivalencia | exento
+    irpf_default_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("15.00"))
+    nuevo_autonomo = db.Column(db.Boolean, nullable=False, default=False)  # retención 7% primeros años
+    rendimiento_neto_anterior = db.Column(db.Numeric(12, 2))  # para minoración casilla 13 del 130
+
+    # Obligaciones que aplican (activan/desactivan modelos en el calendario)
+    obligado_130 = db.Column(db.Boolean, nullable=False, default=True)
+    obligado_111 = db.Column(db.Boolean, nullable=False, default=False)
+    obligado_115 = db.Column(db.Boolean, nullable=False, default=False)
+    obligado_349 = db.Column(db.Boolean, nullable=False, default=False)
+    obligado_347 = db.Column(db.Boolean, nullable=False, default=True)
+
+    user = db.relationship("User", back_populates="profile")
+
+    @property
+    def is_modulos(self) -> bool:
+        return self.regimen_irpf == "modulos"
+
+    @property
+    def complete(self) -> bool:
+        return all([self.nif, self.nombre_fiscal, self.direccion, self.codigo_postal, self.municipio])
+
+
+class UserSettings(db.Model):
+    """Personalización y modos especiales (Verifactu)."""
+
+    __tablename__ = "user_settings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+
+    # Apariencia
+    logo_filename = db.Column(db.String(255))
+    primary_color = db.Column(db.String(9), nullable=False, default="#2563eb")
+    secondary_color = db.Column(db.String(9), nullable=False, default="#0f172a")
+    accent_color = db.Column(db.String(9), nullable=False, default="#10b981")
+    invoice_footer = db.Column(db.Text)
+
+    # Verifactu: un solo interruptor. Una vez activado no se puede desactivar
+    # en el mismo ejercicio (exigencia del Reglamento: RD 1007/2023).
+    verifactu_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    verifactu_enabled_at = db.Column(db.DateTime)
+    verifactu_environment = db.Column(db.String(20), nullable=False, default="pruebas")  # pruebas | produccion
+
+    # Avisos
+    reminder_days_before = db.Column(db.Integer, nullable=False, default=7)
+    email_reminders = db.Column(db.Boolean, nullable=False, default=False)
+
+    user = db.relationship("User", back_populates="settings")
+
+
+# ---------------------------------------------------------------------------
+# Contacts (clientes y proveedores)
+# ---------------------------------------------------------------------------
+class Contact(db.Model):
+    __tablename__ = "contacts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = db.Column(db.String(20), nullable=False, default="cliente")  # cliente | proveedor | ambos
+    name = db.Column(db.String(200), nullable=False)
+    nif = db.Column(db.String(30))
+    country = db.Column(db.String(2), nullable=False, default="ES")
+    is_eu_operator = db.Column(db.Boolean, nullable=False, default=False)  # alta en ROI/VIES
+    address = db.Column(db.String(255))
+    postal_code = db.Column(db.String(10))
+    city = db.Column(db.String(120))
+    province = db.Column(db.String(120))
+    email = db.Column(db.String(255))
+    phone = db.Column(db.String(30))
+    catastral_ref = db.Column(db.String(30))  # para modelo 180 (arrendadores)
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    __table_args__ = (db.Index("ix_contact_user_name", "user_id", "name"),)
+
+    @property
+    def is_foreign_eu(self) -> bool:
+        return self.country != "ES" and self.is_eu_operator
+
+
+# ---------------------------------------------------------------------------
+# Invoicing
+# ---------------------------------------------------------------------------
+class InvoiceSeries(db.Model):
+    """Serie de facturación con numeración correlativa (art. 6 RD 1619/2012)."""
+
+    __tablename__ = "invoice_series"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    code = db.Column(db.String(10), nullable=False)          # p. ej. "A", "R", "S"
+    description = db.Column(db.String(150))
+    number_format = db.Column(db.String(60), nullable=False, default="{serie}{year}-{num:04d}")
+    reset_yearly = db.Column(db.Boolean, nullable=False, default=True)
+    is_rectificative = db.Column(db.Boolean, nullable=False, default=False)
+    is_simplified = db.Column(db.Boolean, nullable=False, default=False)  # tickets / F2
+    is_default = db.Column(db.Boolean, nullable=False, default=False)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "code", name="uq_series_user_code"),)
+
+
+EXPENSE_CATEGORIES = {
+    "compras": "Compras de mercaderías / materias primas",
+    "servicios_profesionales": "Servicios profesionales (gestoría, abogados…)",
+    "alquiler": "Alquiler de local u oficina",
+    "suministros": "Suministros (luz, agua, internet, teléfono)",
+    "seguridad_social": "Cuota de autónomos (RETA)",
+    "seguros": "Seguros",
+    "material_oficina": "Material de oficina",
+    "software": "Software y suscripciones",
+    "formacion": "Formación",
+    "publicidad": "Publicidad y marketing",
+    "vehiculo": "Vehículo y transporte",
+    "dietas": "Dietas y desplazamientos",
+    "reparaciones": "Reparaciones y conservación",
+    "bancarios": "Gastos bancarios",
+    "inversion": "Bienes de inversión (amortizables)",
+    "otros": "Otros gastos",
+}
+
+INCOME_CATEGORIES = {
+    "ventas": "Ventas de bienes",
+    "servicios": "Prestación de servicios",
+    "subvenciones": "Subvenciones",
+    "otros_ingresos": "Otros ingresos",
+}
+
+# Tipo de operación: determina en qué casillas / modelos se declara.
+OPERATION_KINDS = {
+    "nacional": "Operación interior (IVA español)",
+    "intracomunitaria": "Intracomunitaria (UE, con NIF-IVA)",
+    "exportacion": "Exportación / importación (fuera de la UE)",
+    "isp": "Inversión del sujeto pasivo (ISP)",
+    "exenta": "Exenta de IVA (art. 20 LIVA)",
+    "no_sujeta": "No sujeta a IVA",
+}
+
+# Claves Verifactu de tipo de factura (TipoFactura).
+VERIFACTU_INVOICE_TYPES = {
+    "F1": "Factura completa (art. 6, 7.2 y 7.3 RD 1619/2012)",
+    "F2": "Factura simplificada (ticket)",
+    "F3": "Factura emitida en sustitución de simplificadas",
+    "R1": "Rectificativa (art. 80.1, 80.2 y error fundado en derecho)",
+    "R2": "Rectificativa (art. 80.3 — concurso)",
+    "R3": "Rectificativa (art. 80.4 — créditos incobrables)",
+    "R4": "Rectificativa (resto de causas)",
+    "R5": "Rectificativa de factura simplificada",
+}
+
+
+class Invoice(db.Model):
+    """Factura emitida o recibida.
+
+    Una factura emitida en estado distinto de ``borrador`` es inmutable: para
+    corregirla hay que emitir una rectificativa (exigencia legal y Verifactu).
+    """
+
+    __tablename__ = "invoices"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    direction = db.Column(db.String(10), nullable=False)  # emitida | recibida
+    status = db.Column(db.String(15), nullable=False, default="borrador")
+    # emitida: borrador | emitida | pagada | anulada ; recibida: registrada | pagada
+
+    series_id = db.Column(db.Integer, db.ForeignKey("invoice_series.id"))
+    seq = db.Column(db.Integer)  # número correlativo dentro de la serie/año
+    number = db.Column(db.String(60), index=True)  # número completo (o del proveedor)
+    year = db.Column(db.Integer, index=True)
+    invoice_type = db.Column(db.String(3), nullable=False, default="F1")
+    rectified_invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id"))
+    rectification_reason = db.Column(db.Text)
+
+    issue_date = db.Column(db.Date, nullable=False, default=date.today, index=True)
+    operation_date = db.Column(db.Date)
+    due_date = db.Column(db.Date)
+    paid_date = db.Column(db.Date)
+
+    contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id"))
+    # Snapshot de los datos del contacto en el momento de emitir (inalterable).
+    contact_name = db.Column(db.String(200))
+    contact_nif = db.Column(db.String(30))
+    contact_address = db.Column(db.String(400))
+    contact_country = db.Column(db.String(2), default="ES")
+
+    category = db.Column(db.String(40))
+    operation_kind = db.Column(db.String(20), nullable=False, default="nacional")
+    intracom_key = db.Column(db.String(1))  # 349: E, A, S, I…
+    deductible = db.Column(db.Boolean, nullable=False, default=True)
+    deductible_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("100"))
+    is_investment_good = db.Column(db.Boolean, nullable=False, default=False)
+
+    irpf_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
+    base_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    vat_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    surcharge_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    irpf_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+
+    concept = db.Column(db.String(255))
+    notes = db.Column(db.Text)
+    legal_mention = db.Column(db.String(255))  # p. ej. "Operación exenta art. 20.Uno.9º LIVA"
+    payment_method = db.Column(db.String(60))
+
+    issued_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    series = db.relationship("InvoiceSeries")
+    contact = db.relationship("Contact")
+    lines = db.relationship("InvoiceLine", back_populates="invoice", cascade="all, delete-orphan",
+                            order_by="InvoiceLine.position")
+    documents = db.relationship("Document", back_populates="invoice")
+    rectified_invoice = db.relationship("Invoice", remote_side=[id])
+    verifactu_records = db.relationship("VerifactuRecord", back_populates="invoice",
+                                        order_by="VerifactuRecord.id")
+
+    __table_args__ = (
+        db.Index("ix_invoice_user_dir_date", "user_id", "direction", "issue_date"),
+        db.UniqueConstraint("user_id", "series_id", "year", "seq", name="uq_invoice_series_seq"),
+    )
+
+    @property
+    def is_locked(self) -> bool:
+        return self.direction == "emitida" and self.status != "borrador"
+
+    @property
+    def display_number(self) -> str:
+        return self.number or f"Borrador #{self.id}"
+
+    @property
+    def quarter(self) -> int:
+        return (self.issue_date.month - 1) // 3 + 1
+
+    @property
+    def deductible_vat(self) -> Decimal:
+        if self.direction != "recibida" or not self.deductible:
+            return Decimal("0.00")
+        return money(Decimal(self.vat_total) * Decimal(self.deductible_pct) / 100)
+
+    @property
+    def deductible_base(self) -> Decimal:
+        if self.direction != "recibida" or not self.deductible:
+            return Decimal("0.00")
+        return money(Decimal(self.base_total) * Decimal(self.deductible_pct) / 100)
+
+    def vat_breakdown(self) -> list[dict]:
+        """Agrupa bases y cuotas por tipo de IVA (necesario en factura y 303)."""
+        groups: dict[Decimal, dict] = {}
+        for line in self.lines:
+            rate = Decimal(line.vat_rate)
+            g = groups.setdefault(rate, {"rate": rate, "base": Decimal("0"), "vat": Decimal("0"),
+                                         "surcharge_rate": Decimal(line.surcharge_rate or 0),
+                                         "surcharge": Decimal("0")})
+            g["base"] += Decimal(line.base)
+            g["vat"] += Decimal(line.vat_amount)
+            g["surcharge"] += Decimal(line.surcharge_amount or 0)
+        return [
+            {**g, "base": money(g["base"]), "vat": money(g["vat"]), "surcharge": money(g["surcharge"])}
+            for _, g in sorted(groups.items(), key=lambda kv: kv[0], reverse=True)
+        ]
+
+    def recompute_totals(self) -> None:
+        base = vat = surcharge = Decimal("0")
+        for line in self.lines:
+            line.recompute()
+            base += Decimal(line.base)
+            vat += Decimal(line.vat_amount)
+            surcharge += Decimal(line.surcharge_amount or 0)
+        self.base_total = money(base)
+        self.vat_total = money(vat)
+        self.surcharge_total = money(surcharge)
+        self.irpf_total = money(base * Decimal(self.irpf_rate or 0) / 100)
+        if self.is_self_assessed:
+            # ISP / adquisición intracomunitaria: el IVA lo autorrepercute el
+            # destinatario (casillas 10-13 y 36-37 del 303); no se paga al proveedor.
+            self.total = money(self.base_total - self.irpf_total)
+        else:
+            self.total = money(self.base_total + self.vat_total + self.surcharge_total - self.irpf_total)
+
+    @property
+    def is_self_assessed(self) -> bool:
+        return self.direction == "recibida" and self.operation_kind in {"intracomunitaria", "isp"}
+
+
+class InvoiceLine(db.Model):
+    __tablename__ = "invoice_lines"
+
+    id = db.Column(db.Integer, primary_key=True)
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False, index=True)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    description = db.Column(db.String(500), nullable=False)
+    quantity = db.Column(db.Numeric(12, 3), nullable=False, default=Decimal("1"))
+    unit_price = db.Column(db.Numeric(12, 4), nullable=False, default=Decimal("0"))
+    discount_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
+    vat_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("21"))
+    surcharge_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
+    base = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    vat_amount = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    surcharge_amount = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+
+    invoice = db.relationship("Invoice", back_populates="lines")
+
+    def recompute(self) -> None:
+        gross = Decimal(self.quantity) * Decimal(self.unit_price)
+        net = gross * (Decimal(100) - Decimal(self.discount_pct or 0)) / Decimal(100)
+        self.base = money(net)
+        self.vat_amount = money(Decimal(self.base) * Decimal(self.vat_rate) / 100)
+        self.surcharge_amount = money(Decimal(self.base) * Decimal(self.surcharge_rate or 0) / 100)
+
+
+# ---------------------------------------------------------------------------
+# Documents (ficheros físicos: PDF / imagen)
+# ---------------------------------------------------------------------------
+class Document(db.Model):
+    __tablename__ = "documents"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id", ondelete="SET NULL"), index=True)
+    filing_id = db.Column(db.Integer, db.ForeignKey("tax_filings.id", ondelete="SET NULL"), index=True)
+    kind = db.Column(db.String(20), nullable=False, default="factura")  # factura | justificante | otro
+    original_name = db.Column(db.String(255), nullable=False)
+    stored_name = db.Column(db.String(255), nullable=False, unique=True)
+    mime_type = db.Column(db.String(100), nullable=False)
+    size_bytes = db.Column(db.Integer, nullable=False)
+    sha256 = db.Column(db.String(64), nullable=False)
+    generated = db.Column(db.Boolean, nullable=False, default=False)  # PDF generado por la app
+    uploaded_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    invoice = db.relationship("Invoice", back_populates="documents")
+    filing = db.relationship("TaxFiling", back_populates="documents")
+
+    @property
+    def is_pdf(self) -> bool:
+        return self.mime_type == "application/pdf"
+
+    @property
+    def is_image(self) -> bool:
+        return self.mime_type.startswith("image/")
+
+
+# ---------------------------------------------------------------------------
+# Verifactu (registros de facturación encadenados)
+# ---------------------------------------------------------------------------
+class VerifactuRecord(db.Model):
+    """Registro de facturación (alta o anulación) — Orden HAC/1177/2024.
+
+    Los registros son **inalterables**: un listener de SQLAlchemy impide
+    cualquier UPDATE de los campos que forman la huella y cualquier DELETE.
+    Solo el estado de remisión a la AEAT puede actualizarse.
+    """
+
+    __tablename__ = "verifactu_records"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id", ondelete="RESTRICT"), index=True)
+    record_type = db.Column(db.String(10), nullable=False)  # alta | anulacion
+    chain_seq = db.Column(db.Integer, nullable=False)
+
+    nif_emisor = db.Column(db.String(20), nullable=False)
+    num_serie = db.Column(db.String(60), nullable=False)
+    fecha_expedicion = db.Column(db.String(10), nullable=False)  # dd-mm-aaaa
+    tipo_factura = db.Column(db.String(3))
+    cuota_total = db.Column(db.String(20))
+    importe_total = db.Column(db.String(20))
+    prev_hash = db.Column(db.String(64), nullable=False, default="")
+    fecha_hora_huso = db.Column(db.String(40), nullable=False)
+    hash = db.Column(db.String(64), nullable=False, unique=True)
+    hash_input = db.Column(db.Text, nullable=False)
+    xml_payload = db.Column(db.Text)
+    qr_url = db.Column(db.String(500))
+    environment = db.Column(db.String(20), nullable=False, default="pruebas")
+
+    # Campos de remisión (sí pueden actualizarse)
+    submission_status = db.Column(db.String(20), nullable=False, default="pendiente")
+    # pendiente | enviado | aceptado | aceptado_errores | rechazado
+    submission_response = db.Column(db.Text)
+    submitted_at = db.Column(db.DateTime)
+    csv_aeat = db.Column(db.String(64))
+
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    invoice = db.relationship("Invoice", back_populates="verifactu_records")
+
+    __table_args__ = (db.UniqueConstraint("user_id", "chain_seq", name="uq_verifactu_chain"),)
+
+    IMMUTABLE_FIELDS = (
+        "user_id", "invoice_id", "record_type", "chain_seq", "nif_emisor", "num_serie",
+        "fecha_expedicion", "tipo_factura", "cuota_total", "importe_total", "prev_hash",
+        "fecha_hora_huso", "hash", "hash_input", "xml_payload", "qr_url", "environment",
+    )
+
+
+class VerifactuImmutableError(RuntimeError):
+    pass
+
+
+@event.listens_for(Session, "before_flush")
+def _protect_verifactu_records(session, flush_context, instances):  # pragma: no cover - trivial guard
+    for obj in session.deleted:
+        if isinstance(obj, VerifactuRecord):
+            raise VerifactuImmutableError("Los registros Verifactu no pueden borrarse.")
+    for obj in session.dirty:
+        if isinstance(obj, VerifactuRecord):
+            state = db.inspect(obj)
+            for field in VerifactuRecord.IMMUTABLE_FIELDS:
+                if state.attrs[field].history.has_changes():
+                    raise VerifactuImmutableError(f"El campo '{field}' de un registro Verifactu es inalterable.")
+
+
+# ---------------------------------------------------------------------------
+# Tax filings (presentaciones de modelos AEAT)
+# ---------------------------------------------------------------------------
+class TaxFiling(db.Model):
+    __tablename__ = "tax_filings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    model = db.Column(db.String(5), nullable=False)       # "303", "130"…
+    year = db.Column(db.Integer, nullable=False)
+    period = db.Column(db.String(3), nullable=False)      # 1T..4T, 0A (anual), 01..12, AL (alta), MO, BA
+    status = db.Column(db.String(15), nullable=False, default="pendiente")  # pendiente | borrador | presentado
+    result_amount = db.Column(db.Numeric(12, 2))
+    result_type = db.Column(db.String(20))  # ingresar | devolver | compensar | cero | negativa | informativa
+    data_json = db.Column(db.Text)          # snapshot de casillas al generar el borrador
+    presented_at = db.Column(db.DateTime)
+    csv_code = db.Column(db.String(64))     # Código Seguro de Verificación del justificante
+    receipt_number = db.Column(db.String(64))
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    documents = db.relationship("Document", back_populates="filing")
+
+    __table_args__ = (db.UniqueConstraint("user_id", "model", "year", "period", name="uq_filing"),)

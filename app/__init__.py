@@ -1,0 +1,155 @@
+"""Gestión Autónomos — application factory.
+
+Arquitectura (blueprints):
+    auth        Login + 2FA obligatorio (TOTP) + códigos de recuperación
+    admin       Gestión de usuarios y roles
+    main        Inicio (resumen)
+    contacts    Clientes y proveedores
+    invoices    Facturas emitidas/recibidas, series, PDF
+    documents   Ficheros físicos (PDF/imagen) y visor
+    verifactu   Registros encadenados, QR, activación
+    fiscal      Modelos AEAT, calendario de plazos y ayuda
+    dashboard   Gráficos de ingresos/gastos
+    settings    Perfil fiscal, apariencia, seguridad, tokens MCP
+    mcp         Servidor MCP (Model Context Protocol) sobre HTTP
+"""
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, redirect, render_template, request, session, url_for
+from flask_login import current_user
+
+from .config import INSTANCE_DIR, get_config
+from .extensions import csrf, db, limiter, login_manager, migrate
+
+
+def create_app(config_name: str | None = None) -> Flask:
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+    app = Flask(__name__, instance_path=str(INSTANCE_DIR), instance_relative_config=False)
+    app.config.from_object(get_config(config_name))
+
+    if not app.config["SECRET_KEY"]:
+        raise RuntimeError(
+            "SECRET_KEY no está configurada. Copia .env.example a .env y define una clave aleatoria."
+        )
+
+    os.makedirs(app.instance_path, exist_ok=True)
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+
+    # --- Extensions ---------------------------------------------------------
+    db.init_app(app)
+    migrate.init_app(app, db, render_as_batch=True)
+    csrf.init_app(app)
+    login_manager.init_app(app)
+    limiter.init_app(app)
+
+    from .models import User
+
+    @login_manager.user_loader
+    def load_user(user_id: str):
+        user = db.session.get(User, int(user_id))
+        return user if user and user.is_active else None
+
+    # --- Blueprints -----------------------------------------------------------
+    from .admin.routes import bp as admin_bp
+    from .auth.routes import bp as auth_bp
+    from .contacts.routes import bp as contacts_bp
+    from .dashboard.routes import bp as dashboard_bp
+    from .documents.routes import bp as documents_bp
+    from .fiscal.routes import bp as fiscal_bp
+    from .invoices.routes import bp as invoices_bp
+    from .main.routes import bp as main_bp
+    from .mcp.routes import bp as mcp_bp
+    from .settings.routes import bp as settings_bp
+    from .verifactu.routes import bp as verifactu_bp
+
+    for bp in (auth_bp, admin_bp, main_bp, contacts_bp, invoices_bp, documents_bp, verifactu_bp,
+               fiscal_bp, dashboard_bp, settings_bp, mcp_bp):
+        app.register_blueprint(bp)
+
+    # The MCP endpoint is authenticated with bearer tokens, not cookies: no CSRF.
+    csrf.exempt(mcp_bp)
+
+    # --- Templates, security, CLI -------------------------------------------
+    from .cli import register_cli
+    from .security import register_security_headers
+    from .utils import register_template_filters
+
+    register_template_filters(app)
+    register_security_headers(app)
+    register_cli(app)
+    _register_context(app)
+    _register_guards(app)
+    _register_errors(app)
+
+    if not app.debug and not app.testing:
+        logging.basicConfig(level=logging.INFO)
+
+    return app
+
+
+def _register_context(app: Flask) -> None:
+    from .models import TaxProfile, UserSettings
+
+    @app.context_processor
+    def inject_branding():
+        settings = None
+        profile = None
+        if current_user.is_authenticated:
+            settings = UserSettings.query.filter_by(user_id=current_user.id).first()
+            profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+        return {
+            "brand": settings,
+            "profile": profile,
+            "app_name": (profile.nombre_comercial if profile and profile.nombre_comercial else "Gestión Autónomos"),
+        }
+
+
+def _register_guards(app: Flask) -> None:
+    """Enforce password change and profile completion after login."""
+
+    open_endpoints = {"static", "auth.logout", "auth.change_password", "mcp.endpoint", "mcp.info"}
+
+    @app.before_request
+    def _force_flows():
+        if not current_user.is_authenticated or request.endpoint in open_endpoints:
+            return None
+        if request.endpoint and request.endpoint.startswith("auth."):
+            return None
+        if current_user.must_change_password:
+            return redirect(url_for("auth.change_password"))
+        session.permanent = True
+        return None
+
+
+def _register_errors(app: Flask) -> None:
+    @app.errorhandler(403)
+    def forbidden(e):
+        return render_template("errors/error.html", code=403, title="Acceso denegado",
+                               message="No tienes permiso para ver esta página."), 403
+
+    @app.errorhandler(404)
+    def not_found(e):
+        return render_template("errors/error.html", code=404, title="Página no encontrada",
+                               message="Lo que buscas no existe o se ha movido."), 404
+
+    @app.errorhandler(413)
+    def too_large(e):
+        mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        return render_template("errors/error.html", code=413, title="Fichero demasiado grande",
+                               message=f"El tamaño máximo permitido es {mb} MB."), 413
+
+    @app.errorhandler(429)
+    def too_many(e):
+        return render_template("errors/error.html", code=429, title="Demasiados intentos",
+                               message="Por seguridad, espera un minuto antes de volver a intentarlo."), 429
+
+    @app.errorhandler(500)
+    def server_error(e):
+        db.session.rollback()
+        return render_template("errors/error.html", code=500, title="Error interno",
+                               message="Ha ocurrido un error inesperado. Inténtalo de nuevo."), 500

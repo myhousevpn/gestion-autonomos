@@ -1,0 +1,132 @@
+"""Small shared helpers: Spanish formatting, parsing and date utilities."""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+
+MONTHS_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+             "septiembre", "octubre", "noviembre", "diciembre"]
+MONTHS_SHORT_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+WEEKDAYS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def fmt_eur(value, symbol: bool = True) -> str:
+    """1234.5 -> '1.234,50 €' (formato español)."""
+    if value is None or value == "":
+        value = 0
+    d = Decimal(str(value)).quantize(Decimal("0.01"))
+    sign = "-" if d < 0 else ""
+    integer, frac = f"{abs(d):.2f}".split(".")
+    integer = f"{int(integer):,}".replace(",", ".")
+    return f"{sign}{integer},{frac}" + (" €" if symbol else "")
+
+
+def fmt_num(value, decimals: int = 2) -> str:
+    if value is None:
+        return ""
+    d = Decimal(str(value))
+    s = f"{abs(d):,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return ("-" if d < 0 else "") + s
+
+
+def fmt_pct(value) -> str:
+    d = Decimal(str(value or 0)).normalize()
+    s = format(d, "f").replace(".", ",")
+    return f"{s} %"
+
+
+def fmt_date(value, long: bool = False) -> str:
+    if not value:
+        return ""
+    if isinstance(value, datetime):
+        value_d = value.date()
+    else:
+        value_d = value
+    if long:
+        return f"{value_d.day} de {MONTHS_ES[value_d.month - 1]} de {value_d.year}"
+    return value_d.strftime("%d/%m/%Y")
+
+
+def fmt_datetime(value) -> str:
+    return value.strftime("%d/%m/%Y %H:%M") if value else ""
+
+
+def parse_decimal(raw, default: Decimal | None = Decimal("0")) -> Decimal | None:
+    """Accept '1.234,56', '1234.56', '1234,56'."""
+    if raw is None:
+        return default
+    s = str(raw).strip().replace("€", "").replace(" ", "")
+    if s == "":
+        return default
+    if "," in s and "." in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        s = s.replace(",", ".")
+    try:
+        return Decimal(s)
+    except InvalidOperation:
+        return default
+
+
+def parse_date(raw, default: date | None = None) -> date | None:
+    if not raw:
+        return default
+    if isinstance(raw, date):
+        return raw
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(str(raw).strip(), fmt).date()
+        except ValueError:
+            continue
+    return default
+
+
+def quarter_of(d: date) -> int:
+    return (d.month - 1) // 3 + 1
+
+
+def quarter_range(year: int, q: int) -> tuple[date, date]:
+    start = date(year, 3 * (q - 1) + 1, 1)
+    end = date(year, 12, 31) if q == 4 else date(year, 3 * q + 1, 1) - timedelta(days=1)
+    return start, end
+
+
+def period_range(year: int, period: str) -> tuple[date, date]:
+    """'1T'..'4T' -> quarter, '0A' -> year, '01'..'12' -> month."""
+    if period.endswith("T"):
+        return quarter_range(year, int(period[0]))
+    if period == "0A":
+        return date(year, 1, 1), date(year, 12, 31)
+    if period.isdigit():
+        m = int(period)
+        start = date(year, m, 1)
+        end = date(year + (m == 12), (m % 12) + 1, 1) - timedelta(days=1)
+        return start, end
+    return date(year, 1, 1), date(year, 12, 31)
+
+
+def period_label(period: str) -> str:
+    if period.endswith("T"):
+        return f"{period[0]}.º trimestre"
+    if period == "0A":
+        return "Anual"
+    if period.isdigit():
+        return MONTHS_ES[int(period) - 1].capitalize()
+    return {"AL": "Alta", "MO": "Modificación", "BA": "Baja"}.get(period, period)
+
+
+def url_with(**updates) -> str:
+    """Current URL with some query-string parameters replaced (pagination, filters)."""
+    from flask import request, url_for
+
+    args = request.args.to_dict()
+    args.update({k: v for k, v in updates.items() if v is not None})
+    return url_for(request.endpoint, **(request.view_args or {}), **args)
+
+
+def register_template_filters(app) -> None:
+    app.jinja_env.filters.update(
+        eur=fmt_eur, num=fmt_num, pct=fmt_pct, fdate=fmt_date, fdatetime=fmt_datetime,
+        period_label=period_label,
+    )
+    app.jinja_env.globals.update(url_with=url_with, MONTHS_ES=MONTHS_ES, MONTHS_SHORT_ES=MONTHS_SHORT_ES, WEEKDAYS_ES=WEEKDAYS_ES)

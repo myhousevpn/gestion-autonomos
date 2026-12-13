@@ -1,0 +1,62 @@
+{# Reusable UI helpers #}
+
+{% macro status_badge(status) -%}
+  {% set map = {
+    'borrador': ('secondary', 'Borrador', 'pencil'),
+    'emitida': ('primary', 'Emitida', 'send'),
+    'pagada': ('success', 'Cobrada/Pagada', 'check2-circle'),
+    'anulada': ('danger', 'Anulada', 'x-octagon'),
+    'registrada': ('info', 'Registrada', 'inbox'),
+    'pendiente': ('warning', 'Pendiente', 'hourglass-split'),
+    'presentado': ('success', 'Presentado', 'check2-all'),
+    'vencido': ('danger', 'Vencido', 'exclamation-octagon'),
+    'en_plazo': ('warning', 'En plazo', 'alarm'),
+    'proximo': ('secondary', 'Próximo', 'calendar-event'),
+  } %}
+  {% set s = map.get(status, ('secondary', status, 'dot')) %}
+  <span class="badge rounded-pill text-bg-{{ s[0] }} badge-status"><i class="bi bi-{{ s[2] }}"></i> {{ s[1] }}</span>
+{%- endmacro %}
+
+{% macro result_badge(rtype) -%}
+  {% set map = {'ingresar': ('danger', 'A ingresar'), 'devolver': ('success', 'A devolver'),
+                'compensar': ('info', 'A compensar'), 'cero': ('secondary', 'Sin actividad / cero'),
+                'negativa': ('info', 'Negativa'), 'informativa': ('secondary', 'Informativa')} %}
+  {% set s = map.get(rtype, ('secondary', rtype)) %}
+  <span class="badge text-bg-{{ s[0] }}">{{ s[1] }}</span>
+{%- endmacro %}
+
+{% macro help_tip(text) -%}
+  <i class="bi bi-question-circle text-muted help-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-title="{{ text }}"></i>
+{%- endmacro %}
+
+{% macro kpi(label, value, icon, tone='primary', sub=None) -%}
+  <div class="card kpi h-100">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">{{ label }}</div>
+          <div class="kpi-value">{{ value }}</div>
+          {% if sub %}<div class="kpi-sub">{{ sub }}</div>{% endif %}
+        </div>
+        <span class="kpi-icon tone-{{ tone }}"><i class="bi bi-{{ icon }}"></i></span>
+      </div>
+    </div>
+  </div>
+{%- endmacro %}
+
+{% macro empty(icon, title, text, action_url=None, action_label=None) -%}
+  <div class="empty-state">
+    <i class="bi bi-{{ icon }}"></i>
+    <h5>{{ title }}</h5>
+    <p class="text-muted">{{ text }}</p>
+    {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary">{{ action_label }}</a>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro doc_button(doc, label='Ver', cls='btn-outline-secondary') -%}
+  <button type="button" class="btn btn-sm {{ cls }}" data-doc="{{ url_for('documents.view', doc_id=doc.id) }}"
+          data-doc-title="{{ doc.original_name }}" data-doc-pdf="{{ 1 if doc.is_pdf else 0 }}"
+          {% if doc.invoice_id %}data-doc-invoice="{{ url_for('invoices.detail', invoice_id=doc.invoice_id) }}"{% endif %}>
+    <i class="bi bi-{{ 'file-earmark-pdf' if doc.is_pdf else 'image' }}"></i> {{ label }}
+  </button>
+{%- endmacro %}

@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import kpi, status_badge, result_badge, empty %}
+{% block title %}Inicio{% endblock %}
+{% block page_title %}Hola, {{ current_user.name.split(' ')[0] }} 👋{% endblock %}
+{% block page_actions %}
+  <a href="{{ url_for('invoices.new', direction='emitida') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nueva factura</span></a>
+  <a href="{{ url_for('invoices.new', direction='recibida') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-upload"></i> <span class="d-none d-sm-inline">Subir gasto</span></a>
+{% endblock %}
+{% block content %}
+<p class="text-muted mb-4">Resumen del <strong>{{ q }}.º trimestre de {{ today.year }}</strong>. Los importes de ingresos y gastos son sin IVA (base imponible).</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">{{ kpi('Ingresos del trimestre', quarter.income|eur, 'arrow-down-left-circle', 'success', 'Año: ' ~ (year.income|eur)) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Gastos deducibles', quarter.expenses|eur, 'arrow-up-right-circle', 'danger', 'Año: ' ~ (year.expenses|eur)) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Beneficio', quarter.profit|eur, 'graph-up', 'primary', 'Año: ' ~ (year.profit|eur)) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('IVA estimado (303)', iva.result|eur, 'percent', 'warning', 'Repercutido − soportado') }}</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center"><i class="bi bi-calendar-check me-2"></i> Próximas obligaciones con Hacienda
+        <a href="{{ url_for('fiscal.calendar_view') }}" class="ms-auto small">Ver calendario</a></div>
+      <div class="list-group list-group-flush">
+        {% for item in deadlines %}
+          {% set d = item.d %}
+          <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3"
+             href="{{ url_for('fiscal.model_detail', code=d.model, ejercicio=d.fiscal_year, periodo=d.period) }}">
+            <div class="text-center" style="min-width:56px">
+              <div class="fw-bold fs-5 lh-1">{{ d.end.day }}</div>
+              <div class="small text-muted text-uppercase">{{ MONTHS_SHORT_ES[d.end.month-1] }}</div>
+            </div>
+            <div class="flex-grow-1">
+              <div class="fw-semibold">Modelo {{ d.model }} · {{ d.name }}</div>
+              <div class="small text-muted">{{ d.period|period_label }} {{ d.fiscal_year }} · plazo del {{ d.start|fdate }} al {{ d.end|fdate }}</div>
+            </div>
+            {{ status_badge(item.status) }}
+          </a>
+        {% else %}
+          <div class="p-4 text-muted">No hay plazos en los próximos dos meses. 🎉</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-calculator me-2"></i> Estimación de impuestos del trimestre</div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-2"><span>IVA a liquidar (modelo 303)</span>
+          <span class="fw-bold">{{ iva.result|eur }} {{ result_badge(iva.result_type) }}</span></div>
+        {% if irpf %}
+        <div class="d-flex justify-content-between mb-2"><span>Pago fraccionado IRPF (modelo 130)</span>
+          <span class="fw-bold">{{ irpf.result|eur }} {{ result_badge(irpf.result_type) }}</span></div>
+        {% endif %}
+        <p class="small text-muted mb-2">Calculado con las facturas registradas hasta hoy. Te recomendamos apartar estas cantidades para no llevarte sorpresas.</p>
+        <a href="{{ url_for('fiscal.model_detail', code='303') }}" class="btn btn-sm btn-outline-primary">Ver el 303</a>
+        {% if irpf %}<a href="{{ url_for('fiscal.model_detail', code='130') }}" class="btn btn-sm btn-outline-primary">Ver el 130</a>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><i class="bi bi-hourglass-split me-2"></i> Pendiente de cobro</div>
+      <div class="list-group list-group-flush">
+        {% for inv in pending_collect %}
+          <a href="{{ url_for('invoices.detail', invoice_id=inv.id) }}" class="list-group-item list-group-item-action d-flex justify-content-between">
+            <span><strong>{{ inv.number }}</strong> <span class="text-muted small">· {{ inv.contact_name }}</span></span>
+            <span class="num">{{ inv.total|eur }}</span>
+          </a>
+        {% else %}
+          <div class="p-3 text-muted small">No tienes facturas pendientes de cobro.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header"><i class="bi bi-clock-history me-2"></i> Actividad reciente</div>
+  {% if recent %}
+  <div class="table-responsive">
+  <table class="table table-hover align-middle table-stack">
+    <thead><tr><th>Tipo</th><th>Número</th><th>Fecha</th><th>Contacto</th><th class="num">Total</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for inv in recent %}
+      <tr data-href="{{ url_for('invoices.detail', invoice_id=inv.id) }}">
+        <td data-label="Tipo">{% if inv.direction == 'emitida' %}<i class="bi bi-arrow-down-left text-success"></i> Ingreso{% else %}<i class="bi bi-arrow-up-right text-danger"></i> Gasto{% endif %}</td>
+        <td data-label="Número" class="fw-semibold">{{ inv.display_number }}</td>
+        <td data-label="Fecha">{{ inv.issue_date|fdate }}</td>
+        <td data-label="Contacto">{{ inv.contact_name or '—' }}</td>
+        <td data-label="Total" class="num">{{ inv.total|eur }}</td>
+        <td data-label="Estado">{{ status_badge(inv.status) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    {{ empty('receipt', 'Aún no tienes facturas', 'Empieza creando tu primera factura o subiendo un gasto.', url_for('invoices.new', direction='emitida'), 'Crear factura') }}
+  {% endif %}
+</div>
+{% endblock %}

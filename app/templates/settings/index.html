@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}Ajustes{% endblock %}
+{% block page_title %}Ajustes{% endblock %}
+{% block content %}
+<ul class="nav nav-pills mb-3 flex-nowrap overflow-auto">
+  {% for key, label, icon in [('perfil','Perfil fiscal','person-vcard'),('apariencia','Apariencia','palette'),('series','Series','123'),('verifactu','Verifactu','shield-check'),('seguridad','Seguridad','lock'),('mcp','Integración IA (MCP)','robot')] %}
+    <li class="nav-item"><a class="nav-link text-nowrap {{ 'active' if tab == key }}" href="{{ url_for('settings.index', tab=key) }}"><i class="bi bi-{{ icon }}"></i> {{ label }}</a></li>
+  {% endfor %}
+</ul>
+
+{% if tab == 'perfil' %}
+<form method="post" action="{{ url_for('settings.save_profile') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="row g-3">
+  <div class="col-xl-7"><div class="card h-100"><div class="card-header">Datos fiscales <span class="small text-muted fw-normal">— aparecen en tus facturas</span></div>
+    <div class="card-body row g-3">
+      <div class="col-md-4"><label class="form-label">NIF *</label><input class="form-control" name="nif" value="{{ profile.nif or '' }}" required></div>
+      <div class="col-md-8"><label class="form-label">Nombre y apellidos / razón social *</label><input class="form-control" name="nombre_fiscal" value="{{ profile.nombre_fiscal or '' }}" required></div>
+      <div class="col-md-6"><label class="form-label">Nombre comercial</label><input class="form-control" name="nombre_comercial" value="{{ profile.nombre_comercial or '' }}"></div>
+      <div class="col-md-6"><label class="form-label">Actividad</label><input class="form-control" name="actividad" value="{{ profile.actividad or '' }}"></div>
+      <div class="col-12"><label class="form-label">Domicilio fiscal *</label><input class="form-control" name="direccion" value="{{ profile.direccion or '' }}"></div>
+      <div class="col-md-3"><label class="form-label">C.P. *</label><input class="form-control" name="codigo_postal" value="{{ profile.codigo_postal or '' }}"></div>
+      <div class="col-md-5"><label class="form-label">Municipio *</label><input class="form-control" name="municipio" value="{{ profile.municipio or '' }}"></div>
+      <div class="col-md-4"><label class="form-label">Provincia</label><input class="form-control" name="provincia" value="{{ profile.provincia or '' }}"></div>
+      <div class="col-md-6"><label class="form-label">Comunidad autónoma {{ help_tip('Determina particularidades: IGIC en Canarias, haciendas forales en País Vasco y Navarra, deducciones autonómicas…') }}</label>
+        <select class="form-select" name="comunidad_autonoma">{% for code, name in ccaa.items()|sort(attribute='1') %}<option value="{{ code }}" {{ 'selected' if profile.comunidad_autonoma == code }}>{{ name }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label">Fecha de alta</label><input type="date" class="form-control" name="fecha_alta" value="{{ profile.fecha_alta or '' }}"></div>
+      <div class="col-md-6"><label class="form-label">E-mail de facturación</label><input type="email" class="form-control" name="email_facturacion" value="{{ profile.email_facturacion or '' }}"></div>
+      <div class="col-md-6"><label class="form-label">Teléfono</label><input class="form-control" name="telefono" value="{{ profile.telefono or '' }}"></div>
+      <div class="col-md-8"><label class="form-label">IBAN (aparece en facturas con pago por transferencia)</label><input class="form-control" name="iban" value="{{ profile.iban or '' }}"></div>
+      <div class="col-md-4"><label class="form-label">Epígrafe IAE</label><input class="form-control" name="epigrafe_iae" value="{{ profile.epigrafe_iae or '' }}"></div>
+    </div></div></div>
+  <div class="col-xl-5"><div class="card h-100"><div class="card-header">Regímenes y obligaciones</div>
+    <div class="card-body row g-3">
+      <div class="col-12"><label class="form-label">Régimen de IRPF</label><select class="form-select" name="regimen_irpf">
+        {% for k, l in [('directa_simplificada','Estimación directa simplificada (la más habitual)'),('directa_normal','Estimación directa normal'),('modulos','Estimación objetiva (módulos)')] %}<option value="{{ k }}" {{ 'selected' if profile.regimen_irpf == k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label">Régimen de IVA</label><select class="form-select" name="regimen_iva">
+        {% for k, l in [('general','Régimen general'),('simplificado','Régimen simplificado (módulos)'),('recargo_equivalencia','Recargo de equivalencia (comercio minorista)'),('exento','Actividad exenta de IVA')] %}<option value="{{ k }}" {{ 'selected' if profile.regimen_iva == k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-6"><label class="form-label">Retención por defecto (%)</label><input class="form-control" name="irpf_default_rate" value="{{ profile.irpf_default_rate|num }}"></div>
+      <div class="col-6 d-flex align-items-end"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="nuevo_autonomo" id="na" {{ 'checked' if profile.nuevo_autonomo }}><label class="form-check-label" for="na">Nuevo autónomo (7 %) {{ help_tip('Retención reducida del 7 % el año de inicio y los dos siguientes.') }}</label></div></div>
+      <div class="col-12"><label class="form-label">Rendimiento neto del año anterior (€) {{ help_tip('Sirve para aplicar la minoración del modelo 130 (casilla 13) si fue ≤ 12.000 €.') }}</label><input class="form-control" name="rendimiento_neto_anterior" value="{{ profile.rendimiento_neto_anterior|num if profile.rendimiento_neto_anterior is not none else '' }}"></div>
+      <div class="col-12"><div class="small fw-semibold mb-1">Modelos que presento</div>
+        {% for k, l, tip in [('obligado_130','Modelo 130 (pagos fraccionados IRPF)','Desmárcalo si al menos el 70 % de tus ingresos del año anterior tuvieron retención.'),('obligado_111','Modelo 111/190 (practico retenciones a profesionales o empleados)',''),('obligado_115','Modelo 115/180 (alquilo un local con retención)',''),('obligado_349','Modelo 349 (operaciones con la UE, alta en ROI)',''),('obligado_347','Modelo 347 (operaciones > 3.005,06 €)','')] %}
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="{{ k }}" id="{{ k }}" {{ 'checked' if profile[k] }}><label class="form-check-label small" for="{{ k }}">{{ l }} {% if tip %}{{ help_tip(tip) }}{% endif %}</label></div>
+        {% endfor %}
+      </div>
+    </div></div></div>
+  <div class="col-12"><button class="btn btn-primary"><i class="bi bi-save"></i> Guardar perfil</button></div>
+</div>
+</form>
+
+{% elif tab == 'apariencia' %}
+<form method="post" action="{{ url_for('settings.save_appearance') }}" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Logo</div><div class="card-body">
+    {% if settings.logo_filename %}<img src="{{ url_for('settings.logo') }}" alt="Logo actual" class="mb-3 border rounded p-2 bg-white" style="max-height:90px;max-width:100%">
+      <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="remove_logo" id="rl"><label class="form-check-label" for="rl">Quitar logo</label></div>{% endif %}
+    <input class="form-control" type="file" name="logo" accept="image/png,image/jpeg,image/webp">
+    <div class="form-text">PNG, JPG o WEBP, máximo 2 MB. Se usa en el menú y en tus facturas.</div>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Colores</div><div class="card-body">
+    {% for f, l in [('primary_color','Color principal (botones, cabeceras de factura)'),('secondary_color','Color oscuro (menú lateral)'),('accent_color','Color de acento')] %}
+      <div class="d-flex align-items-center gap-3 mb-3"><input type="color" class="form-control form-control-color color-swatch" name="{{ f }}" value="{{ settings[f] }}"><span>{{ l }}</span></div>
+    {% endfor %}
+    <div class="d-flex gap-2 flex-wrap">
+      {% for p, s, a, n in [('#2563eb','#0f172a','#10b981','Azul'),('#0d9488','#134e4a','#f59e0b','Turquesa'),('#7c3aed','#1e1b4b','#ec4899','Violeta'),('#dc2626','#1c1917','#f59e0b','Rojo'),('#16a34a','#052e16','#0ea5e9','Verde')] %}
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.querySelector('[name=primary_color]').value='{{ p }}';document.querySelector('[name=secondary_color]').value='{{ s }}';document.querySelector('[name=accent_color]').value='{{ a }}'"><span class="legend-key d-inline-block rounded" style="width:12px;height:12px;background:{{ p }}"></span> {{ n }}</button>
+      {% endfor %}
+    </div>
+  </div></div></div>
+  <div class="col-12"><div class="card"><div class="card-header">Pie de factura</div><div class="card-body">
+    <textarea class="form-control" name="invoice_footer" rows="2" placeholder="p. ej. Inscrito en el Registro… / Gracias por su confianza">{{ settings.invoice_footer or '' }}</textarea></div></div></div>
+  <div class="col-12"><button class="btn btn-primary"><i class="bi bi-save"></i> Guardar apariencia</button></div>
+</div>
+</form>
+
+{% elif tab == 'series' %}
+<div class="explain small mb-3">Cada serie tiene su propia <strong>numeración correlativa</strong>. Lo habitual: una serie para facturas ordinarias y otra para <strong>rectificativas</strong> (obligatorio que sean distintas). Formato: <code>{serie}</code>, <code>{year}</code>, <code>{yy}</code> y <code>{num:04d}</code> → p. ej. <code>A2026-0001</code>.</div>
+<div class="row g-3">
+  {% for s in series + [None] %}
+  <div class="col-md-6 col-xl-4"><form method="post" action="{{ url_for('settings.save_series') }}" class="card h-100"><div class="card-body row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if s %}<input type="hidden" name="id" value="{{ s.id }}">{% endif %}
+    <div class="col-12 fw-semibold">{{ 'Serie ' ~ s.code if s else 'Nueva serie' }}</div>
+    <div class="col-4"><label class="form-label small">Código</label><input class="form-control form-control-sm" name="code" value="{{ s.code if s else '' }}" maxlength="10" required></div>
+    <div class="col-8"><label class="form-label small">Descripción</label><input class="form-control form-control-sm" name="description" value="{{ s.description if s else '' }}"></div>
+    <div class="col-12"><label class="form-label small">Formato</label><input class="form-control form-control-sm" name="number_format" value="{{ s.number_format if s else '{serie}{year}-{num:04d}' }}"></div>
+    {% for f, l in [('reset_yearly','Reiniciar cada año'),('is_rectificative','Rectificativas'),('is_simplified','Simplificadas (tickets)'),('is_default','Serie por defecto'),('active','Activa')] %}
+      <div class="col-6"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="{{ f }}" id="{{ f }}{{ s.id if s else 'n' }}" {{ 'checked' if (s and s[f]) or (not s and f in ['reset_yearly','active']) }}><label class="form-check-label" for="{{ f }}{{ s.id if s else 'n' }}">{{ l }}</label></div></div>
+    {% endfor %}
+    <div class="col-12"><button class="btn btn-sm btn-primary">{{ 'Guardar' if s else 'Crear serie' }}</button></div>
+  </div></form></div>
+  {% endfor %}
+</div>
+
+{% elif tab == 'verifactu' %}
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card"><div class="card-body">
+    <h2 class="h5 fw-bold"><i class="bi bi-shield-check text-primary"></i> Verifactu</h2>
+    <p class="small">Al activarlo, cada factura que emitas generará un <strong>registro de facturación inalterable</strong>, encadenado con el anterior mediante una huella SHA-256, y la factura incluirá el <strong>código QR</strong> y la leyenda «VERI*FACTU» para que tu cliente pueda verificarla en la AEAT.</p>
+    <p class="small text-muted">Fecha de obligatoriedad vigente: <strong>6 de octubre de 2028</strong> (RDL 43/2026). Puedes activarlo antes de forma voluntaria.</p>
+    {% if settings.verifactu_enabled %}
+      <div class="alert alert-success mb-0"><i class="bi bi-check-circle-fill"></i> <strong>Verifactu activo</strong> desde el {{ settings.verifactu_enabled_at|fdatetime }} · entorno {{ settings.verifactu_environment }}. <a href="{{ url_for('verifactu.index') }}" class="alert-link">Ver registros</a></div>
+    {% else %}
+      <form method="post" action="{{ url_for('verifactu.enable') }}" data-confirm="La activación de Verifactu es irreversible durante el ejercicio. ¿Activar?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2"><label class="form-label small">Entorno</label><select class="form-select form-select-sm" name="environment" style="max-width:320px">
+          <option value="pruebas">Pruebas (preproducción AEAT — recomendado para empezar)</option><option value="produccion">Producción</option></select></div>
+        <div class="mb-2"><label class="form-label small">Escribe <strong>ACTIVAR</strong> para confirmar</label><input class="form-control form-control-sm" name="confirm" autocomplete="off" style="max-width:200px"></div>
+        <button class="btn btn-success btn-lg"><i class="bi bi-power"></i> Activar Verifactu</button>
+      </form>
+    {% endif %}
+  </div></div></div>
+  <div class="col-lg-5"><div class="card"><div class="card-body small">
+    <h3 class="h6 fw-bold">Qué ya está implementado</h3>
+    <ul class="mb-0">
+      <li>Registro de alta y de anulación (Orden HAC/1177/2024).</li>
+      <li>Huella SHA-256 encadenada y verificación de integridad de toda la cadena.</li>
+      <li>Bloqueo a nivel de base de datos: los registros no se pueden modificar ni borrar.</li>
+      <li>QR con la URL oficial de cotejo de la AEAT en el PDF de la factura.</li>
+      <li>XML RegistroAlta / RegistroAnulación y sobre SOAP de remisión.</li>
+      <li>Remisión automática si configuras certificado: {{ '✅ configurado' if cert_ok else '⚠️ no configurado' }}.</li>
+    </ul>
+  </div></div></div>
+</div>
+
+{% elif tab == 'seguridad' %}
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h2 class="h6 fw-bold"><i class="bi bi-key"></i> Contraseña</h2>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('auth.change_password') }}">Cambiar contraseña</a>
+    <hr>
+    <h2 class="h6 fw-bold"><i class="bi bi-life-preserver"></i> Códigos de recuperación</h2>
+    {% if new_codes %}
+      <div class="alert alert-warning small">Guarda estos códigos nuevos: los anteriores ya no sirven.</div>
+      <div class="codes-grid mb-2">{% for c in new_codes %}<span>{{ c }}</span>{% endfor %}</div>
+    {% endif %}
+    <form method="post" action="{{ url_for('settings.regenerate_codes') }}" class="d-flex gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="form-control form-control-sm" name="code" placeholder="Código 2FA actual" inputmode="numeric" maxlength="7" required style="max-width:170px">
+      <button class="btn btn-sm btn-outline-primary">Generar nuevos</button>
+    </form>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <h2 class="h6 fw-bold"><i class="bi bi-phone"></i> Cambiar de móvil (2FA)</h2>
+    <p class="small text-muted">Si vas a cambiar de teléfono, reconfigura el doble factor. Se cerrará tu sesión y al entrar escanearás un QR nuevo.</p>
+    <form method="post" action="{{ url_for('settings.reset_own_2fa') }}" class="row g-2" data-confirm="Se cerrará tu sesión para configurar el nuevo dispositivo. ¿Continuar?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-sm-6"><input class="form-control form-control-sm" type="password" name="password" placeholder="Contraseña" autocomplete="current-password" required></div>
+      <div class="col-sm-6"><input class="form-control form-control-sm" name="code" placeholder="Código 2FA actual" inputmode="numeric" required></div>
+      <div class="col-12"><button class="btn btn-sm btn-outline-danger">Reconfigurar 2FA</button></div>
+    </form>
+  </div></div></div>
+</div>
+
+{% elif tab == 'mcp' %}
+<div class="row g-3">
+  <div class="col-xl-7">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h5 fw-bold"><i class="bi bi-robot text-primary"></i> Conecta tu asistente de IA</h2>
+      <p class="small">Esta app incluye un <strong>servidor MCP</strong> (Model Context Protocol). Con él, Claude, ChatGPT u otros asistentes pueden consultar tus facturas, responder preguntas sobre ingresos y gastos, avisarte de los próximos modelos y registrar gastos — siempre con tu token personal.</p>
+      <label class="form-label small fw-semibold">URL del servidor MCP</label>
+      <div class="input-group input-group-sm mb-3"><input class="form-control" value="{{ mcp_url }}" readonly id="mcpUrl"><button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('mcpUrl').value)"><i class="bi bi-clipboard"></i></button></div>
+      {% if new_token %}
+        <div class="alert alert-success small"><strong>Token creado.</strong> Cópialo ahora: no se volverá a mostrar.
+          <div class="input-group input-group-sm mt-2"><input class="form-control font-monospace" value="{{ new_token }}" readonly id="newTok"><button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('newTok').value)"><i class="bi bi-clipboard"></i></button></div></div>
+      {% endif %}
+      <form method="post" action="{{ url_for('settings.create_token') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-sm-6"><label class="form-label small">Nombre del token</label><input class="form-control form-control-sm" name="name" placeholder="Claude Desktop" required></div>
+        <div class="col-sm-3"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="can_write" id="cw" checked><label class="form-check-label" for="cw">Permitir escritura</label></div></div>
+        <div class="col-sm-3"><button class="btn btn-sm btn-primary w-100">Crear token</button></div>
+      </form>
+    </div></div>
+    <div class="card"><div class="card-header">Tokens</div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Nombre</th><th>Prefijo</th><th>Permisos</th><th>Último uso</th><th></th></tr></thead>
+        <tbody>{% for t in tokens %}<tr class="{{ 'text-muted' if t.revoked_at }}">
+          <td>{{ t.name }}</td><td><code>{{ t.prefix }}…</code></td><td>{{ 'Lectura y escritura' if t.can_write else 'Solo lectura' }}</td>
+          <td>{{ t.last_used_at|fdatetime if t.last_used_at else 'Nunca' }}</td>
+          <td class="text-end">{% if t.revoked_at %}<span class="badge text-bg-secondary">Revocado</span>{% else %}
+            <form method="post" action="{{ url_for('settings.revoke_token', token_id=t.id) }}" data-confirm="¿Revocar este token?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Revocar</button></form>{% endif %}</td>
+        </tr>{% else %}<tr><td colspan="5" class="text-muted small p-3">Aún no has creado tokens.</td></tr>{% endfor %}</tbody>
+      </table></div></div>
+  </div>
+  <div class="col-xl-5"><div class="card"><div class="card-body small">
+    <h3 class="h6 fw-bold">Cómo conectarlo</h3>
+    <p class="fw-semibold mb-1">Claude Code</p>
+    <pre class="bg-light p-2 rounded small text-wrap"><code>claude mcp add --transport http gestion-autonomos {{ mcp_url }} --header "Authorization: Bearer TU_TOKEN"</code></pre>
+    <p class="fw-semibold mb-1">Claude Desktop (vía puente stdio incluido en el repositorio)</p>
+<pre class="bg-light p-2 rounded small"><code>{
+  "mcpServers": {
+    "gestion-autonomos": {
+      "command": "python3",
+      "args": ["/ruta/mcp_stdio_bridge.py"],
+      "env": {
+        "GA_MCP_URL": "{{ mcp_url }}",
+        "GA_MCP_TOKEN": "TU_TOKEN"
+      }
+    }
+  }
+}</code></pre>
+    <p class="fw-semibold mb-1">Otros clientes (ChatGPT, Cursor…)</p>
+    <p>Servidor MCP remoto de tipo «Streamable HTTP» con la URL de arriba y la cabecera <code>Authorization: Bearer TU_TOKEN</code>.</p>
+    <p class="fw-semibold mb-1">Herramientas disponibles</p>
+    <ul class="mb-0"><li>listar_facturas · obtener_factura</li><li>resumen_ingresos_gastos</li><li>proximos_modelos · estado_presentaciones</li><li>calcular_modelo · info_modelo</li><li>subir_documento · registrar_factura_recibida · marcar_modelo_presentado (requieren permiso de escritura)</li></ul>
+  </div></div></div>
+</div>
+{% endif %}
+{% endblock %}

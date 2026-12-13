@@ -1,0 +1,225 @@
+"""Ajustes: perfil fiscal, apariencia (logo/colores), series, seguridad, Verifactu y tokens MCP."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, session,
+                   url_for)
+from flask_login import current_user, login_required
+
+from ..documents.storage import detect_type, user_dir
+from ..extensions import db
+from ..fiscal.ccaa import CCAA
+from ..models import ApiToken, Invoice, InvoiceSeries, TaxProfile, UserSettings, utcnow
+from ..security import audit, generate_recovery_codes, verify_password, verify_totp
+from ..utils import parse_date, parse_decimal
+from ..verifactu import sender
+
+bp = Blueprint("settings", __name__, url_prefix="/ajustes")
+HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+TABS = ["perfil", "apariencia", "series", "verifactu", "seguridad", "mcp"]
+
+
+def logo_file(user_id: int) -> Path | None:
+    s = UserSettings.query.filter_by(user_id=user_id).first()
+    if not s or not s.logo_filename:
+        return None
+    p = user_dir(user_id) / "branding" / s.logo_filename
+    return p if p.exists() else None
+
+
+@bp.route("/")
+@login_required
+def index():
+    tab = request.args.get("tab", "perfil")
+    if tab not in TABS:
+        tab = "perfil"
+    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
+    series = InvoiceSeries.query.filter_by(user_id=current_user.id).order_by(InvoiceSeries.code).all()
+    tokens = ApiToken.query.filter_by(user_id=current_user.id).order_by(ApiToken.created_at.desc()).all()
+    new_token = session.pop("_new_token", None)
+    new_codes = session.pop("_new_codes", None)
+    base = current_app.config["PUBLIC_BASE_URL"] or request.host_url.rstrip("/")
+    return render_template("settings/index.html", tab=tab, profile=profile, settings=settings, series=series,
+                           tokens=tokens, new_token=new_token, new_codes=new_codes, ccaa=CCAA,
+                           mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured())
+
+
+@bp.route("/perfil", methods=["POST"])
+@login_required
+def save_profile():
+    p = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    f = request.form
+    for field in ("nif", "nombre_fiscal", "nombre_comercial", "direccion", "codigo_postal", "municipio", "provincia",
+                  "telefono", "email_facturacion", "iban", "epigrafe_iae", "actividad"):
+        setattr(p, field, (f.get(field) or "").strip() or None)
+    if p.nif:
+        p.nif = p.nif.upper().replace(" ", "").replace("-", "")
+    if p.iban:
+        p.iban = p.iban.upper().replace(" ", "")
+    p.comunidad_autonoma = f.get("comunidad_autonoma") if f.get("comunidad_autonoma") in CCAA else "MD"
+    p.fecha_alta = parse_date(f.get("fecha_alta"))
+    if f.get("regimen_irpf") in {"directa_simplificada", "directa_normal", "modulos"}:
+        p.regimen_irpf = f["regimen_irpf"]
+    if f.get("regimen_iva") in {"general", "simplificado", "recargo_equivalencia", "exento"}:
+        p.regimen_iva = f["regimen_iva"]
+    p.irpf_default_rate = parse_decimal(f.get("irpf_default_rate"), p.irpf_default_rate)
+    p.nuevo_autonomo = f.get("nuevo_autonomo") == "on"
+    p.rendimiento_neto_anterior = parse_decimal(f.get("rendimiento_neto_anterior"), None)
+    for flag in ("obligado_130", "obligado_111", "obligado_115", "obligado_349", "obligado_347"):
+        setattr(p, flag, f.get(flag) == "on")
+    if p.nif:
+        from ..contacts.routes import validate_spanish_nif
+
+        if not validate_spanish_nif(p.nif):
+            flash("Atención: el NIF no supera la validación de la letra de control. Revísalo.", "warning")
+    db.session.commit()
+    flash("Perfil fiscal guardado.", "success")
+    return redirect(url_for("settings.index", tab="perfil"))
+
+
+@bp.route("/apariencia", methods=["POST"])
+@login_required
+def save_appearance():
+    s = UserSettings.query.filter_by(user_id=current_user.id).first()
+    for field in ("primary_color", "secondary_color", "accent_color"):
+        value = request.form.get(field, "")
+        if HEX.match(value):
+            setattr(s, field, value.lower())
+    s.invoice_footer = (request.form.get("invoice_footer") or "").strip() or None
+    logo = request.files.get("logo")
+    if logo and logo.filename:
+        data = logo.read()
+        detected = detect_type(data[:16])
+        if not detected or not detected[0].startswith("image/"):
+            flash("El logo debe ser una imagen PNG, JPG o WEBP.", "danger")
+        elif len(data) > current_app.config["LOGO_MAX_BYTES"]:
+            flash("El logo no puede superar 2 MB.", "danger")
+        else:
+            folder = user_dir(current_user.id) / "branding"
+            folder.mkdir(exist_ok=True)
+            for old in folder.glob("logo.*"):
+                old.unlink()
+            name = f"logo.{detected[1]}"
+            (folder / name).write_bytes(data)
+            s.logo_filename = name
+    if request.form.get("remove_logo"):
+        s.logo_filename = None
+    db.session.commit()
+    flash("Apariencia actualizada.", "success")
+    return redirect(url_for("settings.index", tab="apariencia"))
+
+
+@bp.route("/logo")
+@login_required
+def logo():
+    p = logo_file(current_user.id)
+    if not p:
+        abort(404)
+    return send_file(p, max_age=300)
+
+
+@bp.route("/series", methods=["POST"])
+@login_required
+def save_series():
+    sid = request.form.get("id", type=int)
+    s = InvoiceSeries.query.filter_by(id=sid, user_id=current_user.id).first_or_404() if sid else \
+        InvoiceSeries(user_id=current_user.id)
+    code = re.sub(r"[^A-Za-z0-9\-]", "", request.form.get("code", ""))[:10].upper()
+    if not code:
+        flash("El código de la serie es obligatorio.", "danger")
+        return redirect(url_for("settings.index", tab="series"))
+    clash = InvoiceSeries.query.filter_by(user_id=current_user.id, code=code).first()
+    if clash and clash.id != s.id:
+        flash("Ya existe una serie con ese código.", "danger")
+        return redirect(url_for("settings.index", tab="series"))
+    has_invoices = bool(s.id) and Invoice.query.filter(Invoice.series_id == s.id,
+                                                       Invoice.status != "borrador").first() is not None
+    fmt = request.form.get("number_format") or "{serie}{year}-{num:04d}"
+    try:
+        fmt.format(serie=code, year=2026, yy="26", num=1)
+    except (KeyError, ValueError, IndexError):
+        flash("Formato de numeración no válido. Usa {serie}, {year}, {yy} y {num:04d}.", "danger")
+        return redirect(url_for("settings.index", tab="series"))
+    if has_invoices and (code != s.code or fmt != s.number_format):
+        flash("La serie ya tiene facturas emitidas: no se puede cambiar su código ni su formato.", "warning")
+    else:
+        s.code, s.number_format = code, fmt
+    s.description = (request.form.get("description") or "").strip()[:150]
+    s.reset_yearly = request.form.get("reset_yearly") == "on"
+    s.is_rectificative = request.form.get("is_rectificative") == "on"
+    s.is_simplified = request.form.get("is_simplified") == "on"
+    s.active = request.form.get("active") == "on"
+    if request.form.get("is_default") == "on":
+        InvoiceSeries.query.filter_by(user_id=current_user.id).update({"is_default": False})
+        s.is_default = True
+    db.session.add(s)
+    db.session.commit()
+    flash("Serie guardada.", "success")
+    return redirect(url_for("settings.index", tab="series"))
+
+
+# ---------------------------------------------------------------------------
+# Security
+# ---------------------------------------------------------------------------
+@bp.route("/seguridad/codigos", methods=["POST"])
+@login_required
+def regenerate_codes():
+    if not verify_totp(current_user, request.form.get("code", "")):
+        flash("Código 2FA incorrecto.", "danger")
+        return redirect(url_for("settings.index", tab="seguridad"))
+    session["_new_codes"] = generate_recovery_codes(current_user)
+    audit("recovery_codes_regenerated", "")
+    db.session.commit()
+    return redirect(url_for("settings.index", tab="seguridad"))
+
+
+@bp.route("/seguridad/reconfigurar-2fa", methods=["POST"])
+@login_required
+def reset_own_2fa():
+    if not verify_password(current_user, request.form.get("password", "")) or \
+            not verify_totp(current_user, request.form.get("code", "")):
+        flash("Contraseña o código 2FA incorrectos.", "danger")
+        return redirect(url_for("settings.index", tab="seguridad"))
+    current_user.totp_secret_enc = None
+    current_user.totp_confirmed = False
+    current_user.totp_last_counter = None
+    audit("2fa_reset_self", "")
+    db.session.commit()
+    from flask_login import logout_user
+
+    logout_user()
+    session.clear()
+    flash("Vuelve a iniciar sesión para configurar tu nuevo dispositivo de 2FA.", "info")
+    return redirect(url_for("auth.login"))
+
+
+# ---------------------------------------------------------------------------
+# MCP tokens
+# ---------------------------------------------------------------------------
+@bp.route("/mcp/tokens", methods=["POST"])
+@login_required
+def create_token():
+    name = (request.form.get("name") or "").strip()[:100] or "Token MCP"
+    if ApiToken.query.filter_by(user_id=current_user.id, revoked_at=None).count() >= 10:
+        flash("Máximo 10 tokens activos. Revoca alguno antes de crear otro.", "warning")
+        return redirect(url_for("settings.index", tab="mcp"))
+    token, raw = ApiToken.generate(current_user.id, name, can_write=request.form.get("can_write") == "on")
+    db.session.add(token)
+    audit("mcp_token_created", name)
+    db.session.commit()
+    session["_new_token"] = raw
+    return redirect(url_for("settings.index", tab="mcp"))
+
+
+@bp.route("/mcp/tokens/<int:token_id>/revocar", methods=["POST"])
+@login_required
+def revoke_token(token_id):
+    t = ApiToken.query.filter_by(id=token_id, user_id=current_user.id).first_or_404()
+    t.revoked_at = utcnow()
+    audit("mcp_token_revoked", t.name)
+    db.session.commit()
+    flash("Token revocado.", "success")
+    return redirect(url_for("settings.index", tab="mcp"))

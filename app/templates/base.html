@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}{{ app_name }}{% endblock %} · Gestión Autónomos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
+  <style>
+    :root {
+      --brand: {{ brand.primary_color if brand else '#2563eb' }};
+      --brand-dark: {{ brand.secondary_color if brand else '#0f172a' }};
+      --brand-accent: {{ brand.accent_color if brand else '#10b981' }};
+    }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}app{% endblock %}">
+{% if current_user.is_authenticated %}
+  {% set ep = request.endpoint or '' %}
+  {% macro nav(endpoint, icon, label, prefix=None, args={}) -%}
+    {% set active = ep.startswith(prefix) if prefix else ep == endpoint %}
+    <a class="nav-link {{ 'active' if active }}" href="{{ url_for(endpoint, **args) }}">
+      <i class="bi bi-{{ icon }}"></i><span>{{ label }}</span>
+    </a>
+  {%- endmacro %}
+  <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-label="Menú principal">
+    <div class="sidebar-brand">
+      {% if brand and brand.logo_filename %}
+        <img src="{{ url_for('settings.logo') }}" alt="Logo" class="brand-logo">
+      {% else %}
+        <span class="brand-mark"><i class="bi bi-briefcase-fill"></i></span>
+      {% endif %}
+      <span class="brand-name text-truncate">{{ app_name }}</span>
+      <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Cerrar"></button>
+    </div>
+    <nav class="nav flex-column sidebar-nav">
+      {{ nav('main.index', 'house', 'Inicio') }}
+      <div class="nav-section">Facturación</div>
+      {{ nav('invoices.index', 'receipt', 'Facturas', 'invoices.') }}
+      {{ nav('contacts.index', 'people', 'Clientes y proveedores', 'contacts.') }}
+      {{ nav('documents.index', 'folder2-open', 'Documentos', 'documents.') }}
+      {% if brand and brand.verifactu_enabled %}{{ nav('verifactu.index', 'shield-check', 'Verifactu', 'verifactu.') }}{% endif %}
+      <div class="nav-section">Hacienda</div>
+      {{ nav('fiscal.models_index', 'file-earmark-text', 'Modelos AEAT', 'fiscal.model') }}
+      {{ nav('fiscal.calendar_view', 'calendar3', 'Calendario', 'fiscal.calendar') }}
+      {{ nav('fiscal.help_page', 'life-preserver', 'Ayuda', 'fiscal.help') }}
+      <div class="nav-section">Análisis</div>
+      {{ nav('dashboard.index', 'bar-chart-line', 'Dashboards', 'dashboard.') }}
+      <div class="nav-section">Cuenta</div>
+      {{ nav('settings.index', 'gear', 'Ajustes', 'settings.') }}
+      {% if current_user.is_admin %}{{ nav('admin.users', 'person-gear', 'Usuarios', 'admin.') }}{% endif %}
+    </nav>
+    <div class="sidebar-footer">
+      <div class="small text-truncate"><i class="bi bi-person-circle"></i> {{ current_user.name }}</div>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-light w-100 mt-2"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-light d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Abrir menú">
+        <i class="bi bi-list fs-5"></i>
+      </button>
+      <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+      <div class="ms-auto d-flex gap-2 align-items-center">
+        {% block page_actions %}{% endblock %}
+      </div>
+    </header>
+    <main class="content">
+      {% if profile and not profile.complete and request.endpoint != 'settings.index' %}
+        <div class="alert alert-warning d-flex align-items-center gap-2">
+          <i class="bi bi-exclamation-triangle-fill"></i>
+          <div>Completa tus <strong>datos fiscales</strong> (NIF, nombre y dirección) para poder emitir facturas.
+            <a href="{{ url_for('settings.index', tab='perfil') }}" class="alert-link">Ir a Ajustes</a></div>
+        </div>
+      {% endif %}
+      {% include 'partials/_flash.html' %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {# Visor global de documentos: cualquier elemento con data-doc="URL" lo abre #}
+  <div class="modal fade" id="docViewer" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-fullscreen-lg-down modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title text-truncate"><i class="bi bi-file-earmark-richtext"></i> <span id="docViewerTitle">Documento</span></h5>
+          <div class="ms-auto d-flex gap-2">
+            <a id="docViewerOpen" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> <span class="d-none d-sm-inline">Abrir</span></a>
+            <a id="docViewerInvoice" class="btn btn-sm btn-outline-primary d-none"><i class="bi bi-receipt"></i> <span class="d-none d-sm-inline">Ver factura</span></a>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+        </div>
+        <div class="modal-body p-0 doc-viewer-body" id="docViewerBody"></div>
+      </div>
+    </div>
+  </div>
+{% else %}
+  {% include 'partials/_flash.html' %}
+  {% block public_content %}{% endblock %}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

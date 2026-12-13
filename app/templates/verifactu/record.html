@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Registro Verifactu {{ rec.chain_seq }}{% endblock %}
+{% block page_title %}Registro Verifactu nº {{ rec.chain_seq }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('verifactu.record_xml', record_id=rec.id) }}"><i class="bi bi-filetype-xml"></i> Descargar XML</a>{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8"><div class="card"><div class="card-body">
+    <dl class="row mb-0 small">
+      <dt class="col-sm-4">Tipo de registro</dt><dd class="col-sm-8">{{ 'Alta' if rec.record_type == 'alta' else 'Anulación' }}</dd>
+      <dt class="col-sm-4">NIF emisor</dt><dd class="col-sm-8">{{ rec.nif_emisor }}</dd>
+      <dt class="col-sm-4">Número de factura</dt><dd class="col-sm-8">{% if rec.invoice_id %}<a href="{{ url_for('invoices.detail', invoice_id=rec.invoice_id) }}">{{ rec.num_serie }}</a>{% else %}{{ rec.num_serie }}{% endif %}</dd>
+      <dt class="col-sm-4">Fecha de expedición</dt><dd class="col-sm-8">{{ rec.fecha_expedicion }}</dd>
+      {% if rec.tipo_factura %}<dt class="col-sm-4">Tipo de factura</dt><dd class="col-sm-8">{{ rec.tipo_factura }}</dd>
+      <dt class="col-sm-4">Cuota total / Importe total</dt><dd class="col-sm-8">{{ rec.cuota_total }} € / {{ rec.importe_total }} €</dd>{% endif %}
+      <dt class="col-sm-4">Fecha, hora y huso</dt><dd class="col-sm-8">{{ rec.fecha_hora_huso }}</dd>
+      <dt class="col-sm-4">Huella anterior</dt><dd class="col-sm-8"><code class="hash">{{ rec.prev_hash or '(primer registro)' }}</code></dd>
+      <dt class="col-sm-4">Huella (SHA-256)</dt><dd class="col-sm-8"><code class="hash">{{ rec.hash }}</code></dd>
+      <dt class="col-sm-4">Cadena de cálculo</dt><dd class="col-sm-8"><code class="hash">{{ rec.hash_input }}</code></dd>
+      <dt class="col-sm-4">Estado de envío</dt><dd class="col-sm-8">{{ rec.submission_status }}{% if rec.csv_aeat %} · CSV {{ rec.csv_aeat }}{% endif %}</dd>
+    </dl>
+  </div></div></div>
+  <div class="col-lg-4">{% if qr %}<div class="card text-center"><div class="card-body">
+    <div class="small text-muted mb-2">QR tributario</div><div class="qr-box">{{ qr|safe }}</div>
+    <div class="fw-bold mt-2">VERI*FACTU</div><div class="small text-muted">Factura verificable en la sede electrónica de la AEAT</div>
+    <a href="{{ rec.qr_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary mt-2">Cotejar en la AEAT <i class="bi bi-box-arrow-up-right"></i></a>
+  </div></div>{% endif %}</div>
+</div>
+{% endblock %}

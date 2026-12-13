@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import empty %}
+{% block title %}Verifactu{% endblock %}
+{% block page_title %}Verifactu{% endblock %}
+{% block content %}
+{% if not settings.verifactu_enabled %}
+  <div class="alert alert-info">El modo Verifactu no está activado. Puedes activarlo desde <a href="{{ url_for('settings.index', tab='verifactu') }}">Ajustes → Verifactu</a>.</div>
+{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Integridad de la cadena</div>
+    {% if report.ok %}<div class="fs-5 fw-bold text-success"><i class="bi bi-shield-check"></i> Correcta</div>
+    {% else %}<div class="fs-5 fw-bold text-danger"><i class="bi bi-shield-exclamation"></i> Errores detectados</div>{% endif %}
+    <div class="small text-muted">{{ report.total }} registros verificados (huellas SHA-256 recalculadas)</div>
+  </div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Entorno</div>
+    <div class="fs-5 fw-bold">{{ 'Producción' if settings.verifactu_environment == 'produccion' else 'Pruebas (preproducción AEAT)' }}</div>
+    <div class="small text-muted">Activado el {{ settings.verifactu_enabled_at|fdatetime }}</div>
+  </div></div></div>
+  <div class="col-md-4"><div class="card h-100"><div class="card-body">
+    <div class="small text-muted">Remisión a la AEAT</div>
+    {% if cert_ok %}
+      <form method="post" action="{{ url_for('verifactu.send') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary btn-sm mt-1"><i class="bi bi-cloud-upload"></i> Enviar registros pendientes</button></form>
+    {% else %}
+      <div class="small">Sin certificado configurado: los registros se generan, encadenan y guardan, y el QR de las facturas es válido. Para remitirlos automáticamente, configura <code>VERIFACTU_CERT_PEM</code> y <code>VERIFACTU_KEY_PEM</code> (ver README).</div>
+    {% endif %}
+  </div></div></div>
+</div>
+{% for e in report.errors %}<div class="alert alert-danger small">{{ e }}</div>{% endfor %}
+<div class="card">
+  {% if records %}
+  <div class="table-responsive"><table class="table table-hover align-middle table-stack">
+    <thead><tr><th>#</th><th>Tipo</th><th>Factura</th><th>Fecha</th><th class="num">Importe</th><th>Huella</th><th>Envío</th></tr></thead>
+    <tbody>{% for r in records %}
+      <tr data-href="{{ url_for('verifactu.record', record_id=r.id) }}">
+        <td data-label="#">{{ r.chain_seq }}</td>
+        <td data-label="Tipo"><span class="badge {{ 'text-bg-primary' if r.record_type == 'alta' else 'text-bg-danger' }}">{{ r.record_type|capitalize }}</span></td>
+        <td data-label="Factura" class="fw-semibold">{{ r.num_serie }}</td><td data-label="Fecha">{{ r.fecha_expedicion }}</td>
+        <td data-label="Importe" class="num">{{ r.importe_total or '—' }}</td>
+        <td data-label="Huella"><code class="hash">{{ r.hash[:16] }}…</code></td>
+        <td data-label="Envío"><span class="badge text-bg-{{ 'warning' if r.submission_status == 'pendiente' else ('success' if r.submission_status.startswith('aceptado') else 'secondary') }}">{{ r.submission_status }}</span></td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+    {{ empty('shield-check', 'Sin registros todavía', 'Cada factura emitida con Verifactu activo genera aquí su registro encadenado.') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -98,6 +98,12 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
         inv.deductible_pct = min(max(parse_decimal(form.get("deductible_pct"), Decimal("100")), Decimal(0)), Decimal(100))
         inv.is_investment_good = form.get("is_investment_good") == "on"
         inv.status = "pagada" if form.get("paid") == "on" else "registrada"
+        dup = Invoice.query.filter(Invoice.user_id == user_id, Invoice.direction == "recibida",
+                                   Invoice.number == inv.number, Invoice.contact_id == contact.id,
+                                   Invoice.id != (inv.id or 0)).first()
+        if dup:
+            raise InvoiceError(f"Ya registraste la factura {inv.number} de este proveedor "
+                               f"({dup.issue_date:%d/%m/%Y}). No se puede registrar dos veces.")
 
     contact_snapshot(inv, contact)
     inv.issue_date = parse_date(form.get("issue_date"), date.today())
@@ -169,6 +175,11 @@ def legal_checks(inv: Invoice) -> list[str]:
     if inv.invoice_type in {"F2", "R5"} and abs(Decimal(inv.total) + Decimal(inv.irpf_total)) > SIMPLIFIED_LIMIT:
         errors.append("Una factura simplificada no puede superar 3.000 € IVA incluido (y, salvo en los sectores del "
                       "art. 4.1.b RD 1619/2012, 400 €). Emite una factura completa.")
+    if inv.invoice_type.startswith("R") and inv.series and not inv.series.is_rectificative:
+        errors.append("Las facturas rectificativas deben numerarse en una serie específica (art. 15.5 RD 1619/2012). "
+                      "Elige la serie de rectificativas.")
+    if not inv.invoice_type.startswith("R") and inv.series and inv.series.is_rectificative:
+        errors.append("La serie de rectificativas solo puede usarse para facturas rectificativas.")
     if inv.invoice_type.startswith("R") and not (inv.rectified_invoice_id or inv.rectification_reason):
         errors.append("Una factura rectificativa debe indicar la factura que rectifica y el motivo (art. 15).")
     if inv.operation_kind == "intracomunitaria":

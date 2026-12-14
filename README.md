@@ -20,6 +20,7 @@ Aplicación web para la **gestión fiscal completa de autónomos en España**: f
 6. [Verifactu](#verifactu)
 7. [Servidor MCP (Claude, ChatGPT…)](#servidor-mcp-claude-chatgpt)
 8. [Modelos AEAT: alcance y limitaciones](#modelos-aeat-alcance-y-limitaciones)
+   · [Manual de usuario](docs/MANUAL_USUARIO.md)
 9. [Seguridad](#seguridad)
 10. [Tests](#tests)
 11. [Actualizar la aplicación](#actualizar-la-aplicación)
@@ -45,7 +46,9 @@ Aplicación web para la **gestión fiscal completa de autónomos en España**: f
 huella SHA-256 encadenada (validada con los vectores oficiales de la AEAT), registros de alta y anulación **inalterables a nivel de base de datos**, QR tributario y leyenda «VERI*FACTU» en el PDF, XML `RegistroAlta`/`RegistroAnulacion`, verificación de integridad de la cadena y remisión SOAP opcional con certificado.
 
 **Modelos AEAT**: 303, 390, 130, 131, 100, 111, 190, 115, 180, 349, 347 y 036.
-Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consejos), **cálculo automático de casillas** a partir de tus facturas, exportación a **PDF/CSV/JSON**, botón **«Abrir en la AEAT»** (página oficial del procedimiento, en pestaña nueva) y **«Marcar como presentado»** con fecha, CSV y justificante.
+Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consejos), **cálculo automático de casillas** a partir de tus facturas, **fichero en el formato oficial de la AEAT** (formato BOE, listo para «Importar» en el formulario o para «Presentación mediante fichero») en 303, 130, 111, 115, 390, 190, 180, 347 y 349, borrador en **PDF/CSV/JSON**, botón **«Abrir en la AEAT»** y **«Marcar como presentado»** con fecha, CSV y justificante. **Libros registro** de facturas expedidas y recibidas en el formato común de la AEAT (Excel).
+
+**Cumplimiento normativo**: validación del contenido obligatorio de las facturas (RD 1619/2012: NIF y domicilio del destinatario, límite de simplificadas, serie específica de rectificativas, menciones de exención/ISP), inalterabilidad de facturas emitidas, **declaración responsable** Verifactu, página de **privacidad** (RGPD/LOPDGDD, solo cookie técnica), **exportación completa de datos** (portabilidad) y supresión de usuarios respetando la conservación legal.
 
 **Calendario y Ayuda**
 - Calendario mensual + lista anual con los **plazos oficiales** de los modelos que te aplican (ajuste a día hábil por fines de semana y festivos nacionales, fin de domiciliación), estado de cada uno y **exportación .ics** para Google/Outlook/Apple.
@@ -140,7 +143,10 @@ SECRET_KEY=<la clave generada>
 FLASK_ENV=production
 DATABASE_URL=sqlite:////home/TU_USUARIO/gestion-autonomos/instance/app.db
 PUBLIC_BASE_URL=https://TU_USUARIO.pythonanywhere.com
+PRIVACY_CONTROLLER=Tu nombre o empresa, NIF y domicilio
+PRIVACY_CONTACT=email de contacto para protección de datos
 ```
+Si distribuyes la app a terceros, rellena también `VERIFACTU_PRODUCER_NAME`, `VERIFACTU_PRODUCER_NIF` y `VERIFACTU_PRODUCER_ADDRESS` (declaración responsable del productor del software).
 Con MySQL (pestaña *Databases*): `DATABASE_URL=mysql+mysqldb://TU_USUARIO:PASS@TU_USUARIO.mysql.pythonanywhere-services.com/TU_USUARIO$gestion` y descomenta `mysqlclient` en `requirements.txt`.
 
 ### 4. Base de datos y administrador
@@ -251,7 +257,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 
 - Los cálculos usan **tus facturas** (emitidas en estado emitida/pagada y todas las recibidas) más algunos **datos adicionales** que la app no puede deducir (amortizaciones, módulos, nóminas, saldos a compensar…).
 - La numeración de casillas sigue los formularios vigentes (2025-2026). La AEAT los revisa casi cada año: **contrasta siempre el borrador** con el formulario oficial antes de presentar.
-- Exportación a PDF, CSV y JSON. La generación del **fichero en formato BOE** (diseños de registro para importación directa en el formulario de la AEAT) está prevista como siguiente fase.
+- Exportación a PDF, CSV y JSON, y **fichero en formato oficial AEAT** para 303, 130, 111, 115, 390, 190, 180, 347 y 349 (tabla completa en `docs/MODELOS.md`). El 100 (Renta WEB) y el 036 no admiten importación de ficheros; el 131 queda pendiente del diseño 2026 publicado en Excel.
 - Territorio común. Canarias, Ceuta, Melilla, País Vasco y Navarra se señalan con avisos específicos.
 
 ---
@@ -275,7 +281,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 pip install -r requirements.txt
 python -m pytest -q
 ```
-28 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas y el servidor MCP.
+46 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD).
 
 ---
 

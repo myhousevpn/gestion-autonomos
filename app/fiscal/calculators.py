@@ -120,16 +120,36 @@ RE_BOXES = {D("5.2"): ("22", "24"), D("1.4"): ("19", "21"), D("1.75"): ("156", "
 RE_OTHER = ("16", "18")
 
 
+def _pending_after(user_id: int, year: int, period: str) -> Decimal:
+    """Quota left to compensate after a given 303 (its own negative result + its box 87)."""
+    import json as _json
+
+    f = TaxFiling.query.filter_by(user_id=user_id, model="303", year=year, period=period).first()
+    if f and f.status == "presentado":
+        pending = abs(Decimal(f.result_amount or 0)) if f.result_type == "compensar" else ZERO
+        try:
+            boxes = {b["code"]: b["value"] for b in _json.loads(f.data_json or "{}").get("boxes", [])}
+            pending += Decimal(str(boxes.get("87", "0")))
+        except (ValueError, TypeError):
+            pass
+        return pending
+    if f is None and period.endswith("T") and period != "4T" or (f is not None and f.status != "presentado"):
+        prev = calc_303(user_id, year, period, {})
+        return (abs(prev.result) if prev.result_type == "compensar" else ZERO) + prev.box("87")
+    return ZERO
+
+
 def _previous_303_to_compensate(user_id: int, year: int, period: str) -> Decimal:
-    """Suggest pending quota from the previous period's 303 marked 'compensar'."""
+    """Suggest the quota pending from previous 303 returns (same year; 1T looks at last year's 4T filing)."""
     if not period.endswith("T"):
         return ZERO
     q = int(period[0])
-    prev_year, prev_period = (year, f"{q - 1}T") if q > 1 else (year - 1, "4T")
-    prev = TaxFiling.query.filter_by(user_id=user_id, model="303", year=prev_year, period=prev_period).first()
-    if prev and prev.result_type == "compensar" and prev.result_amount is not None:
-        return abs(Decimal(prev.result_amount))
-    return ZERO
+    if q == 1:
+        f = TaxFiling.query.filter_by(user_id=user_id, model="303", year=year - 1, period="4T").first()
+        if f and f.status == "presentado" and f.result_type == "compensar":
+            return abs(Decimal(f.result_amount or 0))
+        return ZERO
+    return _pending_after(user_id, year, f"{q - 1}T")
 
 
 def _is_service(inv: Invoice) -> bool:
@@ -446,82 +466,86 @@ MINORACION = [(Decimal("9000"), Decimal("100")), (Decimal("10000"), Decimal("75"
               (Decimal("11000"), Decimal("50")), (Decimal("12000"), Decimal("25"))]
 
 
-def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None, _depth: int = 0) -> CalcResult:
+def _filed_result(user_id: int, model: str, year: int, period: str) -> Decimal | None:
+    f = TaxFiling.query.filter_by(user_id=user_id, model=model, year=year, period=period, status="presentado").first()
+    return Decimal(f.result_amount) if f and f.result_amount is not None else None
+
+
+def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -> CalcResult:
+    """Modelo 130. Los trimestres anteriores se recalculan en orden (o se toma el importe ya presentado)
+    para obtener las casillas 05 (pagos anteriores) y 15 (resultados negativos pendientes)."""
     inputs = inputs or {}
     profile = _profile(user_id)
-    q = int(period[0])
-    _, end = quarter_range(year, q)
-    r = CalcResult("130", year, period, inputs=dict(inputs))
-    S1, S2 = "Actividades económicas (acumulado desde el 1 de enero)", "Liquidación"
-
-    income, expenses, withholdings, investments = _income_expense(user_id, date(year, 1, 1), end, profile)
-    amortization = _d(inputs, "amortizaciones", ZERO)
-    expenses += amortization
+    target_q = int(period[0])
     simplified = (profile is None) or profile.regimen_irpf == "directa_simplificada"
     apply_dj = str(inputs.get("dificil_justificacion", "1" if simplified else "0")) in {"1", "true", "on"}
-    dj = ZERO
-    if simplified and apply_dj and income - expenses > 0:
-        cfg = current_app.config
-        dj = min((income - expenses) * Decimal(cfg["DIFICIL_JUSTIFICACION_PCT"]) / 100,
-                 Decimal(cfg["DIFICIL_JUSTIFICACION_MAX"]))
-        dj = money(dj)
-    r.inputs.update({"amortizaciones": amortization, "dificil_justificacion": "1" if apply_dj else "0"})
-
-    c01 = r.add("01", "Ingresos computables", income, S1)
-    c02 = r.add("02", "Gastos fiscalmente deducibles" + (" (incl. 5 % difícil justificación)" if dj else ""),
-                expenses + dj, S1)
-    c03 = r.add("03", "Rendimiento neto (01 − 02)", c01 - c02, S1)
-    c04 = r.add("04", "20 % del rendimiento neto (si es positivo)", max(c03, ZERO) * Decimal("0.20"), S1)
-
-    prev_positive = ZERO
-    prev_negative = ZERO
-    if q > 1 and _depth < 4:
-        for pq in range(1, q):
-            prev = calc_130(user_id, year, f"{pq}T", {**inputs}, _depth=_depth + 1)
-            v = prev.box("19")
-            if v > 0:
-                prev_positive += v
-    c05 = r.add("05", "Pagos fraccionados de trimestres anteriores", prev_positive, S1)
-    c06 = r.add("06", "Retenciones e ingresos a cuenta", withholdings, S1)
-    c07 = r.add("07", "Pago fraccionado previo (04 − 05 − 06)", c04 - c05 - c06, S1)
-
-    c12 = r.add("12", "Suma de pagos fraccionados previos (07 + 11)", c07, S2)
-    minor = ZERO
     rna = Decimal(profile.rendimiento_neto_anterior) if profile and profile.rendimiento_neto_anterior is not None else None
-    if rna is not None and c12 > 0:
-        for limit, amount in MINORACION:
-            if rna <= limit:
-                minor = min(amount, c12)
-                break
-    c13 = r.add("13", "Minoración por aplicación de la deducción del art. 110.3.c) RIRPF", minor, S2)
-    c14 = r.add("14", "Diferencia (12 − 13)", c12 - c13, S2)
-    # Resultados negativos de trimestres anteriores pendientes de deducir
-    if q > 1 and _depth < 4 and c14 > 0:
-        carry = ZERO
-        for pq in range(1, q):
-            prev = calc_130(user_id, year, f"{pq}T", {**inputs}, _depth=_depth + 1)
-            carry += prev.box("14") if prev.box("14") < 0 else ZERO
-        prev_negative = min(abs(carry), c14)
-    c15 = r.add("15", "A deducir: resultados negativos de trimestres anteriores", prev_negative, S2)
-    c16 = r.add("16", "Deducción por adquisición de vivienda habitual (régimen transitorio)",
-                _d(inputs, "deduccion_vivienda", ZERO), S2)
-    c17 = r.add("17", "Total (14 − 15 − 16)", c14 - c15 - c16, S2)
-    c18 = r.add("18", "A deducir: resultado de declaración anterior (complementaria)",
-                _d(inputs, "complementaria", ZERO), S2)
-    c19 = r.add("19", "Resultado de la declaración (17 − 18)", c17 - c18, S2)
+    cfg = current_app.config
 
+    paid_before = ZERO       # suma de resultados positivos de trimestres anteriores (casilla 05)
+    negatives_pending = ZERO  # resultados negativos aún no aplicados (casilla 15)
+    r = None
+    investments = ZERO
+    for q in range(1, target_q + 1):
+        is_target = q == target_q
+        q_inputs = inputs if is_target else {}
+        _, end = quarter_range(year, q)
+        income, expenses, withholdings, investments = _income_expense(user_id, date(year, 1, 1), end, profile)
+        amortization = _d(q_inputs, "amortizaciones", ZERO)
+        expenses += amortization
+        dj = ZERO
+        if simplified and apply_dj and income - expenses > 0:
+            dj = money(min((income - expenses) * Decimal(cfg["DIFICIL_JUSTIFICACION_PCT"]) / 100,
+                           Decimal(cfg["DIFICIL_JUSTIFICACION_MAX"])))
+        r = CalcResult("130", year, f"{q}T", inputs=dict(q_inputs))
+        S1, S2 = "Actividades económicas (acumulado desde el 1 de enero)", "Liquidación"
+        c01 = r.add("01", "Ingresos computables", income, S1)
+        c02 = r.add("02", "Gastos fiscalmente deducibles" + (" (incl. 5 % difícil justificación)" if dj else ""),
+                    expenses + dj, S1)
+        c03 = r.add("03", "Rendimiento neto (01 − 02)", c01 - c02, S1)
+        c04 = r.add("04", "20 % del rendimiento neto (si es positivo)", max(c03, ZERO) * Decimal("0.20"), S1)
+        c05 = r.add("05", "Pagos fraccionados de trimestres anteriores", paid_before, S1)
+        c06 = r.add("06", "Retenciones e ingresos a cuenta", withholdings, S1)
+        c07 = r.add("07", "Pago fraccionado previo (04 − 05 − 06)", c04 - c05 - c06, S1)
+        c12 = r.add("12", "Suma de pagos fraccionados previos (07 + 11)", c07, S2)
+        minor = ZERO
+        if rna is not None and c12 > 0:
+            for limit, amount in MINORACION:
+                if rna <= limit:
+                    minor = min(amount, c12)
+                    break
+        c13 = r.add("13", "Minoración por aplicación de la deducción del art. 110.3.c) RIRPF", minor, S2)
+        c14 = r.add("14", "Diferencia (12 − 13)", c12 - c13, S2)
+        applied = min(negatives_pending, max(c14, ZERO))
+        c15 = r.add("15", "A deducir: resultados negativos de trimestres anteriores", applied, S2)
+        c16 = r.add("16", "Deducción por adquisición de vivienda habitual (régimen transitorio)",
+                    _d(q_inputs, "deduccion_vivienda", ZERO), S2)
+        c17 = r.add("17", "Total (14 − 15 − 16)", c14 - c15 - c16, S2)
+        c18 = r.add("18", "A deducir: resultado de declaración anterior (complementaria)",
+                    _d(q_inputs, "complementaria", ZERO), S2)
+        c19 = r.add("19", "Resultado de la declaración (17 − 18)", c17 - c18, S2)
+        if not is_target:
+            actual = _filed_result(user_id, "130", year, f"{q}T")
+            result_q = actual if actual is not None else c19
+            negatives_pending -= applied
+            if result_q > 0:
+                paid_before += result_q
+            elif result_q < 0:
+                negatives_pending += abs(result_q)
+    r.inputs.update({"amortizaciones": _d(inputs, "amortizaciones", ZERO), "dificil_justificacion": "1" if apply_dj else "0"})
+    c19 = r.box("19")
     r.result = money(c19)
     r.result_type = "ingresar" if c19 > 0 else ("cero" if c19 == 0 else "negativa")
     if investments:
         r.warnings.append(f"Tienes {investments:.2f} € en bienes de inversión: no son gasto directo, sino que se "
-                          "amortizan. Indica la amortización del periodo en el campo «Amortizaciones».")
+                          "amortizan. Indica la amortización acumulada en el campo «Amortizaciones».")
     if r.result_type == "negativa":
-        r.warnings.append("Resultado negativo: no se devuelve, se marca como «negativa» y se descuenta en los "
-                          "siguientes trimestres del mismo año.")
+        r.warnings.append("Resultado negativo: no se devuelve; se declara como «negativa» y se descuenta en los "
+                          "siguientes trimestres del mismo año (casilla 15).")
     if profile and profile.rendimiento_neto_anterior is None:
         r.warnings.append("Indica en tu perfil fiscal el rendimiento neto del año anterior para aplicar la "
                           "minoración de la casilla 13 si te corresponde (≤ 12.000 €).")
-    r.summary = f"Beneficio acumulado {c03:.2f} € × 20 % = {c04:.2f} €"
+    r.summary = f"Beneficio acumulado {r.box('03'):.2f} € × 20 % = {r.box('04'):.2f} €"
     return r
 
 
@@ -761,7 +785,7 @@ def calc_100(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     pagos = ZERO
     model = "131" if profile and profile.is_modulos else "130"
     for q in range(1, 5):
-        res = (calc_131 if model == "131" else calc_130)(user_id, year, f"{q}T", {})
+        res = calc_131(user_id, year, f"{q}T", {}) if model == "131" else calc_130(user_id, year, f"{q}T", {})
         if res.result > 0:
             pagos += res.result
     filed = TaxFiling.query.filter_by(user_id=user_id, model=model, year=year, status="presentado").all()

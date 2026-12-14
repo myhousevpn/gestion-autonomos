@@ -249,6 +249,9 @@ def registrar_factura_recibida(user: User, args: dict) -> dict:
         db.session.flush()
     from ..invoices.services import contact_snapshot
 
+    if Invoice.query.filter_by(user_id=user.id, direction="recibida", number=number[:60], contact_id=contact.id).first():
+        raise ToolError(f"La factura {number} de {contact.name} ya está registrada.")
+
     cat = args.get("categoria") if args.get("categoria") in EXPENSE_CATEGORIES else "otros"
     issue = parse_date(args.get("fecha"), date.today())
     inv = Invoice(user_id=user.id, direction="recibida", status="registrada", number=number[:60],

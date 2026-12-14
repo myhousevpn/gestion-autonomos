@@ -6,8 +6,8 @@ Código: `app/fiscal/calculators.py` (cálculo), `app/fiscal/catalog.py` (textos
 
 | Modelo | Origen de los datos | Datos adicionales que pide la app | Casillas principales |
 |---|---|---|---|
-| **303** | Emitidas nacionales por tipo de IVA; recibidas deducibles (× % deducible); intracomunitarias e ISP autorrepercutidas | Cuotas a compensar de periodos anteriores (se sugiere desde el 303 anterior marcado «a compensar») | 01-09, 10-13, 27, 28-31, 36-39, 45, 46, 64-66, 110, 78, 87, 69, 71; informativas 59, 60, 122, 124 |
-| **390** | Suma de los cuatro 303 + volumen de operaciones | — | Totales por casilla + 108 |
+| **303** | Emitidas nacionales por tipo de IVA (0/2/4/5/10/21 %), recargo por tipo, rectificativas en 14-15; recibidas deducibles (× % deducible); intracomunitarias e ISP autorrepercutidas | Cuotas a compensar (se encadenan con la casilla 87 del 303 anterior); complementaria; domiciliación | 01-09, 150-155, 165-167, 10-15, 16-26, 156-170, 27, 28-31, 36-39, 45, 46, 64-66, 110, 78, 87, 69, 70, 71; informativas 59, 60, 120, 122 |
+| **390** | Todas las facturas del año con la numeración propia del 390 | Compensación del ejercicio anterior | 01-06, 700, 21-26, 545-552, 27-34, 35-47, 48-65, 190-638 (por tipo), 84-86, 95-98, 662, 99-110, 232 |
 | **130** | Acumulado desde el 1 de enero: ingresos (base), gastos deducibles, retenciones soportadas; trimestres anteriores recalculados | Amortizaciones, 5 % difícil justificación (EDS, máx. 2.000 €), deducción vivienda, complementaria. Rendimiento neto del año anterior (perfil) para la minoración de la casilla 13 | 01-07, 12-19 |
 | **131** | Retenciones del trimestre | Rendimiento neto previo según módulos, nº de asalariados (2/3/4 %) | 01-07 |
 | **111** | Recibidas con retención que no son alquiler (clave G) | Nóminas: perceptores, importe y retenciones | 01-03, 07-09, 28, 30 |
@@ -28,6 +28,25 @@ Código: `app/fiscal/calculators.py` (cálculo), `app/fiscal/catalog.py` (textos
 - **Modelo 349** trimestral; si tus entregas de bienes superan 50.000 € por trimestre, debe ser mensual.
 - **Calendario**: festivos nacionales; los autonómicos/locales podrían alargar un día algún plazo (la app nunca avisa tarde).
 
-## Próxima fase propuesta: ficheros en formato BOE
+## Ficheros en formato oficial (botón «Descargar fichero»)
 
-La AEAT publica cada año los **diseños de registro** (ficheros posicionales que se importan en el formulario web con «Importar»). La arquitectura está preparada para añadir, por modelo, una definición de campos (posición, longitud, tipo) que genere el fichero a partir del mismo `CalcResult`. Hay que validarlo con los diseños oficiales del ejercicio concreto antes de usarlo.
+| Modelo | Tipo de fichero | Cómo se presenta | Diseño aplicado |
+|---|---|---|---|
+| 303 | `<T3030…>` con páginas 01, 03 y DID (IBAN) | Formulario de la Sede → **Importar** | Vigente desde 01/01/2026 |
+| 130 | `<T1300…>` | Formulario → Importar | Orden HAP/258/2015 |
+| 111 | `<T1110…>` | Formulario → Importar | Orden EHA/3127/2009 (2016+) |
+| 115 | `<T1150…>` | Formulario → Importar | Orden EHA/3435/2007 (2016+) |
+| 390 | `<T3900…>` páginas 01-07 | Formulario → Importar | Ejercicio 2025 y siguientes |
+| 190 | Registros de 500 posiciones + CRLF | Presentación mediante fichero | Orden HAC/1431/2025 |
+| 180 | Registros de 500 posiciones | Presentación mediante fichero | Orden HFP/1284/2023 |
+| 347 | Registros de 500 posiciones | Presentación mediante fichero | Ejercicio 2025 y siguientes |
+| 349 | Registros de 500 posiciones | Presentación mediante fichero | 2016 y siguientes |
+| 100 | — | Renta WEB (no admite importar ficheros) | — |
+| 036 | — | Formulario web de la Sede | — |
+| 131 | Pendiente (DR131_2026.xlsx) | Copiar casillas del borrador | — |
+
+Reglas de formato (Manual de uso de diseños de registro de la AEAT): ISO-8859-1, mayúsculas sin acentos (se conservan Ñ y Ç), texto alineado a la izquierda con blancos, números alineados a la derecha con ceros y sin coma decimal, negativos con «N» en la primera posición. Los diseños están en `app/fiscal/boe/layouts/*.json`; su origen y el conversor están en `tools/build_boe_layouts.py` (estructura tomada de OCA/l10n-spain, verificada contra los PDF oficiales en el caso del 347 y el 180). Los tests `tests/test_boe.py` comprueban longitudes, posiciones y codificación.
+
+## Libros registro
+
+`Modelos AEAT → Libros registro` descarga un Excel con las hojas EXPEDIDAS y RECIBIDAS según el «Formato electrónico común de Libros Registro de IVA e IRPF» de la AEAT (nombre: ejercicio + NIF + «C» + nombre). Las columnas de códigos opcionales (concepto de ingreso/gasto, clave de operación) se dejan vacías. Valídalo con el servicio de la Sede antes de importarlo en Pre303.

@@ -176,13 +176,20 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     mentions = []
     if inv.legal_mention:
         mentions.append(inv.legal_mention)
+    from .fiscal.calculators import default_intracom_key
+
+    is_service = (inv.intracom_key or default_intracom_key(inv)) in {"S", "I"}
     if inv.operation_kind == "intracomunitaria":
-        mentions.append("Operación exenta de IVA — entrega/prestación intracomunitaria (art. 25 LIVA). "
-                        "Inversión del sujeto pasivo.")
+        mentions.append("Prestación de servicios no sujeta al IVA español. Inversión del sujeto pasivo "
+                        "(arts. 69 y 84.Uno.2º LIVA; art. 196 Directiva 2006/112/CE)." if is_service else
+                        "Entrega intracomunitaria de bienes exenta de IVA (art. 25 LIVA).")
     elif inv.operation_kind == "isp":
         mentions.append("Inversión del sujeto pasivo (art. 84.Uno.2º LIVA).")
     elif inv.operation_kind == "exportacion":
-        mentions.append("Operación exenta de IVA — exportación (art. 21 LIVA).")
+        mentions.append("Prestación de servicios no sujeta al IVA español (art. 69 LIVA)." if is_service else
+                        "Exportación de bienes exenta de IVA (art. 21 LIVA).")
+    elif inv.operation_kind == "no_sujeta":
+        mentions.append("Operación no sujeta al IVA (reglas de localización, arts. 68-70 LIVA).")
     if inv.payment_method:
         mentions.append(f"Forma de pago: {inv.payment_method}" +
                         (f" · IBAN {profile.iban}" if profile.iban and "transfer" in inv.payment_method.lower() else ""))

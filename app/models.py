@@ -140,6 +140,9 @@ class TaxProfile(db.Model):
     nif = db.Column(db.String(20))
     nombre_fiscal = db.Column(db.String(200))
     nombre_comercial = db.Column(db.String(200))
+    # La AEAT exige "APELLIDO1 APELLIDO2 NOMBRE" (personas físicas) en sus ficheros.
+    apellidos = db.Column(db.String(120))
+    nombre_pila = db.Column(db.String(80))
     direccion = db.Column(db.String(255))
     codigo_postal = db.Column(db.String(10))
     municipio = db.Column(db.String(120))
@@ -150,6 +153,7 @@ class TaxProfile(db.Model):
     iban = db.Column(db.String(40))
     epigrafe_iae = db.Column(db.String(20))
     actividad = db.Column(db.String(255))
+    clave_actividad = db.Column(db.String(3), default="A05")  # clave de actividad del 303 (4T) / 390
     fecha_alta = db.Column(db.Date)
 
     # Regímenes
@@ -227,6 +231,9 @@ class Contact(db.Model):
     email = db.Column(db.String(255))
     phone = db.Column(db.String(30))
     catastral_ref = db.Column(db.String(30))  # para modelo 180 (arrendadores)
+    property_address = db.Column(db.String(255))  # dirección del inmueble alquilado (modelo 180)
+    property_city = db.Column(db.String(120))
+    property_postal_code = db.Column(db.String(10))
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 

@@ -55,6 +55,11 @@
             <input class="form-check-input" type="checkbox" name="inp_dificil_justificacion" value="1" id="dj" {{ 'checked' if result.inputs.get('dificil_justificacion') == '1' }}>
             <label class="form-check-label small" for="dj">Aplicar 5 % de gastos de difícil justificación (solo estimación directa simplificada, máx. 2.000 €/año)</label></div></div>
         {% endif %}
+        {% if model.code in ['303', '130', '111', '115'] %}
+          <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_domiciliar" value="0">
+            <input class="form-check-input" type="checkbox" name="inp_domiciliar" value="1" id="dom" {{ 'checked' if result.inputs.get('domiciliar') in ['1', 1] }}>
+            <label class="form-check-label small" for="dom">Domiciliar el pago en mi cuenta (IBAN de mi perfil fiscal). Recuerda: con domiciliación el plazo acaba 5 días antes.</label></div></div>
+        {% endif %}
         {% if model.code == '131' %}
           <div class="col-md-6"><label class="form-label small">Personal asalariado</label>
             <select class="form-select form-select-sm" name="inp_asalariados">
@@ -110,6 +115,33 @@
     </div>
 
     {% for w in result.warnings %}<div class="alert alert-warning small py-2"><i class="bi bi-info-circle"></i> {{ w }}</div>{% endfor %}
+
+    <div class="card mb-3 border-primary">
+      <div class="card-header"><i class="bi bi-file-earmark-arrow-down me-2"></i> Fichero oficial para la AEAT</div>
+      <div class="card-body small">
+        {% if boe.supported %}
+          <a class="btn btn-primary w-100 mb-2" href="{{ url_for('fiscal.export', code=model.code, fmt='boe', **qs) }}{% for k, v in result.inputs.items() %}&inp_{{ k }}={{ v }}{% endfor %}"><i class="bi bi-download"></i> Descargar fichero ({{ 'formato BOE, 500 posiciones' if boe.informative else 'formato BOE' }})</a>
+          <div class="text-muted mb-2">{{ boe.design }}</div>
+          {% if boe.informative %}
+          <ol class="ps-3 mb-0">
+            <li>Pulsa <a href="{{ model.url }}" target="_blank" rel="noopener">Abrir en la AEAT</a> y elige <strong>«Presentación mediante fichero»</strong>.</li>
+            <li>Identifícate (certificado, Cl@ve o DNIe) y selecciona el fichero descargado.</li>
+            <li>Revisa los avisos que muestre la AEAT, pulsa <strong>Firmar y enviar</strong> y guarda el justificante (PDF con CSV).</li>
+            <li>Vuelve aquí y pulsa <strong>Marcar como presentado</strong>.</li>
+          </ol>
+          {% else %}
+          <ol class="ps-3 mb-0">
+            <li>Pulsa <a href="{{ model.url }}" target="_blank" rel="noopener">Abrir en la AEAT</a> y entra en la <strong>presentación</strong> del modelo {{ model.code }} del periodo.</li>
+            <li>En el formulario, pulsa <strong>«Importar»</strong> y selecciona el fichero descargado: se rellenan todas las casillas.</li>
+            <li>Pulsa <strong>Validar</strong>, revisa el resultado y, si hay que pagar, elige forma de pago (NRC, domiciliación o reconocimiento de deuda).</li>
+            <li><strong>Firma y envía</strong>, descarga el justificante y márcalo aquí como presentado.</li>
+          </ol>
+          {% endif %}
+        {% else %}
+          <p class="mb-0"><i class="bi bi-info-circle"></i> {{ boe.reason }}</p>
+        {% endif %}
+      </div>
+    </div>
 
     <div class="card mb-3">
       <div class="card-header"><i class="bi bi-flag me-2"></i> Estado de la presentación</div>

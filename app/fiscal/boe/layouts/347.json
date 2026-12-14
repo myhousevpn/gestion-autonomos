@@ -1,0 +1,795 @@
+{
+ "model": "347",
+ "design": "Diseño lógico 347, ejercicio 2025 y siguientes (verificado posición a posición)",
+ "root": "aeat_mod347_main_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod347_main_export_config": [
+   {
+    "n": "Constante: 1",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "1"
+    }
+   },
+   {
+    "n": "Modelo: 347",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "347"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Identificación: NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Apellidos y nombre o razón social del declarante",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "razon"
+    }
+   },
+   {
+    "n": "Tipo de soporte",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "support_type"
+    }
+   },
+   {
+    "n": "Teléfono contacto",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "contact_phone"
+    }
+   },
+   {
+    "n": "Persona de contacto (Apellidos y nombre)",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "contact_name"
+    }
+   },
+   {
+    "n": "Número identificativo de la declaración",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "declaration_id"
+    }
+   },
+   {
+    "n": "Declaración complementaria o substitutiva",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "statement_flag"
+    }
+   },
+   {
+    "n": "Número identificativo de la declaración anterior",
+    "t": "int",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    },
+    "sg": false
+   },
+   {
+    "n": "Número total de personas y entidades",
+    "t": "int",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "total_records"
+    },
+    "sg": false
+   },
+   {
+    "n": "Importe total de las operaciones",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "ctx",
+     "v": "total_amount"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Número total de inmuebles",
+    "t": "int",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "total_inmuebles"
+    },
+    "sg": false
+   },
+   {
+    "n": "Importe total de las operaciones de arrendamiento",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "ctx",
+     "v": "total_inmuebles_amount"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 205,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF del representante legal",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 88,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Sello electronico (en blanco)",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Tipo de Registro 2 – Registro de declarado",
+    "t": "page",
+    "page": "aeat_mod347_partner_export_config",
+    "repeat": "records"
+   },
+   {
+    "n": "Tipo de Registro 2 – Registro de inmueble",
+    "t": "page",
+    "page": "aeat_mod347_real_state_export_config",
+    "repeat": "inmuebles"
+   }
+  ],
+  "aeat_mod347_real_state_export_config": [
+   {
+    "n": "Constante: 2",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Constante: 347",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "347"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "int",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    },
+    "sg": false
+   },
+   {
+    "n": "NIF del declarante",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF del arrendatario",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "rec",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF del representante legal del arrendatario",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Apellidos y nombres, razón social o denominación del arrendatario",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "rec",
+     "v": "name"
+    }
+   },
+   {
+    "n": "Tipo de hoja",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "I"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 22,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Importe de la operación",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "rec",
+     "v": "total"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Situación del inmueble",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Referencia catastral",
+    "t": "str",
+    "s": 25,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - TIPO DE VÍA",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - NOMBRE VÍA PUBLICA",
+    "t": "str",
+    "s": 50,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - TIPO DE NUMERACIÓN",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - NUMERO DE CASA",
+    "t": "int",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Dirección y datos del inmueble - CALIFICADOR DEL NUMERO",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - BLOQUE",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - PORTAL",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - ESCALERA",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - PLANTA O PISO",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - PUERTA",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - COMPLEMENTO",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - LOCALIDAD O POBLACIÓN",
+    "t": "str",
+    "s": 30,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - MUNICIPIO",
+    "t": "str",
+    "s": 30,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - CODIGO DE MUNICIPIO",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - CODIGO DE PROVINCIA",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Dirección y datos del inmueble - CODIGO POSTAL",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 167,
+    "src": {
+     "k": "blank"
+    }
+   }
+  ],
+  "aeat_mod347_partner_export_config": [
+   {
+    "n": "Constante: 2",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Constante: 347",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "347"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "NIF del declarante",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF declarado",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "rec",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF representate legal declarado",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Apellidos y nombre o razón social del declarado",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "rec",
+     "v": "name"
+    }
+   },
+   {
+    "n": "Tipo de hoja",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "D"
+    }
+   },
+   {
+    "n": "Código provincia",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "rec",
+     "v": "province_code"
+    }
+   },
+   {
+    "n": "Código país",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "rec",
+     "v": "country_code"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Clave de operación",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "clave"
+    }
+   },
+   {
+    "n": "Importe de las operaciones",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "rec",
+     "v": "total"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Operación de seguro",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ""
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Arrendamiento local negocio",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ""
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Importe percibido en metálico",
+    "t": "num",
+    "s": 15,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Importe percibido por transmisiones de inmuebles sujetas a IVA",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Año de devengo de las operaciones en efectivo",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "0000"
+    }
+   },
+   {
+    "n": "Importe de las operaciones del primer trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "rec",
+     "v": "t1"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Importe percibido por transmisiones de inmuebles sujetas a Iva Primer Trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Importe de las operaciones del segundo trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "rec",
+     "v": "t2"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Importe percibido por transmisiones de inmuebles sujates a Iva Segundo Trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Importe de las operaciones del tercer trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "rec",
+     "v": "t3"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Importe percibido por transmisiones de inmuebles sujates a Iva Tercero Trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Importe de las operaciones del cuarto trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "rec",
+     "v": "t4"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Importe percibido por transmisiones de inmuebles sujates a Iva Cuarto Trimestre",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "NIF operador comunitario",
+    "t": "str",
+    "s": 17,
+    "src": {
+     "k": "rec",
+     "v": "community_vat"
+    }
+   },
+   {
+    "n": "Régimen especial de criterio de caja",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ""
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Operaciones con inversión de sujeto pasivo",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "isp"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Operaciones vinculadas al régimen de depósito distinto del aduanero",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ""
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Importe de la operaciones anuales de criterio de caja",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": " ",
+    "neg": "N"
+   },
+   {
+    "n": "Número de convocatoria BDNS",
+    "t": "str",
+    "s": 6,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 195,
+    "src": {
+     "k": "blank"
+    }
+   }
+  ]
+ }
+}

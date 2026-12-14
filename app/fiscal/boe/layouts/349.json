@@ -1,0 +1,433 @@
+{
+ "model": "349",
+ "design": "Diseño lógico 349 (Orden HAP/1846/2015?) 2016 y siguientes",
+ "root": "aeat_mod349_main_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod349_main_export_config": [
+   {
+    "n": "Constante: 1",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "1"
+    }
+   },
+   {
+    "n": "Modelo: 349",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "349"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Identificación: NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Apellidos y nombre o razón social del declarante",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "razon"
+    }
+   },
+   {
+    "n": "Tipo de soporte",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "support_type"
+    }
+   },
+   {
+    "n": "Teléfono contacto",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "contact_phone"
+    }
+   },
+   {
+    "n": "Persona de contacto (Apellidos y nombre)",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "contact_name"
+    }
+   },
+   {
+    "n": "Número identificativo de la declaración",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "declaration_id"
+    }
+   },
+   {
+    "n": "Declaración complementaria o substitutiva",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "statement_flag"
+    }
+   },
+   {
+    "n": "Número identificativo de la declaración anterior",
+    "t": "int",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    },
+    "sg": false
+   },
+   {
+    "n": "Período",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Número total de operadores intracomunitarios",
+    "t": "int",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "total_records"
+    },
+    "sg": false
+   },
+   {
+    "n": "Importe total de las operaciones intracomunitarias",
+    "t": "num",
+    "s": 15,
+    "src": {
+     "k": "ctx",
+     "v": "total_amount"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Número total de operadores intracomunitarios con rectificaciones",
+    "t": "int",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "total_refunds"
+    },
+    "sg": false
+   },
+   {
+    "n": "Importe total de las rectificaciones",
+    "t": "num",
+    "s": 15,
+    "src": {
+     "k": "ctx",
+     "v": "total_refunds_amount"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Indicador cambio periodicidad en la obligación a declarar",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 204,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF del representante legal",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 88,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Sello electrónico (en blanco)",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Exportación modelo 349 - Tipo de Registro 2 – Registro de cliente",
+    "t": "page",
+    "page": "aeat_mod349_partner_export_config",
+    "repeat": "records"
+   },
+   {
+    "n": "Exportación modelo 349 - Tipo de Registro 2 – Registro de abono cliente",
+    "t": "page",
+    "page": "aeat_mod349_partner_refund_export_config",
+    "repeat": "refunds"
+   }
+  ],
+  "aeat_mod349_partner_refund_export_config": [
+   {
+    "n": "Constante: 2",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Constante: 349",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "349"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "NIF del declarante",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 58,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF operador Intracomunitario",
+    "t": "str",
+    "s": 17,
+    "src": {
+     "k": "rec",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Apellidos y nombre o razón social del operador intracomunitario",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "rec",
+     "v": "name"
+    }
+   },
+   {
+    "n": "Clave de operación",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "clave"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Ejercicio (de la declaración que se corrige)",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Periodo (de la declaración que se corrige)",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Base Imponible rectificada",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "rec",
+     "v": "base"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Base imponible declarada anteriormente",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 322,
+    "src": {
+     "k": "blank"
+    }
+   }
+  ],
+  "aeat_mod349_partner_export_config": [
+   {
+    "n": "Constante: 2",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Constante: 349",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "349"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "NIF del declarante",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 58,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF operador Intracomunitario",
+    "t": "str",
+    "s": 17,
+    "src": {
+     "k": "rec",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Apellidos y nombre o razón social del operador intracomunitario",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "rec",
+     "v": "name"
+    }
+   },
+   {
+    "n": "Clave de operación",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "clave"
+    }
+   },
+   {
+    "n": "Base imponible",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "rec",
+     "v": "base"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 354,
+    "src": {
+     "k": "blank"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,477 @@
+{
+ "model": "180",
+ "design": "Diseño lógico 180 (Orden HAP/1732/2014, modificada por Orden HFP/1284/2023), ejercicio 2023 y siguientes",
+ "source": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos_23/DR_Mod_180_2023.pdf",
+ "root": "main",
+ "pages": {
+  "main": [
+   {
+    "n": "Tipo de registro",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "1"
+    }
+   },
+   {
+    "n": "Modelo",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "180"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "NIF del declarante",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Apellidos y nombre o razón social del declarante",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "razon"
+    }
+   },
+   {
+    "n": "Tipo de soporte",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "support_type"
+    }
+   },
+   {
+    "n": "Teléfono de contacto",
+    "t": "int",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "contact_phone"
+    },
+    "sg": false
+   },
+   {
+    "n": "Apellidos y nombre de contacto",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "contact_name"
+    }
+   },
+   {
+    "n": "Número identificativo de la declaración",
+    "t": "int",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "declaration_id"
+    },
+    "sg": false
+   },
+   {
+    "n": "Declaración complementaria",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Declaración sustitutiva",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Número identificativo de la declaración anterior",
+    "t": "int",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Número total de perceptores",
+    "t": "int",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "total_records"
+    },
+    "sg": false
+   },
+   {
+    "n": "Signo base total",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Base total de retenciones",
+    "t": "num",
+    "s": 15,
+    "src": {
+     "k": "ctx",
+     "v": "total_amount"
+    },
+    "sg": false,
+    "d": 2
+   },
+   {
+    "n": "Total retenciones e ingresos a cuenta",
+    "t": "num",
+    "s": 15,
+    "src": {
+     "k": "ctx",
+     "v": "total_retenciones"
+    },
+    "sg": false,
+    "d": 2
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 62,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Sello electrónico",
+    "t": "str",
+    "s": 263,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Registros de perceptores",
+    "t": "page",
+    "page": "perceptor",
+    "repeat": "records"
+   }
+  ],
+  "perceptor": [
+   {
+    "n": "Tipo de registro",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Modelo",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "180"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "NIF del declarante",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF del perceptor",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "rec",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF del representante legal",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Apellidos y nombre o razón social del perceptor",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "rec",
+     "v": "name"
+    }
+   },
+   {
+    "n": "Código provincia del perceptor",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "rec",
+     "v": "province_code"
+    },
+    "sg": false
+   },
+   {
+    "n": "Modalidad (1 dineraria)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "1"
+    },
+    "sg": false
+   },
+   {
+    "n": "Signo de la base",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "signo"
+    }
+   },
+   {
+    "n": "Base de retenciones e ingresos a cuenta",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "rec",
+     "v": "base"
+    },
+    "sg": false,
+    "d": 2
+   },
+   {
+    "n": "Porcentaje de retención",
+    "t": "num",
+    "s": 4,
+    "src": {
+     "k": "rec",
+     "v": "pct"
+    },
+    "sg": false,
+    "d": 2
+   },
+   {
+    "n": "Retenciones e ingresos a cuenta",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "rec",
+     "v": "retencion"
+    },
+    "sg": false,
+    "d": 2
+   },
+   {
+    "n": "Ejercicio de devengo",
+    "t": "int",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Situación del inmueble",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "situacion"
+    },
+    "sg": false
+   },
+   {
+    "n": "Referencia catastral",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "rec",
+     "v": "catastral"
+    }
+   },
+   {
+    "n": "Tipo de vía",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Nombre de la vía pública",
+    "t": "str",
+    "s": 50,
+    "src": {
+     "k": "rec",
+     "v": "via"
+    }
+   },
+   {
+    "n": "Tipo de numeración",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Número de casa",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Calificador del número",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Bloque",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Portal",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Escalera",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Planta o piso",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Puerta",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Complemento",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Localidad o población",
+    "t": "str",
+    "s": 30,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Municipio",
+    "t": "str",
+    "s": 30,
+    "src": {
+     "k": "rec",
+     "v": "municipio"
+    }
+   },
+   {
+    "n": "Código de municipio (INE)",
+    "t": "int",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Código de provincia del inmueble",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "rec",
+     "v": "prov_inmueble"
+    },
+    "sg": false
+   },
+   {
+    "n": "Código postal del inmueble",
+    "t": "int",
+    "s": 5,
+    "src": {
+     "k": "rec",
+     "v": "cp"
+    },
+    "sg": false
+   },
+   {
+    "n": "Blancos",
+    "t": "str",
+    "s": 173,
+    "src": {
+     "k": "blank"
+    }
+   }
+  ]
+ }
+}

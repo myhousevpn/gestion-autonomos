@@ -20,7 +20,13 @@
   <div class="col-md-4"><label class="form-label">Provincia</label><input class="form-control" name="province" value="{{ c.province or '' }}"></div>
   <div class="col-md-6"><label class="form-label">E-mail</label><input class="form-control" type="email" name="email" value="{{ c.email or '' }}"></div>
   <div class="col-md-6"><label class="form-label">Teléfono</label><input class="form-control" name="phone" value="{{ c.phone or '' }}"></div>
-  <div class="col-md-6"><label class="form-label">Referencia catastral {{ help_tip('Solo para arrendadores de tu local: se necesita en el modelo 180.') }}</label><input class="form-control" name="catastral_ref" value="{{ c.catastral_ref or '' }}"></div>
+  <div class="col-12"><details {{ 'open' if c.catastral_ref }}><summary class="small fw-semibold">Si es el arrendador de tu local (modelos 115 y 180)</summary>
+    <div class="row g-2 mt-1">
+      <div class="col-md-6"><label class="form-label">Referencia catastral del local {{ help_tip('Está en el recibo del IBI o en la Sede del Catastro (20 caracteres).') }}</label><input class="form-control" name="catastral_ref" value="{{ c.catastral_ref or '' }}" maxlength="20"></div>
+      <div class="col-md-6"><label class="form-label">Dirección del local alquilado</label><input class="form-control" name="property_address" value="{{ c.property_address or '' }}"></div>
+      <div class="col-md-6"><label class="form-label">Municipio del local</label><input class="form-control" name="property_city" value="{{ c.property_city or '' }}"></div>
+      <div class="col-md-6"><label class="form-label">C.P. del local</label><input class="form-control" name="property_postal_code" value="{{ c.property_postal_code or '' }}"></div>
+    </div></details></div>
   <div class="col-12"><label class="form-label">Notas</label><textarea class="form-control" name="notes" rows="2">{{ c.notes or '' }}</textarea></div>
   <div class="col-12 d-flex gap-2"><button class="btn btn-primary">Guardar</button><a href="{{ url_for('contacts.index') }}" class="btn btn-link">Cancelar</a></div>
 </div></form>

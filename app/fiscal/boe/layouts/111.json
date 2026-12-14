@@ -1,0 +1,675 @@
+{
+ "model": "111",
+ "design": "Diseño de registro 111 (Orden EHA/3127/2009), 2016 y siguientes",
+ "root": "aeat_mod111_main_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod111_main_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 111",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "111"
+    }
+   },
+   {
+    "n": "Constante: 0",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "Ejercicio devengo",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Identificación Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Constante: 0000>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0000>"
+    }
+   },
+   {
+    "n": "Constante: <AUX>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "<AUX>"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 70,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Versión del programa",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "software_version"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Rellenar con blancos",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF Empresa Desarrollo",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "developer_nif"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Rellenar con blancos",
+    "t": "str",
+    "s": 213,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante: </AUX>",
+    "t": "str",
+    "s": 6,
+    "src": {
+     "k": "fixed",
+     "v": "</AUX>"
+    }
+   },
+   {
+    "n": "Contenido del fichero [sub01]",
+    "t": "page",
+    "page": "aeat_mod111_sub01_export_config"
+   },
+   {
+    "n": "Constante: </T1110+Ejercicio+periodo+0000>",
+    "t": "str",
+    "s": 18,
+    "src": {
+     "k": "tpl",
+     "v": "</T1110{year}{period}0000>"
+    }
+   },
+   {
+    "n": "Fin de Registro. Constante CRLF (Hexadecimal 0D0A, Decimal 1310)",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "\r\n"
+    }
+   }
+  ],
+  "aeat_mod111_sub01_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 111",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "111"
+    }
+   },
+   {
+    "n": "Constante: 01",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "01"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Tipo de declaración",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "result_code"
+    }
+   },
+   {
+    "n": "Identificación: NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Identificación: Denominación o Apellidos",
+    "t": "str",
+    "s": 60,
+    "src": {
+     "k": "ctx",
+     "v": "apellidos"
+    }
+   },
+   {
+    "n": "Identificación: Nombre",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "ctx",
+     "v": "nombre"
+    }
+   },
+   {
+    "n": "Identificación: Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Identificación: Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Rendimientos del trabajo - Rendimientos dinerarios - Número de perceptores [01]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "01"
+    },
+    "sg": false
+   },
+   {
+    "n": "Rendimientos del trabajo - Rendimientos dinerarios - Importe de las percepciones [02]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "02"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos del trabajo - Rendimientos dinerarios - Importe de las retenciones [03]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "03"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos del trabajo - Rendimientos en especie - Número de perceptores [04]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "04"
+    },
+    "sg": false
+   },
+   {
+    "n": "Rendimientos del trabajo - Rendimientos en especie - Importe de las percepciones [05]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "05"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos del trabajo - Rendimientos en especie - Importe de las retenciones [06]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "06"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos de actividades económicas - Rendimientos dinerarios - Número de perceptores [07]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "07"
+    },
+    "sg": false
+   },
+   {
+    "n": "Rendimientos de actividades económicas - Rendimientos dinerarios - Importe de las percepciones [08]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "08"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos de actividades económicas - Rendimientos dinerarios - Importe de las retenciones [09]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "09"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos de actividades económicas - Rendimientos en especie - Número de perceptores [10]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "10"
+    },
+    "sg": false
+   },
+   {
+    "n": "Rendimientos de actividades económicas - Rendimientos en especie - Importe de las percepciones [11]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "11"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos de actividades económicas - Rendimientos en especie - Importe de las retenciones [12]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "12"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Premios por la participación en juegos, concursos, rifas o combinaciones aleatorias - Rendimientos dinerarios - Número de perceptores [13]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "13"
+    },
+    "sg": false
+   },
+   {
+    "n": "Premios por la participación en juegos, concursos, rifas o combinaciones aleatorias - Rendimientos dinerarios - Importe de las percepciones [14]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "14"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Premios por la participación en juegos, concursos, rifas o combinaciones aleatorias - Rendimientos dinerarios - Importe de las retenciones [15]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "15"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Premios por la participación en juegos, concursos, rifas o combinaciones aleatorias - Rendimientos en especie - Número de perceptores [16]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "16"
+    },
+    "sg": false
+   },
+   {
+    "n": "Premios por la participación en juegos, concursos, rifas o combinaciones aleatorias - Rendimientos en especie - Importe de las percepciones [17]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "17"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Premios por la participación en juegos, concursos, rifas o combinaciones aleatorias - Rendimientos en especie - Importe de las retenciones [18]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "18"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Ganancias patrimoniales derivadas de los aprovechamientos forestales de los vecinos en los montes públicos - Rendimientos dinerarios - Número de perceptores [19]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "19"
+    },
+    "sg": false
+   },
+   {
+    "n": "Ganancias patrimoniales derivadas de los aprovechamientos forestales de los vecinos en los montes públicos - Rendimientos dinerarios - Importe de las percepciones [20]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "20"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Ganancias patrimoniales derivadas de los aprovechamientos forestales de los vecinos en los montes públicos - Rendimientos dinerarios - Importe de las retenciones [21]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "21"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Ganancias patrimoniales derivadas de los aprovechamientos forestales de los vecinos en los montes públicos - Rendimientos en especie - Número de perceptores [22]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "22"
+    },
+    "sg": false
+   },
+   {
+    "n": "Ganancias patrimoniales derivadas de los aprovechamientos forestales de los vecinos en los montes públicos - Rendimientos en especie - Importe de las percepciones [23]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "23"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Ganancias patrimoniales derivadas de los aprovechamientos forestales de los vecinos en los montes públicos - Rendimientos en especie - Importe de las retenciones [24]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "24"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Contraprestaciones por la cesión de derechos de imagen, ingresos a cuenta previstos en el artículo 92.8 de la Ley del Impuesto - Contrapartidas dinerarias o en especie - Número de perceptores [25]",
+    "t": "int",
+    "s": 8,
+    "src": {
+     "k": "box",
+     "v": "25"
+    },
+    "sg": false
+   },
+   {
+    "n": "Contraprestaciones por la cesión de derechos de imagen, ingresos a cuenta previstos en el artículo 92.8 de la Ley del Impuesto - Contrapartidas dinerarias o en especie - Contraprestaciones satisfechas [26]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "26"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Contraprestaciones por la cesión de derechos de imagen, ingresos a cuenta previstos en el artículo 92.8 de la Ley del Impuesto - Contrapartidas dinerarias o en especie - Importe de los ingresos a cuenta [27]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "27"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Total liquidación - Suma de las retenciones e ingresos a cuenta [28]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "28"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Total liquidación - Resultado a ingresar de la anterior o anteriores autoliquidaciones por el mismo concepto, ejercicio y período [29]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "29"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Total liquidación - Resultado a ingresar [30]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "30"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Complementaria - Declaración complementaria",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Complementaria - Número justificante de la declaración anterior",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    }
+   },
+   {
+    "n": "Administración presentando declaración de Colegio Concertado (CC)",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ""
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Domiciliación - IBAN",
+    "t": "str",
+    "s": 34,
+    "src": {
+     "k": "ctx",
+     "v": "iban_domiciliacion"
+    }
+   },
+   {
+    "n": "Reservado para la Administración (389)",
+    "t": "str",
+    "s": 389,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para el sello electrónico de la AEAT (13)",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T11101000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T11101000>"
+    }
+   }
+  ]
+ }
+}

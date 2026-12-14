@@ -109,10 +109,15 @@ SELF_ASSESSED = {"intracomunitaria", "isp"}
 
 
 # ---------------------------------------------------------------------------
-# 303 — IVA trimestral
+# 303 — IVA trimestral (diseño 2026)
 # ---------------------------------------------------------------------------
-RATE_BOXES = {Decimal("4"): ("01", "02", "03"), Decimal("10"): ("04", "05", "06"), Decimal("21"): ("07", "08", "09")}
-OTHER_RATE_BOXES = ("150", "151", "152")
+D = Decimal
+# tipo de IVA → (base, tipo, cuota) en el 303
+RATE_BOXES = {D("4"): ("01", "02", "03"), D("10"): ("04", "05", "06"), D("21"): ("07", "08", "09")}
+EXTRA_RATE_BOXES = {D("0"): ("150", "152"), D("2"): ("165", "167"), D("5"): ("153", "155"), D("7.5"): ("153", "155")}
+# tipo de recargo de equivalencia → (base, cuota)
+RE_BOXES = {D("5.2"): ("22", "24"), D("1.4"): ("19", "21"), D("1.75"): ("156", "158"), D("0.5"): ("168", "170")}
+RE_OTHER = ("16", "18")
 
 
 def _previous_303_to_compensate(user_id: int, year: int, period: str) -> Decimal:
@@ -127,160 +132,291 @@ def _previous_303_to_compensate(user_id: int, year: int, period: str) -> Decimal
     return ZERO
 
 
+def _is_service(inv: Invoice) -> bool:
+    key = inv.intracom_key or default_intracom_key(inv)
+    return key in {"S", "I"}
+
+
+def iva_breakdown(user_id: int, start: date, end: date) -> dict:
+    """Aggregate every VAT concept of a period (shared by 303 and 390)."""
+    agg: dict[str, Decimal] = defaultdict(lambda: ZERO)
+
+    def add(key, value):
+        agg[key] += Decimal(value)
+
+    for inv in _invoices(user_id, "emitida", start, end):
+        kind = inv.operation_kind
+        if kind == "nacional":
+            rect = inv.invoice_type.startswith("R")
+            for g in inv.vat_breakdown():
+                rate = D(g["rate"]).normalize()
+                if rect:
+                    add("dev_mod_base", g["base"]); add("dev_mod_cuota", g["vat"])
+                else:
+                    add(f"dev_base_{rate}", g["base"]); add(f"dev_cuota_{rate}", g["vat"])
+                if g["surcharge"]:
+                    sr = D(g["surcharge_rate"]).normalize()
+                    if rect:
+                        add("re_mod_base", g["base"]); add("re_mod_cuota", g["surcharge"])
+                    else:
+                        add(f"re_base_{sr}", g["base"]); add(f"re_cuota_{sr}", g["surcharge"])
+            add("vol_rg", inv.base_total)
+        elif kind == "intracomunitaria":
+            add("vol_intracom", inv.base_total)
+        elif kind == "exportacion":
+            add("vol_export", inv.base_total)
+        elif kind == "isp":
+            add("vol_isp_emitidas", inv.base_total)
+        elif kind == "exenta":
+            add("vol_exentas", inv.base_total)
+        elif kind == "no_sujeta":
+            add("vol_no_sujetas", inv.base_total)
+
+    for inv in _invoices(user_id, "recibida", start, end):
+        kind = inv.operation_kind
+        pct = D(inv.deductible_pct) / 100 if inv.deductible else ZERO
+        if kind == "intracomunitaria":
+            sub = "serv" if _is_service(inv) else ("inv" if inv.is_investment_good else "bienes")
+            for g in inv.vat_breakdown():
+                rate = D(g["rate"]).normalize()
+                add(f"aic_{'serv' if sub == 'serv' else 'bienes'}_base_{rate}", g["base"])
+                add(f"aic_{'serv' if sub == 'serv' else 'bienes'}_cuota_{rate}", g["vat"])
+                add(f"ded_aic_{sub}_base_{rate}", D(g["base"]) * pct)
+                add(f"ded_aic_{sub}_cuota_{rate}", D(g["vat"]) * pct)
+        elif kind in {"nacional", "isp"}:
+            if kind == "isp":
+                add("isp_base", inv.base_total); add("isp_cuota", inv.vat_total)
+            sub = "inv" if inv.is_investment_good else "corr"
+            for g in inv.vat_breakdown():
+                rate = D(g["rate"]).normalize()
+                add(f"ded_int_{sub}_base_{rate}", D(g["base"]) * pct)
+                add(f"ded_int_{sub}_cuota_{rate}", D(g["vat"]) * pct)
+            if not inv.deductible or pct < 1:
+                add("no_deducible_base", D(inv.base_total) * (1 - pct))
+    return {k: money(v) for k, v in agg.items()}
+
+
+def _sum(agg: dict, prefix: str) -> Decimal:
+    return money(sum((v for k, v in agg.items() if k.startswith(prefix)), ZERO))
+
+
 def calc_303(user_id: int, year: int, period: str, inputs: dict | None = None) -> CalcResult:
     inputs = inputs or {}
     start, end = period_range(year, period)
     r = CalcResult("303", year, period, inputs=dict(inputs))
     S1, S2, S3, S4 = "IVA devengado", "IVA deducible", "Resultado", "Información adicional"
-
-    issued = _invoices(user_id, "emitida", start, end)
-    received = _invoices(user_id, "recibida", start, end)
-
-    by_rate: dict[Decimal, dict] = defaultdict(lambda: {"base": ZERO, "vat": ZERO})
-    other = {"base": ZERO, "vat": ZERO}
-    surcharge = {"base": ZERO, "vat": ZERO}
-    intracom_sales = exports = isp_sales = exempt_sales = ZERO
-    for inv in issued:
-        if inv.operation_kind == "nacional":
-            for g in inv.vat_breakdown():
-                tgt = by_rate[g["rate"]] if g["rate"] in RATE_BOXES else other
-                tgt["base"] += g["base"]
-                tgt["vat"] += g["vat"]
-                if g["surcharge"]:
-                    surcharge["base"] += g["base"]
-                    surcharge["vat"] += g["surcharge"]
-        elif inv.operation_kind == "intracomunitaria":
-            intracom_sales += Decimal(inv.base_total)
-        elif inv.operation_kind == "exportacion":
-            exports += Decimal(inv.base_total)
-        elif inv.operation_kind == "isp":
-            isp_sales += Decimal(inv.base_total)
-        elif inv.operation_kind in {"exenta", "no_sujeta"}:
-            exempt_sales += Decimal(inv.base_total)
+    a = iva_breakdown(user_id, start, end)
+    get = lambda k: a.get(k, ZERO)  # noqa: E731
 
     devengado = ZERO
-    for rate, (b, t, c) in RATE_BOXES.items():
-        r.add(b, f"Régimen general {rate} % — base imponible", by_rate[rate]["base"], S1)
-        r.add(t, "Tipo %", rate, S1, kind="pct")
-        devengado += r.add(c, f"Régimen general {rate} % — cuota", by_rate[rate]["vat"], S1)
-    if other["base"]:
-        r.add(OTHER_RATE_BOXES[0], "Otros tipos (0 %, 2 %, 5 %…) — base", other["base"], S1)
-        devengado += r.add(OTHER_RATE_BOXES[2], "Otros tipos — cuota", other["vat"], S1)
-        r.warnings.append("Tienes operaciones a tipos distintos de 4/10/21 %. Revisa en el formulario de la AEAT "
-                          "la casilla exacta del tipo aplicado.")
-
-    # Adquisiciones intracomunitarias / ISP: autorrepercusión (devengado y deducible a la vez)
-    ic_base = ic_vat = isp_base = isp_vat = ZERO
-    for inv in received:
-        if inv.operation_kind == "intracomunitaria":
-            ic_base += Decimal(inv.base_total)
-            ic_vat += Decimal(inv.vat_total)
-        elif inv.operation_kind == "isp":
-            isp_base += Decimal(inv.base_total)
-            isp_vat += Decimal(inv.vat_total)
-    r.add("10", "Adquisiciones intracomunitarias de bienes y servicios — base", ic_base, S1)
-    devengado += r.add("11", "Adquisiciones intracomunitarias — cuota", ic_vat, S1)
-    r.add("12", "Otras operaciones con inversión del sujeto pasivo — base", isp_base, S1)
-    devengado += r.add("13", "Otras operaciones con ISP — cuota", isp_vat, S1)
-    if surcharge["vat"]:
-        r.add("16", "Recargo de equivalencia — base", surcharge["base"], S1)
-        devengado += r.add("18", "Recargo de equivalencia — cuota", surcharge["vat"], S1)
+    for rate, (bb, tb, cb) in RATE_BOXES.items():
+        r.add(bb, f"Régimen general {rate} % — base imponible", get(f"dev_base_{rate}"), S1)
+        r.add(tb, "Tipo %", rate, S1, kind="pct")
+        devengado += r.add(cb, f"Régimen general {rate} % — cuota", get(f"dev_cuota_{rate}"), S1)
+    extra = defaultdict(lambda: [ZERO, ZERO])
+    for rate, boxes in EXTRA_RATE_BOXES.items():
+        extra[boxes][0] += get(f"dev_base_{rate.normalize()}")
+        extra[boxes][1] += get(f"dev_cuota_{rate.normalize()}")
+    labels = {("150", "152"): "0 %", ("165", "167"): "2 %", ("153", "155"): "5 % / 7,5 %"}
+    for (bb, cb), (base, cuota) in extra.items():
+        if base or cuota:
+            r.add(bb, f"Régimen general {labels[(bb, cb)]} — base imponible", base, S1)
+            devengado += r.add(cb, f"Régimen general {labels[(bb, cb)]} — cuota", cuota, S1)
+    aic_base = _sum(a, "aic_bienes_base_") + _sum(a, "aic_serv_base_")
+    aic_cuota = _sum(a, "aic_bienes_cuota_") + _sum(a, "aic_serv_cuota_")
+    r.add("10", "Adquisiciones intracomunitarias de bienes y servicios — base", aic_base, S1)
+    devengado += r.add("11", "Adquisiciones intracomunitarias — cuota", aic_cuota, S1)
+    r.add("12", "Otras operaciones con inversión del sujeto pasivo — base", get("isp_base"), S1)
+    devengado += r.add("13", "Otras operaciones con ISP — cuota", get("isp_cuota"), S1)
+    if get("dev_mod_base") or get("dev_mod_cuota"):
+        r.add("14", "Modificación de bases y cuotas (facturas rectificativas) — base", get("dev_mod_base"), S1)
+        devengado += r.add("15", "Modificación de bases y cuotas — cuota", get("dev_mod_cuota"), S1)
+    re_other_base = re_other_cuota = ZERO
+    for key in [k for k in a if k.startswith("re_base_")]:
+        rate = D(key.split("_")[-1])
+        if rate in RE_BOXES:
+            bb, cb = RE_BOXES[rate]
+            r.add(bb, f"Recargo de equivalencia {rate} % — base", a[key], S1)
+            devengado += r.add(cb, f"Recargo de equivalencia {rate} % — cuota", a.get(f"re_cuota_{rate}", ZERO), S1)
+        else:
+            re_other_base += a[key]; re_other_cuota += a.get(f"re_cuota_{rate}", ZERO)
+    if re_other_base:
+        r.add(RE_OTHER[0], "Recargo de equivalencia (otros tipos) — base", re_other_base, S1)
+        devengado += r.add(RE_OTHER[1], "Recargo de equivalencia (otros tipos) — cuota", re_other_cuota, S1)
+    if get("re_mod_base"):
+        r.add("25", "Modificación de recargo de equivalencia — base", get("re_mod_base"), S1)
+        devengado += r.add("26", "Modificación de recargo de equivalencia — cuota", get("re_mod_cuota"), S1)
     r.add("27", "Total cuota devengada", devengado, S1)
 
-    # Deducible
-    cur_base = cur_vat = inv_base = inv_vat = icd_base = icd_vat = icdi_base = icdi_vat = ZERO
-    for inv in received:
-        if not inv.deductible:
-            continue
-        pct = Decimal(inv.deductible_pct) / 100
-        base = Decimal(inv.base_total) * pct
-        vat = Decimal(inv.vat_total) * pct
-        if inv.operation_kind == "intracomunitaria":
-            if inv.is_investment_good:
-                icdi_base += base; icdi_vat += vat
-            else:
-                icd_base += base; icd_vat += vat
-        elif inv.operation_kind in {"nacional", "isp"}:
-            if inv.is_investment_good:
-                inv_base += base; inv_vat += vat
-            else:
-                cur_base += base; cur_vat += vat
-    r.add("28", "Cuotas soportadas en operaciones interiores corrientes — base", cur_base, S2)
-    deducible = r.add("29", "Cuotas soportadas en operaciones interiores corrientes — cuota", cur_vat, S2)
-    r.add("30", "Operaciones interiores con bienes de inversión — base", inv_base, S2)
-    deducible += r.add("31", "Operaciones interiores con bienes de inversión — cuota", inv_vat, S2)
-    r.add("36", "Adquisiciones intracomunitarias de bienes y servicios corrientes — base", icd_base, S2)
-    deducible += r.add("37", "Adquisiciones intracomunitarias corrientes — cuota", icd_vat, S2)
-    r.add("38", "Adquisiciones intracomunitarias de bienes de inversión — base", icdi_base, S2)
-    deducible += r.add("39", "Adquisiciones intracomunitarias de bienes de inversión — cuota", icdi_vat, S2)
+    deducible = ZERO
+    r.add("28", "Cuotas soportadas en operaciones interiores corrientes — base", _sum(a, "ded_int_corr_base_"), S2)
+    deducible += r.add("29", "Cuotas soportadas en operaciones interiores corrientes — cuota", _sum(a, "ded_int_corr_cuota_"), S2)
+    r.add("30", "Operaciones interiores con bienes de inversión — base", _sum(a, "ded_int_inv_base_"), S2)
+    deducible += r.add("31", "Operaciones interiores con bienes de inversión — cuota", _sum(a, "ded_int_inv_cuota_"), S2)
+    r.add("36", "Adquisiciones intracomunitarias de bienes y servicios corrientes — base",
+          _sum(a, "ded_aic_bienes_base_") + _sum(a, "ded_aic_serv_base_"), S2)
+    deducible += r.add("37", "Adquisiciones intracomunitarias corrientes — cuota",
+                       _sum(a, "ded_aic_bienes_cuota_") + _sum(a, "ded_aic_serv_cuota_"), S2)
+    r.add("38", "Adquisiciones intracomunitarias de bienes de inversión — base", _sum(a, "ded_aic_inv_base_"), S2)
+    deducible += r.add("39", "Adquisiciones intracomunitarias de bienes de inversión — cuota", _sum(a, "ded_aic_inv_cuota_"), S2)
     r.add("45", "Total a deducir", deducible, S2)
 
     res_rg = r.add("46", "Resultado régimen general (27 − 45)", devengado - deducible, S3)
     r.add("64", "Suma de resultados", res_rg, S3)
     r.add("65", "% atribuible a la Administración del Estado", Decimal("100"), S3, kind="pct")
     r.add("66", "Atribuible a la Administración del Estado", res_rg, S3)
-
     pending = _d(inputs, "compensar_anteriores", _previous_303_to_compensate(user_id, year, period))
     r.inputs["compensar_anteriores"] = pending
     applied = min(pending, max(res_rg, ZERO))
     r.add("110", "Cuotas a compensar pendientes de periodos anteriores", pending, S3)
     r.add("78", "Cuotas a compensar de periodos anteriores aplicadas en este periodo", applied, S3)
     r.add("87", "Cuotas a compensar pendientes de aplicar en periodos posteriores", pending - applied, S3)
-    result = r.add("69", "Resultado (66 − 78)", res_rg - applied, S3)
-    r.add("71", "Resultado de la liquidación", result, S3)
+    c69 = r.add("69", "Resultado (66 + 77 − 78 + 68)", res_rg - applied, S3)
+    prev_result = _d(inputs, "complementaria", ZERO)
+    if prev_result:
+        r.add("70", "A deducir: resultado de la autoliquidación anterior (complementaria)", prev_result, S3)
+    result = r.add("71", "Resultado de la liquidación (69 − 70)", c69 - prev_result, S3)
 
-    r.add("59", "Entregas intracomunitarias de bienes y servicios", intracom_sales, S4)
-    r.add("60", "Exportaciones y operaciones asimiladas", exports, S4)
-    r.add("122", "Operaciones con inversión del sujeto pasivo (emitidas)", isp_sales, S4)
-    r.add("124", "Operaciones exentas o no sujetas sin derecho a deducción", exempt_sales, S4)
+    r.add("59", "Entregas intracomunitarias de bienes y servicios", get("vol_intracom"), S4)
+    r.add("60", "Exportaciones y operaciones asimiladas", get("vol_export"), S4)
+    r.add("120", "Operaciones no sujetas por reglas de localización", get("vol_no_sujetas"), S4)
+    r.add("122", "Operaciones sujetas con inversión del sujeto pasivo (emitidas)", get("vol_isp_emitidas"), S4)
 
-    is_last = period == "4T" or period == "12"
+    is_last = period in ("4T", "12")
     r.result = money(result)
     r.result_type = _result_type(r.result, is_last)
     if r.result_type == "devolver":
-        r.warnings.append("En el último periodo del año puedes elegir entre solicitar la devolución o "
+        r.warnings.append("En el último periodo del año puedes elegir entre solicitar la devolución (indica tu IBAN) o "
                           "compensar el saldo en el primer trimestre del año siguiente.")
     if pending:
         r.warnings.append("Se ha aplicado el saldo a compensar del periodo anterior. Ajústalo si no es correcto.")
-    r.summary = (f"IVA devengado {devengado:.2f} € − IVA deducible {deducible:.2f} € "
-                 f"= {res_rg:.2f} €")
+    if get("vol_exentas"):
+        r.warnings.append(f"Tienes {get('vol_exentas'):.2f} € de operaciones exentas: no van al 303, pero sí al "
+                          "volumen de operaciones del 390.")
+    r.summary = f"IVA devengado {devengado:.2f} € − IVA deducible {deducible:.2f} € = {res_rg:.2f} €"
     return r
 
 
 # ---------------------------------------------------------------------------
-# 390 — Resumen anual IVA
+# 390 — Resumen anual IVA (numeración propia del modelo 390)
 # ---------------------------------------------------------------------------
-def calc_390(user_id: int, year: int, period: str = "0A", inputs: dict | None = None) -> CalcResult:
-    r = CalcResult("390", year, "0A", inputs=dict(inputs or {}))
-    totals: dict[str, Decimal] = defaultdict(lambda: ZERO)
-    labels: dict[str, str] = {}
-    quarters = []
-    for q in range(1, 5):
-        q_res = calc_303(user_id, year, f"{q}T", {"compensar_anteriores": "0"})
-        quarters.append(q_res)
-        for b in q_res.boxes:
-            if b.kind == "money":
-                totals[b.code] += b.value
-                labels.setdefault(b.code, b.label)
-    S = "Resumen anual (suma de los cuatro 303)"
-    for code in ["01", "03", "04", "06", "07", "09", "10", "11", "12", "13", "27", "28", "29", "30", "31",
-                 "36", "37", "38", "39", "45", "46", "59", "60", "122", "124"]:
-        if code in totals:
-            r.add(code, labels[code], totals[code], S)
+R390_DEV = {D("0"): ("700", None), D("4"): ("01", "02"), D("10"): ("03", "04"), D("21"): ("05", "06")}
+R390_AIC_BIENES = {D("0"): ("716", None), D("4"): ("21", "22"), D("10"): ("23", "24"), D("21"): ("25", "26")}
+R390_AIC_SERV = {D("0"): ("720", None), D("4"): ("545", "546"), D("10"): ("547", "548"), D("21"): ("551", "552")}
+R390_RE = {D("0.5"): ("35", "36"), D("1.4"): ("599", "600"), D("5.2"): ("601", "602"), D("1.75"): ("41", "42")}
+R390_DED_CORR = {D("2"): ("695", "696"), D("4"): ("190", "191"), D("5"): ("724", "725"), D("7.5"): ("697", "698"),
+                 D("10"): ("603", "604"), D("21"): ("605", "606")}
+R390_DED_INV = {D("4"): ("196", "197"), D("10"): ("611", "612"), D("21"): ("613", "614")}
+R390_DED_AIC_BIENES = {D("2"): ("765", "766"), D("4"): ("214", "215"), D("5"): ("736", "737"), D("7.5"): ("767", "768"),
+                       D("10"): ("627", "628"), D("21"): ("629", "630")}
+R390_DED_AIC_INV = {D("4"): ("220", "221"), D("10"): ("631", "632"), D("21"): ("633", "634")}
+R390_DED_AIC_SERV = {D("4"): ("587", "588"), D("10"): ("635", "636"), D("21"): ("637", "638")}
 
-    start, end = date(year, 1, 1), date(year, 12, 31)
-    volume = sum((Decimal(i.base_total) for i in _invoices(user_id, "emitida", start, end)), ZERO)
-    r.add("108", "Volumen total de operaciones", volume, "Volumen de operaciones")
+
+def calc_390(user_id: int, year: int, period: str = "0A", inputs: dict | None = None) -> CalcResult:
+    inputs = inputs or {}
+    r = CalcResult("390", year, "0A", inputs=dict(inputs))
+    a = iva_breakdown(user_id, date(year, 1, 1), date(year, 12, 31))
+    get = lambda k: a.get(k, ZERO)  # noqa: E731
+    S5, S5d, S7, S9, S10, S11 = ("5. Régimen general — IVA devengado", "5. Régimen general — IVA deducible",
+                                 "7. Resultado de la liquidación anual", "9. Resultado de las liquidaciones",
+                                 "10. Volumen de operaciones", "11. Operaciones específicas")
+    ignored = ZERO
+
+    def rows(mapping, base_prefix, cuota_prefix, section, label):
+        tb = tc = ZERO
+        for rate, (bb, cb) in mapping.items():
+            base, cuota = get(f"{base_prefix}{rate.normalize()}"), get(f"{cuota_prefix}{rate.normalize()}")
+            if base or cuota or rate in (D("4"), D("10"), D("21")):
+                tb += r.add(bb, f"{label} {rate} % — base imponible", base, section)
+                if cb:
+                    tc += r.add(cb, f"{label} {rate} % — cuota", cuota, section)
+        return tb, tc
+
+    b1, c1 = rows(R390_DEV, "dev_base_", "dev_cuota_", S5, "Régimen ordinario")
+    for rate in (D("2"), D("5"), D("7.5")):
+        ignored += get(f"dev_base_{rate.normalize()}")
+    b2, c2 = rows(R390_AIC_BIENES, "aic_bienes_base_", "aic_bienes_cuota_", S5, "Adquisiciones intracomunitarias de bienes")
+    b3, c3 = rows(R390_AIC_SERV, "aic_serv_base_", "aic_serv_cuota_", S5, "Adquisiciones intracomunitarias de servicios")
+    b4 = r.add("27", "IVA devengado por inversión del sujeto pasivo — base", get("isp_base"), S5)
+    c4 = r.add("28", "IVA devengado por inversión del sujeto pasivo — cuota", get("isp_cuota"), S5)
+    b5 = r.add("29", "Modificación de bases y cuotas — base", get("dev_mod_base"), S5)
+    c5 = r.add("30", "Modificación de bases y cuotas — cuota", get("dev_mod_cuota"), S5)
+    total_base = r.add("33", "Total bases imponibles de IVA", b1 + b2 + b3 + b4 + b5, S5)
+    total_cuota = r.add("34", "Total cuotas de IVA", c1 + c2 + c3 + c4 + c5, S5)
+    re_cuota = ZERO
+    for rate, (bb, cb) in R390_RE.items():
+        if get(f"re_base_{rate.normalize()}"):
+            r.add(bb, f"Recargo de equivalencia {rate} % — base", get(f"re_base_{rate.normalize()}"), S5)
+            re_cuota += r.add(cb, f"Recargo de equivalencia {rate} % — cuota", get(f"re_cuota_{rate.normalize()}"), S5)
+    if get("re_mod_base"):
+        r.add("43", "Modificación recargo de equivalencia — base", get("re_mod_base"), S5)
+        re_cuota += r.add("44", "Modificación recargo de equivalencia — cuota", get("re_mod_cuota"), S5)
+    c47 = r.add("47", "Total cuotas de IVA y recargo de equivalencia", total_cuota + re_cuota, S5)
+
+    def drows(mapping, base_prefix, cuota_prefix, label, total_codes):
+        tb = tc = ZERO
+        for rate, (bb, cb) in mapping.items():
+            base, cuota = get(f"{base_prefix}{rate.normalize()}"), get(f"{cuota_prefix}{rate.normalize()}")
+            if base or cuota:
+                tb += r.add(bb, f"{label} {rate} % — base", base, S5d)
+                tc += r.add(cb, f"{label} {rate} % — cuota", cuota, S5d)
+        r.add(total_codes[0], f"Total {label.lower()} — base", tb, S5d)
+        return r.add(total_codes[1], f"Total {label.lower()} — cuota", tc, S5d)
+
+    d1 = drows(R390_DED_CORR, "ded_int_corr_base_", "ded_int_corr_cuota_", "Operaciones interiores corrientes", ("48", "49"))
+    d2 = drows(R390_DED_INV, "ded_int_inv_base_", "ded_int_inv_cuota_", "Operaciones interiores bienes de inversión", ("50", "51"))
+    d3 = drows(R390_DED_AIC_BIENES, "ded_aic_bienes_base_", "ded_aic_bienes_cuota_",
+               "Adquisiciones intracomunitarias de bienes corrientes", ("56", "57"))
+    d4 = drows(R390_DED_AIC_INV, "ded_aic_inv_base_", "ded_aic_inv_cuota_",
+               "Adquisiciones intracomunitarias de bienes de inversión", ("58", "59"))
+    d5 = drows(R390_DED_AIC_SERV, "ded_aic_serv_base_", "ded_aic_serv_cuota_",
+               "Adquisiciones intracomunitarias de servicios", ("597", "598"))
+    c64 = r.add("64", "Suma de deducciones", d1 + d2 + d3 + d4 + d5, S5d)
+    c65 = r.add("65", "Resultado régimen general (47 − 64)", c47 - c64, S5d)
+
+    c84 = r.add("84", "Suma de resultados", c65, S7)
+    prev_comp = _d(inputs, "compensar_ejercicio_anterior", _previous_303_to_compensate(user_id, year, "1T"))
+    r.inputs["compensar_ejercicio_anterior"] = prev_comp
+    c85 = r.add("85", "Compensación de cuotas del ejercicio anterior", prev_comp, S7)
+    r.add("86", "Resultado de la liquidación", c84 - c85, S7)
+
+    quarters = [calc_303(user_id, year, f"{q}T", {}) for q in range(1, 5)]
+    filed = {f.period: f for f in TaxFiling.query.filter_by(user_id=user_id, model="303", year=year).all()}
+
+    def q_result(q):
+        f = filed.get(q.period)
+        return (Decimal(f.result_amount), f.result_type) if f and f.result_amount is not None and f.status == "presentado" \
+            else (q.result, q.result_type)
+
+    to_pay = sum((q_result(q)[0] for q in quarters if q_result(q)[0] > 0), ZERO)
+    r.add("95", "Total resultados a ingresar en las autoliquidaciones del ejercicio", to_pay, S9)
+    last_amount, last_type = q_result(quarters[-1])
+    r.add("97", "Resultado del último periodo: a compensar", abs(last_amount) if last_type == "compensar" else ZERO, S9)
+    r.add("98", "Resultado del último periodo: a devolver", abs(last_amount) if last_type == "devolver" else ZERO, S9)
+    r.add("662", "Cuotas pendientes de compensación al término del ejercicio",
+          abs(last_amount) if last_type == "compensar" else ZERO, S9)
+
+    v99 = r.add("99", "Operaciones en régimen general", get("vol_rg"), S10)
+    v103 = r.add("103", "Entregas intracomunitarias de bienes y servicios", get("vol_intracom"), S10)
+    v104 = r.add("104", "Exportaciones y otras operaciones exentas con derecho a deducción", get("vol_export"), S10)
+    v105 = r.add("105", "Operaciones exentas sin derecho a deducción", get("vol_exentas"), S10)
+    v110 = r.add("110", "Operaciones no sujetas por reglas de localización", get("vol_no_sujetas") + get("vol_isp_emitidas"), S10)
+    volume = r.add("108", "Total volumen de operaciones", v99 + v103 + v104 + v105 + v110, S10)
+    r.add("232", "Bases imponibles del IVA soportado no deducible", get("no_deducible_base"), S11)
+
     r.tables.append({
-        "title": "Resultado por trimestre", "columns": ["Periodo", "Devengado", "Deducible", "Resultado"],
+        "title": "Resultado por trimestre (modelos 303)", "columns": ["Periodo", "Devengado", "Deducible", "Resultado"],
         "keys": ["period", "devengado", "deducible", "resultado"],
-        "rows": [{"period": q.period, "devengado": q.box("27"), "deducible": q.box("45"),
-                  "resultado": q.box("46")} for q in quarters],
+        "rows": [{"period": q.period, "devengado": q.box("27"), "deducible": q.box("45"), "resultado": q.box("71")}
+                 for q in quarters],
     })
-    r.result = money(totals["46"])
+    r.result = money(c65)
     r.result_type = "informativa"
-    r.summary = f"Volumen de operaciones {volume:.2f} € · resultado anual {r.result:.2f} €"
+    r.summary = f"Volumen de operaciones {volume:.2f} € · resultado anual {c65:.2f} €"
     r.warnings.append("El 390 es informativo: no se ingresa nada. Debe cuadrar con tus cuatro 303 presentados.")
+    if ignored:
+        r.warnings.append("Tienes operaciones a tipos del 2 %, 5 % o 7,5 %: revisa sus casillas en el formulario del 390.")
     return r
 
 
@@ -460,7 +596,9 @@ def calc_111(user_id: int, year: int, period: str, inputs: dict | None = None) -
     c09 = r.add("09", "Importe de las retenciones (actividades económicas)",
                 sum((x["retencion"] for x in rows), ZERO), S2)
     c28 = r.add("28", "Suma de retenciones", c03 + c09, S3)
-    res = r.add("30", "Resultado a ingresar", c28 - _d(inputs, "complementaria", ZERO), S3)
+    c29 = r.add("29", "Resultado a ingresar de autoliquidaciones anteriores (complementaria)",
+                _d(inputs, "complementaria", ZERO), S3)
+    res = r.add("30", "Resultado a ingresar (28 − 29)", c28 - c29, S3)
     r.tables.append({"title": "Perceptores (facturas recibidas con retención)",
                      "columns": ["NIF", "Nombre", "Facturas", "Base", "Retención"],
                      "keys": ["nif", "nombre", "facturas", "base", "retencion"], "rows": rows})
@@ -499,7 +637,8 @@ def calc_115(user_id: int, year: int, period: str, inputs: dict | None = None) -
     r.add("01", "Nº de perceptores (arrendadores)", len(rows), S, kind="int")
     r.add("02", "Base de las retenciones (renta sin IVA)", sum((x["base"] for x in rows), ZERO), S)
     c03 = r.add("03", "Retenciones e ingresos a cuenta", sum((x["retencion"] for x in rows), ZERO), S)
-    res = r.add("05", "Resultado a ingresar", c03 - _d(inputs or {}, "complementaria", ZERO), S)
+    c04 = r.add("04", "Resultado de autoliquidaciones anteriores (complementaria)", _d(inputs or {}, "complementaria", ZERO), S)
+    res = r.add("05", "Resultado a ingresar (03 − 04)", c03 - c04, S)
     r.tables.append({"title": "Arrendadores", "columns": ["NIF", "Nombre", "Facturas", "Base", "Retención"],
                      "keys": ["nif", "nombre", "facturas", "base", "retencion"], "rows": rows})
     r.result = money(res)

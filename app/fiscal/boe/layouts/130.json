@@ -1,0 +1,513 @@
+{
+ "model": "130",
+ "design": "Diseño de registro 130 (Orden HAP/258/2015), ejercicios 2015 y siguientes",
+ "root": "aeat_mod130_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod130_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "130"
+    }
+   },
+   {
+    "n": "Constante: 0",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "Ejercicio devengo: AAAA",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Período. (PP)",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Constante: 0000>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0000>"
+    }
+   },
+   {
+    "n": "Constante",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "<AUX>"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 70,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Versión del Programa",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "software_version"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF Empresa Desarrollo",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "developer_nif"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 213,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante: </AUX>",
+    "t": "str",
+    "s": 6,
+    "src": {
+     "k": "fixed",
+     "v": "</AUX>"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "page",
+    "page": "aeat_mod130_sub_export_config"
+   },
+   {
+    "n": "Constante. </T1300+Ejercicio+periodo+0000>",
+    "t": "str",
+    "s": 18,
+    "src": {
+     "k": "tpl",
+     "v": "</T1300{year}{period}0000>"
+    }
+   }
+  ],
+  "aeat_mod130_sub_export_config": [
+   {
+    "n": "Inicio del identificador de modelo y página",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "130"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "01"
+    }
+   },
+   {
+    "n": "Fin de identificador de modelo",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Tipo de declaración",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "result_code"
+    }
+   },
+   {
+    "n": "Declarante (1). Sujeto pasivo. NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Declarante (1). Sujeto pasivo. Apellidos",
+    "t": "str",
+    "s": 60,
+    "src": {
+     "k": "ctx",
+     "v": "apellidos"
+    }
+   },
+   {
+    "n": "Declarante (1). Sujeto pasivo. Nombre",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "ctx",
+     "v": "nombre"
+    }
+   },
+   {
+    "n": "Devengo (2). Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Devengo (2). Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Liquidación (3). I. Actividades econ. Estim. Directa - [01] Ingresos computables correspondientes al conjunto …",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "01"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). I. Actividades econ. Estim. Directa - [02] Gastos fiscalmente deducibles (…)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "02"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). I. Actividades econ. Estim. Directa - [03 ]Rendimiento neto ([01] - [02]).",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "03"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación (3). I. Actividades econ. Estim. Directa - [04] 20 por 100 del importe de la casilla [03].",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "04"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). I. Actividades econ. Estim. Directa - [05] A deducir : De los trim. anteriores, suma de los importes (…)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "05"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). I. Actividades econ. Estim. Directa - [06] A deducir: Retenciones e ingresos a cta. soportados (…)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "06"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). I. Actividades econ. Estim. Directa - [07] Pago fraccionado previo del trimestre ([04]-[05]-[06])",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "07"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación (3). II. Actividades agrícolas, ganaderas, etc. - [08] Volumen de ingresos del trimestre (…)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "08"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). II. Actividades agrícolas, ganaderas, etc. - [09] 2 por 100 del importe de la casilla [08]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "09"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). II. Actividades agrícolas, ganaderas, etc. - [10] A deducir: Retenciones e Ingresos a cuenta (…)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "10"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). II. Actividades agrícolas, ganaderas, etc. - [11] Pago fraccionado previo del trimestre (…) ([09]-[10])",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "11"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [12] Suma de pagos fraccionados del trimestre ([07]+[11])",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "12"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [13] A deducir: Minorac. por aplic. de la deducc. art. 110,3 del Reglam. del Impto.",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "13"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [14] Diferencia ([12]-[13])",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "14"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [15] A deducir: Resultados negativos ejercicios anteriores",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "15"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [16] A deducir: cantidades al pago adquis. o rehab. vivienda habitual (…)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "16"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [17] Total ([14]-[15]-[16])",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "17"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [18] A deducir (exclus. complementaria) Resultado anteriores liquidaciones (…)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "18"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación (3). III. Total Liquidación - [19] Resultado de la autoliquidación ([17]-[18])",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "19"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Declaración complementaria",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Número de justificante de la declaración anterior",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    }
+   },
+   {
+    "n": "Domiciliación IBAN",
+    "t": "str",
+    "s": 34,
+    "src": {
+     "k": "ctx",
+     "v": "iban_domiciliacion"
+    }
+   },
+   {
+    "n": "Reservado AEAT",
+    "t": "str",
+    "s": 96,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Sello electronico",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T13001000>"
+    }
+   }
+  ]
+ }
+}

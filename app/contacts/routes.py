@@ -35,7 +35,8 @@ def _fill(c: Contact, form) -> list[str]:
     c.nif = (form.get("nif") or "").strip().upper().replace(" ", "")[:30] or None
     c.country = (form.get("country") or "ES").upper()[:2]
     c.is_eu_operator = form.get("is_eu_operator") == "on" or (c.country != "ES" and c.country in EU_COUNTRIES)
-    for f in ("address", "postal_code", "city", "province", "email", "phone", "catastral_ref", "notes"):
+    for f in ("address", "postal_code", "city", "province", "email", "phone", "catastral_ref", "property_address",
+              "property_city", "property_postal_code", "notes"):
         setattr(c, f, (form.get(f) or "").strip() or None)
     if not c.name:
         errors.append("El nombre es obligatorio.")

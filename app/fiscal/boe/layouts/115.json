@@ -1,0 +1,365 @@
+{
+ "model": "115",
+ "design": "Diseño de registro 115 (Orden EHA/3435/2007), 2016 y siguientes",
+ "root": "aeat_mod115_main_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod115_main_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 115",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "115"
+    }
+   },
+   {
+    "n": "Constante: 0",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "Ejercicio devengo",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Identificación Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Constante: 0000>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0000>"
+    }
+   },
+   {
+    "n": "Constante: <AUX>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "<AUX>"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 70,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Versión del programa",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "software_version"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Rellenar con blancos",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF Empresa Desarrollo",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "developer_nif"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Rellenar con blancos",
+    "t": "str",
+    "s": 213,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante: </AUX>",
+    "t": "str",
+    "s": 6,
+    "src": {
+     "k": "fixed",
+     "v": "</AUX>"
+    }
+   },
+   {
+    "n": "Contenido del fichero [sub01]",
+    "t": "page",
+    "page": "aeat_mod115_sub01_export_config"
+   },
+   {
+    "n": "Constante: </T1150+Ejercicio+periodo+0000>",
+    "t": "str",
+    "s": 18,
+    "src": {
+     "k": "tpl",
+     "v": "</T1150{year}{period}0000>"
+    }
+   },
+   {
+    "n": "Fin de Registro. Constante CRLF (Hexadecimal 0D0A, Decimal 1310)",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "\r\n"
+    }
+   }
+  ],
+  "aeat_mod115_sub01_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 115",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "115"
+    }
+   },
+   {
+    "n": "Constante: 01",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "01"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "C",
+    "no": " "
+   },
+   {
+    "n": "Tipo de declaración",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "result_code"
+    }
+   },
+   {
+    "n": "Identificación: NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Identificación: Razón o denominación social",
+    "t": "str",
+    "s": 60,
+    "src": {
+     "k": "ctx",
+     "v": "razon"
+    }
+   },
+   {
+    "n": "Reservado para la Adminsitración",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Identificación: Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Identificación: Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Número de perceptores [01]",
+    "t": "int",
+    "s": 15,
+    "src": {
+     "k": "box",
+     "v": "01"
+    },
+    "sg": false
+   },
+   {
+    "n": "Base retenciones e ingresos a cuenta [02]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "02"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Retenciones e ingresos a cuenta [03]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "03"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado anteriores declaraciones [04]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "04"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado a ingresar [05]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "05"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Complementaria - Declaración complementaria",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Complementaria - Número justificante de la declaración anterior",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    }
+   },
+   {
+    "n": "Domiciliación - IBAN",
+    "t": "str",
+    "s": 34,
+    "src": {
+     "k": "ctx",
+     "v": "iban_domiciliacion"
+    }
+   },
+   {
+    "n": "Reservado para la Administración (236)",
+    "t": "str",
+    "s": 236,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para el sello electrónico de la AEAT (13)",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T11501000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T11501000>"
+    }
+   }
+  ]
+ }
+}

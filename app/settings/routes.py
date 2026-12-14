@@ -18,6 +18,15 @@ from ..verifactu import sender
 
 bp = Blueprint("settings", __name__, url_prefix="/ajustes")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+# Claves de actividad del modelo 303 (4T) / 390
+ACTIVITY_KEYS = {
+    "A01": "A01 — Arrendadores de bienes inmuebles", "A02": "A02 — Ganadería independiente",
+    "A03": "A03 — Resto de actividades empresariales", "A04": "A04 — Actividades profesionales artísticas o deportivas",
+    "A05": "A05 — Resto de actividades profesionales", "B01": "B01 — Actividad agrícola",
+    "B02": "B02 — Actividad ganadera dependiente", "B03": "B03 — Actividad forestal",
+    "B04": "B04 — Producción de mejillón en batea", "B05": "B05 — Actividad pesquera",
+    "C": "C — Actividades no iniciadas",
+}
 TABS = ["perfil", "apariencia", "series", "verifactu", "seguridad", "mcp"]
 
 
@@ -44,6 +53,7 @@ def index():
     base = current_app.config["PUBLIC_BASE_URL"] or request.host_url.rstrip("/")
     return render_template("settings/index.html", tab=tab, profile=profile, settings=settings, series=series,
                            tokens=tokens, new_token=new_token, new_codes=new_codes, ccaa=CCAA,
+                           activity_keys=ACTIVITY_KEYS,
                            mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured())
 
 
@@ -52,7 +62,7 @@ def index():
 def save_profile():
     p = TaxProfile.query.filter_by(user_id=current_user.id).first()
     f = request.form
-    for field in ("nif", "nombre_fiscal", "nombre_comercial", "direccion", "codigo_postal", "municipio", "provincia",
+    for field in ("nif", "nombre_fiscal", "nombre_comercial", "apellidos", "nombre_pila", "direccion", "codigo_postal", "municipio", "provincia",
                   "telefono", "email_facturacion", "iban", "epigrafe_iae", "actividad"):
         setattr(p, field, (f.get(field) or "").strip() or None)
     if p.nif:
@@ -61,6 +71,8 @@ def save_profile():
         p.iban = p.iban.upper().replace(" ", "")
     p.comunidad_autonoma = f.get("comunidad_autonoma") if f.get("comunidad_autonoma") in CCAA else "MD"
     p.fecha_alta = parse_date(f.get("fecha_alta"))
+    if f.get("clave_actividad") in ACTIVITY_KEYS:
+        p.clave_actividad = f["clave_actividad"]
     if f.get("regimen_irpf") in {"directa_simplificada", "directa_normal", "modulos"}:
         p.regimen_irpf = f["regimen_irpf"]
     if f.get("regimen_iva") in {"general", "simplificado", "recargo_equivalencia", "exento"}:

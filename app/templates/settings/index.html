@@ -16,7 +16,9 @@
   <div class="col-xl-7"><div class="card h-100"><div class="card-header">Datos fiscales <span class="small text-muted fw-normal">— aparecen en tus facturas</span></div>
     <div class="card-body row g-3">
       <div class="col-md-4"><label class="form-label">NIF *</label><input class="form-control" name="nif" value="{{ profile.nif or '' }}" required></div>
-      <div class="col-md-8"><label class="form-label">Nombre y apellidos / razón social *</label><input class="form-control" name="nombre_fiscal" value="{{ profile.nombre_fiscal or '' }}" required></div>
+      <div class="col-md-8"><label class="form-label">Nombre completo o razón social * {{ help_tip('Tal como aparece en tus facturas.') }}</label><input class="form-control" name="nombre_fiscal" value="{{ profile.nombre_fiscal or '' }}" required></div>
+      <div class="col-md-7"><label class="form-label">Apellidos {{ help_tip('La AEAT exige en sus ficheros «APELLIDO1 APELLIDO2 NOMBRE». Rellénalo si eres persona física.') }}</label><input class="form-control" name="apellidos" value="{{ profile.apellidos or '' }}" placeholder="García López"></div>
+      <div class="col-md-5"><label class="form-label">Nombre (de pila)</label><input class="form-control" name="nombre_pila" value="{{ profile.nombre_pila or '' }}" placeholder="Ana"></div>
       <div class="col-md-6"><label class="form-label">Nombre comercial</label><input class="form-control" name="nombre_comercial" value="{{ profile.nombre_comercial or '' }}"></div>
       <div class="col-md-6"><label class="form-label">Actividad</label><input class="form-control" name="actividad" value="{{ profile.actividad or '' }}"></div>
       <div class="col-12"><label class="form-label">Domicilio fiscal *</label><input class="form-control" name="direccion" value="{{ profile.direccion or '' }}"></div>
@@ -30,6 +32,8 @@
       <div class="col-md-6"><label class="form-label">Teléfono</label><input class="form-control" name="telefono" value="{{ profile.telefono or '' }}"></div>
       <div class="col-md-8"><label class="form-label">IBAN (aparece en facturas con pago por transferencia)</label><input class="form-control" name="iban" value="{{ profile.iban or '' }}"></div>
       <div class="col-md-4"><label class="form-label">Epígrafe IAE</label><input class="form-control" name="epigrafe_iae" value="{{ profile.epigrafe_iae or '' }}"></div>
+      <div class="col-12"><label class="form-label">Clave de actividad (modelos 303 del 4T y 390) {{ help_tip('Los profesionales (diseñadores, consultores, abogados…) suelen usar A05; los comercios y empresas, A03.') }}</label>
+        <select class="form-select" name="clave_actividad">{% for k, l in activity_keys.items() %}<option value="{{ k }}" {{ 'selected' if (profile.clave_actividad or 'A05') == k }}>{{ l }}</option>{% endfor %}</select></div>
     </div></div></div>
   <div class="col-xl-5"><div class="card h-100"><div class="card-header">Regímenes y obligaciones</div>
     <div class="card-body row g-3">

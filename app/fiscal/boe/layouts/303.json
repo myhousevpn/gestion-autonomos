@@ -1,0 +1,2117 @@
+{
+ "model": "303",
+ "design": "Diseño de registro 303 vigente desde 2026-01-01",
+ "root": "aeat_mod303_2026_02_main_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod303_2026_02_main_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo: 303",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "303"
+    }
+   },
+   {
+    "n": "Discriminante",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "Ejercicio devengo: AAAA",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Periodo: PP",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Tipo y cierre",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0000>"
+    }
+   },
+   {
+    "n": "Constante: <AUX>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "<AUX>"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 70,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Versión del Programa:",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "software_version"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF Empresa Desarrollo",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "developer_nif"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 213,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante: </AUX>",
+    "t": "str",
+    "s": 6,
+    "src": {
+     "k": "fixed",
+     "v": "</AUX>"
+    }
+   },
+   {
+    "n": "P01 - Régimen general/simplificado",
+    "t": "page",
+    "page": "aeat_mod303_2026_02_sub01_export_config"
+   },
+   {
+    "n": "P03 - Informacion adicional + resultado",
+    "t": "page",
+    "page": "aeat_mod303_2026_02_sub03_export_config"
+   },
+   {
+    "n": "P04 - Informacion adicional - Último periodo exonerados 390",
+    "t": "page",
+    "page": "aeat_mod303_2022_sub04_export_config",
+    "when": "pagina_4t_exonerados"
+   },
+   {
+    "n": "PDID - Devolución",
+    "t": "page",
+    "page": "aeat_mod303_2023_subdid_export_config"
+   },
+   {
+    "n": "Constante. </T3030+Ejercicio+periodo+0000>",
+    "t": "str",
+    "s": 18,
+    "src": {
+     "k": "tpl",
+     "v": "</T3030{year}{period}0000>"
+    }
+   }
+  ],
+  "aeat_mod303_2023_subdid_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo: 303",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "303"
+    }
+   },
+   {
+    "n": "Constante: 04000",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "DID00"
+    }
+   },
+   {
+    "n": "Constante: >",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    }
+   },
+   {
+    "n": "Devolución. SWIFT-BIC",
+    "t": "str",
+    "s": 11,
+    "src": {
+     "k": "ctx",
+     "v": "bic_extranjero"
+    }
+   },
+   {
+    "n": "Domiciliación/Devolución - IBAN",
+    "t": "str",
+    "s": 34,
+    "src": {
+     "k": "ctx",
+     "v": "iban_did"
+    }
+   },
+   {
+    "n": "Devolución - Banco/Bank name",
+    "t": "str",
+    "s": 70,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Devolución - Dirección del Banco/ Bank address",
+    "t": "str",
+    "s": 35,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Devolución - Ciudad/City",
+    "t": "str",
+    "s": 30,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Devolución - Código País/Country code",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Devolución - Marca SEPA",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "marca_sepa"
+    },
+    "sg": false
+   },
+   {
+    "n": "Reservado para la AEAT",
+    "t": "str",
+    "s": 617,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T30303>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T303DID00>"
+    }
+   }
+  ],
+  "aeat_mod303_2022_sub04_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo: 303",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "303"
+    }
+   },
+   {
+    "n": "Constante: 04000",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "04000"
+    }
+   },
+   {
+    "n": "Constante: >",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria (En blanco)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - B- Clave - Principal",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "ctx",
+     "v": "clave_actividad"
+    }
+   },
+   {
+    "n": "Información adicional - C- Epígrafe IAE - Principal",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "epigrafe_iae"
+    }
+   },
+   {
+    "n": "Información adicional - B- Clave - Otras 1ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - C- Epígrafe IAE - Otras 1ª",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - B- Clave - Otras 2ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - C- Epígrafe IAE - Otras 2ª",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - B- Clave - Otras 3ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - C- Epígrafe IAE - Otras 3ª",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - B- Clave - Otras 4ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - C- Epígrafe IAE - Otras 4ª",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - B- Clave - Otras 5ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - C- Epígrafe IAE - Otras 5ª",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Información adicional - D- Marque si ha efectuado operaciones por las que tenga obligación de presentar la declaración anual de operaciones con terceras personas",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "has_347"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Información de la tributación por razón de territorio: Álava [89] (a cero)",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Información de la tributación por razón de territorio: Guipuzcoa [90] (a cero)",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Información de la tributación por razón de territorio: Vizcaya [91] (a cero)",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Información de la tributación por razón de territorio: Navarra [92] (a cero)",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Información de la tributación por razón de territorio: Territorio común [107] (a cero)",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones en régimen general [80]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "80"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones en régimen especial del criterio de caja conforme art.75 LIVA [81]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "81"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Entregas intracomunitarias de bienes y servicios [93]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "93"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Exportaciones y otras operaciones exentas con derecho a deducción [94]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "94"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones exentas sin derecho a deducción [83]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "83"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones no sujetas por reglas de localización o con inversión del sujeto pasivo [84]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "84"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Operaciones sujetas con inversión del sujeto pasivo [125]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "125"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "OSS. Operaciones no sujetas por reglas de localización acogidas a la OSS [126]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "126"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "OSS. Operaciones sujetas y acogidas a la OSS [127]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "127"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Operaciones intragrupo valoradas conforme a lo dispuesto en los arts. 78 y 79 LIVA [128] (FORZADO A 0)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones de régimen simplificado [86]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "86"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones en régimen especial de la agricultura, ganadería y pesca [95]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "95"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones realizadas por sujetos pasivos acogidos al régimen especial del recargo de equivalencia [96]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "96"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones en Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección [97]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "97"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Operaciones en régimen especial de Agencias de Viajes [98]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "98"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Entregas de bienes inmuebles no habituales, operaciones financieras y relativas al oro de inversión no habituales [79]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "79"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones realizadas en el ejercicio - Entregas de bienes de inversión [99]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "99"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Exclusivamente a cumplimentar en el último periodo exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Total volumen de operaciones ([80]+[81]+[93]+[94]+[83]+[84]+[125]+[126]+[127]+[128]+[86]+[95]+[96]+[97]+[98]-[79]-[99]) [88]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "88"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Reservado para la AEAT",
+    "t": "str",
+    "s": 600,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T30303>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T30304000>"
+    }
+   }
+  ],
+  "aeat_mod303_2026_02_sub03_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo: 303",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "303"
+    }
+   },
+   {
+    "n": "Página: 03",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "03000"
+    }
+   },
+   {
+    "n": "Constante: >",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    }
+   },
+   {
+    "n": "Información adicional - Entregas intracomunitarias de bienes y servicios [59]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "59"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Exportaciones y operaciones asimiladas [60]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "60"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones no sujetas por reglas de localización (excepto las incluidas en la casilla 123) [120]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "120"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones sujetas con inversión del sujeto pasivo [122]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "122"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones no sujetas por reglas de localización acogidas a los regímenes especiales de ventanilla única [123]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "123"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Operaciones sujetas y acogidas a los regímenes especiales de ventanilla única [124]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "124"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Importes de las entregas de bienes y prestaciones de servicios a las que habiéndoles sido aplicado el régimen especial del criterio de caja hubieran resultado devengadas conforme a la regla general de devengo contenida en el art. 75 LIVA - Base Imponible [62]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "62"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Importes de las entregas de bienes y prestaciones de servicios a las que habiéndoles sido aplicado el régimen especial del criterio de caja hubieran resultado devengadas conforme a la regla general de devengo contenida en el art. 75 LIVA - Cuota [63]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "63"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Importes de las adquisiciones de bienes y servicios a las que sea de aplicación o afecte el régimen especial del criterio de caja - Base Imponible [74]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "74"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Información adicional - Importes de las adquisiciones de bienes y servicios a las que sea de aplicación o afecte el régimen especial del criterio de caja - Cuota [75]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "75"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - Regularización cuotas rt. 80 cinco. 5ª LIVA [76] (Forzado a 0)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - Suma de resultados [64] (Sólo coge el de RG)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "46"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - % Atribuible a la Administración del Estado [65]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "box",
+     "v": "65"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Resultado - Atribuible a la Administración del Estado [66]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "66"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - IVA a la importación liquidado por la Aduana pendiente de ingreso [77]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "77"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Resultado - Cuotas a compensar pendientes de periodos anteriores [110]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "110"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Resultado - Cuotas a compensar de periodos anteriores aplicadas en este periodo [78]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "78"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Resultado - Cuotas a compensar de periodos previos pendientes para periodos posteriores ([110] - [78]) [87]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "87"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Resultado - Exclusivamente para sujetos pasivos que tributan conjuntamente a la Administración del Estado y a las Diputaciones Forales Resultado de la regularización anual [68]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "68"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rectificativa - Exclusivamente para determinados supuestos de autoliquidación rectificativa por discrepancia de criterio administrativo que no deban incluirse en otras casillas. Otros ajustes [108] (TODO: Forzado a 0)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - Resultado de la autoliquidación ([66] + [77] - [78] + [68] + [108]) [69]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "69"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - Resultados a ingresar de anteriores autoliquidaciones o liquidaciones administrativas correspondientes al ejercicio y período objeto de la autoliquidación [70]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "70"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - Devoluciones acordadas por la Agencia Tributaria como consecuencia de la tramitación de anteriores autoliquidaciones correspondientes al ejercicio y período objeto de la autoliquidación [109] (fijado a 0)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - Pago a cuenta de entregas de gasolinas, gasóleos y biocarburantes posteriores a la ultimación del régimen de depósito distinto del aduanero atribuible a la Administración del Estado (Suma de la casilla 36 de todos los modelos 319 correspondientes a entregas incluidas en esta autoliquidación) [112]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "112"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Resultado - Resultado de la liquidación ( [69] - [70] + [109]  + [112]) [71]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "71"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Declaración sin actividad",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "sin_actividad"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Rectificativa - Autoliquidación rectificativa",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Rectificativa - Número justificante identificativo de la autoliquidación anterior",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    }
+   },
+   {
+    "n": "Rectificativa - Como consecuencia de la presentación de la autoliquidación rectificativa solicito dar de baja/modificar la domiciliación efectuada (TODO)",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ""
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Rectificativa - Rectificación - Importe [111] (TODO: Forzado a 0)",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rectificativa - Motivo de la rectificación: Rectificaciones (excepto incluidas en el motivo siguiente) (TODO: Forzado a True si es Complementaria)",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Rectificativa - Motivo de la rectificación: Discrepancia criterio administrativo (TODO)",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ""
+    },
+    "y": "X",
+    "no": " "
+   },
+   {
+    "n": "Reservado para la AEAT",
+    "t": "str",
+    "s": 546,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T30303>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T30303000>"
+    }
+   }
+  ],
+  "aeat_mod303_2026_02_sub01_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo: 303",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "303"
+    }
+   },
+   {
+    "n": "Constante: 01000",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "01000"
+    }
+   },
+   {
+    "n": "Constante: >",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Tipo de declaración",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "result_code"
+    }
+   },
+   {
+    "n": "Identificación: NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Identificación: Apellidos y nombre o Razón social",
+    "t": "str",
+    "s": 80,
+    "src": {
+     "k": "ctx",
+     "v": "razon"
+    }
+   },
+   {
+    "n": "Devengo: Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Devengo: Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Identificación: Tributación exclusivamente foral. Sujeto pasivo que tributa exclusivamente a una Administración tributaria Foral con IVA a la importación liquidado por la Aduana pendiente de ingreso (Forzado a NO)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Identificación: Sujeto pasivo inscrito en el Registro de devolución mensual (Art. 30 RIVA)",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "devolucion_mensual"
+    },
+    "y": "1",
+    "no": "2"
+   },
+   {
+    "n": "Identificación: Sujeto pasivo que tributa exclusivamente en Régimen Simplificado (RS) (Forzado a NO)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "3"
+    }
+   },
+   {
+    "n": "Identificación: Autoliquidación conjunta - Forzado a NO",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Identificación: Sujeto pasivo acogido al régimen especial del criterio de Caja (art. 163 undecies LIVA) (Forzado a NO)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Identificación: Sujeto pasivo destinatario de operaciones acogidas al régimen especial del criterio de caja (Forzado a NO)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Identificación: Opción por la aplicación de la prorrata especial (art. 103.Dos.1º LIVA) (Forzado a NO)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Identificación: Revocación de la opción por la aplicación de la prorrata especial (Forzado a NO)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Identificación: Sujeto pasivo declarado en concurso de acreedores en el presente período de liquidación (Forzado a NO)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Identificación: Fecha en que se dictó el auto de declaración de concurso (Forzado a blanco)",
+    "t": "str",
+    "s": 8,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Identificación: Tipo de autoliquidación si se ha dictado auto de declaración de concurso en este período (Forzado a blanco)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Identificación: Sujeto pasivo acogido voluntariamente al SII",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "sii"
+    },
+    "y": "1",
+    "no": "2"
+   },
+   {
+    "n": "Identificación: Sujeto pasivo exonerado de la Declaración-resumen anual del IVA, modelo 390",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "exonerado_390"
+    },
+    "sg": false
+   },
+   {
+    "n": "Identificación: Sujeto pasivo con volumen anual de operaciones distinto de cero (art. 121 LIVA)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "volumen_operaciones_flag"
+    },
+    "sg": false
+   },
+   {
+    "n": "Identificación: Sujeto pasivo con derecho a deducir pago a cuenta de entregas de gasolinas, gasóleos y biocarburantes posteriores a la ultimación del régimen de depósito distinto del aduanero",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "flag_gasolinas"
+    },
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 0% - Base imponible [150]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "150"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 0% - Tipo % [151]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00000"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 0% - Cuota [152]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "152"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 2% - Base imponible [165]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "165"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 2% - Tipo % [166]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00000"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 2% - Cuota [167]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "167"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 4% - Base imponible [01]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "01"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 4% - Tipo % [02]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00400"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 4% - Cuota [03]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "03"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 5%/7.5% - Base imponible [153]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "153"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 5%/7.5% - Tipo % [154]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00000"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 5%/7.5% - Cuota [155]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "155"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 10% - Base imponible [04]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "04"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 10% - Tipo % [05]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "01000"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 10% - Cuota [06]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "06"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 21% - Base imponible [07]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "07"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 21% - Tipo % [08]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "02100"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado 21% - Cuota [09]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "09"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Adquisiciones intracomunitarias de bienes y servicios - Base imponible [10]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "10"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Adquisiciones intracomunitarias de bienes y servicios - Cuota [11]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "11"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Otras operaciones con inversión del sujeto pasivo (excepto. adq. intracom) - Base imponible [12]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "12"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Otras operaciones con inversión del sujeto pasivo (excepto. adq. intracom) - Cuota [13]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "13"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Modificación bases y cuotas - Base imponible [14]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "14"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Modificación bases y cuotas - Cuota [15]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "15"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 1.75% - Base imponible [156]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "156"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 1.75% - Tipo % [157]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00175"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 1.75% - Cuota [158]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "158"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 0.5% - Base imponible [168]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "168"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 0.5% - Tipo % [169]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00050"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 0.5% - Cuota [170]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "170"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 0%/0.5%/0.62%/1% - Base imponible [16]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "16"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 0%/0.5%/0.62%/1% - Tipo % [17]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00000"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 0%/0.5%/0.62%/1% - Cuota [18]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "18"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 1.4% - Base imponible [19]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "19"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 1.4% - Tipo % [20]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00140"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 1.4% - Cuota [21]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "21"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 5.2% - Base imponible [22]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "22"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 5.2% - Tipo % [23]",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "00520"
+    },
+    "a": "r"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Recargo equivalencia 5.2% - Cuota [24]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "24"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Modificaciones bases y cuotas de recargo de equivalencia - Base imponible [25]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "25"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Modificaciones bases y cuotas de recargo de equivalencia - Cuota [26]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "26"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Devengado - Total cuota devengada [27]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "27"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por cuotas soportadas en operaciones interiores corrientes - Base [28]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "28"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por cuotas soportadas en operaciones interiores corrientes - Cuota [29]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "29"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por cuotas soportadas en operaciones con bienes de inversión - Base [30]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "30"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por cuotas soportadas en operaciones con bienes de inversión - Cuota [31]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "31"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por cuotas soportadas en las importaciones de bienes corrientes - Base [32]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "32"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por cuotas soportadas en las importaciones de bienes corrientes - Cuota [33]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "33"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por las cuotas soportadas en las importaciones de bienes de inversión - Base [34]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "34"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Por las cuotas soportadas en las importaciones de bienes de inversión - Cuota [35]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "35"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - En adquisiciones intracomunitarias de bienes y servicios corrientes - Base [36]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "36"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - En adquisiciones intracomunitarias de bienes y servicios corrientes - Cuota [37]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "37"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - En adquisiciones intracomunitarias de bienes de inversión - Base [38]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "38"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - En adquisiciones intracomunitarias de bienes de inversión - Cuota [39]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "39"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Rectificación de deducciones - Base [40]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "40"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Rectificación de deducciones - Cuota [41]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "41"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Compensaciones Régimen Especial A.G. y P. - Cuota [42]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "42"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Regularización inversiones - Cuota [43]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "43"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Regularización por aplicación del porcentaje definitivo de prorrata - Cuota [44]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Total a deducir - Cuota [45]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "45"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Liquidación: Regimen General - IVA Deducible - Resultado régimen general - Cuota [46]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "46"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Reservado para la AEAT",
+    "t": "str",
+    "s": 521,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para la AEAT: Sello electrónico reservado para la AEAT",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T30301>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T30301000>"
+    }
+   }
+  ]
+ }
+}

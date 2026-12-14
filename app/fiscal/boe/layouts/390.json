@@ -1,0 +1,5444 @@
+{
+ "model": "390",
+ "design": "Diseño de registro 390, ejercicio 2025 y siguientes",
+ "root": "aeat_mod390_2025_main_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod390_2025_main_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Constante: 0",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "Ejercicio devengo",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Identificación Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Constante: 0000>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0000>"
+    }
+   },
+   {
+    "n": "Constante: <AUX>",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "<AUX>"
+    }
+   },
+   {
+    "n": "Reservado para la Administración: Rellenar con blancos",
+    "t": "str",
+    "s": 70,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Versión del programa",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "software_version"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Rellenar con blancos",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF Empresa Desarrollo",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "developer_nif"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Rellenar con blancos",
+    "t": "str",
+    "s": 213,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante: </AUX>",
+    "t": "str",
+    "s": 6,
+    "src": {
+     "k": "fixed",
+     "v": "</AUX>"
+    }
+   },
+   {
+    "n": "Contenido del fichero [sub01]",
+    "t": "page",
+    "page": "aeat_mod390_2022_sub01_export_config"
+   },
+   {
+    "n": "Contenido del fichero [sub02]",
+    "t": "page",
+    "page": "aeat_mod390_2025_sub02_export_config"
+   },
+   {
+    "n": "Contenido del fichero [sub02 bis]",
+    "t": "page",
+    "page": "aeat_mod390_2025_sub02_bis_export_config"
+   },
+   {
+    "n": "Contenido del fichero [sub03]",
+    "t": "page",
+    "page": "aeat_mod390_2024_sub03_export_config"
+   },
+   {
+    "n": "Contenido del fichero [sub04]",
+    "t": "page",
+    "page": "aeat_mod390_2025_sub04_export_config"
+   },
+   {
+    "n": "Contenido del fichero [sub06]",
+    "t": "page",
+    "page": "aeat_mod390_2021_sub06_export_config"
+   },
+   {
+    "n": "Contenido del fichero [sub07]",
+    "t": "page",
+    "page": "aeat_mod390_2019_sub07_export_config"
+   },
+   {
+    "n": "Constante: </T3900+Ejercicio+periodo+0000>",
+    "t": "str",
+    "s": 18,
+    "src": {
+     "k": "tpl",
+     "v": "</T3900{year}{period}0000>"
+    }
+   }
+  ],
+  "aeat_mod390_2019_sub07_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "07"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "11. Oper. Específicas - Adquisiciones interiores exentas [230]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "230"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. específicas - Adquisiciones intracomunitarias exentas [109]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "109"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. Específicas - Importaciones exentas [231]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "231"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. Específicas - Bases imponibles IVA soportado no deducible [232]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "232"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. específicas - Oper. sujetas que originan el derecho a la devolución mensual [111]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. específicas - Entrega interior bienes devengada por invers. sujet. pasiv. operac. triangul. [113]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. Específicas - Servicios localizados en el territorio de aplicación del impuesto por inversión del sujeto pasivo [523]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. Específicas - Importes de las entregas de bienes regimen especial criterio caja - Base imponible [654]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. Específicas - Importes de las entregas de bienes regimen especial criterio caja - Cuota [655]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. Específicas - Importes de las adquisiciones de bienes regimen especial criterio caja - Base imponible [656]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "11. Oper. Específicas - Importes de las adquisiciones de bienes regimen especial criterio caja - Cuota [657]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 1 - Actividad desarrollada",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 1 - Código CNAE [114]",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 1 - Importe de operaciones [115]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 1 - Importe de operaciones con derecho a deducción [116]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 1 - Tipo de prorrata [117]",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 1 - % de prorrata [118]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "12. Prorratas - 2 - Actividad desarrollada",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 2 - Código CNAE [119]",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 2 - Importe de operaciones [120]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 2 - Importe de operaciones con derecho a deducción [121]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 2 - Tipo de prorrata [122]",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 2 - % de prorrata [123]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "12. Prorratas - 3 - Actividad desarrollada",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 3 - Código CNAE [124]",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 3 - Importe de operaciones [125]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 3 - Importe de operaciones con derecho a deducción [126]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 3 - Tipo de prorrata [127]",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 3 - % de prorrata [128]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "12. Prorratas - 4 - Actividad desarrollada",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 4 - Código CNAE [129]",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 4 - Importe de operaciones [130]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 4 - Importe de operaciones con derecho a deducción [131]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 4 - Tipo de prorrata [132]",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 4 - % de prorrata [133]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "12. Prorratas - 5 - Actividad desarrollada",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 5 - Código CNAE [134]",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 5 - Importe de operaciones [135]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 5 - Importe de operaciones con derecho a deducción [136]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "12. Prorratas - 5 - Tipo de prorrata [137]",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "12. Prorratas - 5 - % de prorrata [138]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 150,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T39007000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T39007000>"
+    }
+   }
+  ],
+  "aeat_mod390_2021_sub06_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "06"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "7. Resultado liquidación anual - Regularización cuotas art. 80.Cinco.5ª LIVA [658]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "658"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "7. Resultado liquidación anual - Suma de resultados [84]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "84"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "7. Resultado liquidación anual - IVA a la importación liquidado por la Aduana (sólo sujetos pasivos con opción de diferimiento) [659]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "7. Resultado liquidación anual - Compensación de cuotas ejercicio anterior [85]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "85"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "7. Resultado liquidación anual - Resultado de la liquidación [86]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "86"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Territorio común [87]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Álava [88]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Guipúzcoa [89]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Vizcaya [90]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Navarra [91]",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Regularización cuotas art. 80.Cinco.5ª LIVA [658]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Suma de resultados [84]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Resultado atribuible a territorio común [92]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - IVA a la importación liquidado por la Aduana(sólo sujetos pasivos con opción de diferimiento) [659]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Compens. cuotas ej. anterior atrib. territ. com. [93]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "8. Tributación razón de territorio - Administraciones - Resultado liq. anual atribuible territ. comun [94]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Total resultados a ingresar autoliquidaciones de IVA del ejercicio [95]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "95"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Total devoluc. mensuales IVA suj. pasivos Regtro. de devolución mensual [96]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Total devoluc. Por cuotas en la adquisicion de elementos de transporte [524]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Resultado declaración-liquidación último periodo - A compensar [97]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "97"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Resultado declaración-liquidación último periodo - A devolver [98]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "98"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Cuotas pendientes de compensación al término del ejercicio [662]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "662"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Total resultados positivos del ejercicio (modelo 322) [525]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "9. Resultado de las liquidaciones - Total resultados negativos del ejercicio (modelo 322) [526]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones en régimen general [99]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "99"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones régimen especial del criterio de caja [653]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Entregas intracomunitarias de bienes y servicios [103]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "103"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Exportaciones y otras operaciones exentas con derecho a deducción [104]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "104"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones exentas sin derecho a deducción [105]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "105"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones no sujetas por reglas de localización (excepto las incluidas en la casilla 126) [110]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "110"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones sujetas con inversión del sujeto pasivo [125]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - OSS. Operaciones no sujetas por reglas de localización acogidas a la OSS [126]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - OSS. Operaciones sujetas y acogidas a la OSS [127]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones intragrupo valoradas conforme a lo dispuesto en los arts. 78 y 79 LIVA [128]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones en régimen simplificado [100]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones en régimen especias de la agricultura, ganadería y pesca [101]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones en régimen especial del recargo de equivalencia [102].",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "102"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones en régimen especias de bienes usados, objetos de arte, antigüedades y objetos de colección [227].",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Operaciones en régimen especial de agencias de viajes [228].",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Entrega de bienes inmuebles y operaciones financieras no habituales [106]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Entrega de bienes de inversion [107]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "10. Volumen de operaciones - Total volumen de operaciones [108]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "108"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 150,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T39006000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T39006000>"
+    }
+   }
+  ],
+  "aeat_mod390_2025_sub04_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "04000"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 2% - Base imponible [769]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 2% - Cuota [770]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 4% - Base imponible [220]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "220"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 4% - Cuota [221]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "221"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 5% - Base imponible [738]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 5% - Cuota [739]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 7.5% - Base imponible [771]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 7.5% - Cuota [772]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 10% - Base imponible [631]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "631"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 10% - Cuota [632]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "632"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 21% - Base imponible [633]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "633"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes inversion - Tipo 21% - Cuota [634]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "634"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total adqui. intra. bienes inversion - Base imponible [58]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "58"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total adqui. intra. bienes inversion - Cuota [59]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "59"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 2% - Base imponible [773]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 2% - Cuota [774]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 4% - Base imponible [587]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "587"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 4% - Cuota [588]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "588"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 5% - Base imponible [740]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 5% - Cuota [741]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 7.5% - Base imponible [775]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 7.5% - Cuota [776]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 10% - Base imponible [635]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "635"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 10% - Cuota [636]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "636"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 21% - Base imponible [637]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "637"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. servicios - Tipo 21% - Cuota [638]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "638"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total adqui. intra. servicios - Base imponible [597]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "597"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total adqui. intra. servicios - Cuota [598]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "598"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Compensac. rég. especial agric./ganad./pesca - Base impon. [60]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "60"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Compensac. rég. especial agric./ganad./pesca - Cuota deduc. [61]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "61"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Cuotas deducibles en virtud de resolución administrativa o sentencia firmes con tipos no vigentes - Base impon.  [660]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Cuotas deducibles en virtud de resolución administrativa o sentencia firmes con tipos no vigentes - Cuota deduc. [661]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Rectificación de deducciones - Base imponible [639]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "639"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Rectificación de deducciones - Cuota [62]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "62"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Rectificación de deducciones intragrupo - Base impon. [651]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Rectificación de deducciones intragrupo - Cuota [652]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Regularización de inversiones [63]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Regularización por aplicación porcentaje definitivo de prorrata [522]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Suma de deducciones [64]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "64"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Resultado régimen general [65]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "65"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 150,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T39004000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T39004000>"
+    }
+   }
+  ],
+  "aeat_mod390_2024_sub03_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "03"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 2% - Base imponible [695]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "695"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 2% - Cuota [696]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "696"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 4% - Base imponible [190]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "190"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 4% - Cuota [191]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "191"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 5% - Base imponible [724]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "724"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 5% - Cuota [725]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "725"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 7.5% - Base imponible [697]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "697"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 7.5% - Cuota [698]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "698"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 10% - Base imponible [603]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "603"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 10% - Cuota [604]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "604"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 21% - Base imponible [605]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "605"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. corrientes bienes y servic. - Tipo 21% - Cuota [606]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "606"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. inter. corrientes bienes y servic. - Base imponible [48]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "48"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. inter. corrientes bienes y servic. - Cuota [49]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "49"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 2% - Base imponible [745]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 2% - Cuota [746]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 4% - Base imponible [506]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 4% - Cuota [507]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 5% - Base imponible [726]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 5% - Cuota [727]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 7.5% - Base imponible [747]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 7.5% - Cuota [748]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 10% - Base imponible [607]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 10% - Cuota [608]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 21% - Base imponible [609]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intragrupo corrientes - Tipo 21% - Cuota [610]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. intragrupo corrientes - Base imponible [512]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. intragrupo corrientes - Cuota [513]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 2% - Base imponible [749]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 2% - Cuota [750]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 4% - Base imponible [196]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "196"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 4% - Cuota [197]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "197"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 5% - Base imponible [728]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 5% - Cuota [729]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 7.5% - Base imponible [751]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 7.5% - Cuota [752]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 10% - Base imponible [611]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "611"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 10% - Cuota [612]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "612"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 21% - Base imponible [613]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "613"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. inter. bienes de inversion - Tipo 21% - Cuota [614]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "614"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. inter. bienes de inversion - Base imponible [50]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "50"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. inter. bienes de inversion - Cuota [51]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "51"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 2% - Base imponible [753]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 2% - Cuota [754]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 4% - Base imponible [514]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 4% - Cuota [515]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 5% - Base imponible [730]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 5% - Cuota [731]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 7.5% - Base imponible [755]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 7.5% - Cuota [756]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 10% - Base imponible [615]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 10% - Cuota [616]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 21% - Base imponible [617]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Oper. intra. bienes de inversion - Tipo 21% - Cuota [618]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. intra. bienes de inversion - Base imponible [520]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total oper. intra. bienes de inversion - Cuota [521]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 2% - Base imponible [757]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "757"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 2% - Cuota [758]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "758"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 4% - Base imponible [202]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "202"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 4% - Cuota [203]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "203"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 5% - Base imponible [732]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 5% - Cuota [733]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 7.5% - Base imponible [759]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "759"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 7.5% - Cuota [760]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "760"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 10% - Base imponible [619]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "619"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 10% - Cuota [620]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "620"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 21% - Base imponible [621]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "621"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Import. bienes corrientes - Tipo 21% - Cuota [622]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "622"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total import. bienes corrientes - Base imponible [52]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "52"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total import. bienes corrientes - Cuota [53]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "53"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 2% - Base imponible [761]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 2% - Cuota [762]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 4% - Base imponible [208]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "208"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 4% - Cuota [209]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "209"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 5% - Base imponible [734]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 5% - Cuota [735]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 7.5% - Base imponible [763]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 7.5% - Cuota [764]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 10% - Base imponible [623]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "623"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 10% - Cuota [624]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "624"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 21% - Base imponible [625]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "625"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Importacion bienes inversion - Tipo 21% - Cuota [626]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "626"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total importacion bienes inversion - Base imponible [54]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "54"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total importacion bienes inversion - Cuota [55]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "55"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 2% - Base imponible [765]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "765"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 2% - Cuota [766]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "766"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 4% - Base imponible [214]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "214"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 4% - Cuota [215]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "215"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 5% - Base imponible [736]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "736"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 5% - Cuota [737]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "737"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 7.5% - Base imponible [767]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "767"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 7.5% - Cuota [768]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "768"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 10% - Base imponible [627]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "627"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 10% - Cuota [628]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "628"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 21% - Base imponible [629]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "629"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Adqui. intra. bienes corrientes - Tipo 21% - Cuota [630]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "630"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total adqui. intra. bienes corrientes - Base imponible [56]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "56"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - IVA deducible - Total adqui. intra. bienes corrientes - Cuota [57]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "57"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 150,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T39003000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T39003000>"
+    }
+   }
+  ],
+  "aeat_mod390_2025_sub02_bis_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "02B00"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0% - Base imponible [663]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0% - Cuota [664]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0,26% - Base imponible [691]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0,26% - Cuota [692]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0,5% - Base imponible [35]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "35"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0,5% - Cuota [36]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "36"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0,62% - Base imponible [665]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 0,62% - Cuota [666]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 1% - Base imponible [693]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 1% - Cuota [694]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 1,4% - Base imponible [599]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "599"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 1,4% - Cuota [600]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "600"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 5,2% - Base imponible [601]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "601"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 5,2% - Cuota [602]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "602"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 1,75% - Base imponible [41]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "41"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Recargo de equivalencia - Tipo 1,75% - Cuota [42]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "42"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modific. recargo equivalencia - Base imponible [43]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "43"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modific. recargo equivalencia - Cuota [44]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "44"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modific. recargo equiv. Concurso acreedores - Base imponible [45]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "45"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modific. recargo equiv. Concurso acreedores - Cuota [46]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "46"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Total cuotas IVA y recargo equivalencia [47]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "47"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 150,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T39002B00>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T39002B00>"
+    }
+   }
+  ],
+  "aeat_mod390_2025_sub02_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "02"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 0% - Base imponible [700]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "700"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 0% - Cuota [701]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 2% - Base imponible [667]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 2% - Cuota [668]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 4% - Base imponible [01]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "01"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 4% - Cuota [02]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "02"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 5% - Base imponible [702]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 5% - Cuota [703]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 7,5% - Base imponible [669]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 7,5% - Cuota [670]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 10% - Base imponible [03]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "03"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 10% - Cuota [04]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "04"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 21% - Base imponible [05]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "05"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. ordin. - Tipo 21% - Cuota [06]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "06"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 0% - Base imponible [704]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Cuota [705]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 2% - Base imponible [671]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 2% - Cuota [672]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 4% - Base imponible [500]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 4% - Cuota [501]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 5% - Base imponible [706]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 5% - Cuota [707]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 7,5% - Base imponible [673]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 7,5% - Cuota [674]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 10% - Base imponible [502]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 10% - Cuota [503]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 21% - Base imponible [504]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - operaciones intragrupo - Tipo 21% - Cuota [505]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 0% - Base imponible [708]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 0% - Cuota [709]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 2% - Base imponible [675]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 2% - Cuota [676]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 4% - Base imponible [643]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 4% - Cuota [644]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 5% - Base imponible [710]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 5% - Cuota [711]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 7,5% - Base imponible [677]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 7,5% - Cuota [678]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 10% - Base imponible [645]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 10% - Cuota [646]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 21% - Base imponible [647]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base imponible y cuota - regimen especial criterio caja - Tipo 21% - Cuota [648]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 0% - Base imponible [712]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 0% - Cuota [713]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 2% - Base imponible [679]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 2% - Cuota [680]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 4% - Base imponible [07]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 4% - Cuota [08]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 5% - Base imponible [714]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 5% - Cuota [715]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 7,5% - Base imponible [681]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 7,5% - Cuota [682]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 10% - Base imponible [09]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Tipo 10% - Cuota [10]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Base imponible [11]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. bienes usados - Cuota [12]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. agencias viajes - Tipo 21% - Base imponible [13]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Reg. espec. agencias viajes - Tipo 21% - Cuota [14]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 0% - Base imponible [716]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "716"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 0% - Cuota [717]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 2% - Base imponible [683]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 2% - Cuota [684]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 4% - Base imponible [21]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "21"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 4% - Cuota [22]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "22"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 5% - Base imponible [718]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 5% - Base imponible [719]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 7,5% - Base imponible [685]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 7,5% - Cuota [686]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 10% - Base imponible [23]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "23"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 10% - Cuota [24]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "24"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 21% - Base imponible [25]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "25"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. bienes - Tipo 21% - Cuota [26]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "26"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 0% - Base Imponible [720]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "720"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 0% - Cuota [721]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 2% - Base Imponible [687]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 2% - Cuota [688]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 4% - Base Imponible [545]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "545"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 4% - Cuota [546]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "546"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 5% - Base Imponible [722]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 5% - Cuota [723]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 7,5% - Base Imponible [689]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 7,5% - Cuota [690]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 10% - Base Imponible [547]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "547"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 10% - Cuota [548]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "548"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 21% - Base Imponible [551]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "551"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Adquis. intracomunit. servicios - Tipo 21% - Cuota [552]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "552"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - IVA deveng. invers. sujeto pasivo - Base imponible [27]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "27"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - IVA deveng. invers. sujeto pasivo - Cuota [28]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "28"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modificac. bases y cuotas - Base imponible [29]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "29"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modificac. bases y cuotas - Cuota [30]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "30"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modificac. bases y cuotas intragrupo - Cuota [649]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modificac. bases y cuotas intragrupo - Cuota [650]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modificac. bases/cuotas concurso acreedores - Base imponible [31]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "31"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Modificac. bases/cuotas concurso acreedores - Cuota [32]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "32"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Total bases y cuotas IVA - Base imponible [33]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "33"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "5. Operaciones Reg. Gral. - Base Imponible y cuota - Total bases y cuotas IVA - Cuota [34]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "34"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 150,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T39002000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T39002000>"
+    }
+   }
+  ],
+  "aeat_mod390_2022_sub01_export_config": [
+   {
+    "n": "Constante: <T",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Constante: 390",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "390"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "01"
+    }
+   },
+   {
+    "n": "Constante: 000>",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "000>"
+    }
+   },
+   {
+    "n": "Indicador de página complementaria: En blanco",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Identificación: NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Identificación: Denominación o Apellidos",
+    "t": "str",
+    "s": 60,
+    "src": {
+     "k": "ctx",
+     "v": "apellidos"
+    }
+   },
+   {
+    "n": "Identificación: Nombre",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "ctx",
+     "v": "nombre"
+    }
+   },
+   {
+    "n": "Identificación: Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - Registro de devolución mensual.",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - Regimen especial del grupo de entidades",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - Número de grupo",
+    "t": "str",
+    "s": 7,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - dominante?",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - dependiente?",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - Tipo régimen especial aplicable. Art 163 sexies.cinco. Si o No",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - NIF entidad dominante",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - Concurso acreedores en este ejercicio",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - Regimen especial del criterio de caja",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "1. Sujeto pasivo - Ha sido destinatario del régimen especial del criterio de caja",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "2. Devengo - Sustitutiva?",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "sustitutiva"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "2. Devengo - Sustitutiva por rectificación de cuotas?",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "2. Devengo - Nº justificante declaración anterior",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - A - Actividades - Principal",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "actividad"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - B - Código de actividad - Principal",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "ctx",
+     "v": "clave_actividad"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - C -Epígrafe I.A.E. - Principal",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "epigrafe_iae"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - A - Actividades - Otras - 1ª",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - B - Código de actividad - Otras 1ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - C -Epígrafe I.A.E. - Otras 1º",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - A - Actividades - Otras - 2ª",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - B - Código de actividad - Otras 2ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - C -Epígrafe I.A.E. - Otras 2º",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - A - Actividades - Otras - 3ª",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - B - Código de actividad - Otras 3ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - C -Epígrafe I.A.E. - Otras 3º",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - A - Actividades - Otras - 4ª",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - B - Código de actividad - Otras 4ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - C -Epígrafe I.A.E. - Otras 4º",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - A - Actividades - Otras - 5ª",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - B - Código de actividad - Otras 5ª",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - C -Epígrafe I.A.E. - Otras 5º",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - D - Declaración anual operac. con terceras personas.",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "has_347"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "3. Datos estadísticos - Declaración conjunta - NIF.",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "3. Datos estadísticos - Declaración conjunta - Razón social",
+    "t": "str",
+    "s": 37,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - NIF.",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Apellidos y Nombre/Razón social",
+    "t": "str",
+    "s": 80,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Calle/Pza./Avda.",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Nombre de la vía pública",
+    "t": "str",
+    "s": 17,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Número",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Esc.",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Piso",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Prta.",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Teléfono",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Municipio",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Provincia",
+    "t": "str",
+    "s": 15,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Físicas/Comunid. Bienes - Represent. - Código Postal",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 1 - Nombre y Apellidos",
+    "t": "str",
+    "s": 80,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 1 - NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 1 - Fecha Poder (DDMMAAAA)",
+    "t": "str",
+    "s": 8,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 1 - Notaría",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 2 - Nombre y Apellidos",
+    "t": "str",
+    "s": 80,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 2 - NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 2 - Fecha Poder (DDMMAAAA)",
+    "t": "str",
+    "s": 8,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 2 - Notaría",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 3 - Nombre y Apellidos",
+    "t": "str",
+    "s": 80,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 3 - NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 3 - Fecha Poder (DDMMAAAA)",
+    "t": "str",
+    "s": 8,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "4. Representante - Personas Jurídicas - Represent. 3 - Notaría",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco) Incluye Nº Referencia PADRE's",
+    "t": "str",
+    "s": 21,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco) Sello electrónico",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Identificador cliente EEDD. Reservado para las EEDD.",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para la A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 150,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Indicador de fin de registro: </T39001000>",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T39001000>"
+    }
+   }
+  ]
+ }
+}

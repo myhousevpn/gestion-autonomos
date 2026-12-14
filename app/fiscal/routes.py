@@ -115,7 +115,13 @@ def model_detail(code):
     deadline = next((d for d in deadlines_for_fiscal_year(year, [code]) if d.period == period), None)
     foral = profile is not None and profile.comunidad_autonoma in FORAL
     no_iva = profile is not None and profile.comunidad_autonoma in NO_IVA and code in {"303", "390"}
+    from .boe import NOT_APPLICABLE, SUPPORTED, load_layout
+
+    boe_info = {"supported": code in SUPPORTED, "reason": NOT_APPLICABLE.get(code),
+                "design": load_layout(code)["design"] if code in SUPPORTED else None,
+                "informative": code in {"190", "180", "347", "349"}}
     return render_template("fiscal/model_detail.html", model=model, result=result, year=year, period=period,
+                           boe=boe_info,
                            periods=periods_for(code), filing=filing, deadline=deadline, foral=foral, no_iva=no_iva,
                            today=date.today(),
                            years=list(range(date.today().year + 1, date.today().year - 6, -1)))
@@ -224,6 +230,21 @@ def export(code, fmt):
                 w.writerow([str(r[k]).replace(".", ",") if isinstance(r[k], Decimal) else r[k] for k in t["keys"]])
         return Response("﻿" + buf.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": f"attachment; filename={base}.csv"})
+    if fmt == "boe":
+        from .boe import BoeError, generate
+
+        filing = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first()
+        try:
+            out = generate(code, current_user.id, year, period, inputs, filing)
+        except BoeError as exc:
+            flash(str(exc), "danger")
+            return redirect(url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
+        for w in out.warnings:
+            flash(w, "warning")
+        audit("boe_export", f"{code} {year} {period}")
+        db.session.commit()
+        return Response(out.content, mimetype="text/plain; charset=iso-8859-1",
+                        headers={"Content-Disposition": f"attachment; filename={out.filename}"})
     if fmt == "pdf":
         data = filing_pdf(result, model, _profile(), UserSettings.query.filter_by(user_id=current_user.id).first())
         return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f"inline; filename={base}.pdf"})

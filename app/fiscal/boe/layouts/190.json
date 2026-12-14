@@ -1,0 +1,861 @@
+{
+ "model": "190",
+ "design": "Diseño lógico 190 (Orden HAC/1431/2025), ejercicio 2025 y siguientes",
+ "root": "aeat_mod190_2025_main_export_config",
+ "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
+ "pages": {
+  "aeat_mod190_2025_main_export_config": [
+   {
+    "n": "Constante: Tipo de Registro",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "1"
+    }
+   },
+   {
+    "n": "Contante: Modelo de la declaración",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "190"
+    }
+   },
+   {
+    "n": "Constante: Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Constante: NIF>",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "Identificación: Denominación o Apellidos",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "razon"
+    }
+   },
+   {
+    "n": "Contante: Tipo de soporte",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "support_type"
+    }
+   },
+   {
+    "n": "Identificación: Persona con quien relacionarse, Teléfono",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "contact_phone"
+    }
+   },
+   {
+    "n": "Identificación: Persona con quien relacionarse, Nombre",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "ctx",
+     "v": "contact_name"
+    }
+   },
+   {
+    "n": "Número identificativo de la declaración",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "declaration_id"
+    }
+   },
+   {
+    "n": "Complementaria - Declaración complementaria",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "C",
+    "no": " "
+   },
+   {
+    "n": "Sustitutiva - Declaración sustitutiva",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "sustitutiva"
+    },
+    "y": "S",
+    "no": " "
+   },
+   {
+    "n": "Numero identificativo de la declaración anterior",
+    "t": "int",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    },
+    "sg": false
+   },
+   {
+    "n": "Rendimientos del trabajo y en especie - Número de perceptores [01]",
+    "t": "int",
+    "s": 9,
+    "src": {
+     "k": "box",
+     "v": "01"
+    },
+    "sg": false
+   },
+   {
+    "n": "Rendimientos del trabajo y en especie - Importe de las percepciones [02]",
+    "t": "num",
+    "s": 16,
+    "src": {
+     "k": "box",
+     "v": "02"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Rendimientos del trabajo y en especie - Importe de las retenciones [03]",
+    "t": "num",
+    "s": 15,
+    "src": {
+     "k": "box",
+     "v": "03"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N"
+   },
+   {
+    "n": "Correo electrónico",
+    "t": "str",
+    "s": 50,
+    "src": {
+     "k": "ctx",
+     "v": "contact_email"
+    }
+   },
+   {
+    "n": "Reservado para la Administración. Rellenar con blancos",
+    "t": "str",
+    "s": 262,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Reservado para el sello electrónico de la AEAT (13)",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante CRLF (Hexadecimal 0D0A, Decimal 1310)",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "\r\n"
+    }
+   },
+   {
+    "n": "Exportación modelo 190 - Tipo de Registro 2 – Registro de cliente",
+    "t": "page",
+    "page": "aeat_mod190_2025_partner_export_config",
+    "repeat": "records"
+   }
+  ],
+  "aeat_mod190_2025_partner_export_config": [
+   {
+    "n": "Tipo de Registro",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "2"
+    }
+   },
+   {
+    "n": "Modelo de la declaración",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "190"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "NIF",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF Cliente",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "rec",
+     "v": "nif"
+    }
+   },
+   {
+    "n": "NIF representante legal",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Nombre del cliente",
+    "t": "str",
+    "s": 40,
+    "src": {
+     "k": "rec",
+     "v": "name"
+    }
+   },
+   {
+    "n": "Código provincia",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "rec",
+     "v": "province_code"
+    }
+   },
+   {
+    "n": "Clave de percepción",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "clave"
+    }
+   },
+   {
+    "n": "Subclave",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "rec",
+     "v": "subclave"
+    }
+   },
+   {
+    "n": "Percepciones dinerarias no derivadas de incapacidad laboral (signo)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "rec",
+     "v": "signo_dinerarias"
+    }
+   },
+   {
+    "n": "Percepciones dinerarias no derivadas de incapacidad laboral (base)",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "rec",
+     "v": "base"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Percepciones dinerarias no derivadas de incapacidad laboral (retención)",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "rec",
+     "v": "retencion"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Percepciones en especie no derivadas de incapacidad laboral (signo)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": " "
+    }
+   },
+   {
+    "n": "Percepciones en especie no derivadas de incapacidad laboral (base)",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Ingresos a cuenta efectuados no derivados de incapacidad laboral",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Ingresos a cuenta repercutidos no derivados de incapacidad laboral",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Ejercicio devengo",
+    "t": "int",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Ceuta y Melilla",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Año de nacimiento",
+    "t": "int",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Situación familiar",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: NIF del conyuge",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Datos adicionales: Discapacidad",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Contrato o relación",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Titular unidad de convivencia",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Movilidad geográfica",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Reducciones aplicables",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Gastos deducibles",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Pensiones compensatorias",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Anualidades por alimentos",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes (< 3 años. Nº total)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes (< 3 años. Por entero)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes (Resto. Nº total)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes (Resto. Por entero)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes con discapacidad (≥ 33% y < 65%. Nº total)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes con discapacidad (≥ 33% y < 65%. Por entero)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes con discapacidad (Movilidad Reducida. Nº total)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes con discapacidad (Movilidad Reducida. Por entero)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes con discapacidad (≥ 65%. Nº total)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Hijos y otros descendientes con discapacidad (≥ 65%. Por entero)",
+    "t": "int",
+    "s": 2,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes (< 75 años. Nº total)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes (< 75 años. Por entero)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes (≥ 75 años. Nº total)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes (≥ 75 años. Por entero)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes con discapacidad (≥ 33% y < 65%. Nº total)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes con discapacidad (≥ 33% y < 65%. Por entero)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes con discapacidad (Movilidad Reducida. Nº total)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes con discapacidad (Movilidad Reducida. Por entero)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes con discapacidad (≥ 65%. Nº total)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Ascendientes con discapacidad (≥ 65%. Por entero)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Cómputo de los 3 primeros hijos (1)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Cómputo de los 3 primeros hijos (2)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Cómputo de los 3 primeros hijos (3)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Datos adicionales: Comunicación préstamos vivienda habitual",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "sg": false
+   },
+   {
+    "n": "Percepcionaes dinerarias derivadas de incapacidad laboral (signo)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": " "
+    }
+   },
+   {
+    "n": "Percepciones dinerarias derivadas de incapacidad laboral (base)",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Percepciones dinerarias derivadas de incapacidad laboral (retención)",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Percepciones en especie derivadas de incapacidad laboral (signo)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": " "
+    }
+   },
+   {
+    "n": "Percepciones en especie derivadas de incapacidad laboral (base)",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Ingresos a cuenta efectuados por prestaciones en especie derivadas de incapacidad laboral",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Ingresos a cuenta repercutidos por prestaciones en especia derivadas de incapacidad laboral",
+    "t": "num",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "d": 2,
+    "sg": false
+   },
+   {
+    "n": "Complemento ayuda infancia + diputaciones forales (forzado a 0s)",
+    "t": "int",
+    "s": 66,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "sg": false
+   },
+   {
+    "n": "Excesos entrega acciones empresas emergentes (forzado a 0s si es después de 2024)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Rendimientos obtenidos por la gestión de fondos",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "Prestaciones de la clave B.01: Jubilación",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "Prestaciones de la clave B.01: Viudedad",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "Prestaciones de la clave B.01: Incapacidad permantente total o parcial",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "Prestaciones de la clave B.01: Pensiones no contributivas por invalidez o jubilación",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "Prestaciones de la clave B.01: Resto de prestaciones",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "y": "1",
+    "no": "0"
+   },
+   {
+    "n": "Espacios en blanco",
+    "t": "str",
+    "s": 106,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante CRLF (Hexadecimal 0D0A, Decimal 1310)",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "\r\n"
+    }
+   }
+  ]
+ }
+}

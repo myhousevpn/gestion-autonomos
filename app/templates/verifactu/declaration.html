@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Declaración responsable{% endblock %}
+{% block page_title %}Declaración responsable del sistema informático de facturación{% endblock %}
+{% block page_actions %}<button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir</button>{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+  <p class="small text-muted">Artículo 13 del Reglamento aprobado por el Real Decreto 1007/2023 y artículo 15 de la Orden HAC/1177/2024.</p>
+  {% if own_development %}
+  <div class="alert alert-info small"><i class="bi bi-info-circle"></i> No se ha configurado una empresa productora (variables <code>VERIFACTU_PRODUCER_NAME</code> y <code>VERIFACTU_PRODUCER_NIF</code>). Se considera <strong>desarrollo propio</strong>: el productor es el propio obligado tributario que usa la aplicación.</div>
+  {% endif %}
+  <table class="table table-sm small">
+    <tr><th style="width:38%">Nombre del sistema informático</th><td>{{ cfg.VERIFACTU_SOFTWARE_NAME }}</td></tr>
+    <tr><th>Código identificador del sistema</th><td>{{ cfg.VERIFACTU_SOFTWARE_ID }}</td></tr>
+    <tr><th>Versión</th><td>{{ cfg.VERIFACTU_SOFTWARE_VERSION }}</td></tr>
+    <tr><th>Componentes</th><td>Aplicación web (Python 3, Flask, SQLAlchemy) ejecutada en servidor; base de datos relacional (SQLite o MySQL); acceso mediante navegador. Sin componentes de hardware específicos.</td></tr>
+    <tr><th>Modalidad de uso</th><td>Puede funcionar exclusivamente como sistema VERI*FACTU (remisión de registros a la AEAT): <strong>Sí</strong>.</td></tr>
+    <tr><th>Uso por varios obligados tributarios</th><td>Sí: permite su uso por varios obligados tributarios, cada uno con su propia cadena de registros (un usuario = un obligado).</td></tr>
+    <tr><th>Tipos de firma</th><td>En modalidad VERI*FACTU los registros no requieren firma electrónica; la remisión se realiza con certificado electrónico cualificado.</td></tr>
+    <tr><th>Huella</th><td>SHA-256 sobre los campos establecidos en el artículo 13 de la Orden HAC/1177/2024, con encadenamiento al registro anterior.</td></tr>
+    <tr><th>Productor del sistema</th><td>{{ producer_name or '—' }}</td></tr>
+    <tr><th>NIF del productor</th><td>{{ producer_nif or '—' }}</td></tr>
+    <tr><th>Dirección de contacto</th><td>{{ producer_address or '—' }}</td></tr>
+  </table>
+  <h2 class="h6 fw-bold mt-3">Declaración</h2>
+  <p class="small">El productor arriba identificado declara, bajo su responsabilidad, que este sistema informático de facturación, en la versión indicada, cumple con lo dispuesto en el artículo 29.2.j) de la Ley 58/2003, General Tributaria, en el Reglamento que establece los requisitos que deben adoptar los sistemas y programas informáticos o electrónicos que soporten los procesos de facturación de empresarios y profesionales, aprobado por el Real Decreto 1007/2023, de 5 de diciembre, y en la Orden HAC/1177/2024, de 17 de octubre, y sus especificaciones técnicas, garantizando la integridad, conservación, accesibilidad, legibilidad, trazabilidad e inalterabilidad de los registros de facturación.</p>
+  <p class="small mb-0">Fecha: {{ cfg.get('VERIFACTU_DECLARATION_DATE', '') or '____________' }} &nbsp;·&nbsp; Lugar: {{ cfg.get('VERIFACTU_DECLARATION_PLACE', '') or '____________' }}</p>
+</div></div>
+<p class="small text-muted mt-3">Recuerda: el productor debe revisar esta declaración antes de que el uso de Verifactu sea obligatorio y actualizarla en cada nueva versión del sistema.</p>
+{% endblock %}

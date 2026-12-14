@@ -12,7 +12,7 @@ from flask_login import current_user, login_required
 
 from ..auth.routes import ensure_user_rows
 from ..extensions import db
-from ..models import AuditLog, RecoveryCode, User
+from ..models import AuditLog, InvoiceSeries, RecoveryCode, User
 from ..security import admin_required, audit, hash_password
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -60,8 +60,7 @@ def create_user():
 def _get_other_user(user_id: int) -> User:
     user = db.session.get(User, user_id) or abort(404)
     if user.id == current_user.id:
-        flash("No puedes modificar tu propia cuenta desde aquí.", "warning")
-        abort(400)
+        abort(403)
     return user
 
 
@@ -119,6 +118,42 @@ def reset_password(user_id):
     audit("user_reset_password", user.email)
     db.session.commit()
     flash(f"Contraseña temporal para {user.email}: {temp}", "success")
+    return redirect(url_for("admin.users"))
+
+
+@bp.route("/usuarios/<int:user_id>/eliminar", methods=["POST"])
+@login_required
+@admin_required
+def delete_user(user_id):
+    """Supresión (art. 17 RGPD) limitada por la obligación legal de conservar la documentación fiscal."""
+    import shutil
+
+    from flask import current_app
+
+    from ..models import Invoice, VerifactuRecord
+
+    user = _get_other_user(user_id)
+    if Invoice.query.filter_by(user_id=user.id).filter(Invoice.status != "borrador").first() or \
+            VerifactuRecord.query.filter_by(user_id=user.id).first():
+        flash("No se puede eliminar: el usuario tiene facturas o registros de facturación que deben conservarse "
+              "(art. 66 y 70 LGT, art. 30 Código de Comercio). Puedes desactivarlo; antes, ofrécele «Exportar mis datos».",
+              "warning")
+        return redirect(url_for("admin.users"))
+    email = user.email
+    folder = current_app.config["UPLOAD_FOLDER"] + f"/{user.id}"
+    from ..models import ApiToken, AuditLog, Contact, Document, TaxFiling
+
+    for inv in Invoice.query.filter_by(user_id=user.id).all():
+        db.session.delete(inv)  # drafts only (checked above); lines cascade
+    for model in (Document, TaxFiling, Contact, ApiToken):
+        model.query.filter_by(user_id=user.id).delete()
+    AuditLog.query.filter_by(user_id=user.id).update({"user_id": None})
+    InvoiceSeries.query.filter_by(user_id=user.id).delete()
+    db.session.delete(user)
+    audit("user_deleted", email)
+    db.session.commit()
+    shutil.rmtree(folder, ignore_errors=True)
+    flash(f"Usuario {email} eliminado junto con sus datos.", "success")
     return redirect(url_for("admin.users"))
 
 

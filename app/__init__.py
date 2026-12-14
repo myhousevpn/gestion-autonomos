@@ -42,6 +42,9 @@ def create_app(config_name: str | None = None) -> Flask:
 
     # --- Extensions ---------------------------------------------------------
     db.init_app(app)
+    from .extensions import _enable_sqlite_fk
+
+    _enable_sqlite_fk(app)
     migrate.init_app(app, db, render_as_batch=True)
     csrf.init_app(app)
     login_manager.init_app(app)

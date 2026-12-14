@@ -149,6 +149,39 @@ def check_chronology(inv: Invoice) -> None:
                            "en esta serie. La numeración debe ser correlativa en el tiempo.")
 
 
+SIMPLIFIED_LIMIT = Decimal("3000")  # art. 4 RD 1619/2012 (400 € con carácter general)
+EU_CODES = {"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "GR", "FI", "FR", "HR", "HU", "IE", "IT", "LT",
+            "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"}
+
+
+def legal_checks(inv: Invoice) -> list[str]:
+    """Requisitos de contenido de la factura (art. 6 y 7 RD 1619/2012, Reglamento de facturación)."""
+    errors = []
+    complete = inv.invoice_type in {"F1", "F3", "R1", "R2", "R3", "R4"}
+    if complete:
+        if not inv.contact_name:
+            errors.append("Una factura completa debe identificar al destinatario (nombre o razón social).")
+        if not inv.contact_nif:
+            errors.append("Una factura completa debe incluir el NIF del destinatario (art. 6.1.d RD 1619/2012).")
+        if not inv.contact_address:
+            errors.append("Una factura completa debe incluir el domicilio del destinatario (art. 6.1.e). "
+                          "Complétalo en la ficha del cliente.")
+    if inv.invoice_type in {"F2", "R5"} and abs(Decimal(inv.total) + Decimal(inv.irpf_total)) > SIMPLIFIED_LIMIT:
+        errors.append("Una factura simplificada no puede superar 3.000 € IVA incluido (y, salvo en los sectores del "
+                      "art. 4.1.b RD 1619/2012, 400 €). Emite una factura completa.")
+    if inv.invoice_type.startswith("R") and not (inv.rectified_invoice_id or inv.rectification_reason):
+        errors.append("Una factura rectificativa debe indicar la factura que rectifica y el motivo (art. 15).")
+    if inv.operation_kind == "intracomunitaria":
+        if (inv.contact_country or "ES") not in EU_CODES:
+            errors.append("Una operación intracomunitaria exige un cliente de otro Estado miembro de la UE.")
+        if not inv.contact_nif:
+            errors.append("Una operación intracomunitaria exige el NIF-IVA del cliente (compruébalo en VIES).")
+    if inv.operation_kind == "exenta" and not inv.legal_mention:
+        errors.append("En una operación exenta debes indicar en «Mención legal» el precepto que la ampara "
+                      "(p. ej. «Exenta según art. 20.Uno.9º LIVA») (art. 6.1.j).")
+    return errors
+
+
 def issue(inv: Invoice) -> Invoice:
     """Assign the definitive number, lock the invoice and create the Verifactu record."""
     if inv.direction != "emitida" or inv.status != "borrador":
@@ -158,6 +191,9 @@ def issue(inv: Invoice) -> Invoice:
         raise InvoiceError("Completa tus datos fiscales (NIF, nombre, dirección) en Ajustes antes de emitir.")
     if not inv.lines:
         raise InvoiceError("La factura no tiene líneas.")
+    problems = legal_checks(inv)
+    if problems:
+        raise InvoiceError(" ".join(problems))
     check_chronology(inv)
     seq, number = next_number(inv.series, inv.issue_date.year)
     inv.seq, inv.number, inv.year = seq, number, inv.issue_date.year

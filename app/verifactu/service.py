@@ -114,11 +114,19 @@ def activate(user_id: int, environment: str = "pruebas") -> UserSettings:
 # ---------------------------------------------------------------------------
 # Records
 # ---------------------------------------------------------------------------
+def producer(profile: TaxProfile) -> tuple[str, str]:
+    """(name, NIF) of the SIF producer: configured company or, if empty, the taxpayer (own development)."""
+    cfg = current_app.config
+    if cfg.get("VERIFACTU_PRODUCER_NIF"):
+        return cfg.get("VERIFACTU_PRODUCER_NAME") or cfg["VERIFACTU_PRODUCER_NIF"], cfg["VERIFACTU_PRODUCER_NIF"]
+    return profile.nombre_fiscal or "", profile.nif or ""
+
+
 def _software_xml() -> str:
     cfg = current_app.config
     return (
         "<sum1:SistemaInformatico>"
-        f"<sum1:NombreRazon>{escape(cfg['VERIFACTU_SOFTWARE_NAME'])}</sum1:NombreRazon>"
+        "<sum1:NombreRazon>{producer_name}</sum1:NombreRazon>"
         "<sum1:NIF>{producer_nif}</sum1:NIF>"
         f"<sum1:NombreSistemaInformatico>{escape(cfg['VERIFACTU_SOFTWARE_NAME'])}</sum1:NombreSistemaInformatico>"
         f"<sum1:IdSistemaInformatico>{escape(cfg['VERIFACTU_SOFTWARE_ID'])}</sum1:IdSistemaInformatico>"
@@ -216,7 +224,8 @@ def _alta_xml(inv: Invoice, profile: TaxProfile, prev: VerifactuRecord | None, f
         f"<sum1:CuotaTotal>{fields['cuota']}</sum1:CuotaTotal>"
         f"<sum1:ImporteTotal>{fields['importe']}</sum1:ImporteTotal>"
         f"{_encadenamiento_xml(prev)}"
-        + _software_xml().format(producer_nif=escape(profile.nif), installation=str(profile.user_id).zfill(4))
+        + _software_xml().format(producer_name=escape(producer(profile)[0]), producer_nif=escape(producer(profile)[1]),
+                                 installation=str(profile.user_id).zfill(4))
         + f"<sum1:FechaHoraHusoGenRegistro>{fields['ts']}</sum1:FechaHoraHusoGenRegistro>"
         "<sum1:TipoHuella>01</sum1:TipoHuella>"
         f"<sum1:Huella>{fields['hash']}</sum1:Huella>"
@@ -276,7 +285,8 @@ def register_anulacion(inv: Invoice) -> VerifactuRecord | None:
         f"<sum1:NumSerieFacturaAnulada>{escape(alta.num_serie)}</sum1:NumSerieFacturaAnulada>"
         f"<sum1:FechaExpedicionFacturaAnulada>{alta.fecha_expedicion}</sum1:FechaExpedicionFacturaAnulada>"
         "</sum1:IDFactura>" + _encadenamiento_xml(prev)
-        + _software_xml().format(producer_nif=escape(profile.nif), installation=str(profile.user_id).zfill(4))
+        + _software_xml().format(producer_name=escape(producer(profile)[0]), producer_nif=escape(producer(profile)[1]),
+                                 installation=str(profile.user_id).zfill(4))
         + f"<sum1:FechaHoraHusoGenRegistro>{ts}</sum1:FechaHoraHusoGenRegistro>"
         f"<sum1:TipoHuella>01</sum1:TipoHuella><sum1:Huella>{h}</sum1:Huella>"
         "</sum1:RegistroAnulacion></sum:RegistroFactura>"

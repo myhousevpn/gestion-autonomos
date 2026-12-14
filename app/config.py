@@ -75,6 +75,19 @@ class Config:
     VERIFACTU_SOFTWARE_NAME = "GestionAutonomosFlask"
     VERIFACTU_SOFTWARE_ID = "GA"
     VERIFACTU_SOFTWARE_VERSION = "1.0.0"
+    # Productor del sistema informático de facturación (declaración responsable, art. 13 RD 1007/2023).
+    # Si lo dejas vacío, se considera desarrollo propio de cada usuario (productor = el propio autónomo).
+    VERIFACTU_PRODUCER_NAME = os.environ.get("VERIFACTU_PRODUCER_NAME", "")
+    VERIFACTU_PRODUCER_NIF = os.environ.get("VERIFACTU_PRODUCER_NIF", "")
+    VERIFACTU_PRODUCER_ADDRESS = os.environ.get("VERIFACTU_PRODUCER_ADDRESS", "")
+
+    # Ficheros AEAT: versión del programa (4 caracteres) y NIF de la entidad desarrolladora
+    AEAT_SOFTWARE_VERSION = os.environ.get("AEAT_SOFTWARE_VERSION", "GA10")[:4]
+    AEAT_DEVELOPER_NIF = os.environ.get("AEAT_DEVELOPER_NIF", "")
+
+    # Responsable del tratamiento (RGPD) mostrado en la página de privacidad
+    PRIVACY_CONTROLLER = os.environ.get("PRIVACY_CONTROLLER", "")
+    PRIVACY_CONTACT = os.environ.get("PRIVACY_CONTACT", "")
 
     # --- Mail (optional, for reminders) -----------------------------------
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "")

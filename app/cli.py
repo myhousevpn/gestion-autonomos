@@ -113,19 +113,23 @@ def register_cli(app):
         p = TaxProfile.query.filter_by(user_id=user.id).first()
         if not p.nif:
             p.nif, p.nombre_fiscal = "12345678Z", user.name
+            parts = user.name.split(" ", 1)
+            p.nombre_pila, p.apellidos = parts[0], (parts[1] if len(parts) > 1 else "")
             p.direccion, p.codigo_postal, p.municipio, p.provincia = "Calle Mayor 1", "28013", "Madrid", "Madrid"
             p.actividad, p.epigrafe_iae = "Consultoría informática", "763"
             p.obligado_111 = p.obligado_115 = p.obligado_349 = True
             p.rendimiento_neto_anterior = Decimal("18000")
         rnd = random.Random(42)
         clients = [Contact(user_id=user.id, kind="cliente", name=n, nif=nif, country=c, is_eu_operator=c != "ES",
-                           city=city)
+                           city=city, address="Calle Principal 1", postal_code="28001" if c == "ES" else "10115")
                    for n, nif, c, city in [("Acme Soluciones S.L.", "B12345674", "ES", "Madrid"),
                                            ("Logística Norte S.A.", "A58818501", "ES", "Bilbao"),
                                            ("Estudio Creativo Sur S.L.", "B87654321", "ES", "Sevilla"),
                                            ("Digital GmbH", "DE123456789", "DE", "Berlín")]]
         suppliers = [Contact(user_id=user.id, kind="proveedor", name=n, nif=nif, country=c, is_eu_operator=c != "ES",
-                             catastral_ref=cat)
+                             catastral_ref=cat, address="Calle Comercio 2", postal_code="28004" if c == "ES" else "D04",
+                             property_address="Calle Mayor 1" if cat else None, property_city="Madrid" if cat else None,
+                             property_postal_code="28013" if cat else None)
                      for n, nif, c, cat in [("Inmobiliaria Centro S.L.", "B11111111", "ES", "9872023VH5797S0001WX"),
                                             ("Gestoría López", "50000001J", "ES", None),
                                             ("Telefónica de España S.A.U.", "A82018474", "ES", None),

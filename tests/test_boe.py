@@ -20,7 +20,7 @@ def data(app):
 
     def contact(kind, name, nif, country="ES", cp="28001", **kw):
         c = Contact(user_id=u.id, kind=kind, name=name, nif=nif, country=country, postal_code=cp,
-                    is_eu_operator=country != "ES", **kw)
+                    is_eu_operator=country != "ES", address="Calle Mayor 10", city="Madrid", **kw)
         db.session.add(c)
         db.session.flush()
         return c

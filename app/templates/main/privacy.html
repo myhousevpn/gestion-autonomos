@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Privacidad{% endblock %}
+{% block page_title %}Privacidad y protección de datos{% endblock %}
+{% macro body() %}
+<div class="small">
+  <p>Información básica sobre protección de datos conforme al Reglamento (UE) 2016/679 (RGPD) y la Ley Orgánica 3/2018 (LOPDGDD).</p>
+  <table class="table table-sm">
+    <tr><th style="width:30%">Responsable</th><td>{{ controller or 'El titular de esta instalación de la aplicación (configúralo con la variable PRIVACY_CONTROLLER).' }}</td></tr>
+    <tr><th>Contacto</th><td>{{ contact or '—' }}</td></tr>
+    <tr><th>Finalidad</th><td>Gestionar la facturación y las obligaciones fiscales del usuario (autónomo): facturas, gastos, documentos, modelos tributarios y avisos de plazos. Garantizar la seguridad del acceso (doble factor, registro de auditoría).</td></tr>
+    <tr><th>Base jurídica</th><td>Ejecución del contrato o relación de servicio con el usuario (art. 6.1.b RGPD) y cumplimiento de obligaciones legales de facturación y conservación (art. 6.1.c RGPD; Ley General Tributaria y RD 1619/2012). Interés legítimo en la seguridad del servicio (art. 6.1.f).</td></tr>
+    <tr><th>Datos tratados</th><td>Datos identificativos y fiscales del usuario; datos de clientes y proveedores que el usuario introduce (nombre, NIF, domicilio, contacto); facturas y documentos; direcciones IP y eventos de seguridad.</td></tr>
+    <tr><th>Conservación</th><td>Facturas, registros de facturación y libros: al menos 4 años desde el fin del plazo de presentación de la declaración correspondiente (art. 66 y 70 LGT) y 6 años a efectos mercantiles (art. 30 Código de Comercio). Los registros Verifactu no pueden suprimirse. Registro de auditoría: mientras la cuenta esté activa.</td></tr>
+    <tr><th>Destinatarios</th><td>No se ceden datos a terceros salvo obligación legal. Si el usuario activa la remisión Verifactu, los registros se envían a la Agencia Estatal de Administración Tributaria. Si conecta un asistente de IA mediante MCP, los datos consultados se transmiten a dicho proveedor bajo su responsabilidad.</td></tr>
+    <tr><th>Encargados</th><td>El proveedor de alojamiento del servidor (p. ej. PythonAnywhere), con el que el responsable debe tener firmado un contrato de encargo (art. 28 RGPD).</td></tr>
+    <tr><th>Derechos</th><td>Acceso, rectificación, supresión, limitación, oposición y portabilidad. La portabilidad está disponible en <em>Ajustes → Seguridad → Exportar mis datos</em>. La supresión está limitada por las obligaciones legales de conservación. Puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).</td></tr>
+    <tr><th>Cookies</th><td>Solo se usa una cookie técnica de sesión, imprescindible para el funcionamiento y la seguridad del servicio (exenta de consentimiento, art. 22.2 LSSI). No hay cookies analíticas ni publicitarias, ni recursos de terceros.</td></tr>
+  </table>
+  <p class="text-muted mb-0">El usuario es responsable de los datos de terceros (clientes y proveedores) que introduce y de informarles conforme al RGPD.</p>
+</div>
+{% endmacro %}
+{% block content %}<div class="card"><div class="card-body">{{ body() }}</div></div>{% endblock %}
+{% block public_content %}<div class="container py-4" style="max-width:900px"><div class="card"><div class="card-body"><h1 class="h4 fw-bold">Privacidad y protección de datos</h1>{{ body() }}<a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm mt-3">Volver</a></div></div></div>{% endblock %}

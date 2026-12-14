@@ -88,7 +88,7 @@ def test_non_admin_forbidden(auth_client):
 # ---------------------------------------------------------------------------
 def _client_contact(user_id, country="ES", nif="B12345674"):
     c = Contact(user_id=user_id, kind="cliente", name=f"Cliente {country}", nif=nif, country=country,
-                is_eu_operator=country != "ES")
+                is_eu_operator=country != "ES", address="Calle Mayor 10", postal_code="28013", city="Madrid")
     db.session.add(c)
     db.session.commit()
     return c

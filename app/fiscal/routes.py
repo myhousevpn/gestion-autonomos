@@ -251,6 +251,20 @@ def export(code, fmt):
     abort(404)
 
 
+@bp.route("/libros-registro.xlsx")
+@login_required
+def libros_registro():
+    """Libros registro de facturas expedidas y recibidas (formato común AEAT, XLSX)."""
+    from .libros import build_workbook
+
+    year = request.args.get("ejercicio", type=int) or date.today().year
+    name, data = build_workbook(current_user.id, year)
+    audit("libros_export", str(year))
+    db.session.commit()
+    return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 # ---------------------------------------------------------------------------
 # Calendar
 # ---------------------------------------------------------------------------

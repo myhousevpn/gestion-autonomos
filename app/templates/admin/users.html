@@ -26,6 +26,7 @@
       <form method="post" action="{{ url_for('admin.toggle_active', user_id=u.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary btn-sm" title="{{ 'Desactivar' if u.is_active else 'Activar' }}"><i class="bi bi-{{ 'pause' if u.is_active else 'play' }}"></i></button></form>
       <form method="post" action="{{ url_for('admin.reset_password', user_id=u.id) }}" data-confirm="¿Generar contraseña temporal?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary btn-sm" title="Restablecer contraseña"><i class="bi bi-key"></i></button></form>
       <form method="post" action="{{ url_for('admin.reset_2fa', user_id=u.id) }}" data-confirm="¿Restablecer el 2FA de este usuario?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary btn-sm" title="Restablecer 2FA"><i class="bi bi-phone"></i></button></form>
+      <form method="post" action="{{ url_for('admin.delete_user', user_id=u.id) }}" data-confirm="¿Eliminar definitivamente este usuario y todos sus datos? Solo es posible si no tiene facturas que deban conservarse."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-sm" title="Eliminar usuario"><i class="bi bi-trash"></i></button></form>
     </div>{% else %}<span class="small text-muted">Tú</span>{% endif %}</td>
   </tr>{% endfor %}</tbody>
 </table></div></div>

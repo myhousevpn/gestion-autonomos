@@ -17,6 +17,7 @@ cryptography>=42           # Cifrado en reposo del secreto TOTP (Fernet)
 qrcode[pil]>=7.4           # QR de 2FA y QR Verifactu
 Pillow>=10
 reportlab>=4.0             # PDF de facturas y borradores de modelos
+openpyxl>=3.1              # Libros registro en formato Excel de la AEAT
 
 # Verifactu (envío opcional a la AEAT con certificado)
 requests>=2.31

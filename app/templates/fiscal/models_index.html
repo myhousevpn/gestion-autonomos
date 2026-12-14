@@ -3,6 +3,7 @@
 {% block title %}Modelos AEAT{% endblock %}
 {% block page_title %}Modelos de Hacienda{% endblock %}
 {% block page_actions %}
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('fiscal.libros_registro', ejercicio=year) }}" title="Libros registro de facturas expedidas y recibidas en el formato común de la AEAT"><i class="bi bi-file-earmark-spreadsheet"></i> <span class="d-none d-sm-inline">Libros registro {{ year }}</span></a>
 <form method="get" class="d-flex gap-2 align-items-center">
   <label class="small text-muted d-none d-sm-inline">Ejercicio</label>
   <select class="form-select form-select-sm" name="ejercicio" onchange="this.form.submit()">

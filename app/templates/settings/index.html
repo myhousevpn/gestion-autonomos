@@ -146,6 +146,15 @@
       <button class="btn btn-sm btn-outline-primary">Generar nuevos</button>
     </form>
   </div></div></div>
+  <div class="col-12 order-last"><div class="card"><div class="card-body">
+    <h2 class="h6 fw-bold"><i class="bi bi-box-arrow-down"></i> Exportar mis datos (RGPD)</h2>
+    <p class="small text-muted">Descarga un ZIP con todos tus datos (JSON), tus facturas y justificantes originales y los libros registro de cada ejercicio. Por seguridad, confirma con tu código 2FA.</p>
+    <form method="post" action="{{ url_for('settings.export_data') }}" class="d-flex gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="form-control form-control-sm" name="code" placeholder="Código 2FA" inputmode="numeric" maxlength="7" required style="max-width:170px">
+      <button class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Exportar</button>
+    </form>
+  </div></div></div>
   <div class="col-lg-6"><div class="card h-100"><div class="card-body">
     <h2 class="h6 fw-bold"><i class="bi bi-phone"></i> Cambiar de móvil (2FA)</h2>
     <p class="small text-muted">Si vas a cambiar de teléfono, reconfigura el doble factor. Se cerrará tu sesión y al entrar escanearás un QR nuevo.</p>

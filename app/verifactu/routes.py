@@ -42,6 +42,24 @@ def enable():
     return redirect(url_for("verifactu.index"))
 
 
+@bp.route("/declaracion-responsable")
+@login_required
+def declaration():
+    """Declaración responsable del sistema informático de facturación (art. 13 RD 1007/2023, art. 15 Orden HAC/1177/2024)."""
+    from flask import current_app
+
+    from ..models import TaxProfile
+    from .service import producer
+
+    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    name, nif = producer(profile)
+    cfg = current_app.config
+    return render_template("verifactu/declaration.html", producer_name=name, producer_nif=nif,
+                           producer_address=cfg.get("VERIFACTU_PRODUCER_ADDRESS") or
+                           ", ".join(filter(None, [profile.direccion, profile.codigo_postal, profile.municipio])),
+                           own_development=not cfg.get("VERIFACTU_PRODUCER_NIF"), cfg=cfg)
+
+
 @bp.route("/registro/<int:record_id>")
 @login_required
 def record(record_id):

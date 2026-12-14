@@ -7,6 +7,20 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 
 db = SQLAlchemy()
+
+
+def _enable_sqlite_fk(app):
+    """SQLite ignores FOREIGN KEY constraints unless enabled per connection."""
+    from sqlalchemy import event
+
+    with app.app_context():
+        engine = db.engine
+        if engine.dialect.name == "sqlite":
+            @event.listens_for(engine, "connect")
+            def _fk_on(dbapi_conn, _record):  # pragma: no cover - trivial
+                cur = dbapi_conn.cursor()
+                cur.execute("PRAGMA foreign_keys=ON")
+                cur.close()
 migrate = Migrate()
 csrf = CSRFProtect()
 login_manager = LoginManager()

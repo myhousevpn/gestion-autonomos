@@ -23,6 +23,14 @@ def root():
     return redirect(url_for("auth.login"))
 
 
+@bp.route("/privacidad")
+def privacy():
+    from flask import current_app
+
+    return render_template("main/privacy.html", controller=current_app.config.get("PRIVACY_CONTROLLER"),
+                           contact=current_app.config.get("PRIVACY_CONTACT"))
+
+
 @bp.route("/inicio")
 @login_required
 def index():

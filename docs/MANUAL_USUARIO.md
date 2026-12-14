@@ -20,7 +20,7 @@ Gestión Autónomos es una aplicación web para que un trabajador autónomo en E
 
 **Cómo leer este manual**
 
-Cada capítulo describe un flujo completo, de principio a fin, con los pasos numerados. Los nombres de menús y botones aparecen **en negrita**, tal como los verás en pantalla. Las notas «Importante» señalan obligaciones legales o acciones que no se pueden deshacer.
+Cada capítulo describe un flujo completo, de principio a fin, con los pasos numerados. Los nombres de menús y botones aparecen **en negrita**, tal como los verás en pantalla. Las notas «Importante» señalan obligaciones legales o acciones que no se pueden deshacer. Este mismo manual está disponible dentro de la aplicación, en **Manual de usuario**.
 
 **Menú principal**
 
@@ -105,7 +105,7 @@ Dedica diez minutos a este capítulo antes de emitir la primera factura: los dat
 2. **Apellidos** y **Nombre (de pila)** por separado. La AEAT exige en sus ficheros el formato «APELLIDO1 APELLIDO2 NOMBRE»; si los dejas vacíos, la aplicación intentará deducirlos del nombre completo.
 3. **Domicilio fiscal**, **C.P.**, **Municipio**, **Provincia** y **Comunidad autónoma**. La comunidad determina particularidades como el IGIC en Canarias o las haciendas forales del País Vasco y Navarra.
 4. **Fecha de alta** en el censo (modelo 036/037).
-5. **IBAN**: aparece en tus facturas para el pago por transferencia y se propone para domiciliar los modelos.
+5. **IBAN**: aparece en tus facturas para el pago por transferencia y se usa para domiciliar los modelos o solicitar devoluciones.
 6. **Epígrafe IAE** y **Clave de actividad** (A05 para profesionales; A03 para comercios y empresas). La clave se usa en el 303 del cuarto trimestre y en el 390.
 7. **Régimen de IRPF** (estimación directa simplificada, normal u objetiva/módulos) y **Régimen de IVA** (general, recargo de equivalencia, etc.).
 8. **Retención por defecto** (15 %) y el interruptor **Nuevo autónomo (7 %)** si estás en el año de inicio o en los dos siguientes.
@@ -147,7 +147,7 @@ Para cada serie defines:
 1. Elige el tipo: cliente, proveedor o ambos.
 2. Escribe el **NIF**. La aplicación comprueba la letra de control de NIF y NIE españoles. Para empresas de la UE usa el NIF-IVA con el prefijo del país (por ejemplo, `FR12345678901`).
 3. Completa el **domicilio**, el **país** y el e-mail. El domicilio del destinatario es obligatorio en una factura completa.
-4. **Solo para arrendadores** (modelos 115 y 180): despliega **Inmueble arrendado** y escribe la dirección, la población y el código postal del local que alquilas. La referencia catastral es opcional.
+4. **Solo para arrendadores** (modelos 115 y 180): despliega **Inmueble arrendado** y escribe la dirección, la población y el código postal del local que alquilas.
 5. Pulsa **Guardar**.
 
 Mientras haces una factura también puedes dar de alta un contacto rápido sin salir de la pantalla.
@@ -167,7 +167,7 @@ Mientras haces una factura también puedes dar de alta un contacto rápido sin s
    - **R1–R5**: rectificativas (ver 4.4).
 5. **Tipo de operación**: nacional, intracomunitaria, exportación, inversión del sujeto pasivo, exenta o no sujeta. Determina el IVA aplicable, las casillas de los modelos y la mención legal impresa en la factura.
 6. **Líneas**: descripción, cantidad, precio, descuento (**Dto. %**) y **tipo de IVA** (21, 10, 5, 4, 2 o 0 %). Si vendes a un comerciante minorista en recargo de equivalencia, activa **Mostrar recargo de equivalencia** y rellena la columna **R.E. %**.
-7. **Retención de IRPF**: se propone tu retención por defecto (15 % o 7 %) si el cliente es empresa o profesional. Ponla a 0 si el cliente es un particular.
+7. **Retención IRPF**: se propone tu retención por defecto (15 % o 7 %) si el cliente es empresa o profesional. Ponla a 0 si el cliente es un particular.
 8. **Forma de pago**, **Vencimiento** y **Notas**.
 9. Pulsa **Guardar borrador**. Un borrador se puede editar o borrar libremente y no tiene número.
 10. Revisa la vista previa y pulsa **Emitir ahora**.
@@ -203,7 +203,7 @@ Una factura emitida no se modifica nunca. Según el caso:
 |---|---|
 | Error en un importe, un descuento posterior o una devolución | **Rectificar** → se crea un borrador rectificativo en la serie de rectificativas, enlazado con la original. Ajusta las líneas (en negativo si reduces la base), indica el motivo y emítelo. |
 | La factura no debió expedirse (por ejemplo, un duplicado) | **Anular**. La factura queda marcada como anulada y, con Verifactu, se genera un registro de anulación. No se reutiliza su número. |
-| Una factura de crédito incobrable o de un cliente en concurso | **Rectificar** eligiendo el tipo R2 o R3. |
+| Crédito incobrable o cliente en concurso | **Rectificar** eligiendo el tipo R3 o R2. |
 
 <!-- s4 -->
 ## 5. Flujo de gastos y documentos
@@ -244,9 +244,9 @@ Los archivos se guardan fuera de la zona pública del servidor y solo su propiet
 2. Ve a **Modelos AEAT** y abre el **303**. Elige el ejercicio y el trimestre.
 3. Revisa el cálculo. Cada casilla muestra su número oficial y su descripción. Debajo aparecen los **avisos** (por ejemplo, facturas exentas que debes revisar).
 4. Completa los **Datos adicionales** si te afectan (cuotas a compensar de periodos anteriores, autoliquidación rectificativa) y marca **Domiciliar el pago** si quieres que se cargue en tu cuenta. Pulsa **Recalcular**.
-5. Pulsa **Guardar** para conservar el borrador.
-6. En la tarjeta **Fichero oficial para la AEAT**, pulsa **Descargar fichero**. Obtendrás un archivo con el nombre `NIF_303_2026_1T.303`.
-7. Pulsa **Abrir en la AEAT** (se abre la Sede Electrónica en una pestaña nueva) y entra en «Presentar autoliquidación» con tu certificado, Cl@ve o DNI electrónico.
+5. Pulsa **Guardar borrador** para conservar el cálculo.
+6. En la tarjeta **Fichero oficial para la AEAT**, pulsa **Descargar fichero (formato BOE)**. Obtendrás un archivo con un nombre como `12345678Z_303_2026_1T.303`.
+7. Pulsa **Abrir en la AEAT** (se abre la Sede Electrónica en una pestaña nueva) y entra en la presentación del modelo con tu certificado, Cl@ve o DNI electrónico.
 8. En el formulario, pulsa **Importar** y selecciona el fichero. Las casillas se rellenan solas.
 9. Pulsa **Validar**, revisa que no haya errores y que el resultado coincide con el de la aplicación, y después **Firmar y enviar**.
 10. Descarga el justificante en PDF que devuelve la AEAT.
@@ -282,12 +282,12 @@ Si el validador de la AEAT muestra avisos (por ejemplo, un NIF no identificado),
 | 100 Renta | No (borrador PDF) | Renta WEB: copiar los rendimientos de la actividad |
 | 036 Censo | No | Formulario web de la Sede |
 
-Además, cada modelo se puede exportar como **PDF** (borrador para revisar o enviar a tu asesor), **CSV** o **JSON**.
+Además, cada modelo se puede exportar con **Exportar** como **PDF** (borrador para revisar o enviar a tu asesor), **CSV** o **JSON**.
 
 ### 6.4 Notas por modelo
 
-- **303**: el IVA a compensar de trimestres anteriores se propone automáticamente, encadenando el saldo pendiente (casilla 87) de cada trimestre. En el 4T puedes elegir devolución o compensar. Si domicilias, el plazo acaba 5 días antes (el día 15).
-- **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Resta los pagos de los trimestres anteriores y los resultados negativos pendientes. Si eliges estimación directa simplificada, añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año). Los bienes de inversión se amortizan: indica la amortización acumulada.
+- **303**: el IVA a compensar de trimestres anteriores se propone automáticamente, encadenando el saldo pendiente (casilla 87) de cada trimestre. En el 4T, un resultado negativo se solicita como devolución (necesitas el IBAN en el perfil). Si domicilias, el plazo acaba 5 días antes.
+- **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Resta los pagos de los trimestres anteriores y los resultados negativos pendientes. En estimación directa simplificada añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año). Los bienes de inversión se amortizan: indica la amortización acumulada.
 - **390**: se genera con todas las facturas del año, la clave de actividad del perfil y el resultado del 303 del 4T.
 - **111 y 190**: recogen las retenciones que **tú** practicas (a profesionales, empleados…).
 - **115 y 180**: recogen las retenciones del alquiler de tu local. Requieren los datos del inmueble en la ficha del arrendador.
@@ -324,6 +324,7 @@ Si el último día cae en sábado, domingo o festivo nacional, el plazo se trasl
 - Cada vencimiento muestra su estado: **En plazo**, **Próximo**, **Vencido sin marcar** o **Presentado**. Al pulsarlo se abre el modelo. Si domicilias, se indica también la fecha límite de domiciliación.
 - **Añadir a mi calendario (.ics)**: descarga un archivo que puedes importar en Google Calendar, Outlook o el calendario del móvil.
 - **Recordatorios por e-mail**: actívalos en **Ajustes → Apariencia** (apartado 3.2).
+- **Ayuda** tiene un filtro por comunidad autónoma con las particularidades de cada una (Canarias, País Vasco, Navarra, Ceuta y Melilla).
 
 <!-- s7 -->
 ## 8. Dashboards: analizar ingresos y gastos
@@ -367,8 +368,8 @@ Desde ese momento:
 ### 9.3 Consultar y enviar los registros
 
 - En **Verifactu** verás la cadena de registros con su estado (pendiente, enviado, aceptado o rechazado). **Ver registro y QR** muestra la huella, el registro anterior y el XML.
-- **Enviar registros pendientes** los remite a la AEAT. Para ello el administrador debe haber instalado el certificado electrónico en el servidor y configurado la tarea programada de envío (ver `docs/VERIFACTU.md`).
-- La **Declaración responsable** del sistema (art. 13 RD 1007/2023) está disponible en **Verifactu → Declaración responsable** y en el pie de página.
+- **Enviar registros pendientes** los remite a la AEAT. Para ello el administrador debe haber instalado el certificado electrónico en el servidor y configurado la tarea programada de envío.
+- La **Declaración responsable** del sistema (art. 13 RD 1007/2023) está en **Verifactu → Declaración responsable** y enlazada al pie del menú lateral.
 
 <!-- s9 -->
 ## 10. Integración con IA (MCP)
@@ -380,7 +381,7 @@ El servidor MCP permite que un asistente de IA como Claude consulte tus datos y 
 1. Ve a **Ajustes → Integración IA (MCP)**.
 2. Escribe un nombre para el token (por ejemplo, «Claude portátil»). Deja activado **lectura y escritura** si quieres que el asistente pueda registrar gastos, subir documentos o marcar modelos; desactívalo para un token de **solo lectura**. Pulsa **Crear token**.
 3. **Copia el token en ese momento**: no se volverá a mostrar.
-4. En tu asistente, añade un conector MCP remoto con la URL `https://TU_DOMINIO/mcp` y la cabecera `Authorization: Bearer <token>`. Si tu cliente solo admite servidores locales, usa el puente `mcp_stdio_bridge.py` (instrucciones en `docs/MCP.md`).
+4. En tu asistente, añade un conector MCP remoto con la URL `https://TU_DOMINIO/mcp` y la cabecera `Authorization: Bearer <token>`. Si tu cliente solo admite servidores locales, usa el puente `mcp_stdio_bridge.py` (instrucciones en `docs/MCP.md` del repositorio).
 
 ### 10.2 Qué puede hacer
 
@@ -418,14 +419,14 @@ En **Usuarios** el administrador puede:
 
 Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 
-**Auditoría** registra los inicios de sesión, los fallos, la emisión y anulación de facturas, las presentaciones, los cambios de seguridad y las acciones de administración, con fecha e IP.
+**Auditoría** registra los inicios de sesión, los fallos, la emisión y anulación de facturas, las presentaciones, los cambios de seguridad y las acciones de administración y las escrituras hechas por asistentes de IA, con fecha e IP.
 
 ### 11.2 Tus derechos sobre tus datos (RGPD)
 
 - **Acceso y portabilidad**: en **Ajustes → Seguridad → Exportar mis datos** introduce tu código 2FA y descarga un ZIP con todos tus datos en JSON, todos tus documentos y los libros registro de cada ejercicio.
 - **Rectificación**: puedes corregir tus datos y los de tus contactos en cualquier momento (salvo facturas emitidas, que se corrigen con una rectificativa).
 - **Supresión**: pídela al administrador. Se atenderá respetando los plazos de conservación obligatoria de la normativa fiscal.
-- La **Política de privacidad** está enlazada en el pie de cada página y en la pantalla de inicio de sesión. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
+- La **Política de privacidad** está enlazada al pie del menú lateral y en la pantalla de inicio de sesión. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
 
 <!-- s11 -->
 ## 12. Cumplimiento normativo
@@ -436,7 +437,7 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | Ley 58/2003 General Tributaria (art. 29.2.j) y RD 1007/2023 (Verifactu) | Facturas emitidas inalterables; registros encadenados con huella SHA-256, QR y declaración responsable; registro de eventos |
 | Orden HAC/1177/2024 | Especificaciones técnicas de los registros, la huella y el QR Verifactu |
 | Órdenes de aprobación de cada modelo | Ficheros en el formato de diseño de registro publicado por la AEAT (ISO-8859-1, posiciones fijas) |
-| Art. 62 a 70 RIVA | Libros registro de facturas expedidas y recibidas en el formato electrónico común de la AEAT |
+| Arts. 62 a 70 RIVA | Libros registro de facturas expedidas y recibidas en el formato electrónico común de la AEAT |
 | Art. 66 LGT y art. 30 del Código de Comercio | Conservación: no se pueden borrar facturas emitidas ni usuarios con facturas |
 | RGPD (UE) 2016/679 y LOPDGDD 3/2018 | Política de privacidad, minimización, exportación de datos (portabilidad), supresión, cifrado del secreto 2FA, contraseñas con Argon2, registro de auditoría |
 | LSSI 34/2002 (art. 22.2) | Solo cookie técnica de sesión; no requiere consentimiento |

@@ -9,8 +9,17 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 INSTANCE_DIR = BASE_DIR / "instance"
+
+# El .env se carga AQUÍ, antes de definir las clases de configuración: sus atributos
+# se leen del entorno al importar este módulo. Si se cargara después (en create_app),
+# un servidor WSGI como el de PythonAnywhere arrancaría sin SECRET_KEY ni DATABASE_URL.
+# (El comando «flask» no lo notaba porque carga el .env por su cuenta.) Las variables
+# que ya existen en el entorno tienen prioridad sobre el fichero.
+load_dotenv(BASE_DIR / ".env")
 
 
 def _bool(name: str, default: bool = False) -> bool:

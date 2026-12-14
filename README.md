@@ -126,6 +126,26 @@ Abre la app: la primera vez verás el asistente **/setup** para crear el adminis
 
 Funciona en cuentas gratuitas y de pago. Diseño pensado para sus limitaciones: **sin procesos en segundo plano** (las tareas periódicas son *Scheduled tasks*), **sin WebSockets/SSE** (el MCP es HTTP sin estado) y con cierre de conexiones MySQL inactivas (`pool_recycle=280`).
 
+### Instalación automática (recomendada)
+
+Un solo bloque que se pega en la consola hace todo lo de los pasos 1 a 6:
+
+1. En PythonAnywhere abre **Consoles → Bash**.
+2. Copia **entero** el contenido de [`deploy/PEGAR_EN_PYTHONANYWHERE.txt`](deploy/PEGAR_EN_PYTHONANYWHERE.txt), pégalo y pulsa Intro.
+3. Responde a las preguntas: token de GitHub de solo lectura (Fine-grained, solo este repositorio, *Contents: Read-only*), token de la API de PythonAnywhere (**Account → API token**), e-mail, nombre y contraseña del administrador, y opcionalmente el responsable del tratamiento (RGPD).
+
+El instalador ([`deploy/instalar_pythonanywhere.sh`](deploy/instalar_pythonanywhere.sh), comentado línea a línea) descarga la app, crea el entorno virtual, genera el `.env` con una clave aleatoria, crea la base de datos y el administrador, crea y configura la web app con la API de PythonAnywhere (virtualenv, WSGI, `/static/`, HTTPS obligatorio), programa la copia de seguridad diaria si la cuenta tiene tareas y comprueba que la web responde. Para **actualizar** la app más adelante:
+
+```bash
+bash ~/gestion-autonomos/deploy/instalar_pythonanywhere.sh
+```
+
+Vuelve a ejecutarse sin riesgo: no toca el `.env` (la clave secreta no cambia) ni los datos, hace una copia de la base de datos antes de migrarla y no duplica la web app, la tarea ni el administrador. Tras cambiar el instalador, regenera el bloque con `python deploy/generar_bloque_pegar.py` (un test comprueba que están sincronizados).
+
+**Cuenta gratuita**: 512 MB de disco (la app ocupa unos 110 MB con su entorno), la web caduca al mes si no pulsas **Run until 1 month from today** en la pestaña Web, y las cuentas gratuitas creadas desde enero de 2026 no tienen tareas programadas: haz la copia con `flask --app wsgi db-backup` y descárgala desde **Files**.
+
+Si prefieres hacerlo a mano, estos son los pasos equivalentes:
+
 ### 1. Clonar el repositorio (privado)
 En PythonAnywhere abre una **Bash console**:
 ```bash
@@ -314,7 +334,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 pip install -r requirements.txt
 python -m pytest -q
 ```
-152 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario), presupuestos (ciclo completo hasta la factura y el 303), cobrada/no cobrada y la paridad del MCP con la web (incluido el aislamiento entre usuarios y los tokens de solo lectura).
+156 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario), presupuestos (ciclo completo hasta la factura y el 303), cobrada/no cobrada y la paridad del MCP con la web (incluido el aislamiento entre usuarios y los tokens de solo lectura).
 
 ---
 

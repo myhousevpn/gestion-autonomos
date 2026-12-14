@@ -277,6 +277,16 @@ def generate(model: str, user_id: int, year: int, period: str, inputs: dict | No
     iban = iban_clean(inputs.get("iban") or profile.iban)
 
     if model in {"303", "130", "111", "115"}:
+        just = re.sub(r"\D", "", str(inputs.get("justificante_anterior") or ""))
+        prev = str(inputs.get("complementaria") or "").strip()
+        if just or (prev and prev not in {"0", "0,00", "0.00"}):
+            if len(just) != 13:
+                raise BoeError("Para una declaración complementaria o rectificativa indica el número de justificante "
+                               "de la declaración anterior (13 dígitos, figura en su justificante de presentación).")
+            ctx["complementaria"] = True
+            ctx["previous_number"] = just
+            warnings.append("Fichero marcado como " + ("autoliquidación rectificativa" if model == "303" else
+                            "declaración complementaria") + f" de la n.º {just}.")
         if domiciliar and not iban:
             raise BoeError("Para domiciliar el pago indica tu IBAN en el perfil fiscal.")
         code = _payment_code(result.result_type, domiciliar, last_period, model)

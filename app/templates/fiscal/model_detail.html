@@ -29,15 +29,19 @@
     </form>
 
     {% set extra = {
-      '303': [('compensar_anteriores', 'Cuotas a compensar de periodos anteriores (€)', 'Saldo negativo de 303 anteriores pendiente de aplicar. Se sugiere automáticamente si marcaste el anterior como «a compensar».')],
+      '303': [('compensar_anteriores', 'Cuotas a compensar de periodos anteriores (€)', 'Saldo pendiente de 303 anteriores (casilla 87). Se calcula automáticamente encadenando tus trimestres; corrígelo solo si no coincide con tu última declaración.'),
+              ('complementaria', 'Rectificativa: resultado de la autoliquidación anterior (€)', 'Solo si corriges un 303 ya presentado (casilla 70). En positivo lo que ingresaste.'),
+              ('justificante_anterior', 'Rectificativa: n.º de justificante anterior', '13 dígitos del justificante del 303 que corriges.')],
       '130': [('amortizaciones', 'Amortizaciones del periodo acumuladas (€)', 'Parte proporcional del coste de tus bienes de inversión (ordenador, mobiliario…) según las tablas de amortización.'),
               ('deduccion_vivienda', 'Deducción vivienda habitual — régimen transitorio (€)', 'Solo si compraste tu vivienda antes de 2013 y aplicas la deducción.'),
-              ('complementaria', 'Resultado de la declaración anterior si es complementaria (€)', '')],
+              ('complementaria', 'Resultado de la declaración anterior si es complementaria (€)', ''),
+              ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos del justificante de la declaración que complementas.')],
       '131': [('rendimiento_neto_modulos', 'Rendimiento neto previo según módulos (€/año)', 'Calculado con los signos, índices y módulos de tu actividad para este año.'),
               ('deducciones', 'Otras deducciones / complementaria (€)', '')],
       '111': [('trabajo_perceptores', 'Nº de empleados (nóminas)', ''), ('trabajo_base', 'Importe bruto de las nóminas (€)', ''),
-              ('trabajo_retenciones', 'Retenciones practicadas en nóminas (€)', ''), ('complementaria', 'Complementaria: resultado anterior (€)', '')],
-      '115': [('complementaria', 'Complementaria: resultado anterior (€)', '')],
+              ('trabajo_retenciones', 'Retenciones practicadas en nóminas (€)', ''), ('complementaria', 'Complementaria: resultado anterior (€)', ''),
+              ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
+      '115': [('complementaria', 'Complementaria: resultado anterior (€)', ''), ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
       '100': [('amortizaciones', 'Amortizaciones del año (€)', 'Amortización fiscal de tus bienes de inversión.')],
     } %}
     {% if extra.get(model.code) %}

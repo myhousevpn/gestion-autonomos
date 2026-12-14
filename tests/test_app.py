@@ -42,8 +42,10 @@ def test_full_login_with_2fa_and_replay_protection(client, user, app):
     # second login: same TOTP code in same window must be rejected (replay)
     import pyotp
 
+    db.session.refresh(user)
+    used = pyotp.TOTP(secret).at(user.totp_last_counter * 30)  # exactly the code already accepted
     client.post("/login", data={"email": user.email, "password": PASSWORD})
-    r = client.post("/2fa/verificar", data={"code": pyotp.TOTP(secret).now()})
+    r = client.post("/2fa/verificar", data={"code": used})
     assert r.status_code == 200  # rejected, form re-rendered
 
 

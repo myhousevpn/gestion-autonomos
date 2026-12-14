@@ -1,0 +1,489 @@
+# Manual de usuario — Gestión Autónomos
+
+Versión 1.0 · diciembre de 2026
+
+<!-- s0 -->
+## 1. Introducción
+
+Gestión Autónomos es una aplicación web para que un trabajador autónomo en España lleve en un solo sitio su facturación, sus gastos, sus obligaciones con Hacienda y la documentación que las justifica. Funciona en el navegador del ordenador, la tableta o el móvil, y no hace falta instalar nada.
+
+**Qué puedes hacer con ella**
+
+- Emitir facturas legales (completas, simplificadas y rectificativas) con numeración correlativa y PDF con tu logo.
+- Registrar los gastos y guardar la factura física (PDF o foto) de cada ingreso y gasto.
+- Calcular los modelos de la AEAT (303, 390, 130, 131, 100, 111, 115, 180, 190, 347, 349 y 036) a partir de tus facturas y **descargar el fichero oficial** que la Sede Electrónica importa directamente.
+- Descargar los **libros registro** de IVA en el formato común de la AEAT.
+- Ver un calendario con tus plazos y recibir avisos por e-mail.
+- Analizar ingresos y gastos con paneles y llegar con un clic hasta la factura original.
+- Activar **Verifactu** (registros encadenados con huella SHA-256 y código QR) con un solo botón.
+- Consultar y registrar datos desde un asistente de IA (Claude u otro cliente compatible) mediante el servidor **MCP** integrado.
+
+**Cómo leer este manual**
+
+Cada capítulo describe un flujo completo, de principio a fin, con los pasos numerados. Los nombres de menús y botones aparecen **en negrita**, tal como los verás en pantalla. Las notas «Importante» señalan obligaciones legales o acciones que no se pueden deshacer.
+
+**Menú principal**
+
+| Sección | Qué contiene |
+|---|---|
+| Inicio | Resumen del trimestre, próximos vencimientos y accesos rápidos |
+| Facturas | Facturas emitidas y recibidas |
+| Clientes y proveedores | Tus contactos con sus datos fiscales |
+| Documentos | Todos los PDF e imágenes que has subido |
+| Verifactu | Registros de facturación (solo si lo has activado) |
+| Modelos AEAT | Cálculo, ficheros oficiales y estado de cada modelo; libros registro |
+| Calendario | Plazos de presentación |
+| Ayuda | Guía de obligaciones fiscales por comunidad autónoma |
+| Manual de usuario | Este manual, siempre a mano dentro de la aplicación |
+| Dashboards | Gráficos de ingresos y gastos |
+| Ajustes | Perfil fiscal, apariencia, series, Verifactu, seguridad e integración IA |
+| Usuarios | Gestión de usuarios y auditoría (solo administradores) |
+
+En el móvil, el menú se abre con el botón ☰ de la esquina superior izquierda.
+
+> **Importante.** La aplicación calcula y prepara; la responsabilidad de lo que se presenta ante la AEAT y la Seguridad Social es tuya. Revisa siempre las casillas antes de presentar y consulta con un asesor fiscal en caso de duda.
+
+<!-- s1 -->
+## 2. Primeros pasos: acceso y seguridad
+
+### 2.1 Crear el primer administrador (solo la primera vez)
+
+Cuando la aplicación se instala por primera vez no tiene usuarios.
+
+1. Abre la dirección de la aplicación. Se mostrará la pantalla de bienvenida para crear el primer usuario.
+2. Escribe tu nombre, tu e-mail y una contraseña segura (mínimo 12 caracteres, con mayúsculas, minúsculas y al menos un número).
+3. Pulsa **Crear administrador**. Esta pantalla deja de estar disponible en cuanto existe un usuario.
+
+Los demás usuarios los crea un administrador desde **Usuarios** (capítulo 11).
+
+### 2.2 Configurar la verificación en dos pasos (2FA)
+
+El segundo factor es obligatorio para todos los usuarios. Necesitas una aplicación de autenticación en el móvil: Google Authenticator, Microsoft Authenticator, Authy, 1Password, Bitwarden o similar.
+
+1. Inicia sesión con tu e-mail y contraseña.
+2. La aplicación te lleva a la pantalla **Activa el doble factor**, que muestra un código QR.
+3. En tu app de autenticación, pulsa «Añadir cuenta» y escanea el QR. Si no puedes escanearlo, escribe a mano la clave que aparece debajo.
+4. Introduce el código de 6 dígitos que muestra la app y pulsa **Verificar y activar**.
+5. Se muestran **10 códigos de recuperación**. Guárdalos en un lugar seguro (gestor de contraseñas o papel). Cada código sirve **una sola vez** y es la única forma de entrar si pierdes el móvil.
+6. Marca la casilla **He guardado mis códigos en un lugar seguro** y pulsa **Entrar en la aplicación**.
+
+Si un administrador te ha creado la cuenta con una contraseña temporal, la aplicación te pedirá cambiarla antes de continuar.
+
+### 2.3 Iniciar sesión cada día
+
+1. Escribe tu e-mail y contraseña y pulsa **Continuar**.
+2. Introduce el código de 6 dígitos de tu app de autenticación y pulsa **Entrar**.
+3. Si no tienes el móvil, pulsa **¿Has perdido el móvil? Usa un código de recuperación** y escribe uno de los que guardaste.
+
+Medidas de protección que debes conocer:
+
+- Cada código de 6 dígitos solo se acepta una vez. Si te da error, espera al siguiente (cambian cada 30 segundos).
+- Tras **8 intentos fallidos** la cuenta se bloquea **15 minutos**.
+- La sesión caduca tras un tiempo sin actividad. Pulsa **Cerrar sesión** al terminar si usas un ordenador compartido.
+
+### 2.4 Gestionar tu seguridad
+
+En **Ajustes → Seguridad** puedes:
+
+- **Cambiar contraseña**: pide la contraseña actual y la nueva.
+- **Generar nuevos** códigos de recuperación: los anteriores dejan de valer.
+- **Reconfigurar 2FA**: por ejemplo, al cambiar de móvil. Pide tu contraseña y un código válido del dispositivo actual; al volver a entrar configurarás el nuevo móvil.
+- **Exportar mis datos**: ver el capítulo 11.
+
+Si has perdido el móvil y los códigos de recuperación, pide a un administrador que **restablezca tu 2FA**.
+
+<!-- s2 -->
+## 3. Configuración inicial
+
+Dedica diez minutos a este capítulo antes de emitir la primera factura: los datos del perfil aparecen en tus facturas y en los ficheros de la AEAT.
+
+### 3.1 Perfil fiscal
+
+**Ajustes → Perfil fiscal**
+
+1. **NIF** y **Nombre completo o razón social**, tal como figuran en Hacienda.
+2. **Apellidos** y **Nombre (de pila)** por separado. La AEAT exige en sus ficheros el formato «APELLIDO1 APELLIDO2 NOMBRE»; si los dejas vacíos, la aplicación intentará deducirlos del nombre completo.
+3. **Domicilio fiscal**, **C.P.**, **Municipio**, **Provincia** y **Comunidad autónoma**. La comunidad determina particularidades como el IGIC en Canarias o las haciendas forales del País Vasco y Navarra.
+4. **Fecha de alta** en el censo (modelo 036/037).
+5. **IBAN**: aparece en tus facturas para el pago por transferencia y se propone para domiciliar los modelos.
+6. **Epígrafe IAE** y **Clave de actividad** (A05 para profesionales; A03 para comercios y empresas). La clave se usa en el 303 del cuarto trimestre y en el 390.
+7. **Régimen de IRPF** (estimación directa simplificada, normal u objetiva/módulos) y **Régimen de IVA** (general, recargo de equivalencia, etc.).
+8. **Retención por defecto** (15 %) y el interruptor **Nuevo autónomo (7 %)** si estás en el año de inicio o en los dos siguientes.
+9. **Rendimiento neto del año anterior**: si fue igual o inferior a 12.000 €, el modelo 130 aplicará la minoración de la casilla 13.
+10. **Obligaciones**: activa los interruptores de los modelos que te correspondan (por ejemplo, 115 si alquilas un local; 111 si pagas a profesionales o tienes empleados; 349 si operas con la UE). El calendario y los avisos se basan en estos interruptores.
+11. Pulsa **Guardar perfil**.
+
+### 3.2 Apariencia y recordatorios
+
+**Ajustes → Apariencia**
+
+- **Logo**: PNG, JPG o WEBP de hasta 2 MB. Se muestra en el menú y en tus facturas.
+- **Colores**: principal (botones y cabecera de factura), oscuro (menú lateral) y de acento. Hay combinaciones predefinidas.
+- **Pie de factura**: un texto libre que se imprime al pie de cada factura (por ejemplo, datos registrales).
+- **Recordatorios por e-mail**: actívalos y elige con cuántos días de antelación quieres el primer aviso. También se avisa 3 días antes, 1 día antes y el último día. Para que lleguen, el administrador debe haber configurado el correo y la tarea programada diaria (ver README).
+
+Pulsa **Guardar preferencias**.
+
+### 3.3 Series de facturación
+
+**Ajustes → Series**
+
+La aplicación crea dos series: una ordinaria (por defecto) y una de **rectificativas**, porque la ley exige numerar las rectificativas en una serie propia. Puedes crear más series (por ejemplo, una por actividad o una de tickets simplificados).
+
+Para cada serie defines:
+
+- **Código** (por ejemplo, `A`, `R`, `T`).
+- **Formato** de número. `{serie}{year}-{num:04d}` produce `A2026-0001`.
+- **Reiniciar cada año**: la numeración vuelve a 1 cada 1 de enero.
+- **Rectificativas** o **Simplificadas (tickets)**: marca el tipo de serie.
+- **Serie por defecto** y **Activa**.
+
+> **Importante.** El número de una factura se asigna al **emitirla**, nunca en borrador, para que no queden huecos en la numeración.
+
+### 3.4 Clientes y proveedores
+
+**Clientes y proveedores → Nuevo**
+
+1. Elige el tipo: cliente, proveedor o ambos.
+2. Escribe el **NIF**. La aplicación comprueba la letra de control de NIF y NIE españoles. Para empresas de la UE usa el NIF-IVA con el prefijo del país (por ejemplo, `FR12345678901`).
+3. Completa el **domicilio**, el **país** y el e-mail. El domicilio del destinatario es obligatorio en una factura completa.
+4. **Solo para arrendadores** (modelos 115 y 180): despliega **Inmueble arrendado** y escribe la dirección, la población y el código postal del local que alquilas. La referencia catastral es opcional.
+5. Pulsa **Guardar**.
+
+Mientras haces una factura también puedes dar de alta un contacto rápido sin salir de la pantalla.
+
+<!-- s3 -->
+## 4. Flujo de facturación: emitir una factura
+
+### 4.1 Crear y emitir una factura de principio a fin
+
+1. Ve a **Facturas** y pulsa **Nueva factura**.
+2. **Cliente**: elige uno de la lista o pulsa **+** para darlo de alta en el momento.
+3. **Serie** y **Fecha** de expedición. La **Fecha de operación** solo hace falta si es distinta de la de expedición.
+4. **Tipo de factura**:
+   - **F1 — Completa**: la normal entre profesionales y empresas.
+   - **F2 — Simplificada**: ticket, hasta 3.000 € IVA incluido (en hostelería, comercio minorista y otros sectores del art. 4.2 RD 1619/2012); hasta 400 € en el resto de casos.
+   - **F3**: factura completa que sustituye a tickets simplificados.
+   - **R1–R5**: rectificativas (ver 4.4).
+5. **Tipo de operación**: nacional, intracomunitaria, exportación, inversión del sujeto pasivo, exenta o no sujeta. Determina el IVA aplicable, las casillas de los modelos y la mención legal impresa en la factura.
+6. **Líneas**: descripción, cantidad, precio, descuento (**Dto. %**) y **tipo de IVA** (21, 10, 5, 4, 2 o 0 %). Si vendes a un comerciante minorista en recargo de equivalencia, activa **Mostrar recargo de equivalencia** y rellena la columna **R.E. %**.
+7. **Retención de IRPF**: se propone tu retención por defecto (15 % o 7 %) si el cliente es empresa o profesional. Ponla a 0 si el cliente es un particular.
+8. **Forma de pago**, **Vencimiento** y **Notas**.
+9. Pulsa **Guardar borrador**. Un borrador se puede editar o borrar libremente y no tiene número.
+10. Revisa la vista previa y pulsa **Emitir ahora**.
+
+Al emitir, la aplicación comprueba lo que exige el Reglamento de facturación (RD 1619/2012) y no deja continuar si falta algo:
+
+- En una factura completa: nombre, NIF y domicilio del cliente.
+- En una simplificada: que no supere el límite.
+- En una rectificativa: la factura que rectifica (o el motivo) y que use la serie de rectificativas.
+- En una intracomunitaria: un cliente de otro Estado de la UE con NIF-IVA.
+- En una exenta: la mención del artículo de la Ley del IVA que la ampara.
+- Que la fecha no sea anterior a la de la última factura emitida en esa serie (orden cronológico).
+
+Si todo es correcto, se asigna el número definitivo y la factura queda **bloqueada**: ya no se puede editar ni borrar. Si Verifactu está activo, se genera además el registro encadenado con su QR.
+
+> **Importante.** Debes expedir la factura en el momento de la operación o, si el cliente es empresario o profesional, antes del día 16 del mes siguiente.
+
+### 4.2 Descargar y enviar el PDF
+
+En la ficha de la factura pulsa **PDF**. El PDF incluye tu logo, tus datos y los del cliente, el desglose de IVA por tipos, la retención, el total, las menciones legales y, con Verifactu activo, el código QR y la leyenda «VERI*FACTU». Una copia del PDF emitido se archiva automáticamente en **Documentos**.
+
+### 4.3 Cobro, duplicado y consulta
+
+- **Marcar cobrada**: registra la fecha de cobro. Sirve para los paneles y para saber qué tienes pendiente.
+- **Duplicar**: crea un borrador nuevo con las mismas líneas, muy útil para facturas recurrentes.
+- En **Facturas** puedes filtrar por año, trimestre, tipo, estado y texto. Al pulsar una fila se abre la factura, y el icono del documento abre el visor del PDF original desde cualquier pantalla.
+
+### 4.4 Corregir una factura emitida: rectificar o anular
+
+Una factura emitida no se modifica nunca. Según el caso:
+
+| Situación | Qué hacer |
+|---|---|
+| Error en un importe, un descuento posterior o una devolución | **Rectificar** → se crea un borrador rectificativo en la serie de rectificativas, enlazado con la original. Ajusta las líneas (en negativo si reduces la base), indica el motivo y emítelo. |
+| La factura no debió expedirse (por ejemplo, un duplicado) | **Anular**. La factura queda marcada como anulada y, con Verifactu, se genera un registro de anulación. No se reutiliza su número. |
+| Una factura de crédito incobrable o de un cliente en concurso | **Rectificar** eligiendo el tipo R2 o R3. |
+
+<!-- s4 -->
+## 5. Flujo de gastos y documentos
+
+### 5.1 Registrar una factura recibida (gasto)
+
+1. Ve a **Facturas** y pulsa **Registrar gasto**.
+2. **Factura física (PDF o foto)**: arrastra el archivo a la zona punteada o pulsa para elegirlo. Se admiten PDF, JPG, PNG y WEBP de hasta 15 MB.
+3. **Proveedor** (o alta rápida), **Nº de factura del proveedor** y **Fecha**.
+4. **Categoría** de gasto: compras, servicios profesionales, alquiler, suministros, cuota de autónomos, seguros, software, formación, etc.
+5. **Líneas** con su tipo de IVA y, si el proveedor te retiene, la retención de IRPF (por ejemplo, el 19 % del alquiler).
+6. **Gasto deducible** y **% deducible**: por ejemplo, el 30 % de los suministros si trabajas desde casa, o el 50 % del IVA de un vehículo de uso mixto.
+7. **Bien de inversión**: márcalo para equipos o mobiliario de más de 3.005,06 €. No se deducen de golpe en el 130; se amortizan.
+8. Si es una compra **intracomunitaria** o con **inversión del sujeto pasivo**, elige ese tipo de operación. La aplicación autorrepercute el IVA (lo declara como devengado y deducible a la vez) y no lo suma al total a pagar.
+9. Marca **Ya está pagada** si corresponde y pulsa **Guardar**.
+
+La aplicación rechaza registrar dos veces la misma factura del mismo proveedor.
+
+### 5.2 Documentos
+
+La sección **Documentos** guarda todos los archivos: facturas recibidas, PDF de facturas emitidas, justificantes de presentación de modelos y cualquier otro documento.
+
+- **Subir**: arrastra uno o varios archivos. Se comprueba el tipo real del archivo, no solo su extensión.
+- **Vincular** un documento suelto a una factura.
+- **Ver** abre el visor integrado (PDF o imagen) en una ventana superpuesta, sin salir de la pantalla en la que estás. El mismo visor se abre desde facturas, paneles y modelos.
+- **Descargar** o **Eliminar** (un documento vinculado a una factura emitida debe conservarse).
+
+Los archivos se guardan fuera de la zona pública del servidor y solo su propietario puede abrirlos.
+
+> **Conservación.** Debes conservar las facturas y justificantes al menos **4 años** (plazo de prescripción, art. 66 LGT) y 6 años a efectos mercantiles (art. 30 del Código de Comercio).
+
+<!-- s5 -->
+## 6. Flujo de modelos AEAT: calcular, descargar el fichero oficial y presentar
+
+### 6.1 El flujo completo de un trimestre (ejemplo: 303 y 130)
+
+1. Antes del día 20 del mes siguiente al trimestre, comprueba que todas las facturas emitidas y recibidas del trimestre están registradas.
+2. Ve a **Modelos AEAT** y abre el **303**. Elige el ejercicio y el trimestre.
+3. Revisa el cálculo. Cada casilla muestra su número oficial y su descripción. Debajo aparecen los **avisos** (por ejemplo, facturas exentas que debes revisar).
+4. Completa los **Datos adicionales** si te afectan (cuotas a compensar de periodos anteriores, autoliquidación rectificativa) y marca **Domiciliar el pago** si quieres que se cargue en tu cuenta. Pulsa **Recalcular**.
+5. Pulsa **Guardar** para conservar el borrador.
+6. En la tarjeta **Fichero oficial para la AEAT**, pulsa **Descargar fichero**. Obtendrás un archivo con el nombre `NIF_303_2026_1T.303`.
+7. Pulsa **Abrir en la AEAT** (se abre la Sede Electrónica en una pestaña nueva) y entra en «Presentar autoliquidación» con tu certificado, Cl@ve o DNI electrónico.
+8. En el formulario, pulsa **Importar** y selecciona el fichero. Las casillas se rellenan solas.
+9. Pulsa **Validar**, revisa que no haya errores y que el resultado coincide con el de la aplicación, y después **Firmar y enviar**.
+10. Descarga el justificante en PDF que devuelve la AEAT.
+11. De vuelta en la aplicación, pulsa **Marcar como presentado** y completa **Fecha de presentación**, **Nº de justificante**, **CSV del justificante**, **Importe declarado** y **Justificante (PDF)**.
+
+Repite el proceso con el **130**. El calendario y el panel de inicio pasan a mostrar ambos modelos como presentados.
+
+### 6.2 Presentar una declaración informativa (190, 180, 347, 349)
+
+Las declaraciones informativas no se presentan desde un formulario, sino como fichero:
+
+1. Abre el modelo, revisa la lista de perceptores o declarados y pulsa **Descargar fichero** (registros de 500 posiciones, formato BOE).
+2. En la Sede Electrónica, elige «Presentación mediante fichero».
+3. Selecciona el fichero, pulsa **Validar** y, si no hay errores, **Firmar y enviar**.
+4. Marca el modelo como presentado con su CSV.
+
+Si el validador de la AEAT muestra avisos (por ejemplo, un NIF no identificado), corrige el contacto en la aplicación y vuelve a descargar el fichero.
+
+### 6.3 Qué formato se descarga para cada modelo
+
+| Modelo | Fichero oficial | Cómo se presenta |
+|---|---|---|
+| 303 IVA trimestral | Sí (`.303`) | Formulario → Importar |
+| 130 IRPF pago fraccionado | Sí (`.130`) | Formulario → Importar |
+| 111 Retenciones | Sí (`.111`) | Formulario → Importar |
+| 115 Retenciones de alquileres | Sí (`.115`) | Formulario → Importar |
+| 390 Resumen anual de IVA | Sí (`.390`) | Formulario → Importar |
+| 190 Resumen anual de retenciones | Sí (`.txt`) | Presentación mediante fichero |
+| 180 Resumen anual de alquileres | Sí (`.txt`) | Presentación mediante fichero |
+| 347 Operaciones con terceros | Sí (`.txt`) | Presentación mediante fichero |
+| 349 Operaciones intracomunitarias | Sí (`.txt`) | Presentación mediante fichero |
+| 131 Módulos | No (borrador PDF) | Copiar las casillas en el formulario |
+| 100 Renta | No (borrador PDF) | Renta WEB: copiar los rendimientos de la actividad |
+| 036 Censo | No | Formulario web de la Sede |
+
+Además, cada modelo se puede exportar como **PDF** (borrador para revisar o enviar a tu asesor), **CSV** o **JSON**.
+
+### 6.4 Notas por modelo
+
+- **303**: el IVA a compensar de trimestres anteriores se propone automáticamente, encadenando el saldo pendiente (casilla 87) de cada trimestre. En el 4T puedes elegir devolución o compensar. Si domicilias, el plazo acaba 5 días antes (el día 15).
+- **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Resta los pagos de los trimestres anteriores y los resultados negativos pendientes. Si eliges estimación directa simplificada, añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año). Los bienes de inversión se amortizan: indica la amortización acumulada.
+- **390**: se genera con todas las facturas del año, la clave de actividad del perfil y el resultado del 303 del 4T.
+- **111 y 190**: recogen las retenciones que **tú** practicas (a profesionales, empleados…).
+- **115 y 180**: recogen las retenciones del alquiler de tu local. Requieren los datos del inmueble en la ficha del arrendador.
+- **347**: incluye a cada cliente o proveedor con el que superes 3.005,06 € en el año (IVA incluido), con el desglose trimestral. Las operaciones intracomunitarias y las facturas con retención no se incluyen.
+- **349**: lista los clientes y proveedores de la UE por trimestre con la clave de operación (E entregas, A adquisiciones, S servicios prestados, I servicios recibidos).
+
+### 6.5 Libros registro
+
+En **Modelos AEAT → Libros registro** descargas un Excel con las hojas EXPEDIDAS y RECIBIDAS, en el «Formato electrónico común de los libros registro de IVA e IRPF» de la AEAT. Es el formato que se usa para atender un requerimiento de Hacienda o para importar los libros en el servicio de pre-declaración del 303.
+
+### 6.6 Corregir una presentación
+
+- Si te equivocas al marcar un modelo, pulsa **Desmarcar** (vuelve a pendiente).
+- **303 ya presentado con errores**: desde 2025 se corrige con una **autoliquidación rectificativa** (tanto si sale a ingresar como a devolver). Corrige las facturas, abre el 303 del periodo y en **Datos adicionales** escribe el resultado de la autoliquidación anterior y su **n.º de justificante** (13 dígitos). El fichero descargado irá marcado como rectificativa.
+- **130, 111 o 115 con errores a tu cargo**: presenta una **complementaria** indicando el resultado anterior y su n.º de justificante del mismo modo. Si el error fue a tu favor (pagaste de más), la vía es una solicitud de rectificación en la Sede.
+
+<!-- s6 -->
+## 7. Calendario y recordatorios
+
+**Calendario** muestra los vencimientos de los modelos que tienes activados en tu perfil:
+
+| Periodo | Modelos | Plazo |
+|---|---|---|
+| 1T | 303, 130/131, 111, 115, 349 | 1 al 20 de abril |
+| 2T | 303, 130/131, 111, 115, 349 | 1 al 20 de julio |
+| 3T | 303, 130/131, 111, 115, 349 | 1 al 20 de octubre |
+| 4T | 303, 130/131, 111, 115, 349 | 1 al 30 de enero |
+| Anual | 390, 190, 180 | 1 al 30 de enero |
+| Anual | 347 | febrero |
+| Anual | 100 (Renta) | abril a 30 de junio |
+
+Si el último día cae en sábado, domingo o festivo nacional, el plazo se traslada al siguiente día hábil.
+
+- Cada vencimiento muestra su estado: **En plazo**, **Próximo**, **Vencido sin marcar** o **Presentado**. Al pulsarlo se abre el modelo. Si domicilias, se indica también la fecha límite de domiciliación.
+- **Añadir a mi calendario (.ics)**: descarga un archivo que puedes importar en Google Calendar, Outlook o el calendario del móvil.
+- **Recordatorios por e-mail**: actívalos en **Ajustes → Apariencia** (apartado 3.2).
+
+<!-- s7 -->
+## 8. Dashboards: analizar ingresos y gastos
+
+**Dashboards** reúne los indicadores y gráficos de tu actividad:
+
+- **Indicadores**: ingresos, gastos, beneficio y pendiente de cobro del periodo filtrado.
+- **Ingresos vs. gastos**, agrupados por día, mes o trimestre.
+- **Gastos por categoría** y **Principales clientes**.
+- **Facturas del periodo filtrado**: la tabla con todas las facturas que componen los datos.
+
+**Filtros** (en una fila sobre los gráficos): **Rango rápido** (este año, año pasado, últimos 12 meses, todo), **Desde** / **Hasta**, **Agrupar**, contacto, categoría y estado (cobrada/pagada o pendiente).
+
+**Llegar a la factura original**: haz clic en una barra o en una categoría. La tabla inferior se filtra con las facturas que componen ese dato (**Quitar selección** vuelve al total). Pulsa una factura para abrir su ficha o el icono del documento para ver el PDF o la foto original en el visor.
+
+En el móvil, los gráficos se apilan en una sola columna.
+
+<!-- s8 -->
+## 9. Verifactu
+
+### 9.1 Qué es
+
+Verifactu es el sistema de la AEAT para garantizar que el software de facturación no permite alterar las facturas (Ley 11/2021 antifraude y RD 1007/2023). Cada factura emitida genera un **registro de facturación** con una **huella** SHA-256 encadenada con la del registro anterior, y la factura lleva un **código QR** con el que el cliente puede comprobarla en la AEAT. Según el calendario vigente al redactar este manual (RDL 43/2026), la obligación para autónomos comienza en 2028, pero puedes activarlo antes de forma voluntaria.
+
+### 9.2 Activarlo
+
+1. Completa tu NIF y tu nombre fiscal en el perfil.
+2. Ve a **Ajustes → Verifactu**.
+3. Elige el entorno: **Pruebas** (para probar sin efectos fiscales) o **Producción**.
+4. Escribe `ACTIVAR` en la casilla de confirmación y pulsa **Activar Verifactu**.
+
+> **Importante.** Una vez activado, Verifactu no se puede desactivar durante el ejercicio, tal como exige la normativa.
+
+Desde ese momento:
+
+- Cada factura que emitas genera un registro de alta con su huella y su QR.
+- Cada anulación genera un registro de anulación.
+- Los registros no se pueden modificar ni borrar.
+- En el menú aparece la sección **Verifactu**.
+
+### 9.3 Consultar y enviar los registros
+
+- En **Verifactu** verás la cadena de registros con su estado (pendiente, enviado, aceptado o rechazado). **Ver registro y QR** muestra la huella, el registro anterior y el XML.
+- **Enviar registros pendientes** los remite a la AEAT. Para ello el administrador debe haber instalado el certificado electrónico en el servidor y configurado la tarea programada de envío (ver `docs/VERIFACTU.md`).
+- La **Declaración responsable** del sistema (art. 13 RD 1007/2023) está disponible en **Verifactu → Declaración responsable** y en el pie de página.
+
+<!-- s9 -->
+## 10. Integración con IA (MCP)
+
+El servidor MCP permite que un asistente de IA como Claude consulte tus datos y realice algunas acciones por ti, siempre con tu token y solo sobre tus datos.
+
+### 10.1 Conectar un asistente
+
+1. Ve a **Ajustes → Integración IA (MCP)**.
+2. Escribe un nombre para el token (por ejemplo, «Claude portátil»). Deja activado **lectura y escritura** si quieres que el asistente pueda registrar gastos, subir documentos o marcar modelos; desactívalo para un token de **solo lectura**. Pulsa **Crear token**.
+3. **Copia el token en ese momento**: no se volverá a mostrar.
+4. En tu asistente, añade un conector MCP remoto con la URL `https://TU_DOMINIO/mcp` y la cabecera `Authorization: Bearer <token>`. Si tu cliente solo admite servidores locales, usa el puente `mcp_stdio_bridge.py` (instrucciones en `docs/MCP.md`).
+
+### 10.2 Qué puede hacer
+
+| Herramienta | Para qué sirve |
+|---|---|
+| listar_facturas / obtener_factura | Buscar y ver facturas |
+| resumen_ingresos_gastos | Totales por periodo |
+| proximos_modelos | Próximos vencimientos y su estado |
+| estado_presentaciones | Qué modelos están presentados |
+| calcular_modelo / info_modelo | Calcular un modelo o explicar qué es |
+| subir_documento | Guardar un PDF o una imagen |
+| registrar_factura_recibida | Dar de alta un gasto |
+| marcar_modelo_presentado | Registrar una presentación con su CSV |
+
+Ejemplos de lo que puedes pedir: «¿Cuánto he facturado este trimestre?», «¿Qué modelos tengo que presentar este mes?», «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo».
+
+### 10.3 Seguridad
+
+- Un asistente no puede emitir, anular ni borrar facturas.
+- Revoca un token en cuanto dejes de usarlo o si sospechas que se ha filtrado (**Revocar**).
+- Cada acción de escritura hecha por un asistente (subir un documento, registrar un gasto, marcar un modelo) queda en la auditoría con el nombre del token.
+
+<!-- s10 -->
+## 11. Administración, privacidad y protección de datos
+
+### 11.1 Gestión de usuarios (administradores)
+
+En **Usuarios** el administrador puede:
+
+- **Crear** un usuario con una contraseña temporal. El usuario deberá cambiarla y configurar su 2FA al entrar.
+- Cambiar el **rol** (administrador o usuario). Cada usuario solo ve sus propios datos; el administrador además gestiona cuentas.
+- **Desactivar** o reactivar una cuenta (impide el acceso sin borrar nada).
+- **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso.
+- **Eliminar** un usuario. Solo es posible si no tiene facturas emitidas ni registros Verifactu; en ese caso se borran todos sus datos y archivos. Si tiene facturas, la ley obliga a conservarlas: desactiva la cuenta en su lugar.
+
+Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
+
+**Auditoría** registra los inicios de sesión, los fallos, la emisión y anulación de facturas, las presentaciones, los cambios de seguridad y las acciones de administración, con fecha e IP.
+
+### 11.2 Tus derechos sobre tus datos (RGPD)
+
+- **Acceso y portabilidad**: en **Ajustes → Seguridad → Exportar mis datos** introduce tu código 2FA y descarga un ZIP con todos tus datos en JSON, todos tus documentos y los libros registro de cada ejercicio.
+- **Rectificación**: puedes corregir tus datos y los de tus contactos en cualquier momento (salvo facturas emitidas, que se corrigen con una rectificativa).
+- **Supresión**: pídela al administrador. Se atenderá respetando los plazos de conservación obligatoria de la normativa fiscal.
+- La **Política de privacidad** está enlazada en el pie de cada página y en la pantalla de inicio de sesión. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
+
+<!-- s11 -->
+## 12. Cumplimiento normativo
+
+| Norma | Cómo la cumple la aplicación |
+|---|---|
+| RD 1619/2012 (Reglamento de facturación) | Contenido obligatorio validado al emitir; numeración correlativa por serie sin huecos; serie propia de rectificativas; límites de simplificadas; menciones de exención, ISP y operaciones intracomunitarias; orden cronológico |
+| Ley 58/2003 General Tributaria (art. 29.2.j) y RD 1007/2023 (Verifactu) | Facturas emitidas inalterables; registros encadenados con huella SHA-256, QR y declaración responsable; registro de eventos |
+| Orden HAC/1177/2024 | Especificaciones técnicas de los registros, la huella y el QR Verifactu |
+| Órdenes de aprobación de cada modelo | Ficheros en el formato de diseño de registro publicado por la AEAT (ISO-8859-1, posiciones fijas) |
+| Art. 62 a 70 RIVA | Libros registro de facturas expedidas y recibidas en el formato electrónico común de la AEAT |
+| Art. 66 LGT y art. 30 del Código de Comercio | Conservación: no se pueden borrar facturas emitidas ni usuarios con facturas |
+| RGPD (UE) 2016/679 y LOPDGDD 3/2018 | Política de privacidad, minimización, exportación de datos (portabilidad), supresión, cifrado del secreto 2FA, contraseñas con Argon2, registro de auditoría |
+| LSSI 34/2002 (art. 22.2) | Solo cookie técnica de sesión; no requiere consentimiento |
+
+**Lo que sigue siendo responsabilidad tuya**
+
+- Que los datos que introduces (fechas, importes, tipos de IVA, contactos) sean correctos.
+- Elegir los modelos que te corresponden y presentarlos en plazo.
+- Validar los ficheros en la Sede Electrónica antes de presentarlos. La AEAT puede cambiar el diseño de un modelo para un ejercicio nuevo; la aplicación indica en cada modelo el diseño que aplica.
+- Hacer copias de seguridad periódicas (exporta tus datos, o pide al administrador que copie la base de datos y la carpeta de documentos).
+
+<!-- s12 -->
+## 13. Preguntas frecuentes, solución de problemas y glosario
+
+### Preguntas frecuentes
+
+**El código 2FA siempre da error.** Comprueba que la hora del móvil está en automático. Cada código solo vale una vez: espera al siguiente.
+
+**He perdido el móvil.** Entra con un código de recuperación y pulsa **Reconfigurar 2FA**. Si tampoco tienes los códigos, pide a un administrador que restablezca tu 2FA.
+
+**No me deja emitir una factura.** Lee el mensaje rojo: indica el dato que falta (normalmente, el domicilio o el NIF del cliente) o que la fecha es anterior a la última factura de la serie.
+
+**Me equivoqué en una factura emitida.** No se puede editar: crea una rectificativa (apartado 4.4).
+
+**La AEAT rechaza el fichero al importarlo.** Revisa el perfil fiscal (NIF, apellidos y nombre) y los NIF de los contactos, y vuelve a descargarlo. Comprueba que el ejercicio y el periodo coinciden con los del formulario. Si persiste, usa el borrador PDF para copiar las casillas a mano y comunica el error al administrador.
+
+**El 130 me sale negativo.** No se devuelve: preséntalo como «negativo». La aplicación lo descontará en los siguientes trimestres del mismo año.
+
+**¿Por qué no está en el 347 una factura?** Porque el cliente no supera 3.005,06 € en el año, o porque la operación ya se declara en otro modelo (intracomunitarias en el 349, retenciones en el 190 o el 180).
+
+**No me llegan los recordatorios.** Actívalos en **Ajustes → Apariencia** y confirma con el administrador que el correo y la tarea diaria están configurados.
+
+### Glosario
+
+| Término | Significado |
+|---|---|
+| AEAT | Agencia Estatal de Administración Tributaria |
+| Base imponible | Importe de la factura antes de impuestos |
+| CSV | Código seguro de verificación del justificante de presentación |
+| Estimación directa simplificada | Régimen de IRPF por ingresos menos gastos reales, con un 5 % adicional de gastos de difícil justificación |
+| Formato BOE | Fichero de texto de posiciones fijas que la AEAT publica para cada modelo |
+| Huella | Resumen criptográfico (SHA-256) que encadena los registros Verifactu |
+| ISP | Inversión del sujeto pasivo: el cliente declara el IVA en lugar del vendedor |
+| IVA repercutido / soportado | El que cobras en tus facturas / el que pagas en tus gastos |
+| MCP | Model Context Protocol, el estándar para conectar asistentes de IA con aplicaciones |
+| Recargo de equivalencia | Régimen de IVA de los comerciantes minoristas |
+| Rectificativa | Factura que corrige otra ya emitida |
+| Retención de IRPF | Parte del pago que el cliente adelanta a Hacienda en tu nombre |
+| ROI | Registro de Operadores Intracomunitarios, necesario para facturar sin IVA a empresas de la UE |
+| TOTP | Código temporal de 6 dígitos de la app de autenticación |

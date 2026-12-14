@@ -16,6 +16,7 @@ import traceback
 
 from flask import Blueprint, Response, current_app, jsonify, request
 
+from ..security import audit
 from ..extensions import db, limiter
 from ..models import ApiToken, User, utcnow
 from .tools import TOOLS, ToolError
@@ -100,6 +101,9 @@ def _handle(msg: dict, user: User, token: ApiToken):
                 {"type": "text", "text": "Este token es de solo lectura."}]})
         try:
             data = tool.fn(user, params.get("arguments") or {})
+            if tool.write:
+                audit(f"mcp_{name}", f"token «{token.name}»", user_id=user.id)
+                db.session.commit()
             text = json.dumps(data, ensure_ascii=False, default=str)
             return _rpc_result(id_, {"content": [{"type": "text", "text": text}], "structuredContent": data,
                                      "isError": False})

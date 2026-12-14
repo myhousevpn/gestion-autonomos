@@ -31,6 +31,33 @@ def privacy():
                            contact=current_app.config.get("PRIVACY_CONTACT"))
 
 
+@bp.route("/manual")
+@login_required
+def manual():
+    """Manual de usuario (docs/MANUAL_USUARIO.md) renderizado dentro de la app."""
+    import re
+    from functools import lru_cache
+    from pathlib import Path
+
+    from flask import current_app
+
+    path = Path(current_app.root_path).parent / "docs" / "MANUAL_USUARIO.md"
+
+    @lru_cache(maxsize=1)
+    def _render(mtime: float) -> tuple[str, list]:
+        import markdown
+
+        text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"))
+        md = markdown.Markdown(extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2"}})
+        html = md.convert(text)
+        html = html.replace("<table>", '<div class="table-responsive"><table class="table table-sm table-bordered">') \
+                   .replace("</table>", "</table></div>")
+        return html, md.toc_tokens
+
+    html, toc = _render(path.stat().st_mtime)
+    return render_template("main/manual.html", html=html, toc=toc[0]["children"] if toc and toc[0].get("children") else toc)
+
+
 @bp.route("/inicio")
 @login_required
 def index():

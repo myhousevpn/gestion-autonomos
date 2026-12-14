@@ -101,6 +101,11 @@ def save_appearance():
         if HEX.match(value):
             setattr(s, field, value.lower())
     s.invoice_footer = (request.form.get("invoice_footer") or "").strip() or None
+    s.email_reminders = request.form.get("email_reminders") == "on"
+    try:
+        s.reminder_days_before = max(1, min(30, int(request.form.get("reminder_days_before") or 7)))
+    except ValueError:
+        pass
     logo = request.files.get("logo")
     if logo and logo.filename:
         data = logo.read()

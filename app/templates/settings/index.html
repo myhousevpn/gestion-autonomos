@@ -76,7 +76,15 @@
   </div></div></div>
   <div class="col-12"><div class="card"><div class="card-header">Pie de factura</div><div class="card-body">
     <textarea class="form-control" name="invoice_footer" rows="2" placeholder="p. ej. Inscrito en el Registro… / Gracias por su confianza">{{ settings.invoice_footer or '' }}</textarea></div></div></div>
-  <div class="col-12"><button class="btn btn-primary"><i class="bi bi-save"></i> Guardar apariencia</button></div>
+  <div class="col-12"><div class="card"><div class="card-header">Recordatorios por e-mail</div><div class="card-body row g-3 align-items-end">
+    <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="email_reminders" id="er" {{ 'checked' if settings.email_reminders }}>
+      <label class="form-check-label" for="er">Avisarme por e-mail de los plazos de mis modelos</label></div>
+      <div class="form-text">Se envían a tu e-mail de usuario si el administrador ha configurado el correo (SMTP) y la tarea programada diaria.</div></div>
+    <div class="col-md-6"><label class="form-label">Primer aviso (días antes del vencimiento)</label>
+      <input type="number" min="1" max="30" class="form-control" name="reminder_days_before" value="{{ settings.reminder_days_before }}">
+      <div class="form-text">Además se avisa 3 días antes, 1 día antes y el último día.</div></div>
+  </div></div></div>
+  <div class="col-12"><button class="btn btn-primary"><i class="bi bi-save"></i> Guardar preferencias</button></div>
 </div>
 </form>
 

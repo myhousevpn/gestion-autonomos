@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Manual de usuario{% endblock %}
+{% block page_title %}Manual de usuario{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-3 order-lg-2">
+    <div class="card position-sticky" style="top:1rem"><div class="card-header"><i class="bi bi-list-ul"></i> Contenido</div>
+      <nav class="list-group list-group-flush small">
+        {% for h in toc %}<a class="list-group-item list-group-item-action" href="#{{ h.id }}">{{ h.name }}</a>{% endfor %}
+      </nav></div>
+  </div>
+  <div class="col-lg-9 order-lg-1">
+    <article class="card"><div class="card-body manual">{{ html|safe }}</div></article>
+  </div>
+</div>
+{% endblock %}

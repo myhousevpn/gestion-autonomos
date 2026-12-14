@@ -10,6 +10,8 @@
 </form>
 {% endblock %}
 {% block content %}
+<div class="alert alert-light border d-flex align-items-center gap-2 small"><i class="bi bi-book"></i>
+  <span>¿Cómo se usa la aplicación paso a paso? Consulta el <a href="{{ url_for('main.manual') }}">manual de usuario</a>.</span></div>
 <div class="row g-4">
   <div class="col-lg-3 d-none d-lg-block">
     <nav class="help-nav nav flex-column">

@@ -178,3 +178,10 @@ def test_duplicate_received_invoice_rejected(auth_client, user):
             "line_desc": ["x"], "line_qty": ["1"], "line_price": ["10"], "line_vat": ["21"]}
     assert auth_client.post("/facturas/nueva/recibida", data=data).status_code == 302
     assert auth_client.post("/facturas/nueva/recibida", data=data).status_code == 400
+
+
+def test_manual_page(auth_client):
+    r = auth_client.get("/manual")
+    assert r.status_code == 200
+    body = r.get_data(as_text=True)
+    assert "Flujo de modelos AEAT" in body and "<table" in body and "&lt;!--" not in body

@@ -140,3 +140,11 @@ def test_boe_download_route(auth_client, user):
     r = auth_client.get("/modelos/303/exportar.boe?ejercicio=2026&periodo=1T")
     assert r.status_code == 200 and r.data.startswith(b"<T303")
     assert "attachment" in r.headers["Content-Disposition"]
+
+
+def test_complementaria_requires_justificante(data):
+    with pytest.raises(BoeError):
+        generate("130", data.id, 2026, "1T", {"complementaria": "100"})
+    f = generate("130", data.id, 2026, "1T", {"complementaria": "100", "justificante_anterior": "1300000000123"})
+    assert b"1300000000123" in f.content
+    assert len(f.content) == 328 + 600 + 18

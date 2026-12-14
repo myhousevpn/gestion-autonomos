@@ -294,7 +294,7 @@ def calc_303(user_id: int, year: int, period: str, inputs: dict | None = None) -
     c69 = r.add("69", "Resultado (66 + 77 − 78 + 68)", res_rg - applied, S3)
     prev_result = _d(inputs, "complementaria", ZERO)
     if prev_result:
-        r.add("70", "A deducir: resultado de la autoliquidación anterior (complementaria)", prev_result, S3)
+        r.add("70", "A deducir: resultado de la autoliquidación anterior (rectificativa)", prev_result, S3)
     result = r.add("71", "Resultado de la liquidación (69 − 70)", c69 - prev_result, S3)
 
     r.add("59", "Entregas intracomunitarias de bienes y servicios", get("vol_intracom"), S4)

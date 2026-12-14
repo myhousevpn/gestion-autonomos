@@ -57,7 +57,7 @@ def _form_values(direction: str, inv: Invoice | None, form) -> tuple[dict, list[
                     irpf_rate=_num(inv.irpf_rate), concept=inv.concept, payment_method=inv.payment_method,
                     legal_mention=inv.legal_mention, notes=inv.notes, deductible=inv.deductible,
                     deductible_pct=_num(inv.deductible_pct), is_investment_good=inv.is_investment_good,
-                    paid=inv.status == "pagada")
+                    paid=inv.status == "pagada", aeat_concept=inv.aeat_concept or "")
         lines = [dict(description=l.description, quantity=_num(l.quantity), unit_price=_num(l.unit_price),
                       discount_pct=_num(l.discount_pct), vat_rate=_num(l.vat_rate), surcharge_rate=_num(l.surcharge_rate))
                  for l in inv.lines]
@@ -80,7 +80,11 @@ def _form_context(direction: str, inv: Invoice | None = None, form=None):
     series = InvoiceSeries.query.filter_by(user_id=current_user.id, active=True).order_by(InvoiceSeries.code).all()
     vals, lines = _form_values(direction, inv, form)
     has_re = any(str(l.get("surcharge_rate") or "0") not in {"0", "0.00", ""} for l in lines)
-    return dict(direction=direction, inv=inv, contacts=contacts, series=series, profile=profile, vals=vals,
+    from ..fiscal.libros import CONCEPTOS_GASTO, CONCEPTOS_INGRESO, GASTO_POR_CATEGORIA, INGRESO_POR_CATEGORIA
+
+    conceptos = CONCEPTOS_INGRESO if direction == "emitida" else CONCEPTOS_GASTO
+    by_cat = INGRESO_POR_CATEGORIA if direction == "emitida" else GASTO_POR_CATEGORIA
+    return dict(conceptos=conceptos, concepto_por_categoria=by_cat, direction=direction, inv=inv, contacts=contacts, series=series, profile=profile, vals=vals,
                 lines=lines, has_re=has_re,
                 categories=INCOME_CATEGORIES if direction == "emitida" else EXPENSE_CATEGORIES,
                 operation_kinds=OPERATION_KINDS, invoice_types=VERIFACTU_INVOICE_TYPES, today=date.today())

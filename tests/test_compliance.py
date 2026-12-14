@@ -68,20 +68,67 @@ def test_intracom_requires_eu_client(app, user):
 
 
 def test_libros_registro_xlsx(auth_client, user):
+    """Libros unificados con la cabecera y las claves de la plantilla oficial de la AEAT."""
     c = Contact(user_id=user.id, kind="cliente", name="Acme", nif="B12345674", address="C/ Uno 1", postal_code="28001")
+    sup = Contact(user_id=user.id, kind="proveedor", name="Telefónica", nif="A28015865", address="Gran Vía 28")
+    tgss = Contact(user_id=user.id, kind="proveedor", name="TGSS", nif="Q2827003A", address="Madrid")
+    db.session.add_all([c, sup, tgss])
+    db.session.flush()
+    inv = _draft(user, c)
+    inv.irpf_rate = D(15)
+    inv.recompute_totals()
+    issue(inv)
+    tel = Invoice(user_id=user.id, direction="recibida", status="pagada", number="TF-1", issue_date=date(2026, 5, 3),
+                  year=2026, category="suministros", contact_id=sup.id, contact_name="Telefónica",
+                  contact_nif="A28015865", deductible=True, deductible_pct=D(30))
+    tel.lines.append(InvoiceLine(position=0, description="Fibra", quantity=D(1), unit_price=D(50), vat_rate=D(21)))
+    tel.recompute_totals()
+    reta = Invoice(user_id=user.id, direction="recibida", status="pagada", number="RETA-05", issue_date=date(2026, 5, 31),
+                   year=2026, category="seguridad_social", contact_id=tgss.id, contact_name="TGSS",
+                   contact_nif="Q2827003A")
+    reta.lines.append(InvoiceLine(position=0, description="Cuota", quantity=D(1), unit_price=D(300), vat_rate=D(0)))
+    reta.recompute_totals()
+    db.session.add_all([tel, reta])
+    db.session.commit()
+    r = auth_client.get("/libros-registro.xlsx?ejercicio=2026&amortizacion=120")
+    assert r.status_code == 200
+    cd = r.headers["Content-Disposition"]
+    assert "202612345678ZT" in cd
+    wb = load_workbook(io.BytesIO(r.data))
+    assert wb.sheetnames == ["EXPEDIDAS_INGRESOS", "RECIBIDAS_GASTOS", "BIENES-INVERSIÓN"]
+    ws = wb["EXPEDIDAS_INGRESOS"]
+    assert ws.max_column == 36
+    assert ws["A1"].value == "Autoliquidación" and ws["G1"].value == "Concepto de\nIngreso" and ws["A3"].value == "Decimal (4,0)"
+    assert ws["A4"].value == 2026 and ws["B4"].value == "2T" and ws["C4"].value == "A" and ws["D4"].value == "05"
+    assert ws["F4"].value == "F1" and ws["G4"].value == "I01" and ws["H4"].value == 100
+    assert ws["P4"].value == "B12345674" and ws["R4"].value == "01" and ws["S4"].value == "S1"
+    assert ws["U4"].value == 121 and ws["V4"].value == 100 and ws["W4"].value == 21 and ws["X4"].value == 21
+    assert ws["AE4"].value == 15 and ws["AF4"].value == 15
+    assert ws["I4"].number_format == "dd/mm/yyyy"
+    ws = wb["RECIBIDAS_GASTOS"]
+    assert ws.max_column == 42 and ws["AP1"].value == "RefErencia Externa"
+    rows = {ws.cell(row=r, column=11).value: r for r in range(4, ws.max_row + 1)}
+    t = rows["TF-1"]
+    assert ws.cell(t, 6).value == "F1" and ws.cell(t, 7).value == "GY4" and ws.cell(t, 8).value == 15
+    assert ws.cell(t, 13).value is not None and ws.cell(t, 14).value == "1" and ws.cell(t, 20).value == "01"
+    assert ws.cell(t, 29).value == 10.5 and ws.cell(t, 30).value == 3.15  # cuota y cuota deducible (30 %)
+    s = rows["RETA-05"]
+    assert ws.cell(s, 6).value == "SF" and ws.cell(s, 7).value == "G45" and ws.cell(s, 8).value == 300
+    assert ws.cell(s, 14).value == "1" and ws.cell(s, 20).value is None  # numeración SF propia, sin clave IVA
+    a = rows["AMORTIZACION"]
+    assert ws.cell(a, 7).value == "GY8" and ws.cell(a, 8).value == 120 and ws.cell(a, 16).value is None
+
+
+def test_libros_for_130_until_quarter(auth_client, user):
+    c = Contact(user_id=user.id, kind="cliente", name="Acme", nif="B12345674", address="C/ Uno 1")
     db.session.add(c)
     db.session.flush()
-    issue(_draft(user, c))
+    issue(_draft(user, c))   # 2T
     db.session.commit()
-    r = auth_client.get("/libros-registro.xlsx?ejercicio=2026")
-    assert r.status_code == 200
-    assert "2026" in r.headers["Content-Disposition"] and "12345678ZC" in r.headers["Content-Disposition"]
-    wb = load_workbook(io.BytesIO(r.data))
-    assert wb.sheetnames == ["EXPEDIDAS", "RECIBIDAS"]
-    ws = wb["EXPEDIDAS"]
-    assert ws["A7"].value == "Ejercicio" and ws["F6"].value == "Tipo de factura"
-    assert ws["A8"].value == "2026" and ws["B8"].value == "2T" and ws["P8"].value == "B12345674"
-    assert ws["V8"].value == 100 and ws["W8"].value == 21 and ws["X8"].value == 21
+    wb = load_workbook(io.BytesIO(auth_client.get("/libros-registro.xlsx?ejercicio=2026&hasta=1T").data))
+    assert wb["EXPEDIDAS_INGRESOS"].max_row == 3  # solo cabecera
+    wb = load_workbook(io.BytesIO(auth_client.get("/libros-registro.xlsx?ejercicio=2026&hasta=2T").data))
+    assert wb["EXPEDIDAS_INGRESOS"].max_row == 4
 
 
 def test_privacy_and_declaration_pages(client, auth_client):
@@ -185,3 +232,58 @@ def test_manual_page(auth_client):
     assert r.status_code == 200
     body = r.get_data(as_text=True)
     assert "Flujo de modelos AEAT" in body and "<table" in body and "&lt;!--" not in body
+
+
+def test_vat_rates_in_force(auth_client, user):
+    c = Contact(user_id=user.id, kind="cliente", name="Acme", nif="B12345674", address="C/ Uno 1")
+    db.session.add(c)
+    db.session.flush()
+    inv = _draft(user, c)
+    inv.lines[0].vat_rate = D("5")
+    inv.recompute_totals()
+    assert any("no está vigente" in e for e in legal_checks(inv))
+    inv.lines[0].vat_rate = D("10")
+    assert not any("no está vigente" in e for e in legal_checks(inv))
+    old = _draft(user, c)
+    old.issue_date = date(2024, 11, 5)
+    old.lines[0].vat_rate = D("5")
+    assert not any("no está vigente" in e for e in legal_checks(old))
+
+
+def test_non_eu_service_is_reverse_charged_and_import_with_dua(auth_client, user):
+    from app.fiscal.calculators import calculate
+
+    us = Contact(user_id=user.id, kind="proveedor", name="Cloud Inc", nif="US123", country="US", address="SF")
+    db.session.add(us)
+    db.session.flush()
+    svc = Invoice(user_id=user.id, direction="recibida", status="pagada", number="INV-9", issue_date=date(2026, 4, 2),
+                  year=2026, category="software", operation_kind="exportacion", contact_id=us.id,
+                  contact_name="Cloud Inc", contact_nif="US123", contact_country="US")
+    svc.lines.append(InvoiceLine(position=0, description="SaaS", quantity=D(1), unit_price=D(100), vat_rate=D(21)))
+    svc.recompute_totals()
+    dua = Invoice(user_id=user.id, direction="recibida", status="pagada", number="26ES28000112345678", issue_date=date(2026, 4, 9),
+                  year=2026, category="compras", operation_kind="exportacion", contact_id=us.id,
+                  contact_name="Aduana", contact_nif="US123", contact_country="US")
+    dua.lines.append(InvoiceLine(position=0, description="Mercancía", quantity=D(1), unit_price=D(200), vat_rate=D(21)))
+    dua.recompute_totals()
+    db.session.add_all([svc, dua])
+    db.session.commit()
+    assert svc.is_self_assessed and svc.total == D("100.00")
+    r = calculate("303", user.id, 2026, "2T")
+    assert r.box("12") == D("100.00") and r.box("13") == D("21.00")
+    assert r.box("32") == D("200.00") and r.box("33") == D("42.00")
+
+
+def test_issued_invoice_imputed_by_operation_date(auth_client, user):
+    from app.fiscal.calculators import calculate
+
+    c = Contact(user_id=user.id, kind="cliente", name="Acme", nif="B12345674", address="C/ Uno 1")
+    db.session.add(c)
+    db.session.flush()
+    inv = _draft(user, c)
+    inv.issue_date = date(2026, 4, 10)
+    inv.operation_date = date(2026, 3, 28)  # servicio de marzo facturado en abril
+    issue(inv)
+    db.session.commit()
+    assert calculate("303", user.id, 2026, "1T").box("09") == D("21.00")
+    assert calculate("303", user.id, 2026, "2T").box("09") == D("0.00")

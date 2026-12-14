@@ -1,6 +1,8 @@
 """Modelos AEAT, calendario fiscal y ayuda."""
 from __future__ import annotations
 
+import re
+
 import calendar as pycal
 import csv
 import io
@@ -16,7 +18,7 @@ from ..extensions import db
 from ..models import TaxFiling, TaxProfile, UserSettings, utcnow
 from ..pdf import filing_pdf
 from ..security import audit
-from ..utils import parse_date, parse_decimal, period_label, quarter_of
+from ..utils import parse_date, parse_decimal, period_label, quarter_of, quarter_range
 from .calculators import calculate
 from .calendar import applicable_models, deadlines_between, deadlines_for_fiscal_year, upcoming
 from .catalog import MODELS, get_model
@@ -118,7 +120,7 @@ def model_detail(code):
     from .boe import NOT_APPLICABLE, SUPPORTED, load_layout
 
     boe_info = {"supported": code in SUPPORTED, "reason": NOT_APPLICABLE.get(code),
-                "design": load_layout(code)["design"] if code in SUPPORTED else None,
+                "design": load_layout(code, year)["design"] if code in SUPPORTED else None,
                 "informative": code in {"190", "180", "347", "349"}}
     return render_template("fiscal/model_detail.html", model=model, result=result, year=year, period=period,
                            boe=boe_info,
@@ -254,15 +256,29 @@ def export(code, fmt):
 @bp.route("/libros-registro.xlsx")
 @login_required
 def libros_registro():
-    """Libros registro de facturas expedidas y recibidas (formato común AEAT, XLSX)."""
+    """Libros registro unificados de IVA e IRPF (formato electrónico común de la AEAT, XLSX).
+
+    Parámetros: ``ejercicio``; ``hasta`` = 1T..4T para el modelo 130 (libros desde el 1 de enero hasta el fin del
+    trimestre, sin fraccionar); ``amortizacion`` = dotación anual (añade un asiento GY8 para Renta WEB)."""
+    from urllib.parse import quote
+
     from .libros import build_workbook
 
     year = request.args.get("ejercicio", type=int) or date.today().year
-    name, data = build_workbook(current_user.id, year)
-    audit("libros_export", str(year))
+    until = None
+    hasta = request.args.get("hasta", "")
+    if re.fullmatch(r"[1-4]T", hasta):
+        until = quarter_range(year, int(hasta[0]))[1]
+    amort = parse_decimal(request.args.get("amortizacion"), Decimal(0))
+    libros = build_workbook(current_user.id, year, until=until, amortizacion=amort if amort > 0 else None)
+    for w in libros.warnings:
+        flash(w, "warning")
+    audit("libros_export", f"{year} {hasta or 'anual'}")
     db.session.commit()
-    return Response(data, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    ascii_name = re.sub(r"[^A-Za-z0-9 ,._-]", "", libros.filename)
+    return Response(libros.content, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f"attachment; filename=\"{ascii_name}\"; "
+                                                    f"filename*=UTF-8''{quote(libros.filename)}"})
 
 
 # ---------------------------------------------------------------------------

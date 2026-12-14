@@ -1,6 +1,6 @@
 {
  "model": "349",
- "design": "Diseño lógico 349 (Orden HAP/1846/2015?) 2016 y siguientes",
+ "design": "Diseño de registro 349 (Orden HAC/174/2020), ejercicio 2020 y siguientes — verificado con DR_Anexo_349.pdf",
  "root": "aeat_mod349_main_export_config",
  "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
  "pages": {
@@ -294,8 +294,8 @@
     "t": "str",
     "s": 4,
     "src": {
-     "k": "ctx",
-     "v": "year"
+     "k": "rec",
+     "v": "ejercicio"
     }
    },
    {
@@ -303,8 +303,8 @@
     "t": "str",
     "s": 2,
     "src": {
-     "k": "ctx",
-     "v": "period"
+     "k": "rec",
+     "v": "periodo"
     }
    },
    {
@@ -323,7 +323,8 @@
     "t": "num",
     "s": 13,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "base_prev"
     },
     "d": 2,
     "sg": false

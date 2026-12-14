@@ -40,14 +40,16 @@ from ..calculators import calculate
 LAYOUT_DIR = Path(__file__).resolve().parent / "layouts"
 
 # Modelos con fichero oficial generado por la app
-SUPPORTED = {"303", "130", "111", "115", "390", "190", "180", "347", "349"}
+SUPPORTED = {"303", "130", "131", "111", "115", "390", "190", "180", "347", "349"}
+# Autoliquidaciones que se importan en el formulario de la Sede: la AEAT espera un fichero de texto plano
+# llamado «<modelo>.txt» (notas de los diseños de registro 111, 115 y 130).
+SELF_ASSESSMENT = {"303", "130", "131", "111", "115", "390"}
 # Modelos sin fichero importable (motivo que se muestra al usuario)
 NOT_APPLICABLE = {
-    "100": "La declaración de la Renta se confecciona y presenta en Renta WEB; la AEAT no admite la importación "
-           "de un fichero externo. Usa el resumen de la app para contrastar las cifras.",
+    "100": "La Renta se confecciona en Renta WEB. Para tu actividad económica descarga el «Libro registro para "
+           "Renta WEB» (formato de la AEAT) e impórtalo en el apartado de actividades en estimación directa "
+           "(«Importar Libros Registro»): rellena los ingresos, los gastos y las retenciones.",
     "036": "El modelo 036 se cumplimenta directamente en el formulario web de la Sede; no existe fichero de importación.",
-    "131": "El diseño de registro del 131 para 2026 (DR131_2026.xlsx, publicado el 1/12/2026) aún no está integrado. "
-           "Mientras tanto, copia las casillas del borrador en el formulario de la Sede.",
 }
 INFORMATIVE = {"190", "180", "347", "349"}
 
@@ -113,7 +115,15 @@ def fmt_bool(value, yes: str = "X", no: str = " ") -> str:
 # Layout rendering
 # ---------------------------------------------------------------------------
 @lru_cache(maxsize=None)
-def load_layout(model: str) -> dict:
+def load_layout(model: str, year: int | None = None) -> dict:
+    """Diseño de registro aplicable al ejercicio: ``<modelo>_<año>.json`` más reciente que no supere ``year``;
+    si no hay ninguno, ``<modelo>.json`` (diseño base)."""
+    if year is not None:
+        versions = sorted((int(m.group(1)), path) for path in LAYOUT_DIR.glob(f"{model}_*.json")
+                          if (m := re.fullmatch(rf"{model}_(\d{{4}})\.json", path.name)))
+        applicable = [path for y, path in versions if y <= int(year)]
+        if applicable:
+            return json.loads(applicable[-1].read_text(encoding="utf-8"))
     return json.loads((LAYOUT_DIR / f"{model}.json").read_text(encoding="utf-8"))
 
 
@@ -167,7 +177,7 @@ def render_page(layout: dict, page: str, ctx: dict, boxes, rec: dict | None = No
 
 
 def render(model: str, ctx: dict, boxes) -> bytes:
-    layout = load_layout(model)
+    layout = load_layout(model, int(ctx["year"]) if str(ctx.get("year", "")).isdigit() else None)
     text = render_page(layout, layout["root"], ctx, boxes)
     return text.encode("iso-8859-1", errors="replace")
 
@@ -246,7 +256,7 @@ def _payment_code(result_type: str, domiciliar: bool, last_period: bool, model: 
         if result_type == "compensar":
             return "C"
         return "N"
-    if model == "130":
+    if model in {"130", "131"}:
         if result_type == "negativa":
             return "N" if last_period else "B"
         return "N"
@@ -276,7 +286,13 @@ def generate(model: str, user_id: int, year: int, period: str, inputs: dict | No
     domiciliar = str(inputs.get("domiciliar", "0")) in {"1", "on", "true"}
     iban = iban_clean(inputs.get("iban") or profile.iban)
 
-    if model in {"303", "130", "111", "115"}:
+    if model == "131" and result.box("09"):
+        raise BoeError("Tu 131 aplica la minoración de la casilla 09 (rendimiento neto del año anterior ≤ 12.000 €). "
+                       "El diseño de la AEAT exige indicar el tramo con un código que la app no puede generar con "
+                       "seguridad: presenta este trimestre en el formulario de la Sede copiando las casillas del borrador.")
+    if model == "131":
+        ctx["tramo_131"] = "0"
+    if model in {"303", "130", "131", "111", "115"}:
         just = re.sub(r"\D", "", str(inputs.get("justificante_anterior") or ""))
         prev = str(inputs.get("complementaria") or "").strip()
         if just or (prev and prev not in {"0", "0,00", "0.00"}):
@@ -294,6 +310,7 @@ def generate(model: str, user_id: int, year: int, period: str, inputs: dict | No
         ctx["sin_actividad"] = code == "N" and model == "303"
         if code == "U":
             ctx["iban_did"] = ctx["iban_domiciliacion"] = iban
+            ctx["has_did"] = True
         if model == "303":
             if code == "D":
                 if not iban:
@@ -303,8 +320,8 @@ def generate(model: str, user_id: int, year: int, period: str, inputs: dict | No
             if last_period:
                 ctx["exonerado_390"] = 2  # no exonerado: presenta el 390
                 ctx["volumen_operaciones_flag"] = 1 if _has_volume(user_id, year) else 2
-            if period.isdigit() and year == 2026 and period == "01":
-                ctx["flag_gasolinas"] = ""
+            # Nota 8 del diseño 2026: "0" en 1T-4T y 01; "1"/"2" (No) a partir del periodo mensual 02
+            ctx["flag_gasolinas"] = "2" if (period.isdigit() and period != "01") else "0"
     elif model == "390":
         ctx["period"] = "0A"
     elif model in INFORMATIVE:
@@ -317,8 +334,10 @@ def generate(model: str, user_id: int, year: int, period: str, inputs: dict | No
 
     content = render(model, ctx, boxes)
     nif = ctx["nif"]
-    ext = "txt" if model in INFORMATIVE else model
-    filename = f"{nif}_{model}_{year}_{ctx['period']}.{ext}"
+    if model in SELF_ASSESSMENT:
+        filename = f"{model}.txt"  # nombre que espera el formulario de la Sede (diseños de registro, nota 2)
+    else:
+        filename = f"{nif}_{model}_{year}_{ctx['period']}.txt"
     warnings += [w for w in result.warnings if "no tienes que presentar" in w]
     return BoeFile(filename=filename, content=content, warnings=warnings)
 
@@ -377,6 +396,15 @@ def _informative_records(model: str, result, profile: TaxProfile, warnings: list
         warnings.append(f"{missing_nif} tercero(s) sin NIF se han excluido del fichero: complétalos y vuelve a generarlo.")
     total = sum((Decimal(x.get("total", x.get("base", 0)) or 0) for x in records), Decimal(0))
     total_ret = sum((Decimal(x.get("retencion", 0) or 0) for x in records), Decimal(0))
-    return {"records": records, "inmuebles": [], "refunds": [], "total_records": len(records),
-            "total_amount": total, "total_retenciones": total_ret, "total_refunds": 0, "total_refunds_amount": 0,
+    refunds = []
+    if model == "349" and len(result.tables) > 1:
+        for r in result.tables[1]["rows"]:
+            if not r.get("nif"):
+                continue
+            refunds.append({"nif": vat_with_prefix(r["nif"], r.get("pais")), "name": r.get("nombre"),
+                            "clave": r.get("clave"), "ejercicio": str(r["ejercicio"]), "periodo": r["periodo"],
+                            "base": max(Decimal(r["base"]), Decimal(0)), "base_prev": Decimal(r["base_prev"])})
+    return {"records": records, "inmuebles": [], "refunds": refunds, "total_records": len(records),
+            "total_amount": total, "total_retenciones": total_ret, "total_refunds": len(refunds),
+            "total_refunds_amount": sum((x["base"] for x in refunds), Decimal(0)),
             "total_inmuebles": 0, "total_inmuebles_amount": 0}

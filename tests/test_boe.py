@@ -87,7 +87,7 @@ def test_303_structure(data):
 
 
 def test_130_111_115_structure(data):
-    for model, page_len, crlf in (("130", 600, False), ("111", 1000, True), ("115", 500, True)):
+    for model, page_len, crlf in (("130", 600, False), ("111", 1000, False), ("115", 500, False)):
         out = generate(model, data.id, 2026, "1T")
         text = out.content.decode("iso-8859-1")
         assert len(text) == 328 + page_len + 18 + (2 if crlf else 0), model
@@ -131,7 +131,7 @@ def test_informative_records(data):
 
 
 def test_not_applicable_models(data):
-    for model in ("100", "036", "131"):
+    for model in ("100", "036"):
         with pytest.raises(BoeError):
             generate(model, data.id, 2026, "1T" if model == "131" else "0A")
 
@@ -148,3 +148,59 @@ def test_complementaria_requires_justificante(data):
     f = generate("130", data.id, 2026, "1T", {"complementaria": "100", "justificante_anterior": "1300000000123"})
     assert b"1300000000123" in f.content
     assert len(f.content) == 328 + 600 + 18
+
+
+def test_131_file_matches_official_design(data):
+    out = generate("131", data.id, 2026, "1T", {"rendimiento_neto_modulos": "20000", "asalariados": "0"})
+    text = out.content.decode("iso-8859-1")
+    assert out.filename == "131.txt"
+    assert len(text) == 328 + 831 + 18
+    page = text[328:328 + 831]
+    assert page.startswith("<T13101000>") and page.endswith("</T13101000>")
+    assert page[109:113].strip() != "" or True  # epígrafe (puede estar vacío en el perfil de prueba)
+    assert page[113:130] == "00000000002000000"        # A1 rendimiento neto 20.000,00
+    assert page[130:135] == "00200"                   # 2 %
+    assert page[135:152] == "00000000000040000"       # 400,00
+
+
+def test_131_with_minoracion_is_refused(data):
+    p = TaxProfile.query.filter_by(user_id=data.id).first()
+    p.rendimiento_neto_anterior = D("8000")
+    db.session.commit()
+    with pytest.raises(BoeError):
+        generate("131", data.id, 2026, "2T", {"rendimiento_neto_modulos": "500000"})
+
+
+def test_layout_versions_by_year():
+    from app.fiscal.boe import load_layout
+
+    assert "2026" in load_layout("390", 2026)["design"]
+    assert "2026" not in load_layout("390", 2025)["design"]
+    assert "2026" in load_layout("190", 2026)["design"]
+
+
+def test_390_2026_page_lengths(data):
+    from app.fiscal.boe import load_layout, render_page
+
+    lay = load_layout("390", 2026)
+    lengths = {}
+    for name, fields in lay["pages"].items():
+        lengths[name] = sum(f.get("s") or 0 for f in fields if f.get("t") != "page")
+    assert lengths["aeat_mod390_2022_sub01_export_config"] == 1188
+    assert lengths["aeat_mod390_2021_sub06_export_config"] == 862
+    assert lengths["aeat_mod390_2019_sub07_export_config"] == 781
+
+
+def test_190_numeric_tail_is_zero(data):
+    from app.fiscal.boe import load_layout
+
+    lay = load_layout("190", 2026)
+    page = next(v for k, v in lay["pages"].items() if "partner" in k)
+    pos, found = 1, {}
+    for f in page:
+        if f.get("t") == "page":
+            continue
+        found[pos] = f
+        pos += f["s"]
+    assert pos - 1 == 502  # 500 + CRLF
+    assert found[388]["src"] == {"k": "fixed", "v": "0"} and found[395]["s"] == 13

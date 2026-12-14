@@ -46,7 +46,7 @@ Aplicación web para la **gestión fiscal completa de autónomos en España**: f
 huella SHA-256 encadenada (validada con los vectores oficiales de la AEAT), registros de alta y anulación **inalterables a nivel de base de datos**, QR tributario y leyenda «VERI*FACTU» en el PDF, XML `RegistroAlta`/`RegistroAnulacion`, verificación de integridad de la cadena y remisión SOAP opcional con certificado.
 
 **Modelos AEAT**: 303, 390, 130, 131, 100, 111, 190, 115, 180, 349, 347 y 036.
-Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consejos), **cálculo automático de casillas** a partir de tus facturas, **fichero en el formato oficial de la AEAT** (formato BOE, listo para «Importar» en el formulario o para «Presentación mediante fichero») en 303, 130, 111, 115, 390, 190, 180, 347 y 349, borrador en **PDF/CSV/JSON**, botón **«Abrir en la AEAT»** y **«Marcar como presentado»** con fecha, CSV y justificante. **Libros registro** de facturas expedidas y recibidas en el formato común de la AEAT (Excel).
+Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consejos), **cálculo automático de casillas** a partir de tus facturas, **fichero en el formato oficial de la AEAT** (formato BOE, listo para «Importar» en el formulario o para «Presentación mediante fichero») en 303, 130, 131, 111, 115, 390, 190, 180, 347 y 349 (diseños verificados campo a campo con los ficheros oficiales, incluidos los de 2026), borrador en **PDF/CSV/JSON**, botón **«Abrir en la AEAT»** y **«Marcar como presentado»** con fecha, CSV y justificante. **Libros registro unificados de IVA e IRPF** en el formato electrónico común de la AEAT, listos para **importar en Renta WEB** (rendimientos de la actividad y retenciones de la declaración anual), en el formulario del 130 y en Pre303.
 
 **Cumplimiento normativo**: validación del contenido obligatorio de las facturas (RD 1619/2012: NIF y domicilio del destinatario, límite de simplificadas, serie específica de rectificativas, menciones de exención/ISP), inalterabilidad de facturas emitidas, **declaración responsable** Verifactu, página de **privacidad** (RGPD/LOPDGDD, solo cookie técnica), **exportación completa de datos** (portabilidad) y supresión de usuarios respetando la conservación legal.
 
@@ -257,7 +257,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 
 - Los cálculos usan **tus facturas** (emitidas en estado emitida/pagada y todas las recibidas) más algunos **datos adicionales** que la app no puede deducir (amortizaciones, módulos, nóminas, saldos a compensar…).
 - La numeración de casillas sigue los formularios vigentes (2025-2026). La AEAT los revisa casi cada año: **contrasta siempre el borrador** con el formulario oficial antes de presentar.
-- Exportación a PDF, CSV y JSON, y **fichero en formato oficial AEAT** para 303, 130, 111, 115, 390, 190, 180, 347 y 349 (tabla completa en `docs/MODELOS.md`). El 100 (Renta WEB) y el 036 no admiten importación de ficheros; el 131 queda pendiente del diseño 2026 publicado en Excel.
+- Exportación a PDF, CSV y JSON, y **fichero en formato oficial AEAT** para 303, 130, 131, 111, 115, 390, 190, 180, 347 y 349 (tabla completa en `docs/MODELOS.md`). Para la Renta (modelo 100) la app genera los **libros registro que importa Renta WEB**; el 036 se cumplimenta en la Sede.
 - Territorio común. Canarias, Ceuta, Melilla, País Vasco y Navarra se señalan con avisos específicos.
 
 ---
@@ -281,7 +281,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 pip install -r requirements.txt
 python -m pytest -q
 ```
-46 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD).
+57 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD).
 
 ---
 

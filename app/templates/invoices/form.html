@@ -52,6 +52,14 @@
             </select>
           </div>
           <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Concepto AEAT (libros registro) {{ help_tip('Clave oficial del ' ~ ('ingreso' if direction == 'emitida' else 'gasto') ~ ' en los libros registro: decide en qué casilla de la Renta y del 130 se suma. Si lo dejas en automático se usa la clave de la categoría.') }}</label>
+            <select class="form-select" name="aeat_concept" id="aeatConcept">
+              <option value="">Automático según la categoría</option>
+              {% for k, label in conceptos.items() %}<option value="{{ k }}" {{ 'selected' if vals.aeat_concept == k }}>{{ k }} · {{ label }}</option>{% endfor %}
+            </select>
+            <div class="form-text" id="aeatConceptAuto" data-map='{{ concepto_por_categoria|tojson }}'></div>
+          </div>
+          <div class="col-sm-6 col-lg-4">
             <label class="form-label">Tipo de operación {{ help_tip('Determina dónde se declara en el 303 y si va al 349. Las ventas a empresas de la UE con NIF-IVA van sin IVA (intracomunitaria).') }}</label>
             <select class="form-select" name="operation_kind" id="operationKind">
               {% for k, label in operation_kinds.items() %}<option value="{{ k }}" {{ 'selected' if vals.operation_kind == k }}>{{ label }}</option>{% endfor %}
@@ -286,6 +294,15 @@
     bootstrap.Modal.getInstance(document.getElementById('quickContact')).hide();
     e.target.reset();
   });
+})();
+
+// Concepto AEAT: muestra la clave que se usará automáticamente según la categoría
+(function () {
+  const sel = document.querySelector('[name=category]'), out = document.getElementById('aeatConceptAuto');
+  if (!sel || !out) return;
+  const map = JSON.parse(out.dataset.map || '{}');
+  const show = () => { const c = map[sel.value]; out.textContent = c ? 'Automático: ' + c : ''; };
+  sel.addEventListener('change', show); show();
 })();
 </script>
 {% endblock %}

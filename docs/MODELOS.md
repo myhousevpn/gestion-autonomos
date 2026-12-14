@@ -30,23 +30,55 @@ Código: `app/fiscal/calculators.py` (cálculo), `app/fiscal/catalog.py` (textos
 
 ## Ficheros en formato oficial (botón «Descargar fichero»)
 
-| Modelo | Tipo de fichero | Cómo se presenta | Diseño aplicado |
+Cada diseño se ha comprobado **campo a campo (posición y longitud)** contra el fichero oficial de la AEAT con las
+herramientas de `tools/` (ver «Verificación» más abajo).
+
+| Modelo | Fichero | Cómo se presenta | Diseño aplicado |
 |---|---|---|---|
-| 303 | `<T3030…>` con páginas 01, 03 y DID (IBAN) | Formulario de la Sede → **Importar** | Vigente desde 01/01/2026 |
-| 130 | `<T1300…>` | Formulario → Importar | Orden HAP/258/2015 |
-| 111 | `<T1110…>` | Formulario → Importar | Orden EHA/3127/2009 (2016+) |
-| 115 | `<T1150…>` | Formulario → Importar | Orden EHA/3435/2007 (2016+) |
-| 390 | `<T3900…>` páginas 01-07 | Formulario → Importar | Ejercicio 2025 y siguientes |
-| 190 | Registros de 500 posiciones + CRLF | Presentación mediante fichero | Orden HAC/1431/2025 |
-| 180 | Registros de 500 posiciones | Presentación mediante fichero | Orden HFP/1284/2023 |
-| 347 | Registros de 500 posiciones | Presentación mediante fichero | Ejercicio 2025 y siguientes |
-| 349 | Registros de 500 posiciones | Presentación mediante fichero | 2016 y siguientes |
-| 100 | — | Renta WEB (no admite importar ficheros) | — |
+| 303 | `303.txt` — páginas 01, 03 y DID | Formulario → **Importar** | DR303e26v101.xlsx (2026) |
+| 130 | `130.txt` | Formulario → Importar | DR130e15v12.xls (Orden HAP/258/2015) |
+| 131 | `131.txt` — páginas 01 y DID | Formulario → Importar | DR131_2026.xlsx (2026). Si procede la minoración de la casilla 09 la app no genera el fichero (el diseño exige un código de tramo no publicado en el propio diseño): se presenta en el formulario |
+| 111 | `111.txt` | Formulario → Importar | dr111e16v18.xls (v1.8) — sin CRLF final |
+| 115 | `115.txt` | Formulario → Importar | DR115e15v13.xls — sin CRLF final |
+| 390 | `390.txt` — páginas 01-07 | Formulario → Importar | dr390e2025.xlsx para 2025; **dr390e2026.xlsx** para 2026 (nuevo campo de gasolinas en pág. 1, casilla [112] en pág. 6, CNAE de 4 posiciones en pág. 7) |
+| 190 | Registros de 500 + CRLF | Presentación mediante fichero | Ejercicio 2025 (Orden HAC/1431/2025); **2026: Orden HAC/1310/2026** (campo 395-407) |
+| 180 | Registros de 500 | Presentación mediante fichero | DR_Mod_180 (Orden HFP/1284/2023) |
+| 347 | Registros de 500 | Presentación mediante fichero | Ejercicio 2025 y siguientes (Orden HAC/1431/2025, BDNS) |
+| 349 | Registros de 500 | Presentación mediante fichero | Orden HAC/174/2020 (con registros de rectificación de periodos anteriores) |
+| 100 | Libros registro XLSX | Renta WEB → «Importar Libros Registro» | Formato electrónico común (LSI.xlsx, 01-01-2026) |
 | 036 | — | Formulario web de la Sede | — |
-| 131 | Pendiente (DR131_2026.xlsx) | Copiar casillas del borrador | — |
 
-Reglas de formato (Manual de uso de diseños de registro de la AEAT): ISO-8859-1, mayúsculas sin acentos (se conservan Ñ y Ç), texto alineado a la izquierda con blancos, números alineados a la derecha con ceros y sin coma decimal, negativos con «N» en la primera posición. Los diseños están en `app/fiscal/boe/layouts/*.json`; su origen y el conversor están en `tools/build_boe_layouts.py` (estructura tomada de OCA/l10n-spain, verificada contra los PDF oficiales en el caso del 347 y el 180). Los tests `tests/test_boe.py` comprueban longitudes, posiciones y codificación.
+Las autoliquidaciones se descargan como `<modelo>.txt`, el nombre que esperan los formularios (nota 2 de los diseños
+111, 115 y 130: «se espera que el fichero esté localizado en C:\AEAT\ y que su nombre sea 130.txt»).
 
-## Libros registro
+Reglas de formato (Manual de uso de diseños de registro de la AEAT): ISO-8859-1, mayúsculas sin acentos (se conservan Ñ y
+Ç), texto alineado a la izquierda con blancos, números alineados a la derecha con ceros y sin coma decimal, negativos con
+«N» en la primera posición, y los campos numéricos sin contenido a ceros. Los diseños están en
+`app/fiscal/boe/layouts/<modelo>.json`; un diseño de un ejercicio concreto se guarda como `<modelo>_<año>.json` y se
+aplica a ese ejercicio y a los siguientes (`390_2026.json`, `190_2026.json`).
 
-`Modelos AEAT → Libros registro` descarga un Excel con las hojas EXPEDIDAS y RECIBIDAS según el «Formato electrónico común de Libros Registro de IVA e IRPF» de la AEAT (nombre: ejercicio + NIF + «C» + nombre). Las columnas de códigos opcionales (concepto de ingreso/gasto, clave de operación) se dejan vacías. Valídalo con el servicio de la Sede antes de importarlo en Pre303.
+### Verificación
+
+`tools/build_390_2026.py` y `tools/build_190_2026.py` documentan los cambios de diseño de 2026. Los tests de
+`tests/test_boe.py` comprueban longitudes, posiciones, codificación, el diseño por ejercicio y los campos nuevos.
+
+## Libros registro (IVA + IRPF) y Renta WEB
+
+`Modelos AEAT → Libros registro` y las tarjetas de los modelos 100, 130 y 303 descargan los **libros unificados de IVA e
+IRPF** en el formato electrónico común de la AEAT (especificaciones 2025-2026 y LSI.xlsx de 01-01-2026):
+
+* Hojas `EXPEDIDAS_INGRESOS`, `RECIBIDAS_GASTOS` y `BIENES-INVERSIÓN`, con la cabecera de 3 filas de la plantilla
+  oficial (`app/fiscal/libros_cabeceras.json`, copiada literalmente) y los datos desde la fila 4.
+* Fichero `Ejercicio + NIF + T + titular.xlsx` (T = libros unificados), máximo 4 MB.
+* Claves oficiales: actividad (A05, A03…), epígrafe IAE, tipo de factura, **concepto de ingreso (I01…) y de gasto
+  (G01…)** —elegido en cada factura o derivado de la categoría—, clave de operación, calificación (S1, S2, N1, N2) y
+  causa de exención (E1-E6), NIF-IVA (tipo 02) y documentos de terceros países (04), retenciones una sola vez por
+  factura, numeración de recepción correlativa (con serie propia para los asientos «SF» sin factura, como la cuota de
+  autónomos G45) y el inmueble (situación y referencia catastral) en los alquileres de local (clave 12).
+* **Renta WEB**: importando el libro del ejercicio se rellenan las casillas de rendimientos de actividades económicas en
+  estimación directa (ingresos 0171-0179, gastos 0181-0227 según el concepto) y las retenciones (apartado M). Se puede
+  añadir la amortización anual como asiento GY8.
+* **Modelo 130**: libros del 1 de enero al último día del trimestre («Importar Libros Registro» del formulario).
+
+La declaración completa de la Renta (modelo 100) se confecciona en Renta WEB: incluye rentas y circunstancias personales
+que la app no conoce, así que la app no genera el XML del modelo 100.

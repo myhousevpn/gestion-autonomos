@@ -1,6 +1,6 @@
 {
  "model": "115",
- "design": "Diseño de registro 115 (Orden EHA/3435/2007), 2016 y siguientes",
+ "design": "Diseño de registro 115 (Orden EHA/3435/2007), 2016 y siguientes — sin CRLF final, conforme al diseño vigente",
  "root": "aeat_mod115_main_export_config",
  "source": "AEAT diseños de registro (estructura tomada de OCA/l10n-spain 17.0)",
  "pages": {
@@ -131,15 +131,6 @@
     "src": {
      "k": "tpl",
      "v": "</T1150{year}{period}0000>"
-    }
-   },
-   {
-    "n": "Fin de Registro. Constante CRLF (Hexadecimal 0D0A, Decimal 1310)",
-    "t": "str",
-    "s": 2,
-    "src": {
-     "k": "fixed",
-     "v": "\r\n"
     }
    }
   ],

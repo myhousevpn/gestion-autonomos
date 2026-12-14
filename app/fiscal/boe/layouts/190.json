@@ -772,72 +772,66 @@
    },
    {
     "n": "Excesos entrega acciones empresas emergentes (forzado a 0s si es después de 2024)",
-    "t": "str",
+    "t": "int",
     "s": 1,
     "src": {
-     "k": "ctx",
-     "v": "year"
+     "k": "fixed",
+     "v": "0"
     }
    },
    {
     "n": "Rendimientos obtenidos por la gestión de fondos",
-    "t": "bool",
+    "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
-    },
-    "y": "1",
-    "no": "0"
+     "k": "fixed",
+     "v": "0"
+    }
    },
    {
     "n": "Prestaciones de la clave B.01: Jubilación",
-    "t": "bool",
+    "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
-    },
-    "y": "1",
-    "no": "0"
+     "k": "fixed",
+     "v": "0"
+    }
    },
    {
     "n": "Prestaciones de la clave B.01: Viudedad",
-    "t": "bool",
+    "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
-    },
-    "y": "1",
-    "no": "0"
+     "k": "fixed",
+     "v": "0"
+    }
    },
    {
     "n": "Prestaciones de la clave B.01: Incapacidad permantente total o parcial",
-    "t": "bool",
+    "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
-    },
-    "y": "1",
-    "no": "0"
+     "k": "fixed",
+     "v": "0"
+    }
    },
    {
     "n": "Prestaciones de la clave B.01: Pensiones no contributivas por invalidez o jubilación",
-    "t": "bool",
+    "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
-    },
-    "y": "1",
-    "no": "0"
+     "k": "fixed",
+     "v": "0"
+    }
    },
    {
     "n": "Prestaciones de la clave B.01: Resto de prestaciones",
-    "t": "bool",
+    "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
-    },
-    "y": "1",
-    "no": "0"
+     "k": "fixed",
+     "v": "0"
+    }
    },
    {
     "n": "Espacios en blanco",

@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.0 · diciembre de 2026
+Versión 1.1 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -166,7 +166,7 @@ Mientras haces una factura también puedes dar de alta un contacto rápido sin s
    - **F3**: factura completa que sustituye a tickets simplificados.
    - **R1–R5**: rectificativas (ver 4.4).
 5. **Tipo de operación**: nacional, intracomunitaria, exportación, inversión del sujeto pasivo, exenta o no sujeta. Determina el IVA aplicable, las casillas de los modelos y la mención legal impresa en la factura.
-6. **Líneas**: descripción, cantidad, precio, descuento (**Dto. %**) y **tipo de IVA** (21, 10, 5, 4, 2 o 0 %). Si vendes a un comerciante minorista en recargo de equivalencia, activa **Mostrar recargo de equivalencia** y rellena la columna **R.E. %**.
+6. **Líneas**: descripción, cantidad, precio, descuento (**Dto. %**) y **tipo de IVA**. Desde el 1-1-2025 los tipos vigentes son 21 %, 10 % y 4 %; los tipos 5 %, 2 % y 7,5 % solo se admiten en rectificativas de operaciones de 2024 o anteriores. Si vendes a un comerciante minorista en recargo de equivalencia, activa **Mostrar recargo de equivalencia** y rellena la columna **R.E. %**.
 7. **Retención IRPF**: se propone tu retención por defecto (15 % o 7 %) si el cliente es empresa o profesional. Ponla a 0 si el cliente es un particular.
 8. **Forma de pago**, **Vencimiento** y **Notas**.
 9. Pulsa **Guardar borrador**. Un borrador se puede editar o borrar libremente y no tiene número.
@@ -179,7 +179,10 @@ Al emitir, la aplicación comprueba lo que exige el Reglamento de facturación (
 - En una rectificativa: la factura que rectifica (o el motivo) y que use la serie de rectificativas.
 - En una intracomunitaria: un cliente de otro Estado de la UE con NIF-IVA.
 - En una exenta: la mención del artículo de la Ley del IVA que la ampara.
+- Que el tipo de IVA esté vigente en la fecha de la operación.
 - Que la fecha no sea anterior a la de la última factura emitida en esa serie (orden cronológico).
+
+Si la factura se expide después de la operación (por ejemplo, un servicio de marzo facturado el 10 de abril), indica la **Fecha de operación**: la factura se declara en el trimestre de la operación (devengo).
 
 Si todo es correcto, se asigna el número definitivo y la factura queda **bloqueada**: ya no se puede editar ni borrar. Si Verifactu está activo, se genera además el registro encadenado con su QR.
 
@@ -214,11 +217,12 @@ Una factura emitida no se modifica nunca. Según el caso:
 2. **Factura física (PDF o foto)**: arrastra el archivo a la zona punteada o pulsa para elegirlo. Se admiten PDF, JPG, PNG y WEBP de hasta 15 MB.
 3. **Proveedor** (o alta rápida), **Nº de factura del proveedor** y **Fecha**.
 4. **Categoría** de gasto: compras, servicios profesionales, alquiler, suministros, cuota de autónomos, seguros, software, formación, etc.
-5. **Líneas** con su tipo de IVA y, si el proveedor te retiene, la retención de IRPF (por ejemplo, el 19 % del alquiler).
-6. **Gasto deducible** y **% deducible**: por ejemplo, el 30 % de los suministros si trabajas desde casa, o el 50 % del IVA de un vehículo de uso mixto.
-7. **Bien de inversión**: márcalo para equipos o mobiliario de más de 3.005,06 €. No se deducen de golpe en el 130; se amortizan.
-8. Si es una compra **intracomunitaria** o con **inversión del sujeto pasivo**, elige ese tipo de operación. La aplicación autorrepercute el IVA (lo declara como devengado y deducible a la vez) y no lo suma al total a pagar.
-9. Marca **Ya está pagada** si corresponde y pulsa **Guardar**.
+5. **Concepto AEAT (libros registro)**: la clave oficial del gasto (G01 a G48) que decide en qué casilla de la Renta y del 130 se suma. Por defecto se usa la de la categoría (por ejemplo, suministros → GY4, cuota de autónomos → G45, gestoría → G19); cámbiala si tu gasto encaja mejor en otra.
+6. **Líneas** con su tipo de IVA y, si el proveedor te retiene, la retención de IRPF (por ejemplo, el 19 % del alquiler).
+7. **Gasto deducible** y **% deducible**: por ejemplo, el 30 % de los suministros si trabajas desde casa, o el 50 % del IVA de un vehículo de uso mixto.
+8. **Bien de inversión**: márcalo para equipos o mobiliario de más de 3.005,06 €. No se deducen de golpe en el 130; se amortizan.
+9. Si es una compra **intracomunitaria**, con **inversión del sujeto pasivo** o un **servicio de un proveedor de fuera de la UE** (tipo de operación «Exportación / importación»), la aplicación autorrepercute el IVA (lo declara como devengado y deducible a la vez) y no lo suma al total a pagar. Las **importaciones de bienes** solo dan derecho a deducir el IVA con el **DUA**: regístralo como factura recibida con su número de 18 caracteres.
+10. Marca **Ya está pagada** si corresponde y pulsa **Guardar**.
 
 La aplicación rechaza registrar dos veces la misma factura del mismo proveedor.
 
@@ -245,7 +249,7 @@ Los archivos se guardan fuera de la zona pública del servidor y solo su propiet
 3. Revisa el cálculo. Cada casilla muestra su número oficial y su descripción. Debajo aparecen los **avisos** (por ejemplo, facturas exentas que debes revisar).
 4. Completa los **Datos adicionales** si te afectan (cuotas a compensar de periodos anteriores, autoliquidación rectificativa) y marca **Domiciliar el pago** si quieres que se cargue en tu cuenta. Pulsa **Recalcular**.
 5. Pulsa **Guardar borrador** para conservar el cálculo.
-6. En la tarjeta **Fichero oficial para la AEAT**, pulsa **Descargar fichero (formato BOE)**. Obtendrás un archivo con un nombre como `12345678Z_303_2026_1T.303`.
+6. En la tarjeta **Fichero oficial para la AEAT**, pulsa **Descargar fichero (formato BOE)**. Obtendrás el archivo `303.txt`, el nombre que espera el formulario de la AEAT.
 7. Pulsa **Abrir en la AEAT** (se abre la Sede Electrónica en una pestaña nueva) y entra en la presentación del modelo con tu certificado, Cl@ve o DNI electrónico.
 8. En el formulario, pulsa **Importar** y selecciona el fichero. Las casillas se rellenan solas.
 9. Pulsa **Validar**, revisa que no haya errores y que el resultado coincide con el de la aplicación, y después **Firmar y enviar**.
@@ -269,34 +273,54 @@ Si el validador de la AEAT muestra avisos (por ejemplo, un NIF no identificado),
 
 | Modelo | Fichero oficial | Cómo se presenta |
 |---|---|---|
-| 303 IVA trimestral | Sí (`.303`) | Formulario → Importar |
-| 130 IRPF pago fraccionado | Sí (`.130`) | Formulario → Importar |
-| 111 Retenciones | Sí (`.111`) | Formulario → Importar |
-| 115 Retenciones de alquileres | Sí (`.115`) | Formulario → Importar |
-| 390 Resumen anual de IVA | Sí (`.390`) | Formulario → Importar |
+| 303 IVA trimestral | Sí (`303.txt`) | Formulario → Importar |
+| 130 IRPF pago fraccionado | Sí (`130.txt`) | Formulario → Importar |
+| 111 Retenciones | Sí (`111.txt`) | Formulario → Importar |
+| 115 Retenciones de alquileres | Sí (`115.txt`) | Formulario → Importar |
+| 390 Resumen anual de IVA | Sí (`390.txt`, diseño del ejercicio) | Formulario → Importar |
 | 190 Resumen anual de retenciones | Sí (`.txt`) | Presentación mediante fichero |
 | 180 Resumen anual de alquileres | Sí (`.txt`) | Presentación mediante fichero |
 | 347 Operaciones con terceros | Sí (`.txt`) | Presentación mediante fichero |
 | 349 Operaciones intracomunitarias | Sí (`.txt`) | Presentación mediante fichero |
-| 131 Módulos | No (borrador PDF) | Copiar las casillas en el formulario |
-| 100 Renta | No (borrador PDF) | Renta WEB: copiar los rendimientos de la actividad |
+| 131 Módulos | Sí (`131.txt`) | Formulario → Importar (salvo si aplicas la minoración de la casilla 09: entonces en el formulario) |
+| 100 Renta | Libros registro (`.xlsx`) | Renta WEB → «Importar Libros Registro» (capítulo 6.7) |
 | 036 Censo | No | Formulario web de la Sede |
 
-Además, cada modelo se puede exportar con **Exportar** como **PDF** (borrador para revisar o enviar a tu asesor), **CSV** o **JSON**.
+Cada fichero usa el diseño de registro oficial del ejercicio que declaras (por ejemplo, el 390 y el 190 de 2026 llevan los campos nuevos de ese año). Además, cada modelo se puede exportar con **Exportar** como **PDF** (borrador para revisar o enviar a tu asesor), **CSV** o **JSON**.
 
 ### 6.4 Notas por modelo
 
 - **303**: el IVA a compensar de trimestres anteriores se propone automáticamente, encadenando el saldo pendiente (casilla 87) de cada trimestre. En el 4T, un resultado negativo se solicita como devolución (necesitas el IBAN en el perfil). Si domicilias, el plazo acaba 5 días antes.
 - **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Resta los pagos de los trimestres anteriores y los resultados negativos pendientes. En estimación directa simplificada añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año). Los bienes de inversión se amortizan: indica la amortización acumulada.
+- **131**: indica el rendimiento neto previo anual calculado con los módulos de tu actividad y el personal asalariado; la app aplica el porcentaje (2 %, 3 % o 4 %), las retenciones, la minoración y los negativos de trimestres anteriores con la numeración oficial de casillas. Si te corresponde la minoración (rendimiento neto del año anterior ≤ 12.000 €), presenta ese trimestre en el formulario copiando las casillas.
 - **390**: se genera con todas las facturas del año, la clave de actividad del perfil y el resultado del 303 del 4T.
 - **111 y 190**: recogen las retenciones que **tú** practicas (a profesionales, empleados…).
 - **115 y 180**: recogen las retenciones del alquiler de tu local. Requieren los datos del inmueble en la ficha del arrendador.
 - **347**: incluye a cada cliente o proveedor con el que superes 3.005,06 € en el año (IVA incluido), con el desglose trimestral. Las operaciones intracomunitarias y las facturas con retención no se incluyen.
-- **349**: lista los clientes y proveedores de la UE por trimestre con la clave de operación (E entregas, A adquisiciones, S servicios prestados, I servicios recibidos).
+- **349**: lista los clientes y proveedores de la UE por trimestre con la clave de operación (E entregas, A adquisiciones, S servicios prestados, I servicios recibidos). Una rectificativa de una operación de un trimestre anterior se declara como **rectificación** de ese trimestre (nueva base y base declarada antes), como exige el diseño de la AEAT.
 
 ### 6.5 Libros registro
 
-En **Modelos AEAT → Libros registro** descargas un Excel con las hojas EXPEDIDAS y RECIBIDAS, en el «Formato electrónico común de los libros registro de IVA e IRPF» de la AEAT. Es el formato que se usa para atender un requerimiento de Hacienda o para importar los libros en el servicio de pre-declaración del 303.
+En **Modelos AEAT → Libros registro** descargas tus **libros unificados de IVA e IRPF** en el formato electrónico común de la AEAT: un Excel con las hojas EXPEDIDAS_INGRESOS, RECIBIDAS_GASTOS y BIENES-INVERSIÓN, la cabecera de la plantilla oficial y las claves de la AEAT (actividad y epígrafe, tipo de factura, concepto de ingreso o gasto, calificación de la operación, retenciones…). El nombre del fichero es ejercicio + NIF + «T» + tu nombre.
+
+Sirve para:
+
+- **La Renta** (capítulo 6.7).
+- **El modelo 130**: en la tarjeta «Libros registro» del 130 descargas los libros del 1 de enero al final del trimestre y los importas en el formulario («Importar Libros Registro»).
+- **Pre303** y para atender un requerimiento de Hacienda.
+
+### 6.7 La declaración de la Renta (modelo 100) paso a paso
+
+La Renta se presenta en **Renta WEB**. La aplicación te prepara la parte de tu actividad económica en el formato que Renta WEB importa:
+
+1. Antes de terminar el año, revisa que todas tus facturas emitidas y recibidas están registradas y que cada gasto tiene el **Concepto AEAT** correcto.
+2. Abre **Modelos AEAT → 100**, elige el ejercicio y revisa el resumen (ingresos, gastos, rendimiento neto, pagos fraccionados y retenciones).
+3. En la tarjeta **Libros registro para importar en la AEAT** escribe, si la tienes, la amortización anual de tus bienes de inversión y pulsa **Descargar libros para Renta WEB**.
+4. Entra en Renta WEB, abre el apartado **«Rendimientos de actividades económicas en estimación directa»** y pulsa **«Importar Libros Registro»**. Selecciona el fichero (XLSX, máximo 4 MB).
+5. Renta WEB rellena los ingresos, los gastos de cada concepto y las retenciones de tus facturas. Comprueba las cifras con el resumen de la app.
+6. Completa el resto de la declaración (trabajo, alquileres, ahorro, familia, deducciones), revísala, preséntala y marca el modelo 100 como presentado en la app.
+
+> **Importante.** Los gastos de difícil justificación (5 %) y la reducción por rendimientos de la actividad los calcula Renta WEB. La app no genera la declaración completa porque incluye datos que no conoce.
 
 ### 6.6 Corregir una presentación
 
@@ -468,6 +492,8 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 
 **¿Por qué no está en el 347 una factura?** Porque el cliente no supera 3.005,06 € en el año, o porque la operación ya se declara en otro modelo (intracomunitarias en el 349, retenciones en el 190 o el 180).
 
+**¿Por qué la factura de un servicio de marzo aparece en el 1T si la emití en abril?** Porque indicaste la fecha de operación: el IVA se devenga cuando se presta el servicio.
+
 **No me llegan los recordatorios.** Actívalos en **Ajustes → Apariencia** y confirma con el administrador que el correo y la tarea diaria están configurados.
 
 ### Glosario
@@ -479,6 +505,8 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | CSV | Código seguro de verificación del justificante de presentación |
 | Estimación directa simplificada | Régimen de IRPF por ingresos menos gastos reales, con un 5 % adicional de gastos de difícil justificación |
 | Formato BOE | Fichero de texto de posiciones fijas que la AEAT publica para cada modelo |
+| DUA | Documento único administrativo de las importaciones; permite deducir el IVA pagado en aduana |
+| Libros registro unificados | Libros de IVA e IRPF en un solo Excel con el formato de la AEAT, importables en Renta WEB y en el 130 |
 | Huella | Resumen criptográfico (SHA-256) que encadena los registros Verifactu |
 | ISP | Inversión del sujeto pasivo: el cliente declara el IVA en lugar del vendedor |
 | IVA repercutido / soportado | El que cobras en tus facturas / el que pagas en tus gastos |

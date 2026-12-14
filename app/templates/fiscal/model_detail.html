@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'partials/_macros.html' import result_badge, status_badge, doc_button %}
+{% from 'partials/_macros.html' import result_badge, status_badge, doc_button, help_tip %}
 {% block title %}Modelo {{ model.code }}{% endblock %}
 {% block page_title %}Modelo {{ model.code }} <span class="text-muted fw-normal fs-6 d-none d-md-inline">· {{ model.short }}</span>{% endblock %}
 {% block page_actions %}
@@ -36,8 +36,9 @@
               ('deduccion_vivienda', 'Deducción vivienda habitual — régimen transitorio (€)', 'Solo si compraste tu vivienda antes de 2013 y aplicas la deducción.'),
               ('complementaria', 'Resultado de la declaración anterior si es complementaria (€)', ''),
               ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos del justificante de la declaración que complementas.')],
-      '131': [('rendimiento_neto_modulos', 'Rendimiento neto previo según módulos (€/año)', 'Calculado con los signos, índices y módulos de tu actividad para este año.'),
-              ('deducciones', 'Otras deducciones / complementaria (€)', '')],
+      '131': [('rendimiento_neto_modulos', 'Rendimiento neto previo anual según módulos (€)', 'Calculado con los signos, índices y módulos de tu actividad para este año (Orden de módulos).'),
+              ('deduccion_vivienda', 'Deducción por préstamo de vivienda habitual — casilla 12 (€)', 'Solo si compraste tu vivienda antes de 2013 y aplicas la deducción.'),
+              ('complementaria', 'Complementaria: resultado anterior (€)', ''), ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
       '111': [('trabajo_perceptores', 'Nº de empleados (nóminas)', ''), ('trabajo_base', 'Importe bruto de las nóminas (€)', ''),
               ('trabajo_retenciones', 'Retenciones practicadas en nóminas (€)', ''), ('complementaria', 'Complementaria: resultado anterior (€)', ''),
               ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
@@ -59,7 +60,7 @@
             <input class="form-check-input" type="checkbox" name="inp_dificil_justificacion" value="1" id="dj" {{ 'checked' if result.inputs.get('dificil_justificacion') == '1' }}>
             <label class="form-check-label small" for="dj">Aplicar 5 % de gastos de difícil justificación (solo estimación directa simplificada, máx. 2.000 €/año)</label></div></div>
         {% endif %}
-        {% if model.code in ['303', '130', '111', '115'] %}
+        {% if model.code in ['303', '130', '131', '111', '115'] %}
           <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_domiciliar" value="0">
             <input class="form-check-input" type="checkbox" name="inp_domiciliar" value="1" id="dom" {{ 'checked' if result.inputs.get('domiciliar') in ['1', 1] }}>
             <label class="form-check-label small" for="dom">Domiciliar el pago en mi cuenta (IBAN de mi perfil fiscal). Recuerda: con domiciliación el plazo acaba 5 días antes.</label></div></div>
@@ -68,6 +69,9 @@
           <div class="col-md-6"><label class="form-label small">Personal asalariado</label>
             <select class="form-select form-select-sm" name="inp_asalariados">
               {% for v, l in [('0','Ninguno (2 %)'),('1','Uno (3 %)'),('2','Más de uno (4 %)')] %}<option value="{{ v }}" {{ 'selected' if result.inputs.get('asalariados', '0')|string == v }}>{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_agraria" value="0">
+            <input class="form-check-input" type="checkbox" name="inp_agraria" value="1" id="agr" {{ 'checked' if result.inputs.get('agraria') in ['1', 1] }}>
+            <label class="form-check-label small" for="agr">Actividad agrícola, ganadera o forestal (2 % del volumen de ingresos del trimestre)</label></div></div>
         {% endif %}
         <div class="col-12"><button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Recalcular</button></div>
       </div>
@@ -146,6 +150,35 @@
         {% endif %}
       </div>
     </div>
+
+    {% if model.code in ['100', '130', '303'] %}
+    <div class="card mb-3 border-success">
+      <div class="card-header"><i class="bi bi-journal-arrow-down me-2"></i> Libros registro para importar en la AEAT</div>
+      <div class="card-body small">
+        {% if model.code == '100' %}
+        <p class="mb-2">Renta WEB rellena los <strong>rendimientos de tu actividad en estimación directa</strong> (ingresos, gastos por concepto y retenciones) importando tus libros registro en el formato oficial de la AEAT.</p>
+        <form method="get" action="{{ url_for('fiscal.libros_registro') }}" class="mb-2">
+          <input type="hidden" name="ejercicio" value="{{ year }}">
+          <label class="form-label small mb-1">Amortizaciones del ejercicio (€, opcional) {{ help_tip('Dotación anual de la amortización de tus bienes de inversión. Se añade al libro de gastos con la clave GY8.') }}</label>
+          <div class="input-group input-group-sm mb-2"><input class="form-control" name="amortizacion" inputmode="decimal" value="{{ result.inputs.get('amortizaciones', '') }}"><span class="input-group-text">€</span></div>
+          <button class="btn btn-success w-100"><i class="bi bi-download"></i> Descargar libros {{ year }} para Renta WEB</button>
+        </form>
+        <ol class="ps-3 mb-0">
+          <li>Entra en <strong>Renta WEB</strong> ({{ year + 1 }}) y abre el apartado «Rendimientos de actividades económicas en estimación directa».</li>
+          <li>Pulsa <strong>«Importar Libros Registro»</strong> y selecciona el fichero (XLSX, máximo 4 MB).</li>
+          <li>Comprueba los ingresos, gastos y retenciones que se han rellenado y completa el resto de tu declaración.</li>
+        </ol>
+        {% elif model.code == '130' %}
+        <p class="mb-2">El formulario del 130 también puede calcular las casillas 01 a 06 importando tus libros <strong>del 1 de enero al último día del trimestre</strong>.</p>
+        <a class="btn btn-success w-100 mb-2" href="{{ url_for('fiscal.libros_registro', ejercicio=year, hasta=period) }}"><i class="bi bi-download"></i> Libros hasta el {{ period }} para el 130</a>
+        <p class="mb-0 text-muted">Úsalo como alternativa al fichero del 130: en el formulario, «Importar Libros Registro».</p>
+        {% else %}
+        <p class="mb-2">El servicio <strong>Pre303</strong> de la Sede puede calcular el 303 a partir de tus libros.</p>
+        <a class="btn btn-success w-100 mb-0" href="{{ url_for('fiscal.libros_registro', ejercicio=year, hasta=period if period.endswith('T') else None) }}"><i class="bi bi-download"></i> Libros registro hasta el {{ period }}</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
 
     <div class="card mb-3">
       <div class="card-header"><i class="bi bi-flag me-2"></i> Estado de la presentación</div>

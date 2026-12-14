@@ -86,6 +86,10 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
             raise InvoiceError("Una factura completa necesita un cliente con NIF.")
         cat = form.get("category") or "servicios"
         inv.category = cat if cat in INCOME_CATEGORIES else "servicios"
+        from ..fiscal.libros import CONCEPTOS_INGRESO
+
+        concept = (form.get("aeat_concept") or "").upper()
+        inv.aeat_concept = concept if concept in CONCEPTOS_INGRESO else None
     else:
         inv.number = (form.get("number") or "").strip()[:60] or None
         if not inv.number:
@@ -94,6 +98,10 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
             raise InvoiceError("Selecciona el proveedor.")
         cat = form.get("category") or "otros"
         inv.category = cat if cat in EXPENSE_CATEGORIES else "otros"
+        from ..fiscal.libros import CONCEPTOS_GASTO
+
+        concept = (form.get("aeat_concept") or "").upper()
+        inv.aeat_concept = concept if concept in CONCEPTOS_GASTO else None
         inv.deductible = form.get("deductible") == "on"
         inv.deductible_pct = min(max(parse_decimal(form.get("deductible_pct"), Decimal("100")), Decimal(0)), Decimal(100))
         inv.is_investment_good = form.get("is_investment_good") == "on"
@@ -160,6 +168,38 @@ EU_CODES = {"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "GR", "FI", "F
             "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"}
 
 
+# Tipos de IVA admitidos en operaciones sujetas y no exentas (S1) según la fecha de la operación
+# (validación 39 del diseño normalizado de libros registro de la AEAT, LSI.xlsx 2026).
+RATES_FROM_2025 = {Decimal("4"), Decimal("10"), Decimal("21")}
+HISTORIC_RATES = {Decimal(x) for x in ("0", "2", "4", "5", "7.5", "10", "21")}
+
+
+def vat_rate_errors(inv: Invoice) -> list[str]:
+    """Comprueba que el tipo de IVA de cada línea estaba vigente en la fecha de la operación."""
+    if inv.direction != "emitida" or inv.operation_kind != "nacional":
+        return []
+    when = inv.operation_date or inv.issue_date
+    if when is None or when < date(2025, 1, 1):
+        return []
+    original = inv.rectified_invoice if inv.invoice_type.startswith("R") else None
+    orig_date = (original.operation_date or original.issue_date) if original is not None else None
+    errors = []
+    for line in inv.lines:
+        rate = Decimal(line.vat_rate or 0).normalize()
+        if rate in RATES_FROM_2025:
+            continue
+        if inv.invoice_type.startswith("R") and (orig_date is None or orig_date < date(2025, 1, 1)) \
+                and rate in HISTORIC_RATES:
+            continue  # rectificación de operaciones de 2024 o anteriores al tipo de entonces
+        if rate == 0 and (inv.contact_nif or "")[:1].upper() in {"R", "G", "Q", "N", "W"}:
+            continue
+        errors.append(f"El tipo de IVA del {rate} % no está vigente para operaciones desde el 1-1-2025 "
+                      "(tipos generales: 21 %, 10 % y 4 %). Si la operación está exenta o no sujeta, elige ese tipo "
+                      "de operación e indica la mención legal.")
+        break
+    return errors
+
+
 def legal_checks(inv: Invoice) -> list[str]:
     """Requisitos de contenido de la factura (art. 6 y 7 RD 1619/2012, Reglamento de facturación)."""
     errors = []
@@ -187,6 +227,7 @@ def legal_checks(inv: Invoice) -> list[str]:
             errors.append("Una operación intracomunitaria exige un cliente de otro Estado miembro de la UE.")
         if not inv.contact_nif:
             errors.append("Una operación intracomunitaria exige el NIF-IVA del cliente (compruébalo en VIES).")
+    errors += vat_rate_errors(inv)
     if inv.operation_kind == "exenta" and not inv.legal_mention:
         errors.append("En una operación exenta debes indicar en «Mención legal» el precepto que la ampara "
                       "(p. ej. «Exenta según art. 20.Uno.9º LIVA») (art. 6.1.j).")

@@ -1,0 +1,1030 @@
+{
+ "model": "131",
+ "design": "Diseño de registro 131, ejercicio 2026 (DR131_2026.xlsx): página 0, página 1 (liquidación) y DID",
+ "root": "main",
+ "source": "AEAT DR131_2026.xlsx (posiciones verificadas campo a campo; generado con tools/build_131_layout.py)",
+ "pages": {
+  "main": [
+   {
+    "n": "Inicio",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "131"
+    }
+   },
+   {
+    "n": "Discriminante",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    }
+   },
+   {
+    "n": "Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    }
+   },
+   {
+    "n": "Periodo",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    }
+   },
+   {
+    "n": "Tipo y cierre",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0000>"
+    }
+   },
+   {
+    "n": "Constante",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "<AUX>"
+    }
+   },
+   {
+    "n": "Reservado",
+    "t": "str",
+    "s": 70,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Versión del programa",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "software_version"
+    }
+   },
+   {
+    "n": "Reservado",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "NIF empresa desarrollo",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "developer_nif"
+    }
+   },
+   {
+    "n": "Reservado",
+    "t": "str",
+    "s": 213,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Constante",
+    "t": "str",
+    "s": 6,
+    "src": {
+     "k": "fixed",
+     "v": "</AUX>"
+    }
+   },
+   {
+    "n": "Página 01",
+    "t": "page",
+    "page": "p01"
+   },
+   {
+    "n": "Página DID (domiciliación)",
+    "t": "page",
+    "page": "did",
+    "when": "has_did"
+   },
+   {
+    "n": "Cierre",
+    "t": "str",
+    "s": 18,
+    "src": {
+     "k": "tpl",
+     "v": "</T1310{year}{period}0000>"
+    }
+   }
+  ],
+  "p01": [
+   {
+    "n": "Inicio del identificador de modelo y página.",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    },
+    "pos_oficial": 1
+   },
+   {
+    "n": "Modelo.",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "131"
+    },
+    "pos_oficial": 3
+   },
+   {
+    "n": "Página.",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "01000"
+    },
+    "pos_oficial": 6
+   },
+   {
+    "n": "Fin de identificador de modelo.",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    },
+    "pos_oficial": 11
+   },
+   {
+    "n": "Indicador de página complementaria.",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 12
+   },
+   {
+    "n": "Tipo de autoliquidación",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "result_code"
+    },
+    "pos_oficial": 13
+   },
+   {
+    "n": "Declarante (1) - Nif",
+    "t": "str",
+    "s": 9,
+    "src": {
+     "k": "ctx",
+     "v": "nif"
+    },
+    "pos_oficial": 14
+   },
+   {
+    "n": "Declarante (1) - Apellidos",
+    "t": "str",
+    "s": 60,
+    "src": {
+     "k": "ctx",
+     "v": "apellidos"
+    },
+    "pos_oficial": 23
+   },
+   {
+    "n": "Declarante (1) - Nombre (solo personas físicas)",
+    "t": "str",
+    "s": 20,
+    "src": {
+     "k": "ctx",
+     "v": "nombre"
+    },
+    "pos_oficial": 83
+   },
+   {
+    "n": "Devengo (2) - Ejercicio",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "year"
+    },
+    "pos_oficial": 103
+   },
+   {
+    "n": "Devengo (2) - Período",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "ctx",
+     "v": "period"
+    },
+    "pos_oficial": 107
+   },
+   {
+    "n": "Declarante (1) - Contribuyente tiene un grado de discapacidad igual o superior al 33 por 100",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 109
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 1 - Epígrafe IAE",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "ctx",
+     "v": "epigrafe_iae"
+    },
+    "pos_oficial": 110
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 1 - Rdto. neto actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "A1R"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 114
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 1 - Porcentaje aplicable",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "box",
+     "v": "A1P"
+    },
+    "d": 2,
+    "pos_oficial": 131
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 1 - Resultado aplicación porcentaje a cada actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "A1C"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 136
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 2 - Epígrafe IAE",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 153
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 2 - Rdto. neto actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 157
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 2 - Porcentaje aplicable",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 174
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 2 - Resultado aplicación porcentaje a cada actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 179
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 3 - Epígrafe IAE",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 196
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 3 - Rdto. neto actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 200
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 3 - Porcentaje aplicable",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 217
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 3 - Resultado aplicación porcentaje a cada actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 222
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 4 - Epígrafe IAE",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 239
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 4 - Rdto. neto actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 243
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 4 - Porcentaje aplicable",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 260
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 4 - Resultado aplicación porcentaje a cada actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 265
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 5 - Epígrafe IAE",
+    "t": "str",
+    "s": 4,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 282
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 5 - Rdto. neto actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 286
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 5 - Porcentaje aplicable",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 303
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Actividad 5 - Resultado aplicación porcentaje a cada actividad",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 308
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Suma de rendimientos netos [01]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "01"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 325
+   },
+   {
+    "n": "Liquidación (3) - I. Activ. económicas estimac. objetiva - Pago fraccionado previo: suma de resultados [02]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "02"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 342
+   },
+   {
+    "n": "Actividades sin posibilidad de determinar datos base - Deducción por rentas obtenidas en Ceuta y Melilla (e isla de La Palma a partir del tercer trimestre)",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "pos_oficial": 359
+   },
+   {
+    "n": "Actividades sin posibilidad de determinar datos base - Volumen de ventas o ingresos del trimestre",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 360
+   },
+   {
+    "n": "Actividades sin posibilidad de determinar datos base - Si para el cálculo del pago fraccionado desea aplicar un porcentaje superior al que establece la normativa, indique el porcentaje que desea aplicar",
+    "t": "num",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 370
+   },
+   {
+    "n": "Actividades sin posibilidad de determinar datos base - Deducción por destinar cantidades al pago de préstamos para la adquisición o rehabilitación de la vivienda habitual: Volumen de ingresos del primer trimestre o, si la actividad se ha iniciado en el ejercicio de devengo, del trimestre en el que se haya comenzado su ejercicio",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 374
+   },
+   {
+    "n": "Actividades sin posibilidad de determinar datos base - Deducción por destinar cantidades al pago de préstamos para la adquisición o rehabilitación de la vivienda habitual: Número de días en los que ha ejercido la actividad en el primer trimestre /no, si la actividad se ha iniciado en el ejercicio de devengo, del trimestre en el que se haya comenzado su ejercicio",
+    "t": "int",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "pos_oficial": 384
+   },
+   {
+    "n": "Actividades sin posibilidad de determinar datos base - Deducción por destinar cantidades al pago de préstamos para la adquisición o rehabilitación de la vivienda habitual: Número de días en los que previsiblemente ejercerá la actividad durante el año",
+    "t": "int",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "pos_oficial": 387
+   },
+   {
+    "n": "Liquidación (3) - II. Activ. económicas estimac. objetiva distintas - Volumen de ventas o ingresos [03]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "03"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 390
+   },
+   {
+    "n": "Liquidación (3) - II. Activ. económicas estimac. objetiva distintas - Pago fraccionado previo [04]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "04"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 407
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas, forestales y pesqueras - A) VOLUMEN DE INGRESOS DEL TRIMESTRE (excepto Ceuta, Melilla e isla de La Palma a partir del tercer trimestre) (incluye subvenciones corrientes y compensación IVA) - Ingresos de explotaciones ordinarias",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 424
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas, forestales y pesqueras - A) VOLUMEN DE INGRESOS DEL TRIMESTRE (excepto Ceuta, Melilla e isla de La Palma a partir del tercer trimestre) (incluye subvenciones corrientes y compensación IVA) - Ingresos de explotaciones prioritarias (Reducción 25% agricultores jóvenes D.A. sexta Ley IRPF)",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 434
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas, forestales y pesqueras - A) VOLUMEN DE INGRESOS DEL TRIMESTRE (excepto Ceuta, Melilla e isla de La Palma a partir del tercer trimestre) (incluye subvenciones corrientes y compensación IVA) - Si para el cálculo del pago fraccionado desea aplicar un porcentaje superior al que establece la normativa, indique el porcentaje que desea aplicar",
+    "t": "num",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 444
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas, forestales y pesqueras- B) RENTAS OBTENIDAS EN CEUTA, MELILLA E ISLA DE LA PALMA A PARTIR DEL TERCER TRIMESTRE (deducción art. 68.4 Ley IRPF) - Ingresos de explotaciones ordinarias",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 448
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas, forestales y pesqueras - B) RENTAS OBTENIDAS EN CEUTA, MELILLA E ISLA DE LA PALMA A PARTIR DEL TERCER TRIMESTRE (deducción art. 68.4 Ley IRPF) - Ingresos de explotaciones prioritarias (Reducción 25% agricultores jóvenes D.A. sexta Ley IRPF)",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 458
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas, forestales y pesqueras - B) RENTAS OBTENIDAS EN CEUTA, MELILLA E ISLA DE LA PALMA A PARTIR DEL TERCER TRIMESTRE (deducción art. 68.4 Ley IRPF) - Si para el cálculo del pago fraccionado desea aplicar un porcentaje superior al que establece la normativa, indique el porcentaje que desea aplicar",
+    "t": "num",
+    "s": 4,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 468
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas y forestales - C) Deducción por destinar cantidades al pago de préstamos para la adquisición o rehabilitación de la vivienda habitual: Volumen de ingresos del primer trimestre o, si la actividad se ha iniciado en el ejercicio de devengo, del trimestre en el que se haya comenzado su ejercicio",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 472
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas y forestales - C) Deducción por destinar cantidades al pago de préstamos para la adquisición o rehabilitación de la vivienda habitual: Número de días en los que ha ejercido la actividad en el primer trimestre o, si la actividad se ha iniciado en el ejercicio de devengo, del trimestre en el que se haya comenzado su ejercicio",
+    "t": "int",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "pos_oficial": 482
+   },
+   {
+    "n": "Actividades agrícolas, ganaderas y forestales - C) Deducción por destinar cantidades al pago de préstamos para la adquisición o rehabilitación de la vivienda habitual: Número de días en los que previsiblemente ejercerá la actividad durante el año",
+    "t": "int",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "pos_oficial": 485
+   },
+   {
+    "n": "Liquidación (3) - III. Activ. agrícolas, ganaderas estimac. objet. - Volumen ingresos trimestre [05]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "05"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 488
+   },
+   {
+    "n": "Liquidación (3) - III. Activ. agrícolas, ganaderas estimac. objet. - Pago fraccionado previo del trimestre [06]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "06"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 505
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Suma de los pagos fraccionados previos del trimestre [07]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "07"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 522
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - A deducir: retenciones e ingresos a cuenta [08]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "08"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 539
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Deducción del art. 110.3.c) del Reglamento del Impuesto - Cuantía de los rendimientos netos de actividades económicas del ejercicio anterior al de devengo, en el caso de que no excedieran de 12.000 euros",
+    "t": "int",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "tramo_131"
+    },
+    "pos_oficial": 556
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Deducción del art. 110.3.c) del Reglamento del Impuesto - En el caso excepcional de que en el trimestre deba presentar tambien el modelo 130 de pago fraccionado, indique la cantidad reflejada en él por la presente deducción",
+    "t": "num",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 557
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Minoración por aplicación de la deducción. Artículo 110.3.c de la Ley [09]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "09"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 562
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Diferencia [10]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "10"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 579
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - A deducir: Resultados negativos de trimestres anteriores [11]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "11"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 596
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Deducción por vivienda - Marque X si tiene derecho a aplicar la deducción por destinar cantidades a la adquisición o rehabilitación de su vivienda habitual utilizando financiación ajena, por las que vaya a tener derecho a deducción por inversión en vivienda habitual (no existe derecho a la deducción si la adquisición o rehabilitación se ha efectuado a partir de 1 de enero de 2013 y no se han efectuado pagos para la construcción o rehabilitación de la vivienda con anterioridad a esa fecha)",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 613
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Deducción por vivienda - Suma de los importes de la deducción aplicada (casilla 12 del modelo 131) en los trimestres anteriores del ejercicio de devengo",
+    "t": "num",
+    "s": 10,
+    "src": {
+     "k": "fixed",
+     "v": "0"
+    },
+    "d": 2,
+    "pos_oficial": 614
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Pago de préstamos para la adquisición de vivienda habitual [12]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "12"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 624
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Total [13]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "13"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 641
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - A deducir - Resultado a ingresar de las anteriores declaraciones [14]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "14"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 658
+   },
+   {
+    "n": "Liquidación (3) - IV. Total liquidación - Resultado de la declaración [15]",
+    "t": "num",
+    "s": 17,
+    "src": {
+     "k": "box",
+     "v": "15"
+    },
+    "d": 2,
+    "sg": true,
+    "pos": "0",
+    "neg": "N",
+    "pos_oficial": 675
+   },
+   {
+    "n": "Complementaria (7) - Declaración complementaria",
+    "t": "bool",
+    "s": 1,
+    "src": {
+     "k": "ctx",
+     "v": "complementaria"
+    },
+    "y": "X",
+    "no": " ",
+    "pos_oficial": 692
+   },
+   {
+    "n": "Complementaria (7) - Número justificante declaración anterior",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "ctx",
+     "v": "previous_number"
+    },
+    "pos_oficial": 693
+   },
+   {
+    "n": "RESERVADO PARA LA A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 101,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 706
+   },
+   {
+    "n": "SELLO ELECTRONICO RESERVADO PARA LA A.E.A.T. (Dejar en blanco)",
+    "t": "str",
+    "s": 13,
+    "src": {
+     "k": "blank"
+    },
+    "pos_oficial": 807
+   },
+   {
+    "n": "Indicador de fin de registro",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T13101000>"
+    },
+    "pos_oficial": 820
+   }
+  ],
+  "did": [
+   {
+    "n": "Inicio",
+    "t": "str",
+    "s": 2,
+    "src": {
+     "k": "fixed",
+     "v": "<T"
+    }
+   },
+   {
+    "n": "Modelo",
+    "t": "str",
+    "s": 3,
+    "src": {
+     "k": "fixed",
+     "v": "131"
+    }
+   },
+   {
+    "n": "Página",
+    "t": "str",
+    "s": 5,
+    "src": {
+     "k": "fixed",
+     "v": "DID00"
+    }
+   },
+   {
+    "n": "Fin identificador",
+    "t": "str",
+    "s": 1,
+    "src": {
+     "k": "fixed",
+     "v": ">"
+    }
+   },
+   {
+    "n": "Domiciliación - IBAN",
+    "t": "str",
+    "s": 34,
+    "src": {
+     "k": "ctx",
+     "v": "iban_domiciliacion"
+    }
+   },
+   {
+    "n": "Reservado AEAT",
+    "t": "str",
+    "s": 200,
+    "src": {
+     "k": "blank"
+    }
+   },
+   {
+    "n": "Fin de registro",
+    "t": "str",
+    "s": 12,
+    "src": {
+     "k": "fixed",
+     "v": "</T131DID00>"
+    }
+   }
+  ]
+ }
+}

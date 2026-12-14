@@ -353,6 +353,7 @@ class Invoice(db.Model):
     category = db.Column(db.String(40))
     operation_kind = db.Column(db.String(20), nullable=False, default="nacional")
     intracom_key = db.Column(db.String(1))  # 349: E, A, S, I…
+    aeat_concept = db.Column(db.String(3))  # libros registro: concepto de ingreso (I01…) o gasto (G01…); vacío = por categoría
     deductible = db.Column(db.Boolean, nullable=False, default=True)
     deductible_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("100"))
     is_investment_good = db.Column(db.Boolean, nullable=False, default=False)
@@ -447,7 +448,26 @@ class Invoice(db.Model):
 
     @property
     def is_self_assessed(self) -> bool:
-        return self.direction == "recibida" and self.operation_kind in {"intracomunitaria", "isp"}
+        """ISP / adquisición intracomunitaria / servicio de fuera de la UE (art. 84.Uno.2º LIVA)."""
+        if self.direction != "recibida":
+            return False
+        if self.operation_kind in {"intracomunitaria", "isp"}:
+            return True
+        return self.operation_kind == "exportacion" and self.is_service
+
+    @property
+    def is_dua(self) -> bool:
+        """Documento único administrativo de importación (formato AAPP00RRRRAAAAAAAD, 18 posiciones)."""
+        import re as _re
+
+        return bool(_re.fullmatch(r"\d{2}[A-Z]{2}\d{13}[0-9A-Z]", (self.number or "").replace(" ", "").upper()))
+
+    @property
+    def is_service(self) -> bool:
+        services = {"servicios", "servicios_profesionales", "software", "publicidad", "formacion"}
+        if self.intracom_key:
+            return self.intracom_key in {"S", "I"}
+        return self.category in services or self.category is None
 
 
 class InvoiceLine(db.Model):

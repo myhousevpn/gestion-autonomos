@@ -114,10 +114,12 @@ MODELS: dict[str, TaxModel] = {
         who="Todos los autónomos están obligados a presentarla, aunque el resultado sea a devolver.",
         when=("Campaña de Renta: normalmente desde principios de abril hasta el 30 de junio del año "
               "siguiente. Si sale a pagar y domicilias, hasta unos días antes del 30 de junio."),
-        how=("La app te prepara un resumen con el rendimiento neto de la actividad, los pagos "
-             "fraccionados y las retenciones para que los compruebes en Renta WEB, donde se "
-             "presenta realmente."),
+        how=("Se presenta en Renta WEB. La app te da el resumen de la actividad y, sobre todo, los libros "
+             "registro en el formato de la AEAT: en el apartado de actividades en estimación directa pulsa "
+             "«Importar Libros Registro» y se rellenan los ingresos, los gastos por concepto y las "
+             "retenciones. Después completa el resto de tus rentas y deducciones."),
         tips=["Puedes fraccionar el pago en dos plazos (60 % en junio, 40 % en noviembre) sin intereses.",
+              "Antes de importar los libros, revisa el «Concepto AEAT» de tus gastos: decide la casilla de la Renta.",
               "Revisa las deducciones autonómicas de tu comunidad."],
     ),
     "111": TaxModel(

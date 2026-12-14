@@ -28,6 +28,41 @@ def register_cli(app):
         db.create_all()
         click.echo("Tablas creadas.")
 
+    @app.cli.command("db-backup")
+    @click.option("--dir", "folder", default=None, help="Carpeta destino (por defecto instance/backups).")
+    @click.option("--keep", default=14, show_default=True, help="Copias que se conservan.")
+    def db_backup(folder, keep):
+        """Copia de seguridad en caliente de la base SQLite (segura con WAL y con usuarios conectados)."""
+        from pathlib import Path
+
+        from .sqlite_tuning import backup
+
+        if db.engine.dialect.name != "sqlite":
+            raise click.ClickException("Solo para SQLite: usa las copias de tu servidor de base de datos.")
+        dest_dir = Path(folder or Path(app.instance_path) / "backups")
+        path = backup(db.engine, dest_dir / f"app-{datetime.now():%Y%m%d-%H%M%S}.db")
+        old = sorted(dest_dir.glob("app-*.db"))[:-keep] if keep > 0 else []
+        for f in old:
+            f.unlink()
+        click.echo(f"Copia creada: {path} ({path.stat().st_size // 1024} KB). Eliminadas {len(old)} antiguas.")
+
+    @app.cli.command("db-maintenance")
+    def db_maintenance():
+        """Comprueba la integridad, vuelca el WAL al fichero principal y optimiza (SQLite)."""
+        from .sqlite_tuning import maintenance
+
+        if db.engine.dialect.name != "sqlite":
+            raise click.ClickException("Solo para SQLite.")
+        info = app.extensions.get("sqlite_tuning", {})
+        click.echo(f"Modo: {info.get('journal_mode')} ({info.get('reason')}); busy_timeout "
+                   f"{info.get('busy_timeout_ms')} ms; synchronous {info.get('synchronous')}.")
+        out = maintenance(db.engine)
+        click.echo(f"Integridad: {out['integrity_check']}; errores de claves foráneas: {out['foreign_key_errors']}.")
+        if "checkpoint" in out:
+            click.echo(f"WAL volcado: {out['checkpoint']['checkpointed']} de {out['checkpoint']['log_frames']} páginas.")
+        if out["integrity_check"] != "ok" or out["foreign_key_errors"]:
+            raise click.ClickException("La base de datos tiene problemas: restaura la última copia de seguridad.")
+
     @app.cli.command("create-admin")
     @click.option("--email", prompt=True)
     @click.option("--name", prompt="Nombre")

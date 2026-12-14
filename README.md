@@ -184,11 +184,28 @@ Pestaña **Tasks**:
 |---|---|---|
 | Recordatorios por e-mail | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi send-reminders` | Diaria |
 | Remisión Verifactu | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi verifactu-send` | Cada hora (planes de pago) |
+| Copia de la base de datos | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi db-backup --keep 14` | Diaria |
+| Mantenimiento de SQLite | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi db-maintenance` | Semanal |
 
 > En cuentas gratuitas, PythonAnywhere solo permite conexiones salientes a una lista blanca de dominios: el envío de correos SMTP y la remisión a la AEAT requieren normalmente un plan de pago. El resto de la app funciona igual.
 
 ### 7. Copias de seguridad
-Guarda periódicamente `instance/app.db` (o un `mysqldump`) y la carpeta `instance/uploads/`. Las facturas y los registros Verifactu deben conservarse **al menos 4 años**.
+Con SQLite usa `flask --app wsgi db-backup`: hace una copia en caliente con la API de copia de SQLite (segura aunque haya usuarios conectados y con el modo WAL) en `instance/backups/` y conserva las 14 últimas (`--keep`). **No copies `app.db` a mano con la app en marcha**: en modo WAL los últimos cambios pueden estar todavía en `app.db-wal`. Con MySQL, usa `mysqldump`. Guarda también la carpeta `instance/uploads/`. Las facturas y los registros Verifactu deben conservarse **al menos 4 años**.
+
+### 8. SQLite con varios usuarios a la vez
+La app configura SQLite para trabajar con varios usuarios simultáneos:
+
+| Ajuste | Qué hace |
+|---|---|
+| **WAL** (`journal_mode=WAL`) | Las lecturas no esperan a las escrituras ni al revés. Se activa solo si la base está en un **disco local**: al arrancar la app mira `/proc/mounts` y, si el directorio está en un sistema de ficheros de red (NFS, SMB, FUSE…), usa el diario clásico, porque WAL no es seguro ahí. |
+| `busy_timeout` de 30 s | Si otra petición está guardando, se espera en vez de fallar. |
+| `BEGIN IMMEDIATE` en POST/PUT/PATCH/DELETE | Cada petición que escribe reserva su turno al empezar: una transacción no puede quedarse a medias sin poder escribir. Las lecturas (GET) siguen siendo concurrentes. |
+| `synchronous=NORMAL` (WAL) / `FULL` (clásico) | Durabilidad recomendada por SQLite para cada modo. |
+| Aviso de «mucha actividad» | Si aun así la base sigue ocupada tras 30 s, la página GET se reintenta sola una vez y, en un formulario, se muestra un aviso (503) sin guardar nada a medias. |
+
+Variables opcionales: `SQLITE_JOURNAL_MODE` (`auto` por defecto, `wal`, `delete` o `truncate`) y `SQLITE_BUSY_TIMEOUT_MS` (30000). `flask --app wsgi db-maintenance` muestra el modo activo y el motivo, comprueba la integridad, vuelca el WAL al fichero principal y optimiza. Al arrancar, el registro de la app indica el modo elegido.
+
+SQLite admite una escritura cada vez: va sobrado para un autónomo, su gestor y algunos usuarios más. Para decenas de usuarios escribiendo a la vez, cambia `DATABASE_URL` a MySQL o PostgreSQL.
 
 ---
 

@@ -160,6 +160,28 @@ def _register_errors(app: Flask) -> None:
         return render_template("errors/error.html", code=429, title="Demasiados intentos",
                                message="Por seguridad, espera un minuto antes de volver a intentarlo."), 429
 
+    from sqlalchemy.exc import OperationalError
+
+    @app.errorhandler(OperationalError)
+    def db_busy(e):
+        """SQLite ocupado más allá del busy_timeout: nunca se pierde nada (la transacción se deshace)."""
+        db.session.rollback()
+        msg = str(getattr(e, "orig", e)).lower()
+        if "locked" not in msg and "busy" not in msg:
+            app.logger.exception("Error de base de datos")
+            return server_error(e)
+        app.logger.warning("SQLite ocupado en %s %s", request.method, request.path)
+        if request.method == "GET" and not request.args.get("_reintento"):
+            args = request.args.to_dict(flat=False) | {"_reintento": ["1"]}
+            return redirect(url_for(request.endpoint, **(request.view_args or {}), **args))
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32000, "message": "Base de datos ocupada: reintenta en unos segundos."}}, 503
+        resp = render_template("errors/error.html", code=503, title="Mucha actividad ahora mismo",
+                               message="Otra operación estaba guardando datos y no se ha podido completar la tuya. "
+                                       "No se ha guardado nada a medias: vuelve atrás y repítela."), 503
+        return resp[0], 503, {"Retry-After": "5"}
+
     @app.errorhandler(500)
     def server_error(e):
         db.session.rollback()

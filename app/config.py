@@ -32,6 +32,9 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # PythonAnywhere closes idle MySQL connections after 300s: recycle before that.
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_recycle": 280, "pool_pre_ping": True}
+    # SQLite: auto (WAL en disco local, diario clásico en disco de red) | wal | delete | truncate
+    SQLITE_JOURNAL_MODE = os.environ.get("SQLITE_JOURNAL_MODE", "auto")
+    SQLITE_BUSY_TIMEOUT_MS = int(os.environ.get("SQLITE_BUSY_TIMEOUT_MS", "30000"))
 
     # --- Uploads ----------------------------------------------------------
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER") or str(INSTANCE_DIR / "uploads")

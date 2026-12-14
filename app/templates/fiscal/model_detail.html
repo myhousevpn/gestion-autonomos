@@ -151,6 +151,17 @@
       </div>
     </div>
 
+    {% if model.code == '100' %}
+    <div class="card mb-3">
+      <div class="card-header"><i class="bi bi-buildings me-2"></i> ¿Alquilas algún inmueble?</div>
+      <div class="card-body small">
+        <p class="mb-2">Los alquileres son <strong>rendimientos del capital inmobiliario</strong>, no de tu actividad: no van en los libros registro ni en el 130. En <strong>Inmuebles en alquiler</strong> la app calcula, inmueble a inmueble, los gastos deducibles, la amortización, la reducción por alquiler de vivienda y la imputación de los días vacíos, y te da la ficha con los datos para Renta WEB.</p>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('rentals.index', ejercicio=year) }}"><i class="bi bi-buildings"></i> Ir a Inmuebles {{ year }}</a>
+        <a class="btn btn-sm btn-link" href="{{ url_for('rentals.guide') }}">Gastos deducibles del alquiler</a>
+      </div>
+    </div>
+    {% endif %}
+
     {% if model.code in ['100', '130', '303'] %}
     <div class="card mb-3 border-success">
       <div class="card-header"><i class="bi bi-journal-arrow-down me-2"></i> Libros registro para importar en la AEAT</div>

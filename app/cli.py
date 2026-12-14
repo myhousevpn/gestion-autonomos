@@ -172,4 +172,45 @@ def register_cli(app):
                 db.session.add(r)
             d = (d.replace(day=1) + timedelta(days=32)).replace(day=8)
         db.session.commit()
+        _seed_rental(user, year)
         click.echo("Datos de ejemplo cargados.")
+
+
+def _seed_rental(user, year: int) -> None:
+    """Un piso alquilado de ejemplo con contrato, mensualidades y gastos de este año y del anterior."""
+    from .models import Lease, Property, RentalExpense
+    from .rentals.routes import generate_monthly_incomes
+
+    if Property.query.filter_by(user_id=user.id).first():
+        return
+    p = Property(user_id=user.id, alias="Piso calle Olivo 12, 3.º A", use="vivienda", urban=True,
+                 catastral_ref="9872023VH5797S0001WX", address="Calle Olivo 12, 3.º A", postal_code="46001",
+                 city="Valencia", province="Valencia", ownership_pct=Decimal("100"), acquisition_kind="onerosa",
+                 acquisition_date=date(2016, 4, 12), acquisition_price=Decimal("135000"),
+                 acquisition_costs=Decimal("11800"), cadastral_value=Decimal("62400"),
+                 cadastral_building_value=Decimal("38900"), cadastral_revised=True, depreciation_pct=Decimal("3"))
+    db.session.add(p)
+    db.session.flush()
+    lz = Lease(user_id=user.id, property_id=p.id, tenant_name="Laura Gómez Ruiz", tenant_nif="12345678Z",
+               kind="vivienda", contract_date=date(year - 1, 2, 20), start_date=date(year - 1, 3, 1),
+               monthly_rent=Decimal("850"), vat_rate=Decimal(0), withholding_rate=Decimal(0), young_tenant=True,
+               price_limit="sin_limite")
+    db.session.add(lz)
+    db.session.flush()
+    for y in (year - 1, year):
+        generate_monthly_incomes(lz, y)
+        for m, cat, amount, alloc, prov, nif in (
+                (6, "tributos", "412.60", "anual", "Ayuntamiento", None),
+                (1, "comunidad", "720.00", "anual", "Comunidad de propietarios", None),
+                (3, "seguros", "236.40", "anual", "Aseguradora Hogar", None),
+                (12, "intereses", "1840.00", "anual", "Banco", None),
+                (4, "servicios", "120.00", "fecha", "Gestión Fincas Levante SL", "B46123456")):
+            db.session.add(RentalExpense(user_id=user.id, property_id=p.id, date=date(y, m, 1), category=cat,
+                                         amount=Decimal(amount), allocation=alloc, provider_name=prov,
+                                         provider_nif=nif))
+    db.session.add(RentalExpense(user_id=user.id, property_id=p.id, date=date(year, 5, 14), category="reparacion",
+                                 amount=Decimal("690"), allocation="integro", description="Cambio de termo eléctrico",
+                                 provider_name="Fontanería Ruzafa"))
+    db.session.add(RentalExpense(user_id=user.id, property_id=p.id, date=date(year - 1, 2, 15), category="formalizacion",
+                                 amount=Decimal("450"), allocation="integro", description="Honorarios del contrato"))
+    db.session.commit()

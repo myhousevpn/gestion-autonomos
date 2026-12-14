@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.1 · diciembre de 2026
+Versión 1.2 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -12,7 +12,8 @@ Gestión Autónomos es una aplicación web para que un trabajador autónomo en E
 - Emitir facturas legales (completas, simplificadas y rectificativas) con numeración correlativa y PDF con tu logo.
 - Registrar los gastos y guardar la factura física (PDF o foto) de cada ingreso y gasto.
 - Calcular los modelos de la AEAT (303, 390, 130, 131, 100, 111, 115, 180, 190, 347, 349 y 036) a partir de tus facturas y **descargar el fichero oficial** que la Sede Electrónica importa directamente.
-- Descargar los **libros registro** de IVA en el formato común de la AEAT.
+- Descargar los **libros registro** de IVA e IRPF en el formato común de la AEAT.
+- Calcular lo que declaras en la Renta por los **inmuebles que alquilas**, con los gastos deducibles, la amortización y la reducción por alquiler de vivienda.
 - Ver un calendario con tus plazos y recibir avisos por e-mail.
 - Analizar ingresos y gastos con paneles y llegar con un clic hasta la factura original.
 - Activar **Verifactu** (registros encadenados con huella SHA-256 y código QR) con un solo botón.
@@ -32,6 +33,7 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Documentos | Todos los PDF e imágenes que has subido |
 | Verifactu | Registros de facturación (solo si lo has activado) |
 | Modelos AEAT | Cálculo, ficheros oficiales y estado de cada modelo; libros registro |
+| Inmuebles en alquiler | Pisos, locales y garajes que alquilas: contratos, ingresos, gastos y ficha para la Renta |
 | Calendario | Plazos de presentación |
 | Ayuda | Guía de obligaciones fiscales por comunidad autónoma |
 | Manual de usuario | Este manual, siempre a mano dentro de la aplicación |
@@ -318,7 +320,8 @@ La Renta se presenta en **Renta WEB**. La aplicación te prepara la parte de tu 
 3. En la tarjeta **Libros registro para importar en la AEAT** escribe, si la tienes, la amortización anual de tus bienes de inversión y pulsa **Descargar libros para Renta WEB**.
 4. Entra en Renta WEB, abre el apartado **«Rendimientos de actividades económicas en estimación directa»** y pulsa **«Importar Libros Registro»**. Selecciona el fichero (XLSX, máximo 4 MB).
 5. Renta WEB rellena los ingresos, los gastos de cada concepto y las retenciones de tus facturas. Comprueba las cifras con el resumen de la app.
-6. Completa el resto de la declaración (trabajo, alquileres, ahorro, familia, deducciones), revísala, preséntala y marca el modelo 100 como presentado en la app.
+6. Si alquilas algún inmueble, copia los datos de la **Ficha Renta** de cada uno (apartado 6.8) en «Rendimientos del capital inmobiliario».
+7. Completa el resto de la declaración (trabajo, ahorro, familia, deducciones), revísala, preséntala y marca el modelo 100 como presentado en la app.
 
 > **Importante.** Los gastos de difícil justificación (5 %) y la reducción por rendimientos de la actividad los calcula Renta WEB. La app no genera la declaración completa porque incluye datos que no conoce.
 
@@ -327,6 +330,66 @@ La Renta se presenta en **Renta WEB**. La aplicación te prepara la parte de tu 
 - Si te equivocas al marcar un modelo, pulsa **Desmarcar** (vuelve a pendiente).
 - **303 ya presentado con errores**: desde 2025 se corrige con una **autoliquidación rectificativa** (tanto si sale a ingresar como a devolver). Corrige las facturas, abre el 303 del periodo y en **Datos adicionales** escribe el resultado de la autoliquidación anterior y su **n.º de justificante** (13 dígitos). El fichero descargado irá marcado como rectificativa.
 - **130, 111 o 115 con errores a tu cargo**: presenta una **complementaria** indicando el resultado anterior y su n.º de justificante del mismo modo. Si el error fue a tu favor (pagaste de más), la vía es una solicitud de rectificación en la Sede.
+
+### 6.8 Alquileres: inmuebles en alquiler
+
+Si alquilas un piso, un local o un garaje, lo que ganas es un **rendimiento del capital inmobiliario**. Se declara en la Renta (modelo 100), aparte de tu actividad: no va en los libros registro ni en el 130. El menú **Inmuebles en alquiler** lo calcula inmueble a inmueble y te da una ficha con cada dato que pide Renta WEB.
+
+**Flujo completo**
+
+1. Abre **Inmuebles en alquiler → Nuevo inmueble**. Rellena el nombre, el tipo (vivienda, local, garaje), la **referencia catastral** (20 caracteres, está en el recibo del IBI) y tu **% de titularidad**.
+2. En **Adquisición y valores** escribe el precio de compra (o el valor declarado en Sucesiones o Donaciones), los gastos y tributos de la compra (notaría, registro, ITP o IVA, AJD, agencia), el **valor catastral total** y el **de la construcción**, ambos del recibo del IBI. Marca **Valores catastrales revisados desde 2012** si es tu caso, porque decide si la imputación es del 1,1 % o del 2 %. Si ya amortizabas el inmueble antes de usar la app, escribe lo amortizado hasta entonces.
+3. Pulsa **Guardar**. Se abre la ficha del inmueble.
+4. En la pestaña **Contratos** pulsa **Nuevo contrato**. Indica el inquilino, su NIF, el tipo de arrendamiento, la **fecha de firma** (decide la reducción), las fechas de inicio y fin y la renta mensual. Si el inquilino es tu cónyuge o un pariente hasta el tercer grado, márcalo. Rellena los datos de la reducción: zona tensionada, edad del inquilino, primer alquiler, última renta del contrato anterior, índice de precios, etc. Al guardar verás la **reducción sugerida** y su motivo.
+5. En el contrato pulsa **Generar rentas** del ejercicio. Se crea una mensualidad por cada mes del contrato, prorrateada en los meses incompletos, sin duplicar las que ya existen. Si un mes no te pagan, edítalo y desmarca **Cobrado**: se declara igualmente, porque la renta es exigible.
+6. En la pestaña **Gastos** registra cada gasto con su **categoría**, su importe (el del inmueble completo, IVA incluido), el proveedor y su factura o recibo. A la derecha verás si es deducible y cómo. El **reparto** indica qué parte cuenta:
+   - **Anual** (IBI, seguro, intereses del año): solo la parte de los días alquilados.
+   - **Según fecha** (recibos mensuales de luz, agua o administración): cuenta si su fecha cae en un periodo alquilado.
+   - **Íntegro** (reparaciones, gastos del contrato): cuenta entero.
+7. Si de años anteriores te quedaron intereses o reparaciones **pendientes de deducir**, anótalos en la pestaña **Pendientes**, con el año en que se generaron y el importe que figura en tu Renta.
+8. Abre la pestaña **Ficha Renta**. Revisa los avisos y copia los datos en Renta WEB: **Rendimientos del capital inmobiliario** → inmueble (referencia catastral y %) → uso **Arrendamiento** → datos del alquiler. El botón **CSV** descarga la ficha para tu asesor.
+
+**Qué gastos son deducibles**
+
+| Tipo | Ejemplos | Cómo se deduce |
+|---|---|---|
+| Intereses y gastos de financiación | Intereses de la hipoteca del inmueble, comisiones, seguro de vida exigido por el banco | Por los días alquilados. Junto con reparación, hasta los ingresos del inmueble; el exceso, en los 4 años siguientes |
+| Reparación y conservación | Pintura, arreglos de fontanería o electricidad, cambiar la caldera o un electrodoméstico existente | Mismo límite conjunto con los intereses |
+| Tributos y tasas | IBI, basuras, alumbrado, vado | Sí, salvo multas y sanciones |
+| Comunidad | Cuotas ordinarias | Sí |
+| Servicios de terceros | Administración del alquiler, portería, vigilancia, jardinería | Sí; guarda el NIF del proveedor |
+| Formalización y defensa jurídica | Honorarios del contrato, abogado y procurador por impagos | Sí |
+| Seguros | Hogar, responsabilidad civil, impago del alquiler | Sí |
+| Suministros | Agua, luz, gas o internet que pagas tú | Sí |
+| Saldos de dudoso cobro | Rentas impagadas con el inquilino en concurso o más de 6 meses desde la primera gestión de cobro | Sí, si antes las declaraste como ingreso |
+| Otros necesarios | Anuncio, certificado energético, cambio de cerradura entre inquilinos | Sí |
+| Amortización del inmueble | — | 3 % del mayor entre el coste de adquisición y el valor catastral, sin el suelo, por los días alquilados |
+| Mejoras y ampliaciones | Reforma integral, instalar ascensor o calefacción nuevos | No se deducen: se amortizan al 3 % desde la fecha de la obra |
+| Muebles y enseres | Muebles, electrodomésticos nuevos, menaje | Se amortizan al 10 % anual |
+| **No deducibles** | Capital del préstamo, multas, gastos de los días vacíos o de uso propio, el propio IRPF | No |
+
+Solo son deducibles los gastos del periodo en que el inmueble está alquilado. Los de los días vacíos no se deducen aunque el piso esté anunciado. La guía completa está en **Inmuebles en alquiler → Gastos deducibles**.
+
+**Reducción por alquiler de vivienda**
+
+Solo para la vivienda habitual del inquilino; no se aplica a locales, alquileres de temporada ni turísticos. Se aplica sobre el rendimiento neto **positivo** y solo si declaras el alquiler antes de cualquier requerimiento de Hacienda.
+
+| Fecha de firma del contrato | Reducción |
+|---|---|
+| Antes del 26-05-2023 | 60 % |
+| Del 26-05-2023 al 30-11-2026 | 90 % (nuevo contrato en zona tensionada con la renta rebajada más de un 5 %); 70 % (primer alquiler en zona tensionada a joven de 18 a 35 años, o alquiler social); 60 % (rehabilitación en los 2 años anteriores); 50 % en los demás casos |
+| Desde el 01-12-2026 (RDL 29/2026) | Renta rebajada más de un 5 %: 100 % (mismo inquilino tras el plazo mínimo, o renta bajo el índice de referencia) o 95/90/85/70 % según zona y edad. Renta igual o menor: 50 %. Renta subida: del 40 % al 15 %. Primer alquiler: 100 % bajo el índice, 95/90/85 % según zona y edad, 50 % si iguala o supera el límite. Alquiler social: 70 %. Rehabilitación: 60 %. Prórroga tácita: 80 %. Los grandes tenedores no tienen las reducciones por rebaja, primer alquiler ni prórroga |
+
+Si en el contrato hay **prórroga tácita** desde una fecha posterior al 01-12-2026, la app pondera por días el porcentaje del contrato y el 80 % de la prórroga. Si tu asesor te indica otro porcentaje, puedes fijarlo a mano en el contrato.
+
+**Otros cálculos que hace la app**
+
+- **Inquilino pariente**: el rendimiento no puede ser inferior a la imputación de rentas de esos días (1,1 % o 2 % del valor catastral).
+- **Días sin alquilar**: si el inmueble es urbano, la ficha calcula la **renta imputada** de esos días, que se declara en «Imputación de rentas inmobiliarias».
+- **Copropiedad**: registra los importes del inmueble completo; la ficha aplica tu porcentaje.
+- **Retenciones**: si alquilas un local a una empresa o a un autónomo y te retiene el 19 %, indícalo en el contrato; las retenciones aparecen en la ficha.
+
+> **Importante.** Si alquilas un local, la renta lleva IVA del 21 % y debes declararlo en tu 303; esta sección calcula el IRPF del alquiler. El alquiler turístico con servicios propios de hostelería es una actividad económica y no se declara aquí.
 
 <!-- s6 -->
 ## 7. Calendario y recordatorios
@@ -419,8 +482,12 @@ El servidor MCP permite que un asistente de IA como Claude consulte tus datos y 
 | subir_documento | Guardar un PDF o una imagen |
 | registrar_factura_recibida | Dar de alta un gasto |
 | marcar_modelo_presentado | Registrar una presentación con su CSV |
+| listar_inmuebles / calcular_rendimiento_alquiler | Ver tus inmuebles y calcular el rendimiento del alquiler con la ficha para Renta WEB |
+| guia_gastos_alquiler | Saber si un gasto del alquiler es deducible y cómo |
+| guardar_inmueble / guardar_contrato / generar_rentas_contrato | Dar de alta inmuebles y contratos y crear las mensualidades |
+| registrar_ingreso_inmueble / registrar_gasto_inmueble | Anotar cobros y gastos del alquiler, con su recibo |
 
-Ejemplos de lo que puedes pedir: «¿Cuánto he facturado este trimestre?», «¿Qué modelos tengo que presentar este mes?», «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo».
+Ejemplos de lo que puedes pedir: «¿Cuánto he facturado este trimestre?», «¿Qué modelos tengo que presentar este mes?», «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo», «¿Es deducible la derrama del ascensor de mi piso alquilado?», «Apunta el IBI de 412,60 € del piso de la calle Olivo».
 
 ### 10.3 Seguridad
 
@@ -494,6 +561,10 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 
 **¿Por qué la factura de un servicio de marzo aparece en el 1T si la emití en abril?** Porque indicaste la fecha de operación: el IVA se devenga cuando se presta el servicio.
 
+**¿Por qué no me deja deducir el IBI entero de mi piso alquilado?** Porque solo estuvo alquilado parte del año: los gastos de los días vacíos no se deducen. La ficha deduce la parte de los días alquilados.
+
+**Mis intereses y reparaciones superan lo que cobro de alquiler.** Se deducen hasta los ingresos del inmueble; el resto queda pendiente y la app lo aplica en los 4 años siguientes (pestaña **Pendientes**).
+
 **No me llegan los recordatorios.** Actívalos en **Ajustes → Apariencia** y confirma con el administrador que el correo y la tarea diaria están configurados.
 
 ### Glosario
@@ -508,11 +579,15 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | DUA | Documento único administrativo de las importaciones; permite deducir el IVA pagado en aduana |
 | Libros registro unificados | Libros de IVA e IRPF en un solo Excel con el formato de la AEAT, importables en Renta WEB y en el 130 |
 | Huella | Resumen criptográfico (SHA-256) que encadena los registros Verifactu |
+| Imputación de rentas inmobiliarias | Renta que se declara por un inmueble urbano no alquilado ni usado como vivienda habitual (1,1 % o 2 % del valor catastral) |
 | ISP | Inversión del sujeto pasivo: el cliente declara el IVA en lugar del vendedor |
 | IVA repercutido / soportado | El que cobras en tus facturas / el que pagas en tus gastos |
 | MCP | Model Context Protocol, el estándar para conectar asistentes de IA con aplicaciones |
+| Rendimiento del capital inmobiliario | Lo que ganas al alquilar un inmueble: ingresos menos gastos deducibles y amortización |
 | Recargo de equivalencia | Régimen de IVA de los comerciantes minoristas |
 | Rectificativa | Factura que corrige otra ya emitida |
 | Retención de IRPF | Parte del pago que el cliente adelanta a Hacienda en tu nombre |
+| Referencia catastral | Código de 20 caracteres que identifica un inmueble en el Catastro |
 | ROI | Registro de Operadores Intracomunitarios, necesario para facturar sin IVA a empresas de la UE |
+| Zona de mercado residencial tensionado | Zona declarada por la comunidad autónoma según la Ley 12/2023 de vivienda; da derecho a reducciones mayores |
 | TOTP | Código temporal de 6 dígitos de la app de autenticación |

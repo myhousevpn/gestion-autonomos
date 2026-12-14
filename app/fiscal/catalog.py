@@ -120,7 +120,9 @@ MODELS: dict[str, TaxModel] = {
              "retenciones. Después completa el resto de tus rentas y deducciones."),
         tips=["Puedes fraccionar el pago en dos plazos (60 % en junio, 40 % en noviembre) sin intereses.",
               "Antes de importar los libros, revisa el «Concepto AEAT» de tus gastos: decide la casilla de la Renta.",
-              "Revisa las deducciones autonómicas de tu comunidad."],
+              "Revisa las deducciones autonómicas de tu comunidad.",
+              "Si alquilas un piso o local, calcula el rendimiento en «Inmuebles en alquiler»: la app te da la "
+              "ficha con los datos que pide Renta WEB y la reducción por alquiler de vivienda."],
     ),
     "111": TaxModel(
         code="111", name="Modelo 111 — Retenciones de trabajo y actividades profesionales",

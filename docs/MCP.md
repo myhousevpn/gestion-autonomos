@@ -28,6 +28,9 @@ curl -s $URL -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 - «Registra esta factura de la gestoría (adjunto PDF): 90 € + IVA con retención del 15 %.»
 - «¿Tengo algún modelo vencido sin presentar en 2026?»
 - «Ya he presentado el 130 del 3T con CSV ABC123: márcalo.»
+- «¿Cuánto tengo que declarar en la Renta por el piso de la calle Olivo? Dame la ficha para Renta WEB.»
+- «He pagado 690 € por cambiar el termo del piso alquilado (adjunto factura): regístralo.» (el asistente consulta `guia_gastos_alquiler` y lo registra como reparación)
+- «Alta de contrato: Laura Gómez, 850 €/mes desde el 1 de marzo, zona tensionada, 29 años. Genera las rentas de este año.»
 
 ## Herramientas
 

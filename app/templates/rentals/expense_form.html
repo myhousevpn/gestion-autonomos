@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip, doc_button %}
+{% block title %}Gasto · {{ p.alias }}{% endblock %}
+{% block page_title %}{{ 'Editar gasto' if e.id else 'Nuevo gasto' }} <span class="text-muted fw-normal fs-6 d-none d-md-inline">· {{ p.alias }}</span>{% endblock %}
+{% block content %}
+<div class="row g-3">
+<div class="col-xl-7">
+<form method="post" enctype="multipart/form-data" class="card" novalidate><div class="card-body row g-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="col-12"><label class="form-label" for="cat">Categoría *</label><select class="form-select" id="cat" name="category" required>
+    <option value="">Elige…</option>
+    {% for group, title in [('limitado','Deducibles con límite (intereses + reparación ≤ ingresos)'),('general','Deducibles'),('amortizable','Se amortizan'),('no_deducible','No deducibles')] %}
+      <optgroup label="{{ title }}">{% for k, c in categories.items() if c.group == group %}<option value="{{ k }}" data-alloc="{{ c.allocation }}" {{ 'selected' if e.category == k }}>{{ c.label }}</option>{% endfor %}</optgroup>
+    {% endfor %}</select>
+    <div id="catHelp" class="form-text"></div></div>
+  <div class="col-md-6"><label class="form-label" for="d">Fecha</label><input type="date" class="form-control" id="d" name="date" value="{{ e.date or '' }}" required></div>
+  <div class="col-md-6"><label class="form-label" for="a">Importe *</label><div class="input-group"><input class="form-control" id="a" name="amount" value="{{ e.amount|num if e.amount else '' }}" inputmode="decimal" required><span class="input-group-text">€</span></div><div class="form-text">Del inmueble completo, con el IVA que te cobraron.</div></div>
+  <div class="col-12" id="allocBox"><label class="form-label" for="al">Reparto {{ help_tip('Solo se deducen los gastos del periodo alquilado. Un gasto anual (IBI, seguro, comunidad del año, intereses) se reparte por los días alquilados; un recibo mensual cuenta si su fecha cae en un periodo alquilado.') }}</label>
+    <select class="form-select" id="al" name="allocation">{% for k, l in allocations.items() %}<option value="{{ k }}" {{ 'selected' if e.allocation == k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-7"><label class="form-label" for="pn">Proveedor</label><input class="form-control" id="pn" name="provider_name" value="{{ e.provider_name or '' }}" maxlength="200"></div>
+  <div class="col-md-5"><label class="form-label" for="pnif">NIF del proveedor</label><input class="form-control text-uppercase" id="pnif" name="provider_nif" value="{{ e.provider_nif or '' }}"></div>
+  <div class="col-12"><label class="form-label" for="desc">Descripción</label><input class="form-control" id="desc" name="description" value="{{ e.description or '' }}" maxlength="255"></div>
+  <div class="col-12"><label class="form-label" for="doc">Factura o recibo (PDF o imagen)</label>{% if e.document %}<div class="mb-2">{{ doc_button(e.document, e.document.original_name) }}</div>{% endif %}<input class="form-control" type="file" id="doc" name="documento" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+  <div class="col-12 d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button><a href="{{ url_for('rentals.detail', pid=p.id, tab='gastos') }}" class="btn btn-link">Cancelar</a></div>
+</div></form>
+</div>
+<div class="col-xl-5">
+  <div class="card"><div class="card-header fw-semibold"><i class="bi bi-journal-check"></i> ¿Es deducible?</div>
+    <div class="card-body small" id="catGuide">
+      {% for k, c in categories.items() %}
+      <div class="cat-guide {{ '' if e.category == k else 'd-none' }}" data-cat="{{ k }}">
+        <h6 class="mb-1">{{ c.label }} <span class="badge text-bg-{{ {'limitado':'info','general':'success','amortizable':'secondary','no_deducible':'danger'}[c.group] }}">{{ {'limitado':'Deducible con límite','general':'Deducible','amortizable':'Se amortiza','no_deducible':'No deducible'}[c.group] }}</span></h6>
+        <p class="mb-1">{{ c.what }}</p>
+        <ul class="mb-1">{% for ex in c.examples %}<li>{{ ex }}</li>{% endfor %}</ul>
+        {% for n in c.notes %}<p class="mb-1 text-muted"><i class="bi bi-info-circle"></i> {{ n }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      <p class="mb-0 cat-empty {{ 'd-none' if e.category }}">Elige una categoría para ver qué incluye. <a href="{{ url_for('rentals.guide') }}">Guía completa</a>.</p>
+    </div></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const sel = document.getElementById('cat');
+  const alloc = document.getElementById('al');
+  const box = document.getElementById('allocBox');
+  const show = (applyDefault) => {
+    const opt = sel.selectedOptions[0];
+    const key = sel.value;
+    document.querySelectorAll('.cat-guide').forEach(el => el.classList.toggle('d-none', el.dataset.cat !== key));
+    document.querySelector('.cat-empty').classList.toggle('d-none', !!key);
+    const group = opt && opt.parentElement.tagName === 'OPTGROUP' ? opt.parentElement.label : '';
+    const deductible = group.startsWith('Deducibles');
+    box.classList.toggle('d-none', !deductible);
+    if (applyDefault && opt && opt.dataset.alloc) alloc.value = opt.dataset.alloc;
+  };
+  sel.addEventListener('change', () => show(true));
+  show(false);
+})();
+</script>
+{% endblock %}

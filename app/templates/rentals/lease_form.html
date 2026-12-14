@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}Contrato · {{ p.alias }}{% endblock %}
+{% block page_title %}{{ 'Contrato de ' ~ lz.tenant_name if lz.id else 'Nuevo contrato' }} <span class="text-muted fw-normal fs-6 d-none d-md-inline">· {{ p.alias }}</span>{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-xl-9">
+{% if preview %}
+<div class="alert alert-{{ 'success' if preview.pct > 0 else 'secondary' }}"><i class="bi bi-percent"></i> Reducción sugerida: <strong>{{ preview.pct|num }} %</strong> — {{ preview.reason }}
+  {% if change is not none %}<div class="small">Variación de la renta frente al contrato anterior: {{ change|num }} %.</div>{% endif %}
+  {% for w in preview.warnings %}<div class="small text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}</div>
+{% endif %}
+<form method="post" class="card" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-header fw-semibold"><i class="bi bi-file-earmark-text"></i> Contrato</div>
+  <div class="card-body row g-3">
+    <div class="col-md-7"><label class="form-label" for="tn">Inquilino *</label><input class="form-control" id="tn" name="tenant_name" value="{{ lz.tenant_name or '' }}" required maxlength="200"></div>
+    <div class="col-md-5"><label class="form-label" for="tnif">NIF del inquilino {{ help_tip('Renta WEB pide el NIF de cada arrendatario.') }}</label><input class="form-control text-uppercase" id="tnif" name="tenant_nif" value="{{ lz.tenant_nif or '' }}"></div>
+    <div class="col-12"><label class="form-label" for="kind">Tipo de arrendamiento</label><select class="form-select" id="kind" name="kind">{% for k, l in kinds.items() %}<option value="{{ k }}" {{ 'selected' if lz.kind == k }}>{{ l }}</option>{% endfor %}</select>
+      <div class="form-text">La reducción solo se aplica a la vivienda habitual del inquilino. El alquiler turístico con servicios de hostelería es una actividad económica y no va aquí.</div></div>
+    <div class="col-md-4"><label class="form-label" for="cd">Fecha de firma *</label><input type="date" class="form-control" id="cd" name="contract_date" value="{{ lz.contract_date or '' }}" required></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="st">Inicio del alquiler</label><input type="date" class="form-control" id="st" name="start_date" value="{{ lz.start_date or '' }}"></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="en">Fin {{ help_tip('Déjalo vacío si sigue vigente.') }}</label><input type="date" class="form-control" id="en" name="end_date" value="{{ lz.end_date or '' }}"></div>
+    <div class="col-md-4"><label class="form-label" for="mr">Renta mensual (sin IVA)</label><div class="input-group"><input class="form-control" id="mr" name="monthly_rent" value="{{ lz.monthly_rent|num if lz.monthly_rent else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="vat">IVA {{ help_tip('Los locales llevan IVA del 21 %; la vivienda está exenta.') }}</label><select class="form-select" id="vat" name="vat_rate"><option value="0" {{ 'selected' if not lz.vat_rate }}>Exento (vivienda)</option><option value="21" {{ 'selected' if lz.vat_rate == 21 }}>21 %</option></select></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="wr">Retención del inquilino {{ help_tip('Si el inquilino es empresa o autónomo y alquila un local para su actividad, te retiene el 19 % (lo ingresa con el modelo 115).') }}</label><select class="form-select" id="wr" name="withholding_rate"><option value="0" {{ 'selected' if not lz.withholding_rate }}>Sin retención</option><option value="19" {{ 'selected' if lz.withholding_rate == 19 }}>19 %</option></select></div>
+    <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="rp" name="related_party" {{ 'checked' if lz.related_party }}><label class="form-check-label" for="rp">El inquilino es mi cónyuge o un pariente hasta el tercer grado (incluidos afines) {{ help_tip('Entonces el rendimiento neto no puede ser inferior a la imputación de rentas (1,1 % o 2 % del valor catastral) de esos días.') }}</label></div></div>
+  </div>
+  <div class="card-header fw-semibold border-top"><i class="bi bi-percent"></i> Datos para la reducción por alquiler de vivienda</div>
+  <div class="card-body row g-3">
+    <div class="col-12 small text-muted">Contratos firmados antes del 26-05-2023: 60 %. Del 26-05-2023 al 30-11-2026: 90/70/60/50 %. Desde el 01-12-2026 (RDL 29/2026): de 100 % a 15 % según la renta frente al contrato anterior o al índice de referencia.</div>
+    <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tz" name="tense_zone" {{ 'checked' if lz.tense_zone }}><label class="form-check-label" for="tz">Vivienda en zona de mercado residencial tensionado</label></div></div>
+    <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="yt" name="young_tenant" {{ 'checked' if lz.young_tenant }}><label class="form-check-label" for="yt">Inquilino de 18 a 35 años</label></div></div>
+    <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="fr" name="first_rental" {{ 'checked' if lz.first_rental }}><label class="form-check-label" for="fr">Es la primera vez que alquilo esta vivienda</label></div></div>
+    <div class="col-md-6"><label class="form-label" for="pr">Última renta del contrato anterior {{ help_tip('Si ya la alquilabas: última renta mensual del contrato anterior, actualizada. Sirve para saber si la has bajado o subido.') }}</label><div class="input-group"><input class="form-control" id="pr" name="previous_rent" value="{{ lz.previous_rent|num if lz.previous_rent else '' }}" inputmode="decimal"><span class="input-group-text">€/mes</span></div></div>
+    <div class="col-md-6"><label class="form-label" for="pl">Renta frente al índice de precios de referencia {{ help_tip('Límite máximo del sistema estatal de índices de precios de referencia (contratos desde el 01-12-2026).') }}</label><select class="form-select" id="pl" name="price_limit">{% for k, l in price_limits.items() %}<option value="{{ k }}" {{ 'selected' if lz.price_limit == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" id="rst" name="renewal_same_tenant" {{ 'checked' if lz.renewal_same_tenant }}><label class="form-check-label" for="rst">Nuevo contrato con el mismo inquilino tras el plazo mínimo de 5 años o la última prórroga</label></div></div>
+    <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="sr" name="social_rental" {{ 'checked' if lz.social_rental }}><label class="form-check-label" for="sr">Inquilino Administración o entidad sin ánimo de lucro (alquiler social), o vivienda en programa público</label></div></div>
+    <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="rh" name="rehabilitated" {{ 'checked' if lz.rehabilitated }}><label class="form-check-label" for="rh">Obras de rehabilitación (art. 41.1 RIRPF) terminadas en los 2 años anteriores</label></div></div>
+    <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="lh" name="large_holder" {{ 'checked' if lz.large_holder }}><label class="form-check-label" for="lh">Soy gran tenedor (Ley 12/2023)</label></div></div>
+    <div class="col-md-6"><label class="form-label" for="te">Inicio de la prórroga tácita {{ help_tip('Solo si el contrato sigue en prórroga tácita (art. 10.1 LAU) tras el plazo mínimo y esta empieza después del 01-12-2026: 80 % durante la prórroga.') }}</label><input type="date" class="form-control" id="te" name="tacit_extension_from" value="{{ lz.tacit_extension_from or '' }}"></div>
+    <div class="col-md-6"><label class="form-label" for="ov">Fijar la reducción a mano {{ help_tip('Déjalo vacío para usar la sugerida. Úsalo solo si tu asesor te indica otro porcentaje.') }}</label><div class="input-group"><input class="form-control" id="ov" name="reduction_override" value="{{ lz.reduction_override|num if lz.reduction_override is not none else '' }}" inputmode="decimal"><span class="input-group-text">%</span></div></div>
+    <div class="col-12"><label class="form-label" for="notes">Notas</label><textarea class="form-control" id="notes" name="notes" rows="2">{{ lz.notes or '' }}</textarea></div>
+    <div class="col-12 small text-muted"><strong>Requisitos:</strong><ul class="mb-0">{% for req in requirements %}<li>{{ req }}</li>{% endfor %}</ul></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button><a href="{{ url_for('rentals.detail', pid=p.id, tab='contratos') }}" class="btn btn-link">Cancelar</a></div>
+  </div>
+</form>
+</div></div>
+{% endblock %}

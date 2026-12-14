@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Gastos deducibles del alquiler{% endblock %}
+{% block page_title %}Gastos deducibles del alquiler{% endblock %}
+{% block content %}
+<nav class="mb-3"><a href="{{ url_for('rentals.index') }}" class="small"><i class="bi bi-arrow-left"></i> Inmuebles</a></nav>
+<div class="explain mb-4">
+  <h6><i class="bi bi-lightbulb"></i> Reglas generales</h6>
+  <ul class="mb-0">{% for rule in rules_general %}<li>{{ rule }}</li>{% endfor %}</ul>
+</div>
+{% for group, title, tone, icon in [('limitado','Deducibles con límite conjunto','info','arrow-down-up'),('general','Deducibles sin límite','success','check2-circle'),('amortizable','No se deducen de golpe: se amortizan','secondary','graph-down'),('no_deducible','No deducibles','danger','x-circle')] %}
+<h2 class="section-title mt-2"><i class="bi bi-{{ icon }} text-{{ tone }}"></i> {{ title }}</h2>
+<div class="row g-3 mb-4">
+  {% for k, c in categories.items() if c.group == group %}
+  <div class="col-md-6 col-xl-4"><div class="card h-100 border-{{ tone }}-subtle"><div class="card-body small">
+    <h6>{{ c.label }}</h6>
+    <p class="mb-2">{{ c.what }}</p>
+    <ul class="mb-2">{% for ex in c.examples %}<li>{{ ex }}</li>{% endfor %}</ul>
+    {% for n in c.notes %}<p class="mb-1 text-muted"><i class="bi bi-info-circle"></i> {{ n }}</p>{% endfor %}
+  </div></div></div>
+  {% endfor %}
+</div>
+{% endfor %}
+<h2 class="section-title">Reducción por alquiler de vivienda</h2>
+<div class="card card-body small mb-3">
+  <table class="table table-sm mb-3">
+    <thead><tr><th>Fecha de firma del contrato</th><th>Reducción sobre el rendimiento neto positivo</th></tr></thead>
+    <tbody>
+      <tr><td>Antes del 26-05-2023</td><td>60 %</td></tr>
+      <tr><td>Del 26-05-2023 al 30-11-2026</td><td>90 % (nuevo contrato en zona tensionada con renta rebajada más de un 5 %) · 70 % (primer alquiler en zona tensionada a joven de 18 a 35 años, o alquiler social / programa público) · 60 % (rehabilitación en los 2 años anteriores) · 50 % en los demás casos</td></tr>
+      <tr><td>Desde el 01-12-2026 (RDL 29/2026)</td><td>Renta rebajada más de un 5 %: 100 % (mismo inquilino tras el plazo mínimo, o renta bajo el índice de referencia), si no 95/90/85/70 % según zona tensionada y edad · Renta igual o menor: 50 % · Renta subida: 40 % (hasta 5 %), 30 %, 25 %, 20 %, 15 % (más del 20 %) · Primer alquiler: 100 % bajo el índice, 95/90/85 % según zona y edad, 50 % si iguala o supera el límite · Alquiler social: 70 % · Rehabilitación: 60 % · Prórroga tácita: 80 %. Grandes tenedores: sin las reducciones por rebaja, primer alquiler ni prórroga.</td></tr>
+    </tbody>
+  </table>
+  <ul class="mb-0">{% for req in requirements %}<li>{{ req }}</li>{% endfor %}</ul>
+</div>
+<p class="small text-muted">Fuentes: arts. 22-24 y 85 de la Ley 35/2006 del IRPF; arts. 13 y 14 del Reglamento (RD 439/2007); Manual práctico de Renta 2025 de la AEAT, capítulo 4; Real Decreto-ley 29/2026. La app orienta, no sustituye el asesoramiento profesional.</p>
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import kpi, help_tip, doc_button %}
+{% block title %}{{ p.alias }}{% endblock %}
+{% block page_title %}{{ p.alias }}{% endblock %}
+{% block page_actions %}
+<form method="get" class="d-flex gap-2 align-items-center">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <label class="small text-muted d-none d-sm-inline" for="ej">Ejercicio</label>
+  <select class="form-select form-select-sm" id="ej" name="ejercicio" onchange="this.form.submit()">
+    {% for y in range(today.year + 1, today.year - 8, -1) %}<option {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}
+  </select>
+</form>
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('rentals.property_form', pid=p.id) }}"><i class="bi bi-pencil"></i> <span class="d-none d-sm-inline">Editar inmueble</span></a>
+{% endblock %}
+{% block content %}
+<nav class="mb-3"><a href="{{ url_for('rentals.index', ejercicio=year) }}" class="small"><i class="bi bi-arrow-left"></i> Inmuebles</a></nav>
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">{{ kpi('Ingresos íntegros', r.income|eur, 'cash-coin', 'primary', r.days_rented ~ ' días alquilado') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Gastos deducibles', (r.limited_total + r.general_total)|eur, 'receipt', 'info', 'Amortización: ' ~ r.depreciation|eur) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Rendimiento neto', r.net|eur, 'calculator', 'secondary', 'Reducción: ' ~ r.reduction|eur) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Neto reducido', r.reduced_net|eur, 'buildings', 'warning', ('Imputación: ' ~ r.imputed_income|eur) if r.imputed_days else 'Tu parte: ' ~ p.ownership_pct|num ~ ' %') }}</div>
+</div>
+{% if r.warnings %}
+<div class="alert alert-warning"><i class="bi bi-exclamation-triangle-fill"></i> <strong>Revisa:</strong>
+  <ul class="mb-0 mt-1">{% for w in r.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+{% set tabs = [('resumen','clipboard-data','Ficha Renta'),('contratos','file-earmark-text','Contratos'),('ingresos','cash-coin','Ingresos'),('gastos','receipt','Gastos'),('pendientes','hourglass-split','Pendientes')] %}
+<ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto">
+  {% for k, icon, label in tabs %}<li class="nav-item"><a class="nav-link text-nowrap {{ 'active' if tab == k }}" href="{{ url_for('rentals.detail', pid=p.id, ejercicio=year, tab=k) }}"><i class="bi bi-{{ icon }}"></i> {{ label }}</a></li>{% endfor %}
+</ul>
+
+{% if tab == 'resumen' %}
+<div class="explain mb-3">
+  <h6><i class="bi bi-lightbulb"></i> Cómo pasarlo a la Renta {{ year }}</h6>
+  <p>En Renta WEB entra en <strong>«Rendimientos del capital inmobiliario»</strong> → añade el inmueble (referencia catastral, % de titularidad) → marca el uso <strong>«Arrendamiento»</strong> y rellena los datos del alquiler con los importes de esta ficha. Son <strong>tu parte</strong> ({{ p.ownership_pct|num }} %). Si Renta WEB ya trae el inmueble en tus datos fiscales, comprueba que coincide.</p>
+</div>
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold"><i class="bi bi-clipboard-data"></i> Ficha para Renta WEB — {{ year }}</span>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.sheet_csv', pid=p.id, ejercicio=year) }}"><i class="bi bi-filetype-csv"></i> CSV</a></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    {% set ns = namespace(sec='') %}
+    {% for row in sheet %}
+      {% if row.section != ns.sec %}{% set ns.sec = row.section %}<tr class="table-light"><th colspan="2" class="small text-uppercase text-muted">{{ row.section }}</th></tr>{% endif %}
+      <tr><td>{{ row.label }}{% if row.hint %}<div class="small text-muted">{{ row.hint }}</div>{% endif %}</td>
+        <td class="text-end text-nowrap fw-semibold">{% if row.kind == 'eur' %}{{ row.value|eur }}{% elif row.kind == 'pct' %}{{ row.value|num }} %{% else %}{{ row.value }}{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+<p class="small text-muted">La numeración de las casillas cambia cada año; por eso la ficha va por conceptos, en el mismo orden que el formulario de datos del alquiler. Gastos no deducibles registrados: {{ r.non_deductible|eur }}.</p>
+
+{% elif tab == 'contratos' %}
+<div class="d-flex justify-content-end mb-2"><a class="btn btn-primary btn-sm" href="{{ url_for('rentals.lease_form', pid=p.id) }}"><i class="bi bi-plus-lg"></i> Nuevo contrato</a></div>
+{% if p.leases %}
+<div class="row g-3">
+{% for lz in p.leases %}
+  {% set lr = (r.leases|selectattr('lease.id', 'equalto', lz.id)|first) %}
+  <div class="col-lg-6"><div class="card h-100"><div class="card-body">
+    <div class="d-flex justify-content-between"><h6 class="mb-1">{{ lz.tenant_name }}</h6><span class="badge text-bg-light">{{ lease_kinds[lz.kind].split(' (')[0] }}</span></div>
+    <div class="small text-muted mb-2">{{ lz.tenant_nif or 'Sin NIF' }} · firmado el {{ lz.contract_date|fdate }} · del {{ lz.start_date|fdate }} {% if lz.end_date %}al {{ lz.end_date|fdate }}{% else %}(vigente){% endif %}</div>
+    <div class="small">Renta: <strong>{{ lz.monthly_rent|eur }}/mes</strong>{% if lz.withholding_rate %} · retención {{ lz.withholding_rate|num(0) }} %{% endif %}{% if lz.vat_rate %} · IVA {{ lz.vat_rate|num(0) }} %{% endif %}{% if lz.related_party %} · <span class="text-warning-emphasis">pariente</span>{% endif %}</div>
+    {% if lr %}<div class="small mt-2 p-2 rounded bg-body-tertiary">En {{ year }}: {{ lr.days }} días · reducción <strong>{{ lr.pct|num }} %</strong> ({{ lr.reduction|eur }})<br><span class="text-muted">{{ lr.reasons|join(' ') }}</span></div>{% endif %}
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.lease_form', lid=lz.id) }}"><i class="bi bi-pencil"></i> Editar</a>
+      <form method="post" action="{{ url_for('rentals.lease_generate', lid=lz.id, ejercicio=year) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary" title="Crea una renta por cada mes de {{ year }} con contrato vigente"><i class="bi bi-calendar-plus"></i> Generar rentas {{ year }}</button></form>
+      <form method="post" action="{{ url_for('rentals.lease_delete', lid=lz.id) }}" data-confirm="¿Eliminar este contrato?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+    </div>
+  </div></div></div>
+{% endfor %}
+</div>
+<div class="small text-muted mt-3"><strong>Requisitos de la reducción:</strong><ul class="mb-0">{% for req in requirements %}<li>{{ req }}</li>{% endfor %}</ul></div>
+{% else %}
+<div class="card card-body text-center text-muted">Añade el contrato de alquiler: su fecha de firma determina la reducción.</div>
+{% endif %}
+
+{% elif tab == 'ingresos' %}
+<div class="d-flex justify-content-between align-items-center mb-2"><span class="small text-muted">Todo lo que paga el inquilino, sin IVA. Las fianzas no son ingreso.</span><a class="btn btn-primary btn-sm" href="{{ url_for('rentals.income_form', pid=p.id) }}"><i class="bi bi-plus-lg"></i> Nuevo ingreso</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>Fecha</th><th>Concepto</th><th class="d-none d-md-table-cell">Contrato</th><th class="text-end">Importe</th><th class="text-end d-none d-sm-table-cell">Retención</th><th></th></tr></thead>
+  <tbody>
+  {% for i in incomes %}
+    <tr>
+      <td class="text-nowrap">{{ i.date|fdate }}{% if not i.collected %} <span class="badge text-bg-warning">No cobrado</span>{% endif %}</td>
+      <td>{{ concepts[i.concept].split(' (')[0] }}{% if i.description %}<div class="small text-muted">{{ i.description }}</div>{% endif %}</td>
+      <td class="d-none d-md-table-cell">{{ i.lease.tenant_name if i.lease else '—' }}</td>
+      <td class="text-end">{{ i.amount|eur }}</td>
+      <td class="text-end d-none d-sm-table-cell">{{ i.withholding|eur if i.withholding else '' }}</td>
+      <td class="text-end text-nowrap">{% if i.document %}{{ doc_button(i.document, '') }}{% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.income_form', iid=i.id) }}" title="Editar"><i class="bi bi-pencil"></i></a>
+        <form method="post" action="{{ url_for('rentals.income_delete', iid=i.id) }}" class="d-inline" data-confirm="¿Eliminar este ingreso?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></button></form></td>
+    </tr>
+  {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Sin ingresos en {{ year }}. Usa «Generar rentas» en el contrato para crear las mensualidades.</td></tr>{% endfor %}
+  </tbody>
+  {% if incomes %}<tfoot><tr class="fw-semibold"><td colspan="3" class="text-end d-none d-md-table-cell">Total inmueble</td><td colspan="2" class="text-end d-md-none">Total inmueble</td><td class="text-end">{{ r.income_total|eur }}</td><td class="d-none d-sm-table-cell"></td><td></td></tr></tfoot>{% endif %}
+</table></div></div>
+
+{% elif tab == 'gastos' %}
+<div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap"><a class="small" href="{{ url_for('rentals.guide') }}"><i class="bi bi-journal-check"></i> ¿Qué gastos son deducibles?</a><a class="btn btn-primary btn-sm" href="{{ url_for('rentals.expense_form', pid=p.id) }}"><i class="bi bi-plus-lg"></i> Nuevo gasto</a></div>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>Fecha</th><th>Categoría</th><th class="d-none d-md-table-cell">Proveedor</th><th class="text-end">Importe</th><th class="d-none d-lg-table-cell">Reparto</th><th></th></tr></thead>
+  <tbody>
+  {% for e in expenses %}
+    {% set c = categories[e.category] %}
+    <tr>
+      <td class="text-nowrap">{{ e.date|fdate }}</td>
+      <td>{{ c.label }} {% if c.group == 'limitado' %}<span class="badge text-bg-info" title="Con límite de ingresos">límite</span>{% elif c.group == 'amortizable' %}<span class="badge text-bg-secondary">amortiza</span>{% elif c.group == 'no_deducible' %}<span class="badge text-bg-danger">no deducible</span>{% endif %}
+        {% if e.description %}<div class="small text-muted">{{ e.description }}</div>{% endif %}</td>
+      <td class="d-none d-md-table-cell">{{ e.provider_name or '' }}<div class="small text-muted">{{ e.provider_nif or '' }}</div></td>
+      <td class="text-end">{{ e.amount|eur }}</td>
+      <td class="d-none d-lg-table-cell small text-muted">{% if c.group in ['limitado', 'general'] %}{{ {'anual':'Días alquilados del año','fecha':'Según fecha','integro':'Íntegro'}[e.allocation] }}{% endif %}</td>
+      <td class="text-end text-nowrap">{% if e.document %}{{ doc_button(e.document, '') }}{% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.expense_form', eid=e.id) }}" title="Editar"><i class="bi bi-pencil"></i></a>
+        <form method="post" action="{{ url_for('rentals.expense_delete', eid=e.id) }}" class="d-inline" data-confirm="¿Eliminar este gasto?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></button></form></td>
+    </tr>
+  {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Sin gastos en {{ year }}.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+<p class="small text-muted mt-2">Los importes son del inmueble completo (con el IVA que te cobraron). La ficha aplica tu % de titularidad y el reparto por días alquilados.</p>
+
+{% elif tab == 'pendientes' %}
+<div class="explain mb-3"><h6><i class="bi bi-hourglass-split"></i> Intereses y reparaciones pendientes</h6>
+<p>Si en años anteriores a usar la app los intereses y gastos de reparación superaron los ingresos del inmueble, el exceso se deduce en los <strong>4 años siguientes</strong>. Copia aquí el importe pendiente que figura en tu Renta de cada año (tu parte). Los excesos que se generen dentro de la app se calculan solos.</p></div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card"><div class="card-body">
+    <form method="post" action="{{ url_for('rentals.carryover_save', pid=p.id, ejercicio=year) }}" class="row g-2 align-items-end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-5"><label class="form-label" for="oy">Año en que se generó</label><input class="form-control" type="number" id="oy" name="origin_year" min="2000" max="{{ today.year }}" value="{{ year - 1 }}"></div>
+      <div class="col-7"><label class="form-label" for="am">Importe pendiente</label><div class="input-group"><input class="form-control" id="am" name="amount" inputmode="decimal" placeholder="0,00"><span class="input-group-text">€</span></div></div>
+      <div class="col-12"><button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Guardar</button> <span class="small text-muted">Pon 0 para borrar un año.</span></div>
+    </form>
+    {% if p.carryovers %}<table class="table table-sm mt-3 mb-0"><thead><tr><th>Año</th><th class="text-end">Pendiente registrado</th><th class="text-end">Se puede deducir hasta</th></tr></thead><tbody>
+      {% for c in p.carryovers|sort(attribute='origin_year') %}<tr><td>{{ c.origin_year }}</td><td class="text-end">{{ c.amount|eur }}</td><td class="text-end">{{ c.origin_year + 4 }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  </div></div></div>
+  <div class="col-lg-6"><div class="card"><div class="card-header fw-semibold">Situación en {{ year }}</div><div class="card-body small">
+    <p class="mb-1">Intereses del año (días alquilados): <strong>{{ r.limited_current.get('intereses', 0)|eur }}</strong></p>
+    <p class="mb-1">Reparación y conservación del año: <strong>{{ r.limited_current.get('reparacion', 0)|eur }}</strong></p>
+    <p class="mb-1">Límite (ingresos íntegros): <strong>{{ r.income|eur }}</strong></p>
+    <p class="mb-1">Aplicado del año: <strong>{{ r.limited_applied_current|eur }}</strong></p>
+    <p class="mb-1">Pendientes aplicados: {% for o, v in r.pending_applied|dictsort %}<strong>{{ o }}: {{ v|eur }}</strong>{{ ', ' if not loop.last }}{% else %}ninguno{% endfor %}</p>
+    <p class="mb-0">Queda para años siguientes: {% for o, v in r.pending_left|dictsort %}<strong>{{ o }}: {{ v|eur }}</strong> (hasta {{ o + 4 }}){{ ', ' if not loop.last }}{% else %}nada{% endfor %}</p>
+  </div></div></div>
+</div>
+{% endif %}
+{% endblock %}

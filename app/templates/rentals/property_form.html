@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}{{ p.alias or 'Nuevo inmueble' }}{% endblock %}
+{% block page_title %}{{ p.alias if p.id else 'Nuevo inmueble' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-xl-9">
+<form method="post" class="card" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-header fw-semibold"><i class="bi bi-house"></i> Datos del inmueble</div>
+  <div class="card-body row g-3">
+    <div class="col-md-6"><label class="form-label" for="alias">Nombre *</label><input class="form-control" id="alias" name="alias" value="{{ p.alias or '' }}" placeholder="Piso calle Mayor 3, 2.º B" required maxlength="120"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="use">Tipo</label><select class="form-select" id="use" name="use">{% for k, l in uses.items() %}<option value="{{ k }}" {{ 'selected' if p.use == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="urban">Naturaleza</label><select class="form-select" id="urban" name="urban"><option value="1" {{ 'selected' if p.urban }}>Urbano</option><option value="0" {{ 'selected' if not p.urban }}>Rústico</option></select></div>
+    <div class="col-md-6"><label class="form-label" for="cref">Referencia catastral {{ help_tip('20 caracteres. Está en el recibo del IBI o en la Sede Electrónica del Catastro.') }}</label><input class="form-control text-uppercase" id="cref" name="catastral_ref" value="{{ p.catastral_ref or '' }}" maxlength="20" pattern="[0-9A-Za-z]{20}"></div>
+    <div class="col-md-6"><label class="form-label" for="own">% de titularidad {{ help_tip('Tu porcentaje de propiedad. Registra ingresos y gastos por el total del inmueble: la app calcula tu parte.') }}</label><div class="input-group"><input class="form-control" id="own" name="ownership_pct" value="{{ p.ownership_pct|num }}" inputmode="decimal"><span class="input-group-text">%</span></div></div>
+    <div class="col-12"><label class="form-label" for="addr">Dirección</label><input class="form-control" id="addr" name="address" value="{{ p.address or '' }}"></div>
+    <div class="col-4 col-md-2"><label class="form-label" for="cp">C.P.</label><input class="form-control" id="cp" name="postal_code" value="{{ p.postal_code or '' }}" maxlength="5" inputmode="numeric"></div>
+    <div class="col-8 col-md-5"><label class="form-label" for="city">Municipio</label><input class="form-control" id="city" name="city" value="{{ p.city or '' }}"></div>
+    <div class="col-md-5"><label class="form-label" for="prov">Provincia</label><input class="form-control" id="prov" name="province" value="{{ p.province or '' }}"></div>
+  </div>
+  <div class="card-header fw-semibold border-top"><i class="bi bi-cash-stack"></i> Adquisición y valores (para la amortización)</div>
+  <div class="card-body row g-3">
+    <div class="col-md-4"><label class="form-label" for="ak">Forma de adquisición</label><select class="form-select" id="ak" name="acquisition_kind"><option value="onerosa" {{ 'selected' if p.acquisition_kind == 'onerosa' }}>Compra (onerosa)</option><option value="lucrativa" {{ 'selected' if p.acquisition_kind == 'lucrativa' }}>Herencia o donación</option></select></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="ad">Fecha de adquisición</label><input type="date" class="form-control" id="ad" name="acquisition_date" value="{{ p.acquisition_date or '' }}"></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="sd">Fecha de venta {{ help_tip('Solo si lo has vendido. Desde ese día deja de calcularse.') }}</label><input type="date" class="form-control" id="sd" name="sale_date" value="{{ p.sale_date or '' }}"></div>
+    <div class="col-md-6"><label class="form-label" for="ap">Precio de compra o valor declarado en Sucesiones/Donaciones</label><div class="input-group"><input class="form-control" id="ap" name="acquisition_price" value="{{ p.acquisition_price|num if p.acquisition_price else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-md-6"><label class="form-label" for="ac">Gastos y tributos de la adquisición {{ help_tip('Notaría, registro, gestoría, ITP o IVA y AJD, comisión de la inmobiliaria. Las mejoras posteriores se registran como gasto de tipo «Mejora».') }}</label><div class="input-group"><input class="form-control" id="ac" name="acquisition_costs" value="{{ p.acquisition_costs|num if p.acquisition_costs else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-md-6"><label class="form-label" for="cv">Valor catastral total {{ help_tip('Del recibo del IBI del año.') }}</label><div class="input-group"><input class="form-control" id="cv" name="cadastral_value" value="{{ p.cadastral_value|num if p.cadastral_value else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-md-6"><label class="form-label" for="cb">Valor catastral de la construcción {{ help_tip('El recibo del IBI separa suelo y construcción. Sirve para excluir el suelo, que no se amortiza.') }}</label><div class="input-group"><input class="form-control" id="cb" name="cadastral_building_value" value="{{ p.cadastral_building_value|num if p.cadastral_building_value else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" id="rev" name="cadastral_revised" {{ 'checked' if p.cadastral_revised }}><label class="form-check-label" for="rev">Valores catastrales revisados desde 2012 {{ help_tip('Si tu municipio revisó los valores catastrales con efectos desde 2012, la imputación de rentas es del 1,1 % en lugar del 2 %. Lo indica el recibo del IBI o la Sede del Catastro.') }}</label></div></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="dp">% amortización {{ help_tip('Máximo 3 % anual sobre el mayor del coste o el valor catastral, sin el suelo.') }}</label><div class="input-group"><input class="form-control" id="dp" name="depreciation_pct" value="{{ p.depreciation_pct|num }}" inputmode="decimal"><span class="input-group-text">%</span></div></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="pd">Amortización ya deducida {{ help_tip('Suma de lo amortizado en años que no tienes registrados en la app (tu parte). Sirve para no amortizar más del valor del inmueble.') }}</label><div class="input-group"><input class="form-control" id="pd" name="prior_depreciation" value="{{ p.prior_depreciation|num if p.prior_depreciation else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-12"><label class="form-label" for="notes">Notas</label><textarea class="form-control" id="notes" name="notes" rows="2">{{ p.notes or '' }}</textarea></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button><a href="{{ url_for('rentals.detail', pid=p.id) if p.id else url_for('rentals.index') }}" class="btn btn-link">Cancelar</a></div>
+  </div>
+</form>
+{% if p.id %}
+<form method="post" action="{{ url_for('rentals.property_delete', pid=p.id) }}" class="mt-3 text-end" data-confirm="¿Eliminar el inmueble con todos sus contratos, ingresos y gastos?">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar inmueble</button></form>
+{% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip, doc_button %}
+{% block title %}Ingreso · {{ p.alias }}{% endblock %}
+{% block page_title %}{{ 'Editar ingreso' if i.id else 'Nuevo ingreso' }} <span class="text-muted fw-normal fs-6 d-none d-md-inline">· {{ p.alias }}</span>{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-8">
+<form method="post" enctype="multipart/form-data" class="card" novalidate><div class="card-body row g-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="col-md-6"><label class="form-label" for="d">Fecha {{ help_tip('Fecha en que el pago es exigible (normalmente el día de pago de la mensualidad). Se imputa a ese año aunque no la cobres.') }}</label><input type="date" class="form-control" id="d" name="date" value="{{ i.date or '' }}" required></div>
+  <div class="col-md-6"><label class="form-label" for="c">Concepto</label><select class="form-select" id="c" name="concept">{% for k, l in concepts.items() %}<option value="{{ k }}" {{ 'selected' if i.concept == k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label" for="a">Importe sin IVA *</label><div class="input-group"><input class="form-control" id="a" name="amount" value="{{ i.amount|num if i.amount else '' }}" inputmode="decimal" required><span class="input-group-text">€</span></div></div>
+  <div class="col-md-6"><label class="form-label" for="w">Retención soportada {{ help_tip('Lo que el inquilino te retuvo (19 %), si es empresa o autónomo y alquila un local.') }}</label><div class="input-group"><input class="form-control" id="w" name="withholding" value="{{ i.withholding|num if i.withholding else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+  <div class="col-md-6"><label class="form-label" for="l">Contrato</label><select class="form-select" id="l" name="lease_id"><option value="">Sin contrato</option>{% for lz in p.leases %}<option value="{{ lz.id }}" {{ 'selected' if i.lease_id == lz.id }}>{{ lz.tenant_name }} ({{ lz.contract_date|fdate }})</option>{% endfor %}</select>
+    <div class="form-text">Necesario para aplicar la reducción del contrato.</div></div>
+  <div class="col-md-6 d-flex align-items-center"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="col" name="collected" {{ 'checked' if i.collected }}><label class="form-check-label" for="col">Cobrado</label></div></div>
+  <div class="col-12"><label class="form-label" for="desc">Descripción</label><input class="form-control" id="desc" name="description" value="{{ i.description or '' }}" maxlength="255"></div>
+  <div class="col-12"><label class="form-label" for="doc">Justificante (PDF o imagen)</label>{% if i.document %}<div class="mb-2">{{ doc_button(i.document, i.document.original_name) }}</div>{% endif %}<input class="form-control" type="file" id="doc" name="documento" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+  <div class="col-12 d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button><a href="{{ url_for('rentals.detail', pid=p.id, tab='ingresos') }}" class="btn btn-link">Cancelar</a></div>
+</div></form>
+</div></div>
+{% endblock %}

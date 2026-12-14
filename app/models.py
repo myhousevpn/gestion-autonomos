@@ -622,3 +622,156 @@ class TaxFiling(db.Model):
     documents = db.relationship("Document", back_populates="filing")
 
     __table_args__ = (db.UniqueConstraint("user_id", "model", "year", "period", name="uq_filing"),)
+
+
+# ---------------------------------------------------------------------------
+# Inmuebles arrendados (rendimientos del capital inmobiliario — IRPF)
+# ---------------------------------------------------------------------------
+class Property(db.Model):
+    """Inmueble del contribuyente que se alquila (o se ha alquilado) a terceros.
+
+    Los importes de ingresos y gastos se registran por el TOTAL del inmueble; el
+    cálculo aplica después el porcentaje de titularidad del usuario.
+    """
+    __tablename__ = "properties"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    alias = db.Column(db.String(120), nullable=False)
+    use = db.Column(db.String(15), nullable=False, default="vivienda")   # vivienda | local | garaje | otro
+    urban = db.Column(db.Boolean, nullable=False, default=True)          # urbano / rústico
+    catastral_ref = db.Column(db.String(20))
+    address = db.Column(db.String(255))
+    postal_code = db.Column(db.String(10))
+    city = db.Column(db.String(120))
+    province = db.Column(db.String(120))
+    ownership_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("100"))
+    acquisition_kind = db.Column(db.String(10), nullable=False, default="onerosa")  # onerosa | lucrativa
+    acquisition_date = db.Column(db.Date)
+    acquisition_price = db.Column(db.Numeric(12, 2), nullable=False, default=0)    # precio o valor ISD
+    acquisition_costs = db.Column(db.Numeric(12, 2), nullable=False, default=0)    # notaría, registro, ITP…
+    cadastral_value = db.Column(db.Numeric(12, 2), nullable=False, default=0)      # valor catastral total
+    cadastral_building_value = db.Column(db.Numeric(12, 2), nullable=False, default=0)  # construcción
+    cadastral_revised = db.Column(db.Boolean, nullable=False, default=True)  # revisado desde 2012 → 1,1 %
+    depreciation_pct = db.Column(db.Numeric(4, 2), nullable=False, default=Decimal("3"))
+    prior_depreciation = db.Column(db.Numeric(12, 2), nullable=False, default=0)   # amortización de años anteriores a la app
+    sale_date = db.Column(db.Date)
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    leases = db.relationship("Lease", back_populates="property", cascade="all, delete-orphan",
+                             order_by="Lease.start_date")
+    incomes = db.relationship("RentalIncome", back_populates="property", cascade="all, delete-orphan")
+    expenses = db.relationship("RentalExpense", back_populates="property", cascade="all, delete-orphan")
+    carryovers = db.relationship("RentalCarryover", back_populates="property", cascade="all, delete-orphan")
+
+    @property
+    def situacion(self) -> str:
+        """Clave de situación AEAT: 1 España (salvo PV/Navarra) con ref. catastral, 2 País Vasco,
+        3 Navarra, 4 sin referencia catastral."""
+        if not self.catastral_ref:
+            return "4"
+        cp = (self.postal_code or "")[:2]
+        if cp in {"01", "20", "48"}:
+            return "2"
+        if cp == "31":
+            return "3"
+        return "1"
+
+
+class Lease(db.Model):
+    """Contrato de arrendamiento (determina la reducción del art. 23.2 LIRPF)."""
+    __tablename__ = "leases"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    tenant_name = db.Column(db.String(200), nullable=False)
+    tenant_nif = db.Column(db.String(30))
+    kind = db.Column(db.String(15), nullable=False, default="vivienda")  # vivienda | temporada | turistico | local | otro
+    contract_date = db.Column(db.Date, nullable=False)
+    start_date = db.Column(db.Date, nullable=False)
+    end_date = db.Column(db.Date)
+    monthly_rent = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    vat_rate = db.Column(db.Numeric(5, 2), nullable=False, default=0)        # 21 en locales sujetos a IVA
+    withholding_rate = db.Column(db.Numeric(5, 2), nullable=False, default=0)  # 19 si el inquilino retiene (115)
+    related_party = db.Column(db.Boolean, nullable=False, default=False)  # cónyuge o pariente hasta 3.er grado
+    # Datos para la reducción por arrendamiento de vivienda
+    tense_zone = db.Column(db.Boolean, nullable=False, default=False)
+    young_tenant = db.Column(db.Boolean, nullable=False, default=False)   # 18 a 35 años
+    first_rental = db.Column(db.Boolean, nullable=False, default=False)
+    previous_rent = db.Column(db.Numeric(12, 2))                          # última renta del contrato anterior (actualizada)
+    social_rental = db.Column(db.Boolean, nullable=False, default=False)  # Administración/ESAL o programa público
+    rehabilitated = db.Column(db.Boolean, nullable=False, default=False)  # obras art. 41.1 RIRPF en los 2 años previos
+    large_holder = db.Column(db.Boolean, nullable=False, default=False)   # gran tenedor (Ley 12/2023)
+    # Renta inicial frente al límite del sistema estatal de índices de precios de referencia:
+    # debajo | igual_superior | sin_limite (no hay límite aplicable o no se conoce)
+    price_limit = db.Column(db.String(15), nullable=False, default="sin_limite")
+    renewal_same_tenant = db.Column(db.Boolean, nullable=False, default=False)  # nuevo contrato con el mismo inquilino tras 5 años/prórroga
+    tacit_extension_from = db.Column(db.Date)   # inicio de la prórroga tácita (art. 10.1 LAU)
+    reduction_override = db.Column(db.Numeric(5, 2))  # % fijado manualmente (prevalece sobre el sugerido)
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    property = db.relationship("Property", back_populates="leases")
+
+
+class RentalIncome(db.Model):
+    """Ingreso íntegro del alquiler (todo lo que paga el inquilino, sin IVA)."""
+    __tablename__ = "rental_incomes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    lease_id = db.Column(db.Integer, db.ForeignKey("leases.id", ondelete="SET NULL"), index=True)
+    date = db.Column(db.Date, nullable=False)          # fecha de exigibilidad (devengo)
+    concept = db.Column(db.String(15), nullable=False, default="renta")  # renta | repercutidos | otros
+    amount = db.Column(db.Numeric(12, 2), nullable=False)   # sin IVA
+    withholding = db.Column(db.Numeric(12, 2), nullable=False, default=0)  # retención soportada
+    collected = db.Column(db.Boolean, nullable=False, default=True)
+    description = db.Column(db.String(255))
+    document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    property = db.relationship("Property", back_populates="incomes")
+    lease = db.relationship("Lease")
+    document = db.relationship("Document")
+
+
+class RentalExpense(db.Model):
+    """Gasto del inmueble, clasificado según el art. 13 del Reglamento del IRPF."""
+    __tablename__ = "rental_expenses"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    date = db.Column(db.Date, nullable=False)
+    category = db.Column(db.String(20), nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)   # incluido el IVA no deducible
+    # anual: cubre todo el año → solo la parte de los días alquilados; fecha: deducible si la fecha cae en
+    # un día alquilado (recibos mensuales); integro: gasto hecho para el alquiler, deducible entero.
+    allocation = db.Column(db.String(10), nullable=False, default="anual")
+    description = db.Column(db.String(255))
+    provider_name = db.Column(db.String(200))
+    provider_nif = db.Column(db.String(30))
+    document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    property = db.relationship("Property", back_populates="expenses")
+    document = db.relationship("Document")
+
+
+class RentalCarryover(db.Model):
+    """Intereses y gastos de reparación pendientes de años anteriores a la app
+    (exceso sobre los ingresos, deducible en los 4 años siguientes)."""
+    __tablename__ = "rental_carryovers"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
+    origin_year = db.Column(db.Integer, nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+
+    property = db.relationship("Property", back_populates="carryovers")
+
+    __table_args__ = (db.UniqueConstraint("property_id", "origin_year", name="uq_carryover_year"),)

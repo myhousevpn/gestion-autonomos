@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}Mi perfil y obligaciones{% endblock %}
+{% block page_title %}Mi perfil y obligaciones{% endblock %}
+{% block content %}
+{% if not p.perfil_revisado_at %}
+<div class="explain mb-3"><h6><i class="bi bi-person-vcard"></i> Cuéntanos quién eres</h6>
+  <p>Con unas pocas respuestas sobre tu situación y tu actividad, la app sabe qué modelos tienes que presentar, los pone en tu calendario y te explica por qué. Puedes cambiarlo cuando quieras.</p></div>
+{% endif %}
+<div class="row g-3">
+<div class="col-xl-7">
+<form method="post" class="card" novalidate id="bioForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-header fw-semibold"><i class="bi bi-person"></i> Quién eres</div>
+  <div class="card-body row g-3">
+    <div class="col-12">
+      {% for k, l in situaciones.items() %}
+      <div class="form-check"><input class="form-check-input" type="radio" name="situacion" id="sit_{{ k }}" value="{{ k }}" {{ 'checked' if p.situacion == k }}><label class="form-check-label" for="sit_{{ k }}">{{ l }}</label></div>
+      {% endfor %}
+    </div>
+    <div class="col-md-6" data-show="no_autonomo"><label class="form-label" for="lab">Situación</label><select class="form-select" id="lab" name="situacion_laboral"><option value="">—</option>{% for k, l in laborales.items() %}<option value="{{ k }}" {{ 'selected' if p.situacion_laboral == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label" for="ccaa">Comunidad autónoma (domicilio fiscal)</label><select class="form-select" id="ccaa" name="comunidad_autonoma">{% for k, l in ccaa.items() %}<option value="{{ k }}" {{ 'selected' if p.comunidad_autonoma == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-12"><label class="form-label" for="bio">Breve bio {{ help_tip('Unas líneas sobre ti y lo que haces. Tu asistente de IA la usa para clasificar mejor tus gastos.') }}</label>
+      <textarea class="form-control" id="bio" name="bio" rows="3" maxlength="4000" placeholder="Ej.: Diseñadora gráfica freelance en Valencia. Trabajo desde casa para agencias españolas y algún cliente de Alemania. Alquilo un piso heredado.">{{ p.bio or '' }}</textarea></div>
+    <div class="col-12" data-show="autonomo,no_autonomo"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tca" name="trabaja_por_cuenta_ajena" {{ 'checked' if p.trabaja_por_cuenta_ajena }}><label class="form-check-label" for="tca">Además trabajo por cuenta ajena (tengo nómina)</label></div></div>
+  </div>
+
+  <div data-show="autonomo">
+  <div class="card-header fw-semibold border-top"><i class="bi bi-briefcase"></i> Tu actividad</div>
+  <div class="card-body row g-3">
+    <div class="col-md-8"><label class="form-label" for="act">¿A qué te dedicas?</label><input class="form-control" id="act" name="actividad" value="{{ p.actividad or '' }}" maxlength="255" placeholder="Diseño gráfico, fisioterapia, reformas, tienda de ropa…"></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="iae">Epígrafe IAE {{ help_tip('El que indicaste en el 036/037 (p. ej. 844 publicidad, 399 otros profesionales).') }}</label><input class="form-control" id="iae" name="epigrafe_iae" value="{{ p.epigrafe_iae or '' }}"></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="fa">Fecha de alta</label><input type="date" class="form-control" id="fa" name="fecha_alta" value="{{ p.fecha_alta or '' }}"></div>
+    <div class="col-md-8"><label class="form-label" for="tipo">Tipo de actividad</label><select class="form-select" id="tipo" name="tipo_actividad">{% for k, v in tipos.items() %}<option value="{{ k }}" {{ 'selected' if p.tipo_actividad == k }} data-help="{{ v[1] }}">{{ v[0] }}</option>{% endfor %}</select><div class="form-text" id="tipoHelp"></div></div>
+    <div class="col-md-6"><label class="form-label" for="cli">¿A quién facturas?</label><select class="form-select" id="cli" name="clientes">{% for k, l in clientes.items() %}<option value="{{ k }}" {{ 'selected' if p.clientes == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label" for="irpf">Cómo calculas el IRPF</label><select class="form-select" id="irpf" name="regimen_irpf">{% for k, l in [('directa_simplificada','Estimación directa simplificada (la más habitual)'),('directa_normal','Estimación directa normal'),('modulos','Módulos (estimación objetiva)')] %}<option value="{{ k }}" {{ 'selected' if p.regimen_irpf == k }}>{{ l }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="card-header fw-semibold border-top"><i class="bi bi-ui-checks"></i> Responde sí o no</div>
+  <div class="card-body">
+    {% for f, label, tip in [
+      ('nuevo_autonomo', 'Me di de alta este año o en los dos anteriores', 'Puedes aplicar una retención del 7 % en vez del 15 % en tus facturas a empresas.'),
+      ('retenciones_70', 'El año pasado, al menos el 70 % de mis ingresos llevó retención de IRPF', 'Si eres profesional o agrario y lo cumples, no presentas el modelo 130.'),
+      ('actividad_exenta', 'Mi actividad está exenta de IVA (sanidad, educación reglada, seguros, finanzas…)', 'Art. 20 de la Ley del IVA: no repercutes IVA en tus facturas.'),
+      ('tiene_empleados', 'Tengo trabajadores contratados', 'Retienes IRPF de sus nóminas: modelos 111 y 190.'),
+      ('paga_profesionales', 'Pago facturas de profesionales que me aplican retención (gestor, abogado, freelance…)', 'Esas retenciones las ingresas tú: modelos 111 y 190.'),
+      ('alquila_local', 'Alquilo un local u oficina para mi actividad', 'Retienes el 19 % del alquiler: modelos 115 y 180.'),
+      ('operaciones_ue', 'Vendo o compro a empresas de otros países de la UE', 'Alta en el ROI y modelo 349.'),
+      ('operaciones_fuera_ue', 'Vendo o compro fuera de la UE', 'Exportaciones, importaciones o servicios internacionales.'),
+      ('operaciones_347', 'Algún cliente o proveedor supera 3.005,06 € al año (IVA incluido)', 'Modelo 347 en febrero.')] %}
+    <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="{{ f }}" name="{{ f }}" {{ 'checked' if p[f] }}><label class="form-check-label" for="{{ f }}">{{ label }} {{ help_tip(tip) }}</label></div>
+    {% endfor %}
+  </div>
+  </div>
+  <div class="card-body border-top"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar y ver mis obligaciones</button>
+    <span class="small text-muted ms-2">Tus datos fiscales completos (NIF, dirección, series) están en <a href="{{ url_for('settings.index') }}">Ajustes</a>.</span></div>
+</form>
+</div>
+
+<div class="col-xl-5" id="obligaciones">
+  <div class="card mb-3"><div class="card-header fw-semibold"><i class="bi bi-clipboard-check"></i> Tus obligaciones</div>
+    <div class="card-body">
+      <p class="fw-semibold">{{ s.headline }}</p>
+      {% for w in s.warnings %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}
+      <div class="list-group list-group-flush">
+      {% for o in s.applicable %}
+        <div class="list-group-item px-0">
+          <div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-semibold">{% if o.code.isdigit() %}<a href="{{ url_for('fiscal.model_detail', code=o.code) }}">Modelo {{ o.code }}</a>{% elif o.code == 'RETA' %}<a href="{{ url_for('social.index') }}">Seguridad Social</a>{% else %}{{ o.code }}{% endif %} · {{ o.name }}</span><span class="badge text-bg-light border text-wrap text-end" style="max-width: 11rem">{{ o.period }}</span></div>
+          <div class="small text-muted mt-1">{{ o.reason }}</div>
+          {% if o.note %}<div class="small mt-1"><i class="bi bi-info-circle"></i> {{ o.note }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      </div>
+      {% if s.not_applicable %}
+      <details class="mt-3"><summary class="small fw-semibold">Lo que no te toca ({{ s.not_applicable|length }})</summary>
+        <ul class="small mt-2 mb-0">{% for o in s.not_applicable %}<li><strong>{{ 'Modelo ' ~ o.code if o.code.isdigit() else o.code }}</strong>: {{ o.reason }}{% if o.note %} <span class="text-muted">{{ o.note }}</span>{% endif %}</li>{% endfor %}</ul></details>
+      {% endif %}
+      <div class="d-flex flex-wrap gap-2 mt-3"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('fiscal.calendar_view') }}"><i class="bi bi-calendar3"></i> Ver mi calendario</a><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('social.procedures') }}"><i class="bi bi-list-check"></i> Trámites</a></div>
+    </div></div>
+  <p class="small text-muted">Orientación según la normativa estatal (Ley y Reglamento del IRPF, Ley del IVA y órdenes de cada modelo). Situaciones especiales (varias actividades, régimen agrario del IVA, territorios forales) conviene revisarlas con tu asesor.</p>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const radios = document.querySelectorAll('input[name=situacion]');
+  const tipo = document.getElementById('tipo'), tipoHelp = document.getElementById('tipoHelp');
+  function sync() {
+    const v = (document.querySelector('input[name=situacion]:checked') || {}).value || 'autonomo';
+    document.querySelectorAll('[data-show]').forEach(el => el.classList.toggle('d-none', !el.dataset.show.split(',').includes(v)));
+  }
+  function help() { tipoHelp.textContent = tipo.selectedOptions[0].dataset.help || ''; }
+  radios.forEach(r => r.addEventListener('change', sync)); tipo.addEventListener('change', help);
+  sync(); help();
+})();
+</script>
+{% endblock %}

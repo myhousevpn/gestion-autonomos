@@ -172,7 +172,29 @@ class TaxProfile(db.Model):
     obligado_349 = db.Column(db.Boolean, nullable=False, default=False)
     obligado_347 = db.Column(db.Boolean, nullable=False, default=True)
 
+    # Bio fiscal: quién es el usuario y a qué se dedica (deriva los modelos que debe presentar)
+    situacion = db.Column(db.String(20), nullable=False, default="autonomo")  # autonomo | societario | no_autonomo
+    situacion_laboral = db.Column(db.String(20))  # asalariado | pensionista | desempleado | estudiante | otro
+    bio = db.Column(db.Text)
+    tipo_actividad = db.Column(db.String(20), nullable=False, default="profesional")
+    # profesional | empresarial | comercio_minorista | agraria
+    clientes = db.Column(db.String(15), nullable=False, default="empresas")  # empresas | particulares | mixto
+    retenciones_70 = db.Column(db.Boolean, nullable=False, default=False)
+    tiene_empleados = db.Column(db.Boolean, nullable=False, default=False)
+    paga_profesionales = db.Column(db.Boolean, nullable=False, default=False)
+    alquila_local = db.Column(db.Boolean, nullable=False, default=False)
+    operaciones_ue = db.Column(db.Boolean, nullable=False, default=False)
+    operaciones_fuera_ue = db.Column(db.Boolean, nullable=False, default=False)
+    operaciones_347 = db.Column(db.Boolean, nullable=False, default=True)
+    actividad_exenta = db.Column(db.Boolean, nullable=False, default=False)
+    trabaja_por_cuenta_ajena = db.Column(db.Boolean, nullable=False, default=False)
+    perfil_revisado_at = db.Column(db.DateTime)
+
     user = db.relationship("User", back_populates="profile")
+
+    @property
+    def is_autonomo(self) -> bool:
+        return (self.situacion or "autonomo") == "autonomo"
 
     @property
     def is_modulos(self) -> bool:

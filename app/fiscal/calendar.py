@@ -90,6 +90,8 @@ def applicable_models(profile) -> list[str]:
     """Modelos periódicos que aplican según el perfil fiscal del usuario."""
     if profile is None:
         return ["303", "390", "130", "100", "347"]
+    if getattr(profile, "situacion", "autonomo") in {"no_autonomo", "societario"}:
+        return ["100"]  # la sociedad presenta sus propios modelos; el no autónomo, solo la Renta
     ccaa = profile.comunidad_autonoma
     models: list[str] = []
     iva_ok = uses_iva(ccaa) and profile.regimen_iva not in {"exento", "recargo_equivalencia"}

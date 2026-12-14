@@ -7,6 +7,15 @@
   <a href="{{ url_for('invoices.new', direction='recibida') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-upload"></i> <span class="d-none d-sm-inline">Subir gasto</span></a>
 {% endblock %}
 {% block content %}
+{% if not profile or not profile.perfil_revisado_at %}
+<div class="alert alert-primary d-flex flex-wrap align-items-center gap-2"><i class="bi bi-person-vcard fs-4"></i>
+  <div class="flex-grow-1"><strong>Cuéntanos quién eres.</strong> Con unas preguntas sobre tu situación y tu actividad sabremos qué modelos tienes que presentar.</div>
+  <a class="btn btn-sm btn-primary" href="{{ url_for('bio.index') }}">Completar mi perfil</a></div>
+{% elif profile.situacion != 'autonomo' %}
+<div class="alert alert-light border d-flex flex-wrap align-items-center gap-2"><i class="bi bi-info-circle"></i>
+  <div class="flex-grow-1">{{ 'No eres autónomo' if profile.situacion == 'no_autonomo' else 'Eres autónomo societario' }}: tu obligación con Hacienda como persona física es la Renta. Usa <a href="{{ url_for('finance.index') }}">Mis gastos</a> e <a href="{{ url_for('rentals.index') }}">Inmuebles</a> para tus finanzas.</div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('bio.index') }}">Mi perfil</a></div>
+{% endif %}
 <p class="text-muted mb-4">Resumen del <strong>{{ q }}.º trimestre de {{ today.year }}</strong>. Los importes de ingresos y gastos son sin IVA (base imponible).</p>
 
 <div class="row g-3 mb-4">

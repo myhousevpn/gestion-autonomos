@@ -392,3 +392,4 @@ _reg(Tool("marcar_modelo_presentado", "Marcar un modelo como presentado",
 # Herramientas de inmuebles en alquiler (se registran al importarse).
 from . import rental_tools  # noqa: E402,F401
 from . import finance_tools  # noqa: E402,F401
+from . import bio_tools  # noqa: E402,F401

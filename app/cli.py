@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import random
 import smtplib
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from email.message import EmailMessage
 
@@ -172,6 +172,15 @@ def register_cli(app):
                 db.session.add(r)
             d = (d.replace(day=1) + timedelta(days=32)).replace(day=8)
         db.session.commit()
+        p.situacion, p.tipo_actividad, p.clientes = "autonomo", "profesional", "mixto"
+        p.actividad, p.epigrafe_iae, p.comunidad_autonoma = "Diseño gráfico y desarrollo web", "844", "VC"
+        p.bio = ("Diseñadora gráfica y desarrolladora web freelance en Valencia. Trabajo desde casa para agencias "
+                 "españolas y algún cliente de Alemania. Alquilo un piso que heredé.")
+        p.paga_profesionales = p.alquila_local = p.operaciones_ue = p.operaciones_347 = True
+        from .fiscal.obligations import derive
+        derive(p)
+        p.perfil_revisado_at = datetime.now()
+        db.session.commit()
         _seed_rental(user, year)
         _seed_finance(user, year)
         click.echo("Datos de ejemplo cargados.")
@@ -219,8 +228,6 @@ def _seed_rental(user, year: int) -> None:
 
 def _seed_finance(user, year: int) -> None:
     """Perfil RETA con cuotas pagadas y algunos gastos personales clasificados (uno sin clasificar)."""
-    from datetime import datetime
-
     from .models import PersonalExpense, SocialSecurityPayment
     from .social.services import generate_year, get_profile, mark_paid
 

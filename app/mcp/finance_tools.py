@@ -111,7 +111,16 @@ def _link(user: User, e: PersonalExpense, item: dict, notes: list[str]) -> None:
 
 # ---------------------------------------------------------------------------
 def guia_deducibilidad(user: User, args: dict) -> dict:
+    from ..models import TaxProfile
+
     data = frules.guide_dict()
+    p = TaxProfile.query.filter_by(user_id=user.id).first()
+    if p:
+        data["perfil_del_usuario"] = {"situacion": p.situacion, "actividad": p.actividad, "bio": p.bio,
+                                      "tipo_actividad": p.tipo_actividad, "regimen_iva": p.regimen_iva,
+                                      "regimen_irpf": p.regimen_irpf,
+                                      "nota": "Un gasto solo puede ser 'actividad' si el usuario es autónomo "
+                                              "persona física y el gasto está vinculado a esta actividad."}
     data["categorias_inmueble"] = {k: c.label for k, c in rental_rules.CATEGORIES.items()}
     data["categorias_actividad"] = EXPENSE_CATEGORIES
     return data

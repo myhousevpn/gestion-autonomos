@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.3 · diciembre de 2026
+Versión 1.4 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -35,6 +35,7 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Documentos | Todos los PDF e imágenes que has subido |
 | Verifactu | Registros de facturación (solo si lo has activado) |
 | Modelos AEAT | Cálculo, ficheros oficiales y estado de cada modelo; libros registro |
+| Mi perfil y obligaciones | Tu bio fiscal y los modelos que debes presentar, con el motivo |
 | Mis gastos | Todos tus gastos con su etiqueta fiscal, gráficos y guía de deducibilidad |
 | Seguridad Social | Cuotas de autónomo, pagos, regularización estimada y tabla de cotización |
 | Trámites | Obligaciones con la Seguridad Social, Hacienda y otros organismos |
@@ -103,6 +104,31 @@ Si has perdido el móvil y los códigos de recuperación, pide a un administrado
 ## 3. Configuración inicial
 
 Dedica diez minutos a este capítulo antes de emitir la primera factura: los datos del perfil aparecen en tus facturas y en los ficheros de la AEAT.
+
+### 3.0 Mi perfil y obligaciones: tu bio fiscal
+
+Es lo primero que conviene rellenar. En **Mi perfil y obligaciones** cuentas quién eres y, si eres autónomo, a qué te dedicas. Con eso la app decide qué modelos tienes que presentar, los pone en el calendario y te explica cada uno.
+
+1. Elige tu situación: **autónomo persona física**, **autónomo societario** (administrador o socio de una sociedad) o **no soy autónomo** (indica si trabajas por cuenta ajena, eres pensionista, estás en desempleo…).
+2. Escribe una **breve bio**: unas líneas sobre ti y lo que haces. Tu asistente de IA la lee para clasificar mejor tus gastos.
+3. Si eres autónomo, describe tu actividad (a qué te dedicas, epígrafe del IAE, fecha de alta), el **tipo de actividad** (profesional, empresarial, comercio minorista o agraria), a quién facturas y cómo calculas el IRPF (estimación directa o módulos).
+4. Responde **sí o no**: si te diste de alta hace menos de 3 años, si el 70 % de tus ingresos llevó retención el año pasado, si tu actividad está exenta de IVA, si tienes trabajadores, si pagas a profesionales con retención, si alquilas un local, si operas con la UE o fuera de ella y si algún cliente o proveedor supera 3.005,06 € al año.
+5. Pulsa **Guardar y ver mis obligaciones**. A la derecha verás los modelos que te tocan, con su periodicidad y el motivo, y en «Lo que no te toca» los que no presentas y por qué. Si un cambio añade o quita modelos, la app te lo dice.
+
+Ejemplos de lo que decide:
+
+| Si… | Entonces |
+|---|---|
+| Eres profesional y al menos el 70 % de tus ingresos del año pasado llevó retención | No presentas el 130 |
+| Tu actividad está exenta de IVA (sanidad, educación…) o estás en recargo de equivalencia | No presentas 303 ni 390 |
+| Tributas por módulos | Presentas el 131 en vez del 130 |
+| Alquilas un local | Presentas 115 y 180 |
+| Tienes trabajadores o pagas a profesionales con retención | Presentas 111 y 190 |
+| Operas con empresas de la UE | Alta en el ROI y modelo 349 |
+| No eres autónomo, o eres autónomo societario | Como persona física, solo la Renta (y la cuota del RETA si eres societario) |
+| Vives en Canarias, Ceuta o Melilla | IGIC o IPSI en vez del IVA |
+
+Los indicadores de **Ajustes → Perfil fiscal** («Modelos que presento») se rellenan solos desde aquí; puedes ajustarlos a mano si tu asesor te indica otra cosa.
 
 ### 3.1 Perfil fiscal
 
@@ -538,6 +564,7 @@ El servidor MCP permite que un asistente de IA como Claude consulte tus datos y 
 | guia_gastos_alquiler | Saber si un gasto del alquiler es deducible y cómo |
 | guardar_inmueble / guardar_contrato / generar_rentas_contrato | Dar de alta inmuebles y contratos y crear las mensualidades |
 | registrar_ingreso_inmueble / registrar_gasto_inmueble | Anotar cobros y gastos del alquiler, con su recibo |
+| perfil_fiscal / guardar_perfil_fiscal | Leer o completar tu bio fiscal y ver qué modelos te tocan |
 | guia_deducibilidad | Criterios para decidir si un gasto es deducible |
 | registrar_gasto / registrar_gastos | Apuntar uno o hasta 100 gastos con su etiqueta fiscal y motivo |
 | clasificar_gasto / listar_gastos / resumen_finanzas | Clasificar los pendientes, buscar gastos y ver el resumen |
@@ -624,6 +651,8 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 **¿Por qué la cuota de autónomos sale en Facturas y en Mis gastos?** Es el mismo pago visto desde dos sitios: en Facturas cuenta como gasto de la actividad (130, Renta, libros) y en Mis gastos forma parte de tus finanzas. No se suma dos veces.
 
 **Mi asistente clasificó mal un gasto.** Ábrelo, cambia la etiqueta y guarda: quedará como clasificado por ti. Si ya lo había registrado como factura, corrige o elimina la factura en Facturas.
+
+**No soy autónomo, ¿me sirve la app?** Sí: marca «No soy autónomo» en Mi perfil y usa Mis gastos, Inmuebles en alquiler y la Renta. Los modelos de autónomo desaparecen del calendario.
 
 **No me llegan los recordatorios.** Actívalos en **Ajustes → Apariencia** y confirma con el administrador que el correo y la tarea diaria están configurados.
 

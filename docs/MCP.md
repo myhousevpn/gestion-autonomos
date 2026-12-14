@@ -38,6 +38,8 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 
 ## Clasificar gastos con el asistente
 
+- «Soy fisioterapeuta, tengo la consulta alquilada y no cobro IVA»: el asistente llama a `guardar_perfil_fiscal` y te dice qué modelos te tocan. Con `perfil_fiscal` lee tu bio al empezar.
+
 - «Apunta este ticket» (con la foto o el PDF): el asistente llama a `guia_deducibilidad`, decide la etiqueta (actividad, alquiler, renta, no_deducible o pendiente), el % deducible y el motivo, y llama a `registrar_gasto` con su nombre en `asistente`.
 - «Apunta estos movimientos del banco»: `registrar_gastos` con hasta 100 gastos.
 - «Clasifica mis gastos pendientes»: `listar_gastos` con `clasificacion=pendiente` y `clasificar_gasto` en cada uno.

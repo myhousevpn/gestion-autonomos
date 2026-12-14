@@ -283,7 +283,7 @@ Si el validador de la AEAT muestra avisos (por ejemplo, un NIF no identificado),
 | 347 Operaciones con terceros | Sí (`.txt`) | Presentación mediante fichero |
 | 349 Operaciones intracomunitarias | Sí (`.txt`) | Presentación mediante fichero |
 | 131 Módulos | Sí (`131.txt`) | Formulario → Importar (salvo si aplicas la minoración de la casilla 09: entonces en el formulario) |
-| 100 Renta | Libros registro (`.xlsx`) | Renta WEB → «Importar Libros Registro» (capítulo 6.7) |
+| 100 Renta | Libros registro (`.xlsx`) | Renta WEB → «Importar Libros Registro» (apartado 6.6) |
 | 036 Censo | No | Formulario web de la Sede |
 
 Cada fichero usa el diseño de registro oficial del ejercicio que declaras (por ejemplo, el 390 y el 190 de 2026 llevan los campos nuevos de ese año). Además, cada modelo se puede exportar con **Exportar** como **PDF** (borrador para revisar o enviar a tu asesor), **CSV** o **JSON**.
@@ -305,11 +305,11 @@ En **Modelos AEAT → Libros registro** descargas tus **libros unificados de IVA
 
 Sirve para:
 
-- **La Renta** (capítulo 6.7).
+- **La Renta** (apartado 6.6).
 - **El modelo 130**: en la tarjeta «Libros registro» del 130 descargas los libros del 1 de enero al final del trimestre y los importas en el formulario («Importar Libros Registro»).
 - **Pre303** y para atender un requerimiento de Hacienda.
 
-### 6.7 La declaración de la Renta (modelo 100) paso a paso
+### 6.6 La declaración de la Renta (modelo 100) paso a paso
 
 La Renta se presenta en **Renta WEB**. La aplicación te prepara la parte de tu actividad económica en el formato que Renta WEB importa:
 
@@ -322,7 +322,7 @@ La Renta se presenta en **Renta WEB**. La aplicación te prepara la parte de tu 
 
 > **Importante.** Los gastos de difícil justificación (5 %) y la reducción por rendimientos de la actividad los calcula Renta WEB. La app no genera la declaración completa porque incluye datos que no conoce.
 
-### 6.6 Corregir una presentación
+### 6.7 Corregir una presentación
 
 - Si te equivocas al marcar un modelo, pulsa **Desmarcar** (vuelve a pendiente).
 - **303 ya presentado con errores**: desde 2025 se corrige con una **autoliquidación rectificativa** (tanto si sale a ingresar como a devolver). Corrige las facturas, abre el 303 del periodo y en **Datos adicionales** escribe el resultado de la autoliquidación anterior y su **n.º de justificante** (13 dígitos). El fichero descargado irá marcado como rectificativa.

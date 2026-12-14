@@ -26,10 +26,15 @@ bp = Blueprint("mcp", __name__)
 SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 SERVER_INFO = {"name": "gestion-autonomos", "title": "Gestión Autónomos (España)", "version": "1.0.0"}
 INSTRUCTIONS = (
-    "Servidor de la app de gestión fiscal de un autónomo en España. Usa 'proximos_modelos' para avisos de plazos, "
-    "'resumen_ingresos_gastos' para preguntas de ingresos/gastos, 'listar_facturas' y 'obtener_factura' para "
-    "consultar facturas, 'calcular_modelo' para borradores de modelos AEAT. Los importes están en euros. "
-    "La app no presenta modelos ante la AEAT: solo prepara borradores y registra su estado."
+    "Servidor de la app de gestión fiscal de un autónomo en España. Con estas herramientas se puede hacer todo lo "
+    "que permite la web, sin abrirla: contactos, presupuestos (crear, enviar, aceptar → factura, rechazar), "
+    "facturas emitidas y recibidas (crear, emitir, cobrada/no cobrada, rectificar, anular, PDF), documentos, "
+    "modelos AEAT (cálculo, fichero oficial BOE para importar en la Sede, presentado), libros registro, calendario, "
+    "Mis gastos, inmuebles en alquiler, Seguridad Social, perfil fiscal, ajustes y Verifactu. "
+    "Empieza por 'perfil_fiscal' y 'panel_inicio' para situarte. Las ediciones son parciales: envía solo lo que "
+    "cambia. Antes de acciones irreversibles (emitir, anular, eliminar, activar Verifactu) confirma con el usuario. "
+    "Importes en euros. La app no presenta modelos ante la AEAT: prepara el fichero y registra su estado. "
+    "Por seguridad, la cuenta (contraseña, 2FA, tokens, usuarios, exportación completa) solo se gestiona en la web."
 )
 
 
@@ -88,7 +93,7 @@ def _handle(msg: dict, user: User, token: ApiToken):
             if t.write and not token.can_write:
                 continue
             tools.append({"name": t.name, "title": t.title, "description": t.description, "inputSchema": t.schema,
-                          "annotations": {"readOnlyHint": not t.write, "destructiveHint": False,
+                          "annotations": {"readOnlyHint": not t.write, "destructiveHint": t.destructive,
                                           "openWorldHint": False}})
         return _rpc_result(id_, {"tools": tools})
     if method == "tools/call":
@@ -107,7 +112,7 @@ def _handle(msg: dict, user: User, token: ApiToken):
             text = json.dumps(data, ensure_ascii=False, default=str)
             return _rpc_result(id_, {"content": [{"type": "text", "text": text}], "structuredContent": data,
                                      "isError": False})
-        except ToolError as exc:
+        except (ToolError, *_domain_errors()) as exc:
             db.session.rollback()
             return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text": str(exc)}]})
         except (KeyError, ValueError, TypeError) as exc:
@@ -120,6 +125,18 @@ def _handle(msg: dict, user: User, token: ApiToken):
     if is_notification:
         return None
     return _rpc_error(id_, -32601, f"Método no soportado: {method}")
+
+
+def _domain_errors() -> tuple:
+    """Errores de negocio de la app: se devuelven al asistente tal cual (mismo texto que en la web)."""
+    from ..documents.storage import UploadError
+    from ..finance.services import FinanceError
+    from ..fiscal.routes import ExportError
+    from ..invoices.services import InvoiceError
+    from ..quotes.services import QuoteError
+    from ..verifactu.service import VerifactuError
+
+    return (InvoiceError, QuoteError, FinanceError, ExportError, VerifactuError, UploadError)
 
 
 @bp.route("/mcp", methods=["POST"])

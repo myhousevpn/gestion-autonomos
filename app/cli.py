@@ -218,7 +218,52 @@ def register_cli(app):
         db.session.commit()
         _seed_rental(user, year)
         _seed_finance(user, year)
+        _seed_quotes(user)
         click.echo("Datos de ejemplo cargados.")
+
+
+def _seed_quotes(user) -> None:
+    """Presupuestos de ejemplo en cada estado (enviado, aceptado y facturado, rechazado, caducado)."""
+    from werkzeug.datastructures import MultiDict
+
+    from .models import Quote
+    from .quotes import services as qs
+
+    if Quote.query.filter_by(user_id=user.id).first():
+        return
+    clients = Contact.query.filter_by(user_id=user.id, kind="cliente").order_by(Contact.id).all()
+    if not clients:
+        return
+    today = date.today()
+    plans = [
+        (clients[0], "Rediseño de la web corporativa", [("Diseño de la nueva web (UX/UI)", 1, 1800),
+                                                         ("Desarrollo y maquetación", 40, 45)], "enviado", 5),
+        (clients[1 % len(clients)], "Mantenimiento anual", [("Bolsa de horas de mantenimiento", 20, 50)], "facturar", 20),
+        (clients[2 % len(clients)], "Identidad visual", [("Logotipo y manual de marca", 1, 950)], "rechazado", 40),
+        (clients[0], "Campaña de verano", [("Creatividades para redes sociales", 12, 35)], "enviado", 50),
+    ]
+    for contact, concept, lines, action, ago in plans:
+        form = MultiDict({"contact_id": str(contact.id), "issue_date": (today - timedelta(days=ago)).isoformat(),
+                          "valid_until": (today - timedelta(days=ago) + timedelta(days=30)).isoformat(),
+                          "category": "servicios", "operation_kind": "nacional" if contact.country == "ES"
+                          else "intracomunitaria", "irpf_rate": "15" if contact.country == "ES" else "0",
+                          "concept": concept, "conditions": "50 % a la aceptación y 50 % a la entrega.",
+                          "payment_method": "Transferencia bancaria"})
+        for desc, qty, price in lines:
+            form.add("line_desc", desc)
+            form.add("line_qty", str(qty))
+            form.add("line_price", str(price))
+            form.add("line_discount", "0")
+            form.add("line_vat", "21" if contact.country == "ES" else "0")
+            form.add("line_surcharge", "0")
+        q = qs.fill(qs.new_quote(user.id), form, user.id)
+        db.session.add(q)
+        qs.mark_sent(q)
+        if action == "rechazado":
+            qs.reject(q, "Han elegido otra propuesta")
+        elif action == "facturar":
+            qs.accept(q, create_invoice=True, issue_now=True)
+    db.session.commit()
 
 
 def _seed_rental(user, year: int) -> None:

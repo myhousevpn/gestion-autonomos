@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import status_badge, empty, help_tip %}
+{% block title %}Presupuestos{% endblock %}
+{% block page_title %}Presupuestos{% endblock %}
+{% block page_actions %}
+  <a href="{{ url_for('quotes.form') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nuevo presupuesto</a>
+{% endblock %}
+{% block content %}
+<div class="explain small mb-3"><i class="bi bi-lightbulb"></i> Un presupuesto <strong>no tiene efectos fiscales</strong>. Cuando tu cliente lo acepta, generas la factura con un clic y es esa factura la que va al 303, al 130 y a los libros registro.</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">Pendientes de respuesta</div><div class="fw-bold">{{ stats.pending }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">Importe pendiente (base)</div><div class="fw-bold">{{ stats.pending_amount|eur }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">Aceptado (base)</div><div class="fw-bold">{{ stats.won_amount|eur }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">Tasa de aceptación {{ help_tip('Aceptados o facturados entre todos los que ya tienen respuesta.') }}</div><div class="fw-bold">{{ (stats.rate ~ ' %') if stats.rate is not none else '—' }}</div></div></div>
+</div>
+
+<form class="card card-body filters mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-6"><label class="form-label">Buscar</label><input class="form-control" name="q" value="{{ request.args.get('q') or '' }}" placeholder="Número, cliente, concepto…"></div>
+    <div class="col-9 col-md-4"><label class="form-label">Estado</label>
+      <select class="form-select" name="estado"><option value="">Todos</option>
+        {% for k, label in statuses.items() %}<option value="{{ k }}" {{ 'selected' if request.args.get('estado') == k }}>{{ label }}</option>{% endfor %}
+        <option value="caducado" {{ 'selected' if request.args.get('estado') == 'caducado' }}>Caducado{% if stats.expired %} ({{ stats.expired }}){% endif %}</option></select></div>
+    <div class="col-3 col-md-2 d-grid"><button class="btn btn-outline-primary" aria-label="Filtrar"><i class="bi bi-funnel"></i></button></div>
+  </div>
+</form>
+
+<div class="card">
+  {% if page.items %}
+  <div class="table-responsive">
+  <table class="table table-hover align-middle table-stack">
+    <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Concepto</th><th>Válido hasta</th><th class="num">Base</th><th class="num">Total</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for q in page.items %}
+      <tr data-href="{{ url_for('quotes.detail', qid=q.id) }}">
+        <td data-label="Número" class="fw-semibold nowrap">{{ q.number }}</td>
+        <td data-label="Fecha">{{ q.issue_date|fdate }}</td>
+        <td data-label="Cliente">{{ q.contact_name or '—' }}</td>
+        <td data-label="Concepto" class="text-truncate" style="max-width:220px">{{ q.concept or (q.lines[0].description if q.lines else '') }}</td>
+        <td data-label="Válido hasta" class="{{ 'text-danger' if q.is_expired }}">{{ q.valid_until|fdate if q.valid_until else '—' }}</td>
+        <td data-label="Base" class="num">{{ q.base_total|eur }}</td>
+        <td data-label="Total" class="num fw-semibold">{{ q.total|eur }}</td>
+        <td data-label="Estado">{{ status_badge(q.effective_status) }}{% if q.invoice %} <a href="{{ url_for('invoices.detail', invoice_id=q.invoice.id) }}" class="small">{{ q.invoice.display_number }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if page.pages > 1 %}
+  <nav class="p-3"><ul class="pagination pagination-sm mb-0 flex-wrap">
+    {% for p in page.iter_pages() %}
+      {% if p %}<li class="page-item {{ 'active' if p == page.page }}"><a class="page-link" href="{{ url_with(page=p) }}">{{ p }}</a></li>
+      {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+    {% endfor %}
+  </ul></nav>
+  {% endif %}
+  {% else %}
+    {{ empty('file-earmark-text', 'No hay presupuestos', 'Prepara un presupuesto, envíaselo a tu cliente en PDF y, si lo acepta, conviértelo en factura sin volver a teclear nada.', url_for('quotes.form'), 'Crear presupuesto') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import status_badge, doc_button %}
 {% block title %}{{ inv.display_number }}{% endblock %}
-{% block page_title %}{{ 'Factura' if inv.direction == 'emitida' else 'Gasto' }} {{ inv.display_number }} {{ status_badge(inv.status) }}{% endblock %}
+{% block page_title %}{{ 'Factura' if inv.direction == 'emitida' else 'Gasto' }} {{ inv.display_number }} {{ status_badge(inv.status) }}{% if inv.status in ['emitida', 'registrada'] and inv.due_date and inv.due_date < today %} {{ status_badge('vencida') }}{% endif %}{% endblock %}
 {% block page_actions %}
   {% if inv.direction == 'emitida' %}
     <button class="btn btn-outline-secondary btn-sm" data-doc="{{ url_for('invoices.pdf', invoice_id=inv.id) }}" data-doc-title="{{ inv.display_number }}" data-doc-pdf="1"><i class="bi bi-eye"></i> <span class="d-none d-sm-inline">Ver PDF</span></button>
@@ -33,6 +33,7 @@
             <div class="small text-muted">{{ categories.get(inv.category, inv.category or '') }}</div></div>
           {% if inv.rectified_invoice %}<div class="col-12"><div class="small text-muted">Rectifica a</div><a href="{{ url_for('invoices.detail', invoice_id=inv.rectified_invoice.id) }}">{{ inv.rectified_invoice.display_number }}</a> — {{ inv.rectification_reason }}</div>{% endif %}
           {% if inv.concept %}<div class="col-12"><div class="small text-muted">Concepto</div>{{ inv.concept }}</div>{% endif %}
+          {% if quote %}<div class="col-12"><div class="small text-muted">Procede del presupuesto</div><a href="{{ url_for('quotes.detail', qid=quote.id) }}">{{ quote.number }}</a></div>{% endif %}
         </div>
       </div>
       <div class="table-responsive">
@@ -114,12 +115,13 @@
         {% if inv.status in ['emitida', 'registrada'] %}
           <form method="post" action="{{ url_for('invoices.toggle_paid', invoice_id=inv.id) }}" class="d-flex gap-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="date" class="form-control form-control-sm" name="paid_date" value="{{ inv.paid_date or '' }}">
+            <input type="hidden" name="estado" value="pagada">
+            <input type="date" class="form-control form-control-sm" name="paid_date" value="{{ inv.paid_date or today }}" aria-label="Fecha de {{ 'cobro' if inv.direction == 'emitida' else 'pago' }}">
             <button class="btn btn-success btn-sm text-nowrap"><i class="bi bi-check2"></i> Marcar {{ 'cobrada' if inv.direction == 'emitida' else 'pagada' }}</button>
           </form>
         {% elif inv.status == 'pagada' %}
           <div class="small text-success"><i class="bi bi-check2-circle"></i> {{ 'Cobrada' if inv.direction == 'emitida' else 'Pagada' }}{% if inv.paid_date %} el {{ inv.paid_date|fdate }}{% endif %}</div>
-          <form method="post" action="{{ url_for('invoices.toggle_paid', invoice_id=inv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary btn-sm w-100">Marcar como pendiente</button></form>
+          <form method="post" action="{{ url_for('invoices.toggle_paid', invoice_id=inv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="estado" value="pendiente"><button class="btn btn-outline-secondary btn-sm w-100"><i class="bi bi-arrow-counterclockwise"></i> Marcar como no {{ 'cobrada' if inv.direction == 'emitida' else 'pagada' }}</button></form>
         {% endif %}
         <form method="post" action="{{ url_for('invoices.duplicate', invoice_id=inv.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-files"></i> Duplicar</button></form>
         {% if inv.direction == 'emitida' and inv.is_locked and inv.status != 'anulada' %}

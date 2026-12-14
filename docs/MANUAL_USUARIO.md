@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.4 · diciembre de 2026
+Versión 1.5 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -9,7 +9,8 @@ Gestión Autónomos es una aplicación web para que un trabajador autónomo en E
 
 **Qué puedes hacer con ella**
 
-- Emitir facturas legales (completas, simplificadas y rectificativas) con numeración correlativa y PDF con tu logo.
+- Preparar **presupuestos** y, cuando el cliente los acepta, convertirlos en factura con un clic.
+- Emitir facturas legales (completas, simplificadas y rectificativas) con numeración correlativa y PDF con tu logo, y saber en todo momento cuáles están **cobradas** y cuáles no.
 - Registrar los gastos y guardar la factura física (PDF o foto) de cada ingreso y gasto.
 - Calcular los modelos de la AEAT (303, 390, 130, 131, 100, 111, 115, 180, 190, 347, 349 y 036) a partir de tus facturas y **descargar el fichero oficial** que la Sede Electrónica importa directamente.
 - Descargar los **libros registro** de IVA e IRPF en el formato común de la AEAT.
@@ -19,7 +20,7 @@ Gestión Autónomos es una aplicación web para que un trabajador autónomo en E
 - Ver un calendario con tus plazos y recibir avisos por e-mail.
 - Analizar ingresos y gastos con paneles y llegar con un clic hasta la factura original.
 - Activar **Verifactu** (registros encadenados con huella SHA-256 y código QR) con un solo botón.
-- Consultar y registrar datos desde un asistente de IA (Claude u otro cliente compatible) mediante el servidor **MCP** integrado.
+- Llevar **toda la aplicación desde un asistente de IA** (Claude, Grok, ChatGPT u otro cliente compatible) mediante el servidor **MCP** integrado, sin abrir la web si no quieres.
 
 **Cómo leer este manual**
 
@@ -30,7 +31,8 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Sección | Qué contiene |
 |---|---|
 | Inicio | Resumen del trimestre, próximos vencimientos y accesos rápidos |
-| Facturas | Facturas emitidas y recibidas |
+| Facturas | Facturas emitidas y recibidas, cobradas y pendientes |
+| Presupuestos | Presupuestos a clientes y su paso a factura |
 | Clientes y proveedores | Tus contactos con sus datos fiscales |
 | Documentos | Todos los PDF e imágenes que has subido |
 | Verifactu | Registros de facturación (solo si lo has activado) |
@@ -227,7 +229,9 @@ En la ficha de la factura pulsa **PDF**. El PDF incluye tu logo, tus datos y los
 
 ### 4.3 Cobro, duplicado y consulta
 
-- **Marcar cobrada**: registra la fecha de cobro. Sirve para los paneles y para saber qué tienes pendiente.
+- **Cobrada / no cobrada**: en la ficha, elige la fecha y pulsa **Marcar cobrada** (o **Marcar pagada** en un gasto); si te equivocaste, **Marcar como no cobrada** la devuelve a pendiente. En el listado de **Facturas** la columna **Cobrada** tiene un botón **Sí / No** en cada fila para cambiarlo sin entrar en la factura.
+- **Lo que te deben**: encima del listado aparece un aviso con el número de facturas sin cobrar y su importe, y cuántas están **vencidas** (con el vencimiento pasado). Púlsalo, o usa el filtro **Cobro → No cobradas / Vencidas / Cobradas**. Las vencidas se marcan en rojo con su fecha de vencimiento.
+- Marcar una factura como cobrada no cambia los modelos: el IVA y el IRPF se declaran por la fecha de la factura (devengo), se cobre o no.
 - **Duplicar**: crea un borrador nuevo con las mismas líneas, muy útil para facturas recurrentes.
 - En **Facturas** puedes filtrar por año, trimestre, tipo, estado y texto. Al pulsar una fila se abre la factura, y el icono del documento abre el visor del PDF original desde cualquier pantalla.
 
@@ -240,6 +244,34 @@ Una factura emitida no se modifica nunca. Según el caso:
 | Error en un importe, un descuento posterior o una devolución | **Rectificar** → se crea un borrador rectificativo en la serie de rectificativas, enlazado con la original. Ajusta las líneas (en negativo si reduces la base), indica el motivo y emítelo. |
 | La factura no debió expedirse (por ejemplo, un duplicado) | **Anular**. La factura queda marcada como anulada y, con Verifactu, se genera un registro de anulación. No se reutiliza su número. |
 | Crédito incobrable o cliente en concurso | **Rectificar** eligiendo el tipo R3 o R2. |
+
+### 4.5 Presupuestos: de la propuesta a la factura
+
+Un presupuesto es la oferta que envías al cliente antes de trabajar. **No tiene efectos fiscales**: no se declara en ningún modelo. Solo cuando el cliente lo acepta se genera la factura, y es esa factura la que va al 303, al 130 y a los libros registro.
+
+1. Ve a **Presupuestos** y pulsa **Nuevo presupuesto**.
+2. Elige el **Cliente** (o créalo con **Nuevo**), la **Fecha** y **Válido hasta** (por defecto, 30 días).
+3. Rellena el **Tipo de operación**, la **Retención IRPF** y las **Líneas** igual que en una factura. El resumen calcula el total al momento.
+4. En **Condiciones** escribe los plazos de entrega, los hitos de pago o lo que no incluye; aparecen en el PDF.
+5. Pulsa **Guardar y marcar enviado** (o **Guardar** si aún no lo vas a enviar). La numeración es propia: P2026-0001, P2026-0002…
+6. En la ficha pulsa **Ver PDF** o **Descargar** y envíaselo al cliente.
+
+Cuando el cliente responde:
+
+- **Lo acepta**: en el recuadro **¿El cliente lo acepta?** deja activado **Generar la factura ahora** y pulsa **Marcar como aceptado**. Se crea la factura con las mismas líneas, cliente, retención y condiciones de pago, en **borrador** para que la revises y la emitas. Si activas **Emitirla directamente**, la factura se emite en el acto con su número definitivo (y su registro Verifactu). Si falta algún dato legal (por ejemplo, el domicilio del cliente), la factura se queda en borrador y la aplicación te dice qué falta. Si el trabajo se factura más adelante, desactiva **Generar la factura ahora** y pulsa **Generar factura** cuando toque.
+- **Lo rechaza**: pulsa **Marcar como rechazado** e indica el motivo si quieres. Puedes editarlo y volver a enviarlo, o **Reabrirlo**.
+- **No contesta**: pasada la fecha de validez aparece como **Caducado**. Si el cliente lo acepta igualmente, puedes aceptarlo o ampliar la fecha.
+
+| Estado | Significado |
+|---|---|
+| Borrador | Guardado, aún no enviado |
+| Enviado | Enviado al cliente, pendiente de respuesta |
+| Aceptado | El cliente lo ha aceptado y falta la factura |
+| Facturado | Ya tiene factura (enlazada en la ficha y en el listado) |
+| Rechazado | El cliente no lo ha aceptado |
+| Caducado | Pasó la fecha de validez sin respuesta |
+
+Arriba del listado verás cuántos presupuestos esperan respuesta, el importe pendiente, el importe aceptado y tu **tasa de aceptación**. Un presupuesto facturado no se puede modificar ni eliminar (queda como respaldo de su factura); usa **Duplicar** para hacer uno parecido. Si eliminas el borrador de la factura, el presupuesto vuelve a **Aceptado**.
 
 <!-- s4 -->
 ## 5. Flujo de gastos, documentos y Seguridad Social
@@ -539,44 +571,49 @@ Desde ese momento:
 <!-- s9 -->
 ## 10. Integración con IA (MCP)
 
-El servidor MCP permite que un asistente de IA como Claude consulte tus datos y realice algunas acciones por ti, siempre con tu token y solo sobre tus datos.
+El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** (Claude, Grok, ChatGPT o cualquier cliente MCP): crear presupuestos y facturas, marcarlas cobradas, apuntar gastos, descargar los ficheros de la AEAT, llevar los alquileres y la Seguridad Social o cambiar los ajustes, sin abrir la web. El asistente trabaja siempre con tu token, solo sobre tus datos y con las mismas comprobaciones legales que la web.
 
 ### 10.1 Conectar un asistente
 
 1. Ve a **Ajustes → Integración IA (MCP)**.
-2. Escribe un nombre para el token (por ejemplo, «Claude portátil»). Deja activado **lectura y escritura** si quieres que el asistente pueda registrar gastos, subir documentos o marcar modelos; desactívalo para un token de **solo lectura**. Pulsa **Crear token**.
+2. Escribe un nombre para el token (por ejemplo, «Claude portátil»). Deja activado **lectura y escritura** si quieres que el asistente pueda crear y modificar datos; desactívalo para un token de **solo lectura** (solo consultas).
 3. **Copia el token en ese momento**: no se volverá a mostrar.
 4. En tu asistente, añade un conector MCP remoto con la URL `https://TU_DOMINIO/mcp` y la cabecera `Authorization: Bearer <token>`. Si tu cliente solo admite servidores locales, usa el puente `mcp_stdio_bridge.py` (instrucciones en `docs/MCP.md` del repositorio).
 
 ### 10.2 Qué puede hacer
 
-| Herramienta | Para qué sirve |
+| Área | Herramientas |
 |---|---|
-| listar_facturas / obtener_factura | Buscar y ver facturas |
-| resumen_ingresos_gastos | Totales por periodo |
-| proximos_modelos | Próximos vencimientos y su estado |
-| estado_presentaciones | Qué modelos están presentados |
-| calcular_modelo / info_modelo | Calcular un modelo o explicar qué es |
-| subir_documento | Guardar un PDF o una imagen |
-| registrar_factura_recibida | Dar de alta un gasto |
-| marcar_modelo_presentado | Registrar una presentación con su CSV |
-| listar_inmuebles / calcular_rendimiento_alquiler | Ver tus inmuebles y calcular el rendimiento del alquiler con la ficha para Renta WEB |
-| guia_gastos_alquiler | Saber si un gasto del alquiler es deducible y cómo |
-| guardar_inmueble / guardar_contrato / generar_rentas_contrato | Dar de alta inmuebles y contratos y crear las mensualidades |
-| registrar_ingreso_inmueble / registrar_gasto_inmueble | Anotar cobros y gastos del alquiler, con su recibo |
-| perfil_fiscal / guardar_perfil_fiscal | Leer o completar tu bio fiscal y ver qué modelos te tocan |
-| guia_deducibilidad | Criterios para decidir si un gasto es deducible |
-| registrar_gasto / registrar_gastos | Apuntar uno o hasta 100 gastos con su etiqueta fiscal y motivo |
-| clasificar_gasto / listar_gastos / resumen_finanzas | Clasificar los pendientes, buscar gastos y ver el resumen |
-| seguridad_social / registrar_pago_seguridad_social | Ver cuotas, regularización y trámites; registrar pagos |
+| Situarse | panel_inicio (lo mismo que la pantalla de Inicio), perfil_fiscal, guardar_perfil_fiscal |
+| Clientes y proveedores | listar_contactos, obtener_contacto, guardar_contacto, eliminar_contacto |
+| Presupuestos | listar_presupuestos, obtener_presupuesto, guardar_presupuesto, marcar_presupuesto_enviado, aceptar_presupuesto, facturar_presupuesto, rechazar_presupuesto, reabrir_presupuesto, duplicar_presupuesto, eliminar_presupuesto, descargar_presupuesto_pdf |
+| Facturas | listar_facturas (también pendientes de cobro y vencidas), obtener_factura, crear_factura, editar_factura, emitir_factura, marcar_factura_pagada, duplicar_factura, rectificar_factura, anular_factura, eliminar_factura, descargar_factura_pdf, registrar_factura_recibida |
+| Documentos | listar_documentos, descargar_documento, subir_documento, vincular_documento, eliminar_documento |
+| Modelos AEAT | proximos_modelos, estado_presentaciones, calcular_modelo, info_modelo, descargar_fichero_modelo (fichero oficial BOE, PDF, CSV o JSON), guardar_borrador_modelo, marcar_modelo_presentado, desmarcar_modelo_presentado, descargar_libros_registro, calendario_fiscal, ayuda_comunidad_autonoma |
+| Dashboards | resumen_ingresos_gastos |
+| Mis gastos | guia_deducibilidad, registrar_gasto, registrar_gastos, clasificar_gasto, editar_gasto, eliminar_gasto, importar_facturas_a_gastos, listar_gastos, resumen_finanzas |
+| Inmuebles en alquiler | listar_inmuebles, obtener_inmueble, calcular_rendimiento_alquiler, guia_gastos_alquiler, guardar_inmueble, guardar_contrato, generar_rentas_contrato, registrar_ingreso_inmueble, editar_ingreso_inmueble, registrar_gasto_inmueble, editar_gasto_inmueble, guardar_pendiente_inmueble, eliminar_elemento_inmueble |
+| Seguridad Social | seguridad_social, guardar_datos_reta, generar_cuotas_ss, registrar_pago_seguridad_social, pagar_cuotas_vencidas_ss, editar_pago_ss, deshacer_pago_ss, eliminar_pago_ss |
+| Ajustes | obtener_ajustes, guardar_datos_fiscales, guardar_serie, guardar_apariencia |
+| Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
 
-Ejemplos de lo que puedes pedir: «¿Cuánto he facturado este trimestre?», «¿Qué modelos tengo que presentar este mes?», «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo», «¿Es deducible la derrama del ascensor de mi piso alquilado?», «Apunta el IBI de 412,60 € del piso de la calle Olivo».
+Ejemplos de lo que puedes pedir:
+
+- «Hazle un presupuesto a Acme de 40 horas a 45 € y pásamelo en PDF.»
+- «Acme ha aceptado el presupuesto de la web: emite la factura.»
+- «¿Qué facturas tengo sin cobrar? La A2026-0012 me la han pagado hoy.»
+- «Genera el fichero del 303 del cuarto trimestre para importarlo en la Sede.»
+- «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo» (con el PDF adjunto).
+- «¿Es deducible la derrama del ascensor de mi piso alquilado?»
 
 ### 10.3 Seguridad
 
-- Un asistente no puede emitir, anular ni borrar facturas.
+- Por MCP **no** se puede: cambiar la contraseña, configurar el 2FA, crear o revocar tokens, gestionar usuarios ni exportar todos tus datos. Eso solo se hace en la web, con tu sesión y tu segundo factor. Así, aunque alguien obtuviera tu token, no podría quedarse con tu cuenta ni llevarse todos tus datos de golpe.
+- Las herramientas que borran o anulan (eliminar una factura en borrador, anular una emitida, eliminar un presupuesto…) van marcadas para que tu asistente te pida confirmación. Activar Verifactu exige además que confirmes escribiendo «ACTIVAR».
+- Las reglas legales son las mismas que en la web: una factura emitida no se puede editar ni borrar por MCP; se rectifica o se anula.
+- Usa un token de **solo lectura** si solo quieres hacer consultas.
 - Revoca un token en cuanto dejes de usarlo o si sospechas que se ha filtrado (**Revocar**).
-- Cada acción de escritura hecha por un asistente (subir un documento, registrar un gasto, marcar un modelo) queda en la auditoría con el nombre del token.
+- Cada acción de escritura hecha por un asistente queda en la auditoría con el nombre del token.
 
 <!-- s10 -->
 ## 11. Administración, privacidad y protección de datos
@@ -636,6 +673,10 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 
 **Me equivoqué en una factura emitida.** No se puede editar: crea una rectificativa (apartado 4.4).
 
+**¿El presupuesto cuenta en el IVA?** No. Solo cuenta la factura que generas al aceptarlo, y solo cuando está emitida (no en borrador).
+
+**Marqué una factura como cobrada por error.** Ábrela y pulsa **Marcar como no cobrada**, o pulsa **Sí** en su fila del listado para volver a **No**.
+
 **La AEAT rechaza el fichero al importarlo.** Revisa el perfil fiscal (NIF, apellidos y nombre) y los NIF de los contactos, y vuelve a descargarlo. Comprueba que el ejercicio y el periodo coinciden con los del formulario. Si persiste, usa el borrador PDF para copiar las casillas a mano y comunica el error al administrador.
 
 **El 130 me sale negativo.** No se devuelve: preséntalo como «negativo». La aplicación lo descontará en los siguientes trimestres del mismo año.
@@ -663,6 +704,7 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | AEAT | Agencia Estatal de Administración Tributaria |
 | Base de cotización | Importe sobre el que se calcula la cuota de autónomo (tu cuota = base × tipo) |
 | Base imponible | Importe de la factura antes de impuestos |
+| Presupuesto | Oferta al cliente con precio y condiciones; no tiene efectos fiscales hasta que se factura |
 | CSV | Código seguro de verificación del justificante de presentación |
 | Estimación directa simplificada | Régimen de IRPF por ingresos menos gastos reales, con un 5 % adicional de gastos de difícil justificación |
 | Formato BOE | Fichero de texto de posiciones fijas que la AEAT publica para cada modelo |

@@ -60,47 +60,53 @@ def index():
                            fee=rules.monthly_fee(base, year) if base else None, today=date.today())
 
 
+def apply_ss_profile(p, f) -> list[str]:
+    """Datos del RETA (pantalla «Mis datos RETA» o MCP). Devuelve errores."""
+    errors = []
+    nuss = re.sub(r"\D", "", f.get("affiliation_number") or "")
+    if nuss and len(nuss) not in (11, 12):
+        errors.append("El número de afiliación tiene 12 dígitos (a veces 11).")
+    p.affiliation_number = nuss or None
+    p.start_date = parse_date(f.get("start_date"))
+    p.end_date = parse_date(f.get("end_date"))
+    if p.start_date and p.end_date and p.end_date < p.start_date:
+        errors.append("La baja no puede ser anterior al alta.")
+    p.kind = f.get("kind") if f.get("kind") in KINDS else "persona_fisica"
+    inc = parse_decimal(f.get("expected_monthly_income"), None)
+    p.expected_monthly_income = money(inc) if inc is not None and inc >= 0 else None
+    base = parse_decimal(f.get("chosen_base"), None)
+    year = (p.start_date.year if p.start_date and p.start_date.year > date.today().year else date.today().year)
+    yr = rules.year_rules(year)
+    if base is not None:
+        if base < yr.table[0][1] or base > yr.max_base:
+            errors.append(f"La base debe estar entre {yr.table[0][1]} € y {yr.max_base} € en {year}.")
+        elif p.expected_monthly_income is not None:
+            t = rules.tramo_for(p.expected_monthly_income, year)
+            if not (t.min_base <= base <= t.max_base):
+                errors.append(f"Con {p.expected_monthly_income} €/mes de rendimientos ({t.name}) la base debe estar "
+                              f"entre {t.min_base} € y {t.max_base} €.")
+    p.chosen_base = money(base) if base is not None else None
+    p.flat_rate_start = parse_date(f.get("flat_rate_start"))
+    months = f.get("flat_rate_months", type=int) or 0
+    p.flat_rate_months = months if months in (0, 12, 24) else 0
+    if p.flat_rate_months and not p.flat_rate_start:
+        p.flat_rate_start = p.start_date
+    p.multiple_activity = f.get("multiple_activity") == "on"
+    p.direct_debit = f.get("direct_debit") == "on"
+    p.register_as_expense = f.get("register_as_expense") == "on"
+    p.notes = (f.get("notes") or "").strip() or None
+    if not p.start_date:
+        errors.append("Indica la fecha de alta en el RETA para calcular tus cuotas.")
+    return errors
+
+
 @bp.route("/perfil", methods=["GET", "POST"])
 @login_required
 def profile():
     p = get_profile(current_user.id)
     if request.method == "POST":
-        f = request.form
-        errors = []
-        nuss = re.sub(r"\D", "", f.get("affiliation_number") or "")
-        if nuss and len(nuss) not in (11, 12):
-            errors.append("El número de afiliación tiene 12 dígitos (a veces 11).")
-        p.affiliation_number = nuss or None
-        p.start_date = parse_date(f.get("start_date"))
-        p.end_date = parse_date(f.get("end_date"))
-        if p.start_date and p.end_date and p.end_date < p.start_date:
-            errors.append("La baja no puede ser anterior al alta.")
-        p.kind = f.get("kind") if f.get("kind") in KINDS else "persona_fisica"
-        inc = parse_decimal(f.get("expected_monthly_income"), None)
-        p.expected_monthly_income = money(inc) if inc is not None and inc >= 0 else None
-        base = parse_decimal(f.get("chosen_base"), None)
+        errors = apply_ss_profile(p, request.form)
         year = (p.start_date.year if p.start_date and p.start_date.year > date.today().year else date.today().year)
-        yr = rules.year_rules(year)
-        if base is not None:
-            if base < yr.table[0][1] or base > yr.max_base:
-                errors.append(f"La base debe estar entre {yr.table[0][1]} € y {yr.max_base} € en {year}.")
-            elif p.expected_monthly_income is not None:
-                t = rules.tramo_for(p.expected_monthly_income, year)
-                if not (t.min_base <= base <= t.max_base):
-                    errors.append(f"Con {p.expected_monthly_income} €/mes de rendimientos ({t.name}) la base debe estar "
-                                  f"entre {t.min_base} € y {t.max_base} €.")
-        p.chosen_base = money(base) if base is not None else None
-        p.flat_rate_start = parse_date(f.get("flat_rate_start"))
-        months = f.get("flat_rate_months", type=int) or 0
-        p.flat_rate_months = months if months in (0, 12, 24) else 0
-        if p.flat_rate_months and not p.flat_rate_start:
-            p.flat_rate_start = p.start_date
-        p.multiple_activity = f.get("multiple_activity") == "on"
-        p.direct_debit = f.get("direct_debit") == "on"
-        p.register_as_expense = f.get("register_as_expense") == "on"
-        p.notes = (f.get("notes") or "").strip() or None
-        if not p.start_date:
-            errors.append("Indica la fecha de alta en el RETA para calcular tus cuotas.")
         if errors:
             for e in errors:
                 flash(e, "danger")

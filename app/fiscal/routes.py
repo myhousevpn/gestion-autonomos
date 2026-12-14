@@ -77,6 +77,79 @@ def deadline_status(d, filings: dict, today: date | None = None) -> str:
 # ---------------------------------------------------------------------------
 # Models overview & detail
 # ---------------------------------------------------------------------------
+class ExportError(ValueError):
+    pass
+
+
+EXPORT_FORMATS = {"json", "csv", "boe", "pdf"}
+
+
+class Exported:
+    def __init__(self, content: bytes, filename: str, mimetype: str, warnings=None):
+        self.content, self.filename, self.mimetype, self.warnings = content, filename, mimetype, list(warnings or [])
+
+
+def export_model(user_id: int, code: str, year: int, period: str, fmt: str, inputs: dict | None = None) -> Exported:
+    """Fichero de un modelo: ``boe`` (formato oficial para importar en la Sede AEAT), ``pdf``, ``csv`` o ``json``."""
+    model = get_model(code)
+    if not model:
+        raise ExportError("Modelo no soportado.")
+    if period not in dict(periods_for(code)):
+        raise ExportError("Periodo no válido para este modelo.")
+    inputs = inputs or {}
+    base = f"modelo-{code}-{year}-{period}"
+    if fmt == "boe":
+        from .boe import BoeError, generate
+
+        filing = TaxFiling.query.filter_by(user_id=user_id, model=code, year=year, period=period).first()
+        try:
+            out = generate(code, user_id, year, period, inputs, filing)
+        except BoeError as exc:
+            raise ExportError(str(exc)) from exc
+        return Exported(out.content, out.filename, "text/plain; charset=iso-8859-1", out.warnings)
+    result = calculate(code, user_id, year, period, inputs)
+    if fmt == "json":
+        return Exported(json.dumps(result.to_dict(), ensure_ascii=False, indent=2).encode(), f"{base}.json",
+                        "application/json")
+    if fmt == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(["Casilla", "Descripción", "Valor", "Sección"])
+        for b in result.boxes:
+            val = str(b.value).replace(".", ",") if isinstance(b.value, Decimal) else b.value
+            w.writerow([b.code, b.label, val, b.section])
+        for t in result.tables:
+            w.writerow([])
+            w.writerow([t["title"]])
+            w.writerow(t["columns"])
+            for r in t["rows"]:
+                w.writerow([str(r[k]).replace(".", ",") if isinstance(r[k], Decimal) else r[k] for k in t["keys"]])
+        return Exported(("\ufeff" + buf.getvalue()).encode("utf-8"), f"{base}.csv", "text/csv")
+    if fmt == "pdf":
+        profile = TaxProfile.query.filter_by(user_id=user_id).first()
+        data = filing_pdf(result, model, profile, UserSettings.query.filter_by(user_id=user_id).first())
+        return Exported(data, f"{base}.pdf", "application/pdf")
+    raise ExportError("Formato no soportado (boe, pdf, csv o json).")
+
+
+def save_filing_draft(user_id: int, code: str, year: int, period: str, inputs: dict | None = None):
+    """Congela el cálculo como borrador. Devuelve (filing, error)."""
+    if period not in dict(periods_for(code)):
+        return None, "Periodo no válido para este modelo."
+    result = calculate(code, user_id, year, period, inputs or {})
+    f = TaxFiling.query.filter_by(user_id=user_id, model=code, year=year, period=period).first()
+    if not f:
+        f = TaxFiling(user_id=user_id, model=code, year=year, period=period)
+        db.session.add(f)
+    if f.status == "presentado":
+        return f, "Este modelo ya está marcado como presentado. Desmárcalo si necesitas recalcularlo."
+    f.status = "borrador"
+    f.data_json = json.dumps(result.to_dict(), ensure_ascii=False)
+    f.result_amount = result.result
+    f.result_type = result.result_type
+    return f, None
+
+
 @bp.route("/modelos")
 @login_required
 def models_index():
@@ -143,16 +216,10 @@ def save_draft(code):
     get_model(code) or abort(404)
     year = request.form.get("ejercicio", type=int)
     period = request.form.get("periodo")
-    inputs = _inputs(request.form)
-    result = calculate(code, current_user.id, year, period, inputs)
-    f = _get_or_create_filing(code, year, period)
-    if f.status == "presentado":
-        flash("Este modelo ya está marcado como presentado. Desmárcalo si necesitas recalcularlo.", "warning")
+    f, error = save_filing_draft(current_user.id, code, year, period, _inputs(request.form))
+    if error:
+        flash(error, "warning")
     else:
-        f.status = "borrador"
-        f.data_json = json.dumps(result.to_dict(), ensure_ascii=False)
-        f.result_amount = result.result
-        f.result_type = result.result_type
         db.session.commit()
         flash("Borrador guardado. Los datos quedan congelados para tu referencia.", "success")
     return redirect(url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
@@ -208,49 +275,25 @@ def unmark_filed(code):
 @bp.route("/modelos/<code>/exportar.<fmt>")
 @login_required
 def export(code, fmt):
-    model = get_model(code) or abort(404)
+    get_model(code) or abort(404)
     year = request.args.get("ejercicio", type=int) or default_period(code)[0]
     period = request.args.get("periodo") or default_period(code)[1]
     inputs = _inputs(request.args)
-    result = calculate(code, current_user.id, year, period, inputs)
-    base = f"modelo-{code}-{year}-{period}"
-    if fmt == "json":
-        return Response(json.dumps(result.to_dict(), ensure_ascii=False, indent=2), mimetype="application/json",
-                        headers={"Content-Disposition": f"attachment; filename={base}.json"})
-    if fmt == "csv":
-        buf = io.StringIO()
-        w = csv.writer(buf, delimiter=";")
-        w.writerow(["Casilla", "Descripción", "Valor", "Sección"])
-        for b in result.boxes:
-            val = str(b.value).replace(".", ",") if isinstance(b.value, Decimal) else b.value
-            w.writerow([b.code, b.label, val, b.section])
-        for t in result.tables:
-            w.writerow([])
-            w.writerow([t["title"]])
-            w.writerow(t["columns"])
-            for r in t["rows"]:
-                w.writerow([str(r[k]).replace(".", ",") if isinstance(r[k], Decimal) else r[k] for k in t["keys"]])
-        return Response("﻿" + buf.getvalue(), mimetype="text/csv",
-                        headers={"Content-Disposition": f"attachment; filename={base}.csv"})
+    if fmt not in EXPORT_FORMATS:
+        abort(404)
+    try:
+        out = export_model(current_user.id, code, year, period, fmt, inputs)
+    except ExportError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
+    for w in out.warnings:
+        flash(w, "warning")
     if fmt == "boe":
-        from .boe import BoeError, generate
-
-        filing = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first()
-        try:
-            out = generate(code, current_user.id, year, period, inputs, filing)
-        except BoeError as exc:
-            flash(str(exc), "danger")
-            return redirect(url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
-        for w in out.warnings:
-            flash(w, "warning")
         audit("boe_export", f"{code} {year} {period}")
         db.session.commit()
-        return Response(out.content, mimetype="text/plain; charset=iso-8859-1",
-                        headers={"Content-Disposition": f"attachment; filename={out.filename}"})
-    if fmt == "pdf":
-        data = filing_pdf(result, model, _profile(), UserSettings.query.filter_by(user_id=current_user.id).first())
-        return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f"inline; filename={base}.pdf"})
-    abort(404)
+    disposition = "inline" if fmt == "pdf" else "attachment"
+    return Response(out.content, mimetype=out.mimetype,
+                    headers={"Content-Disposition": f"{disposition}; filename={out.filename}"})
 
 
 @bp.route("/libros-registro.xlsx")

@@ -40,6 +40,8 @@ Aplicación web para la **gestión fiscal completa de autónomos en España**: f
 - Una factura emitida es **inalterable**: se anula o se emite una **rectificativa** (R1-R5) con un clic.
 - **PDF** profesional con tu logo y colores (se archiva automáticamente una copia).
 - **Facturas recibidas (gastos)** con categoría, % deducible, bienes de inversión y subida del PDF o foto (desde el móvil abre la cámara).
+- **Cobrada / no cobrada** explícita: botón Sí/No en cada fila del listado, aviso con lo pendiente de cobro y lo vencido, y filtro «No cobradas / Vencidas / Cobradas».
+- **Presupuestos**: numeración propia (P2026-0001), validez, condiciones, PDF para el cliente, estados enviado / aceptado / rechazado / caducado / facturado y tasa de aceptación. Al aceptarlo se genera la factura con las mismas líneas (en borrador o emitida al momento) y esa factura es la que va al 303, al 130 y a los libros; el presupuesto no tiene efectos fiscales.
 - **Biblioteca de documentos** y **visor global**: cualquier factura física se abre en un visor modal desde el listado, el detalle, los dashboards o los modelos.
 
 **Verifactu** — estructura completa ya implementada y **activable con un solo botón** en Ajustes:
@@ -66,7 +68,7 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **Seguridad Social**: perfil RETA, cuotas previstas con las tablas de 2026 (Orden PJC/297/2026: 15 tramos, 31,50 %, base máxima 5.101,20 €, tarifa plana 88,64 €), fecha de cargo, pagos con justificante que se registran solos como gasto deducible (G45), regularización estimada por tramo, ventanas de cambio de base, eventos en el calendario y página de **trámites** con la Seguridad Social, Hacienda y otros organismos.
 
-**MCP**: servidor integrado (Streamable HTTP) con herramientas para consultar/subir facturas, preguntar por ingresos y gastos, recibir avisos de próximos modelos, consultar el estado de las presentaciones y gestionar los inmuebles en alquiler, apuntar y clasificar cualquier gasto y consultar la Seguridad Social. Compatible con Claude, Grok, ChatGPT y cualquier cliente MCP.
+**MCP**: servidor integrado (Streamable HTTP) con **paridad completa con la web**: presupuestos, facturas, cobros, contactos, documentos, modelos y ficheros AEAT, libros registro, calendario, gastos, inmuebles, Seguridad Social, ajustes y Verifactu. El usuario puede llevar su fiscalidad entera hablando con Claude, Grok o ChatGPT sin abrir la app.
 
 ---
 
@@ -242,31 +244,24 @@ Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
 Endpoint: `POST https://TU_USUARIO.pythonanywhere.com/mcp` (JSON-RPC 2.0, *Streamable HTTP* sin estado, protocolo `2025-06-18`).
 Autenticación: `Authorization: Bearer <token>` — créalo en **Ajustes → Integración IA (MCP)** (lectura o lectura+escritura; revocable).
 
-| Herramienta | Qué hace | Escritura |
-|---|---|---|
-| `listar_facturas` | Facturas con filtros (tipo, fechas, estado, texto) | |
-| `obtener_factura` | Detalle, líneas, IVA, documentos, Verifactu | |
-| `resumen_ingresos_gastos` | Ingresos, gastos, beneficio, IVA, categorías, top clientes | |
-| `proximos_modelos` | Avisos de plazos próximos con estado y enlaces | |
-| `estado_presentaciones` | Estado de todos los modelos de un ejercicio | |
-| `calcular_modelo` | Borrador con casillas de cualquier modelo | |
-| `info_modelo` | Explicación de un modelo y enlace oficial | |
-| `subir_documento` | Sube un PDF/imagen (Base64) | ✔ |
-| `registrar_factura_recibida` | Registra un gasto (con fichero opcional) | ✔ |
-| `marcar_modelo_presentado` | Registra que ya presentaste un modelo | ✔ |
-| `listar_inmuebles` | Inmuebles alquilados, contratos y reducción sugerida | |
-| `calcular_rendimiento_alquiler` | Rendimiento del capital inmobiliario y ficha para Renta WEB | |
-| `guia_gastos_alquiler` | Gastos deducibles, amortizables y no deducibles del alquiler | |
-| `guardar_inmueble` / `guardar_contrato` | Alta o modificación de inmuebles y contratos | ✔ |
-| `generar_rentas_contrato` | Crea las mensualidades de un contrato | ✔ |
-| `registrar_ingreso_inmueble` / `registrar_gasto_inmueble` | Anota cobros y gastos del alquiler (con recibo opcional) | ✔ |
-| `perfil_fiscal` / `guardar_perfil_fiscal` | Lee o completa la bio fiscal y recalcula los modelos que le tocan al usuario | ✔ (guardar) |
-| `guia_deducibilidad` | Criterios de deducibilidad y categorías para clasificar gastos | |
-| `registrar_gasto` / `registrar_gastos` | Apunta 1 o hasta 100 gastos con etiqueta fiscal, % y motivo (y ticket) | ✔ |
-| `clasificar_gasto` | Clasifica o reclasifica un gasto (p. ej. los pendientes) | ✔ |
-| `listar_gastos` / `resumen_finanzas` | Busca gastos y resume gasto, deducible y no deducible | |
-| `seguridad_social` | Cuotas, próximos cargos, regularización estimada y trámites | |
-| `registrar_pago_seguridad_social` | Registra el pago de una cuota, regularización, recargo o devolución | ✔ |
+El MCP tiene **paridad completa con la web** (85 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
+
+| Área | Herramientas |
+|---|---|
+| Situarse | `panel_inicio`, `perfil_fiscal`, `guardar_perfil_fiscal`✔ |
+| Clientes y proveedores | `listar_contactos`, `obtener_contacto`, `guardar_contacto`✔, `eliminar_contacto`✔ |
+| Presupuestos | `listar_presupuestos`, `obtener_presupuesto`, `guardar_presupuesto`✔, `marcar_presupuesto_enviado`✔, `aceptar_presupuesto`✔ (genera la factura y opcionalmente la emite), `facturar_presupuesto`✔, `rechazar_presupuesto`✔, `reabrir_presupuesto`✔, `duplicar_presupuesto`✔, `eliminar_presupuesto`✔, `descargar_presupuesto_pdf` |
+| Facturas | `listar_facturas` (filtro de cobro: pendientes, vencidas, cobradas), `obtener_factura`, `crear_factura`✔ (emitida o recibida, con líneas y fichero), `editar_factura`✔, `emitir_factura`✔, `marcar_factura_pagada`✔ (cobrada/pagada o pendiente), `duplicar_factura`✔, `rectificar_factura`✔, `anular_factura`✔, `eliminar_factura`✔, `descargar_factura_pdf`, `registrar_factura_recibida`✔ |
+| Documentos | `listar_documentos`, `descargar_documento`, `subir_documento`✔, `vincular_documento`✔, `eliminar_documento`✔ |
+| Modelos AEAT | `proximos_modelos`, `estado_presentaciones`, `calcular_modelo`, `info_modelo`, `descargar_fichero_modelo` (BOE oficial, PDF, CSV, JSON), `guardar_borrador_modelo`✔, `marcar_modelo_presentado`✔ (con justificante), `desmarcar_modelo_presentado`✔, `descargar_libros_registro`, `calendario_fiscal`, `ayuda_comunidad_autonoma` |
+| Cuadro de mando | `resumen_ingresos_gastos` (con los filtros del dashboard) |
+| Mis gastos | `guia_deducibilidad`, `registrar_gasto`✔, `registrar_gastos`✔, `clasificar_gasto`✔, `editar_gasto`✔, `eliminar_gasto`✔, `importar_facturas_a_gastos`✔, `listar_gastos`, `resumen_finanzas` |
+| Inmuebles | `listar_inmuebles`, `obtener_inmueble`, `calcular_rendimiento_alquiler`, `guia_gastos_alquiler`, `guardar_inmueble`✔, `guardar_contrato`✔, `generar_rentas_contrato`✔, `registrar_ingreso_inmueble`✔, `editar_ingreso_inmueble`✔, `registrar_gasto_inmueble`✔, `editar_gasto_inmueble`✔, `guardar_pendiente_inmueble`✔, `eliminar_elemento_inmueble`✔ |
+| Seguridad Social | `seguridad_social` (cuotas, regularización y trámites), `guardar_datos_reta`✔, `generar_cuotas_ss`✔, `registrar_pago_seguridad_social`✔, `pagar_cuotas_vencidas_ss`✔, `editar_pago_ss`✔, `deshacer_pago_ss`✔, `eliminar_pago_ss`✔ |
+| Ajustes | `obtener_ajustes`, `guardar_datos_fiscales`✔, `guardar_serie`✔, `guardar_apariencia`✔ (colores, pie y logo) |
+| Verifactu | `estado_verifactu`, `obtener_registro_verifactu` (con XML), `activar_verifactu`✔ (exige `confirmacion="ACTIVAR"`), `enviar_verifactu`✔ |
+
+✔ = escritura. **Quedan fuera a propósito** (solo en la web): inicio de sesión, 2FA, contraseña, creación y revocación de tokens MCP, gestión de usuarios (admin) y la exportación completa de datos. Así, un token MCP robado no puede crear otros tokens, desactivar el 2FA ni sacar toda la base de datos de golpe.
 
 **Claude Code**
 ```bash
@@ -319,7 +314,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 pip install -r requirements.txt
 python -m pytest -q
 ```
-132 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario).
+152 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario), presupuestos (ciclo completo hasta la factura y el 303), cobrada/no cobrada y la paridad del MCP con la web (incluido el aislamiento entre usuarios y los tokens de solo lectura).
 
 ---
 

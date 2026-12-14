@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -19,6 +20,7 @@ from ..extensions import db
 from ..fiscal.calculators import calculate
 from ..fiscal.calendar import deadlines_for_fiscal_year, upcoming
 from ..fiscal.catalog import MODELS
+from ..invoices.services import payment_state
 from ..fiscal.routes import deadline_status, filings_map, periods_for
 from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, Contact, Invoice, InvoiceLine, TaxFiling, TaxProfile,
                       User)
@@ -38,6 +40,7 @@ class Tool:
     schema: dict
     fn: Callable
     write: bool = False
+    destructive: bool = False  # borra o anula datos: el cliente MCP debe pedir confirmación
 
 
 def _abs_url(endpoint: str, **kw) -> str:
@@ -63,6 +66,9 @@ def _invoice_summary(inv: Invoice) -> dict:
         "estado": inv.status, "contacto": inv.contact_name, "nif_contacto": inv.contact_nif,
         "categoria": inv.category, "operacion": inv.operation_kind,
         "base": _f(inv.base_total), "iva": _f(inv.vat_total), "irpf": _f(inv.irpf_total), "total": _f(inv.total),
+        "vencimiento": inv.due_date.isoformat() if inv.due_date else None,
+        "pagada_el": inv.paid_date.isoformat() if inv.paid_date else None,
+        "estado_cobro": payment_state(inv),
         "url": _abs_url("invoices.detail", invoice_id=inv.id),
         "documentos": len(inv.documents),
     }
@@ -90,6 +96,15 @@ def listar_facturas(user: User, args: dict) -> dict:
         q = q.filter(Invoice.issue_date <= parse_date(args["hasta"]))
     if args.get("estado"):
         q = q.filter(Invoice.status == args["estado"])
+    cobro = args.get("cobro")
+    if cobro in {"pendiente", "vencida"}:
+        q = q.filter(Invoice.status.in_(("emitida", "registrada")))
+        if cobro == "vencida":
+            q = q.filter(Invoice.due_date.isnot(None), Invoice.due_date < date.today())
+    elif cobro == "pagada":
+        q = q.filter(Invoice.status == "pagada")
+    if args.get("contacto_id"):
+        q = q.filter(Invoice.contact_id == int(args["contacto_id"]))
     if args.get("texto"):
         like = f"%{args['texto']}%"
         q = q.filter(db.or_(Invoice.number.ilike(like), Invoice.contact_name.ilike(like), Invoice.concept.ilike(like)))
@@ -122,7 +137,16 @@ def obtener_factura(user: User, args: dict) -> dict:
 def resumen_ingresos_gastos(user: User, args: dict) -> dict:
     start, end = _range(args)
     gran = args.get("agrupar") if args.get("agrupar") in {"month", "quarter", "year"} else "month"
-    d = dashboard_data(user.id, start, end, granularity=gran)
+    filters = {}
+    if args.get("tipo") in {"emitida", "recibida"}:
+        filters["direction"] = args["tipo"]
+    if args.get("contacto_id"):
+        filters["contact_id"] = int(args["contacto_id"])
+    if args.get("categoria"):
+        filters["category"] = args["categoria"]
+    if args.get("operacion"):
+        filters["operation_kind"] = args["operacion"]
+    d = dashboard_data(user.id, start, end, granularity=gran, **filters)
     t = totals_between(user.id, start, end)
     return {
         "periodo": {"desde": start.isoformat(), "hasta": end.isoformat()},
@@ -305,11 +329,27 @@ def marcar_modelo_presentado(user: User, args: dict) -> dict:
     pres = parse_date(args.get("fecha_presentacion"), date.today())
     f.presented_at = datetime.combine(pres, datetime.min.time())
     f.csv_code = (args.get("csv") or "")[:64] or None
+    f.receipt_number = (args.get("numero_justificante") or "")[:64] or f.receipt_number
     amount = parse_decimal(args.get("importe"), None)
     f.result_amount = amount if amount is not None else res.result
-    f.result_type = res.result_type
+    rtype = args.get("tipo_resultado") or res.result_type
+    f.result_type = rtype if rtype in {"ingresar", "devolver", "compensar", "cero", "negativa", "informativa"} \
+        else res.result_type
+    if args.get("notas"):
+        f.notes = args["notas"].strip()
+    f.data_json = json.dumps(res.to_dict(), ensure_ascii=False)
+    db.session.flush()
+    doc = None
+    decoded = _decode_file(args)
+    if decoded:
+        try:
+            d = save_bytes(user.id, decoded[0], decoded[1], filing_id=f.id, kind="justificante")
+            doc = {"id": d.id, "url": _abs_url("documents.view", doc_id=d.id)}
+        except UploadError as exc:
+            raise ToolError(f"Justificante no guardado: {exc}")
     db.session.commit()
-    return {"ok": True, "modelo": code, "ejercicio": year, "periodo": period, "resultado": _f(f.result_amount)}
+    return {"ok": True, "modelo": code, "ejercicio": year, "periodo": period, "resultado": _f(f.result_amount),
+            "justificante": doc}
 
 
 TOOLS: dict[str, Tool] = {}
@@ -322,11 +362,15 @@ def _reg(tool: Tool):
 _DATE = {"type": "string", "description": "Fecha en formato AAAA-MM-DD"}
 
 _reg(Tool("listar_facturas", "Listar facturas",
-          "Lista facturas emitidas o recibidas con filtros por fechas, estado o texto (cliente, número, concepto).",
+          "Lista facturas emitidas o recibidas con filtros por fechas, estado, cobro (pendientes, vencidas, cobradas), "
+          "contacto o texto (cliente, número, concepto).",
           {"type": "object", "properties": {
               "tipo": {"type": "string", "enum": ["emitida", "recibida"]},
               "desde": _DATE, "hasta": _DATE,
               "estado": {"type": "string", "enum": ["borrador", "emitida", "pagada", "anulada", "registrada"]},
+              "cobro": {"type": "string", "enum": ["pendiente", "vencida", "pagada"],
+                        "description": "pendiente = sin cobrar/pagar; vencida = sin cobrar y con vencimiento pasado"},
+              "contacto_id": {"type": "integer"},
               "texto": {"type": "string"}, "limite": {"type": "integer", "minimum": 1, "maximum": 200}},
            "additionalProperties": False}, listar_facturas))
 _reg(Tool("obtener_factura", "Ver una factura",
@@ -337,7 +381,11 @@ _reg(Tool("resumen_ingresos_gastos", "Resumen de ingresos y gastos",
           "Ingresos, gastos deducibles, beneficio, saldo de IVA, gastos por categoría y principales clientes/proveedores "
           "en un rango de fechas (por defecto, desde el 1 de enero hasta hoy).",
           {"type": "object", "properties": {"desde": _DATE, "hasta": _DATE,
-                                            "agrupar": {"type": "string", "enum": ["month", "quarter", "year"]}},
+                                            "agrupar": {"type": "string", "enum": ["month", "quarter", "year"]},
+                                            "tipo": {"type": "string", "enum": ["emitida", "recibida"],
+                                                     "description": "Filtro del cuadro de mando (serie y rankings)"},
+                                            "contacto_id": {"type": "integer"}, "categoria": {"type": "string"},
+                                            "operacion": {"type": "string"}},
            "additionalProperties": False}, resumen_ingresos_gastos))
 _reg(Tool("proximos_modelos", "Próximos modelos a presentar",
           "Avisos de los modelos de Hacienda que vencen en los próximos días, con plazos oficiales, estado "
@@ -380,11 +428,17 @@ _reg(Tool("registrar_factura_recibida", "Registrar una factura recibida (gasto)"
            "required": ["proveedor_nombre", "numero", "base_imponible"], "additionalProperties": False},
           registrar_factura_recibida, write=True))
 _reg(Tool("marcar_modelo_presentado", "Marcar un modelo como presentado",
-          "Marca un modelo como presentado ante la AEAT (no lo presenta: solo registra que ya lo has hecho).",
+          "Marca un modelo como presentado ante la AEAT (no lo presenta: solo registra que ya lo has hecho), con CSV, "
+          "importe y, opcionalmente, el justificante en PDF.",
           {"type": "object", "properties": {
               "modelo": {"type": "string", "enum": list(MODELS)}, "ejercicio": {"type": "integer"},
               "periodo": {"type": "string"}, "fecha_presentacion": _DATE, "csv": {"type": "string"},
-              "importe": {"type": "number"}},
+              "importe": {"type": "number"}, "numero_justificante": {"type": "string"},
+              "tipo_resultado": {"type": "string", "enum": ["ingresar", "devolver", "compensar", "cero", "negativa",
+                                                             "informativa"]},
+              "notas": {"type": "string"},
+              "nombre_fichero": {"type": "string"},
+              "contenido_base64": {"type": "string", "description": "Justificante de presentación (PDF) en Base64"}},
            "required": ["modelo", "ejercicio", "periodo"], "additionalProperties": False},
           marcar_modelo_presentado, write=True))
 
@@ -393,3 +447,5 @@ _reg(Tool("marcar_modelo_presentado", "Marcar un modelo como presentado",
 from . import rental_tools  # noqa: E402,F401
 from . import finance_tools  # noqa: E402,F401
 from . import bio_tools  # noqa: E402,F401
+from . import billing_tools  # noqa: E402,F401
+from . import office_tools  # noqa: E402,F401

@@ -41,6 +41,7 @@
       {{ nav('main.index', 'house', 'Inicio') }}
       <div class="nav-section">Facturación</div>
       {{ nav('invoices.index', 'receipt', 'Facturas', 'invoices.') }}
+          {{ nav('quotes.index', 'file-earmark-text', 'Presupuestos', 'quotes.') }}
       {{ nav('contacts.index', 'people', 'Clientes y proveedores', 'contacts.') }}
       {{ nav('documents.index', 'folder2-open', 'Documentos', 'documents.') }}
       {% if brand and brand.verifactu_enabled %}{{ nav('verifactu.index', 'shield-check', 'Verifactu', 'verifactu.') }}{% endif %}

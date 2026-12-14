@@ -12,6 +12,14 @@
     'vencido': ('danger', 'Vencido', 'exclamation-octagon'),
     'en_plazo': ('warning', 'En plazo', 'alarm'),
     'proximo': ('secondary', 'Próximo', 'calendar-event'),
+    'enviado': ('primary', 'Enviado', 'send'),
+    'aceptado': ('success', 'Aceptado', 'hand-thumbs-up'),
+    'rechazado': ('danger', 'Rechazado', 'hand-thumbs-down'),
+    'facturado': ('success', 'Facturado', 'receipt'),
+    'caducado': ('warning', 'Caducado', 'clock-history'),
+    'pendiente_cobro': ('warning', 'Pendiente de cobro', 'hourglass-split'),
+    'pendiente_pago': ('warning', 'Pendiente de pago', 'hourglass-split'),
+    'vencida': ('danger', 'Vencida', 'exclamation-triangle'),
   } %}
   {% set s = map.get(status, ('secondary', status, 'dot')) %}
   <span class="badge rounded-pill text-bg-{{ s[0] }} badge-status"><i class="bi bi-{{ s[2] }}"></i> {{ s[1] }}</span>

@@ -1,0 +1,19 @@
+{# Alta rápida de cliente (usada en presupuestos) #}
+<div class="modal fade" id="quickContact" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <form id="quickContactForm">
+      <div class="modal-header"><h5 class="modal-title">Nuevo cliente</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body row g-2">
+        <input type="hidden" name="kind" value="cliente">
+        <div class="col-12"><label class="form-label">Nombre o razón social *</label><input class="form-control" name="name" required></div>
+        <div class="col-7"><label class="form-label">NIF / NIF-IVA</label><input class="form-control" name="nif"></div>
+        <div class="col-5"><label class="form-label">País</label><input class="form-control" name="country" value="ES" maxlength="2"></div>
+        <div class="col-12"><label class="form-label">Dirección</label><input class="form-control" name="address"></div>
+        <div class="col-4"><label class="form-label">C.P.</label><input class="form-control" name="postal_code"></div>
+        <div class="col-8"><label class="form-label">Ciudad</label><input class="form-control" name="city"></div>
+        <div class="col-12 text-danger small" id="qcErrors"></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary">Guardar</button></div>
+    </form>
+  </div></div>
+</div>

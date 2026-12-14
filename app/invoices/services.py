@@ -298,3 +298,59 @@ def default_irpf_rate(profile: TaxProfile | None) -> Decimal:
     if not profile:
         return Decimal("15")
     return Decimal("7") if profile.nuevo_autonomo else Decimal(profile.irpf_default_rate or 15)
+
+
+def set_paid(inv: Invoice, paid: bool, when: date | None = None) -> None:
+    """Marca una factura como cobrada/pagada o la devuelve a pendiente (idempotente).
+
+    No afecta a los modelos de IVA ni al 130 (criterio de devengo), salvo en el
+    régimen de criterio de caja, donde la fecha de cobro/pago es la relevante.
+    """
+    if inv.status in {"borrador", "anulada"}:
+        raise InvoiceError("Solo se puede marcar como cobrada o pagada una factura emitida o registrada.")
+    if paid:
+        inv.status = "pagada"
+        inv.paid_date = when or inv.paid_date or date.today()
+        if inv.paid_date < inv.issue_date:
+            raise InvoiceError("La fecha de cobro/pago no puede ser anterior a la fecha de la factura.")
+    else:
+        inv.status = "emitida" if inv.direction == "emitida" else "registrada"
+        inv.paid_date = None
+
+
+def payment_state(inv: Invoice, today: date | None = None) -> str:
+    """pagada | vencida | pendiente | n/a (borrador o anulada)."""
+    if inv.status == "pagada":
+        return "pagada"
+    if inv.status in {"borrador", "anulada"}:
+        return "n/a"
+    today = today or date.today()
+    if inv.due_date and inv.due_date < today:
+        return "vencida"
+    return "pendiente"
+
+
+def duplicate(src: Invoice) -> Invoice:
+    """Copia una factura como borrador (emitida) o como recibida «-copia». No la añade a la sesión."""
+    inv = Invoice(user_id=src.user_id, direction=src.direction,
+                  status="borrador" if src.direction == "emitida" else "registrada",
+                  series_id=src.series_id if src.series and not src.series.is_rectificative else None,
+                  invoice_type="F1" if src.invoice_type.startswith("R") else src.invoice_type,
+                  issue_date=date.today(), year=date.today().year, contact_id=src.contact_id,
+                  contact_name=src.contact_name, contact_nif=src.contact_nif, contact_address=src.contact_address,
+                  contact_country=src.contact_country, category=src.category, operation_kind=src.operation_kind,
+                  intracom_key=src.intracom_key, irpf_rate=src.irpf_rate, concept=src.concept,
+                  legal_mention=src.legal_mention, payment_method=src.payment_method, deductible=src.deductible,
+                  deductible_pct=src.deductible_pct, number=None)
+    if inv.series_id is None and src.direction == "emitida":
+        default = InvoiceSeries.query.filter_by(user_id=src.user_id, is_default=True).first()
+        inv.series_id = default.id if default else None
+    for line in src.lines:
+        inv.lines.append(InvoiceLine(position=line.position, description=line.description,
+                                     quantity=abs(Decimal(line.quantity)), unit_price=line.unit_price,
+                                     discount_pct=line.discount_pct, vat_rate=line.vat_rate,
+                                     surcharge_rate=line.surcharge_rate))
+    inv.recompute_totals()
+    if src.direction == "recibida":
+        inv.number = f"{src.number}-copia"
+    return inv

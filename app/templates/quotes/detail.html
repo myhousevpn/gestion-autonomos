@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import status_badge %}
+{% block title %}Presupuesto {{ q.number }}{% endblock %}
+{% block page_title %}Presupuesto {{ q.number }} {{ status_badge(q.effective_status) }}{% endblock %}
+{% block page_actions %}
+  <button class="btn btn-outline-secondary btn-sm" data-doc="{{ url_for('quotes.pdf', qid=q.id) }}" data-doc-title="Presupuesto {{ q.number }}" data-doc-pdf="1"><i class="bi bi-eye"></i> <span class="d-none d-sm-inline">Ver PDF</span></button>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('quotes.pdf', qid=q.id, descargar=1) }}"><i class="bi bi-download"></i> <span class="d-none d-sm-inline">Descargar</span></a>
+  {% if q.is_editable %}<a class="btn btn-primary btn-sm" href="{{ url_for('quotes.form', qid=q.id) }}"><i class="bi bi-pencil"></i> Editar</a>{% endif %}
+{% endblock %}
+{% block content %}
+{% if q.status == 'facturado' and q.invoice %}
+<div class="alert alert-success d-flex flex-wrap align-items-center gap-2"><i class="bi bi-receipt"></i>
+  Aceptado y facturado en <a class="fw-semibold" href="{{ url_for('invoices.detail', invoice_id=q.invoice.id) }}">{{ q.invoice.display_number }}</a> {{ status_badge(q.invoice.status) }}
+  {% if q.invoice.status == 'borrador' %}<a class="btn btn-sm btn-primary ms-auto" href="{{ url_for('invoices.edit', invoice_id=q.invoice.id) }}">Revisar y emitir la factura</a>{% endif %}</div>
+{% elif q.status == 'aceptado' %}
+<div class="alert alert-success"><i class="bi bi-hand-thumbs-up"></i> Aceptado{% if q.decided_at %} el {{ q.decided_at|fdate }}{% endif %}. Genera la factura cuando vayas a facturar.</div>
+{% elif q.status == 'rechazado' %}
+<div class="alert alert-danger"><i class="bi bi-hand-thumbs-down"></i> Rechazado{% if q.decided_at %} el {{ q.decided_at|fdate }}{% endif %}{% if q.rejection_reason %}: {{ q.rejection_reason }}{% endif %}. Puedes editarlo y volver a enviarlo, o reabrirlo.</div>
+{% elif q.is_expired %}
+<div class="alert alert-warning"><i class="bi bi-clock-history"></i> La validez terminó el {{ q.valid_until|fdate }}. Si el cliente lo acepta igualmente, puedes aceptarlo o ampliar la fecha editándolo.</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-sm-6"><div class="small text-muted">Cliente</div>
+            <div class="fw-semibold">{{ q.contact_name or '—' }}</div><div class="small">{{ q.contact_nif or '' }}</div><div class="small text-muted">{{ q.contact_address or '' }}</div></div>
+          <div class="col-6 col-sm-3"><div class="small text-muted">Fecha</div><div class="fw-semibold">{{ q.issue_date|fdate }}</div>
+            {% if q.valid_until %}<div class="small {{ 'text-danger' if q.is_expired else 'text-muted' }}">Válido hasta {{ q.valid_until|fdate }}</div>{% endif %}</div>
+          <div class="col-6 col-sm-3"><div class="small text-muted">Operación</div><div class="fw-semibold">{{ operation_kinds.get(q.operation_kind) }}</div>
+            <div class="small text-muted">{{ categories.get(q.category, q.category or '') }}</div></div>
+          {% if q.concept %}<div class="col-12"><div class="small text-muted">Concepto</div>{{ q.concept }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="table-responsive">
+      <table class="table align-middle table-stack">
+        <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Dto.</th><th class="num">IVA</th><th class="num">Importe</th></tr></thead>
+        <tbody>{% for l in q.lines %}<tr>
+          <td data-label="Descripción">{{ l.description }}</td><td data-label="Cantidad" class="num">{{ l.quantity|num }}</td>
+          <td data-label="Precio" class="num">{{ l.unit_price|eur }}</td><td data-label="Dto." class="num">{{ l.discount_pct|pct if l.discount_pct else '' }}</td>
+          <td data-label="IVA" class="num">{{ l.vat_rate|pct }}</td><td data-label="Importe" class="num fw-semibold">{{ l.base|eur }}</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+      <div class="card-body">
+        <div class="totals-box ms-auto" style="max-width:340px">
+          <div class="row-t"><span>Base imponible</span><span class="num">{{ q.base_total|eur }}</span></div>
+          {% for g in q.vat_breakdown() %}<div class="row-t"><span>IVA {{ g.rate|pct }} s/ {{ g.base|eur }}</span><span class="num">{{ g.vat|eur }}</span></div>{% endfor %}
+          {% if q.surcharge_total|float %}<div class="row-t"><span>Recargo equivalencia</span><span class="num">{{ q.surcharge_total|eur }}</span></div>{% endif %}
+          {% if q.irpf_total|float %}<div class="row-t"><span>Retención IRPF {{ q.irpf_rate|pct }}</span><span class="num">-{{ q.irpf_total|eur }}</span></div>{% endif %}
+          <div class="row-t grand"><span>Total</span><span>{{ q.total|eur }}</span></div>
+        </div>
+      </div>
+    </div>
+    {% if q.conditions or q.notes %}
+    <div class="card mb-3"><div class="card-body small">
+      {% if q.conditions %}<div class="mb-2"><span class="text-muted">Condiciones:</span> {{ q.conditions }}</div>{% endif %}
+      {% if q.notes %}<div><span class="text-muted">Notas:</span> {{ q.notes }}</div>{% endif %}
+    </div></div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    {% if q.status in ['borrador', 'enviado'] %}
+    <div class="card mb-3 border-success">
+      <div class="card-header"><i class="bi bi-hand-thumbs-up text-success me-1"></i> ¿El cliente lo acepta?</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('quotes.accept', qid=q.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="create_invoice" value="off">
+          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="create_invoice" id="ci" value="on" checked data-toggle-target="#invOpts">
+            <label class="form-check-label" for="ci">Generar la factura ahora</label></div>
+          <div id="invOpts">
+            {% if series|length > 1 %}
+            <label class="form-label small mb-1">Serie</label>
+            <select class="form-select form-select-sm mb-2" name="series_id">{% for s in series %}<option value="{{ s.id }}">{{ s.code }} — {{ s.description or '' }}</option>{% endfor %}</select>
+            {% endif %}
+            <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="issue_now" id="issueNow">
+              <label class="form-check-label" for="issueNow">Emitirla directamente <span class="text-muted small">(número definitivo{% if brand and brand.verifactu_enabled %} y Verifactu{% endif %})</span></label></div>
+            <p class="small text-muted">Sin emitir, la factura queda en borrador para que la revises. Solo al emitirla cuenta en el 303, el 130 y los libros.</p>
+          </div>
+          <button class="btn btn-success w-100"><i class="bi bi-check2"></i> Marcar como aceptado</button>
+        </form>
+        <hr>
+        <button class="btn btn-outline-danger btn-sm w-100" data-bs-toggle="collapse" data-bs-target="#rejBox"><i class="bi bi-x-lg"></i> Marcar como rechazado</button>
+        <div class="collapse mt-2" id="rejBox">
+          <form method="post" action="{{ url_for('quotes.reject', qid=q.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="form-control form-control-sm mb-2" name="reason" maxlength="255" placeholder="Motivo (opcional): precio, plazo, otro proveedor…">
+            <button class="btn btn-danger btn-sm w-100">Confirmar rechazo</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% elif q.status == 'aceptado' %}
+    <div class="card mb-3 border-success"><div class="card-body">
+      <form method="post" action="{{ url_for('quotes.to_invoice', qid=q.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if series|length > 1 %}<select class="form-select form-select-sm mb-2" name="series_id">{% for s in series %}<option value="{{ s.id }}">{{ s.code }} — {{ s.description or '' }}</option>{% endfor %}</select>{% endif %}
+        <button class="btn btn-success w-100"><i class="bi bi-receipt"></i> Generar factura</button>
+      </form>
+    </div></div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header">Acciones</div>
+      <div class="card-body d-grid gap-2">
+        {% if q.status == 'borrador' %}
+        <form method="post" action="{{ url_for('quotes.sent', qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-send"></i> Marcar como enviado</button></form>
+        {% endif %}
+        {% if q.status in ['rechazado', 'aceptado'] %}
+        <form method="post" action="{{ url_for('quotes.reopen', qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary btn-sm w-100"><i class="bi bi-arrow-counterclockwise"></i> Reabrir (pendiente de respuesta)</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('quotes.duplicate', qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-files"></i> Duplicar</button></form>
+        {% if q.status != 'facturado' %}
+        <form method="post" action="{{ url_for('quotes.delete', qid=q.id) }}" data-confirm="¿Eliminar el presupuesto {{ q.number }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-trash"></i> Eliminar</button></form>
+        {% endif %}
+        <div class="small text-muted mt-1">
+          {% if q.sent_at %}Enviado el {{ q.sent_at|fdate }}<br>{% endif %}Creado el {{ q.created_at|fdate }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-toggle-target]').forEach(cb => {
+  const t = document.querySelector(cb.dataset.toggleTarget);
+  const f = () => { t.style.display = cb.checked ? '' : 'none'; };
+  cb.addEventListener('change', f); f();
+});
+</script>
+{% endblock %}

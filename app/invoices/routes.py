@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 from ..documents.storage import UploadError, save_bytes, save_upload
 from ..extensions import db
 from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, OPERATION_KINDS, VERIFACTU_INVOICE_TYPES, Contact,
-                      Document, Invoice, InvoiceLine, InvoiceSeries, TaxProfile, UserSettings)
+                      Invoice, InvoiceSeries, TaxProfile, UserSettings)
 from ..pdf import invoice_pdf
 from ..security import audit
 from ..utils import parse_date
@@ -108,6 +108,14 @@ def index():
         q = q.filter(Invoice.issue_date <= hasta)
     if request.args.get("estado"):
         q = q.filter(Invoice.status == request.args["estado"])
+    cobro = request.args.get("cobro")
+    open_status = "emitida" if direction == "emitida" else "registrada"
+    if cobro == "pendiente":
+        q = q.filter(Invoice.status == open_status)
+    elif cobro == "vencida":
+        q = q.filter(Invoice.status == open_status, Invoice.due_date.isnot(None), Invoice.due_date < date.today())
+    elif cobro == "pagada":
+        q = q.filter(Invoice.status == "pagada")
     if request.args.get("contacto", type=int):
         q = q.filter(Invoice.contact_id == request.args.get("contacto", type=int))
     if request.args.get("categoria"):
@@ -123,8 +131,12 @@ def index():
     page = q.order_by(Invoice.issue_date.desc(), Invoice.id.desc()).paginate(
         page=request.args.get("page", 1, type=int), per_page=PER_PAGE, error_out=False)
     contacts = Contact.query.filter_by(user_id=current_user.id).order_by(Contact.name).all()
+    base_q = Invoice.query.filter_by(user_id=current_user.id, direction=direction, status=open_status)
+    pending = base_q.with_entities(db.func.count(Invoice.id), db.func.coalesce(db.func.sum(Invoice.total), 0)).first()
+    overdue = base_q.filter(Invoice.due_date.isnot(None), Invoice.due_date < date.today()).count()
     return render_template("invoices/index.html", page=page, direction=direction, totals=totals,
-                           contacts=contacts,
+                           contacts=contacts, pending=pending, overdue=overdue, today=date.today(),
+                           payment_state=services.payment_state,
                            categories=INCOME_CATEGORIES if direction == "emitida" else EXPENSE_CATEGORIES)
 
 
@@ -196,36 +208,18 @@ def edit(invoice_id):
 def detail(invoice_id):
     inv = _own(invoice_id)
     rectifications = Invoice.query.filter_by(user_id=current_user.id, rectified_invoice_id=inv.id).all()
-    return render_template("invoices/detail.html", inv=inv, rectifications=rectifications,
+    from ..models import Quote
+
+    quote = Quote.query.filter_by(user_id=current_user.id, invoice_id=inv.id).first()
+    return render_template("invoices/detail.html", inv=inv, rectifications=rectifications, quote=quote,
                            categories={**INCOME_CATEGORIES, **EXPENSE_CATEGORIES}, operation_kinds=OPERATION_KINDS,
-                           invoice_types=VERIFACTU_INVOICE_TYPES)
+                           invoice_types=VERIFACTU_INVOICE_TYPES, today=date.today())
 
 
 @bp.route("/<int:invoice_id>/duplicar", methods=["POST"])
 @login_required
 def duplicate(invoice_id):
-    src = _own(invoice_id)
-    inv = Invoice(user_id=current_user.id, direction=src.direction,
-                  status="borrador" if src.direction == "emitida" else "registrada",
-                  series_id=src.series_id if src.series and not src.series.is_rectificative else None,
-                  invoice_type="F1" if src.invoice_type.startswith("R") else src.invoice_type,
-                  issue_date=date.today(), year=date.today().year, contact_id=src.contact_id,
-                  contact_name=src.contact_name, contact_nif=src.contact_nif, contact_address=src.contact_address,
-                  contact_country=src.contact_country, category=src.category, operation_kind=src.operation_kind,
-                  intracom_key=src.intracom_key, irpf_rate=src.irpf_rate, concept=src.concept,
-                  legal_mention=src.legal_mention, payment_method=src.payment_method, deductible=src.deductible,
-                  deductible_pct=src.deductible_pct, number=None)
-    if inv.series_id is None and src.direction == "emitida":
-        default = InvoiceSeries.query.filter_by(user_id=current_user.id, is_default=True).first()
-        inv.series_id = default.id if default else None
-    for line in src.lines:
-        inv.lines.append(InvoiceLine(position=line.position, description=line.description,
-                                     quantity=abs(Decimal(line.quantity)), unit_price=line.unit_price,
-                                     discount_pct=line.discount_pct, vat_rate=line.vat_rate,
-                                     surcharge_rate=line.surcharge_rate))
-    inv.recompute_totals()
-    if src.direction == "recibida":
-        inv.number = f"{src.number}-copia"
+    inv = services.duplicate(_own(invoice_id))
     db.session.add(inv)
     db.session.commit()
     flash("Copia creada como borrador. Revísala antes de emitirla.", "info")
@@ -283,17 +277,22 @@ def rectify(invoice_id):
 @bp.route("/<int:invoice_id>/pagada", methods=["POST"])
 @login_required
 def toggle_paid(invoice_id):
+    """Cobrada/pagada ↔ pendiente. Con ``estado=pagada|pendiente`` fija el estado de forma explícita."""
     inv = _own(invoice_id)
-    if inv.status in {"borrador", "anulada"}:
-        flash("No se puede marcar como pagada.", "warning")
-    elif inv.status == "pagada":
-        inv.status = "emitida" if inv.direction == "emitida" else "registrada"
-        inv.paid_date = None
-    else:
-        inv.status = "pagada"
-        inv.paid_date = parse_date(request.form.get("paid_date"), date.today())
-    db.session.commit()
-    return redirect(request.form.get("next") or url_for("invoices.detail", invoice_id=invoice_id))
+    wanted = request.form.get("estado")
+    paid = (wanted == "pagada") if wanted in {"pagada", "pendiente"} else inv.status != "pagada"
+    try:
+        services.set_paid(inv, paid, parse_date(request.form.get("paid_date"), None))
+        db.session.commit()
+        word = ("cobrada" if inv.direction == "emitida" else "pagada") if paid else "pendiente"
+        flash(f"{inv.display_number} marcada como {word}.", "success")
+    except InvoiceError as exc:
+        db.session.rollback()
+        flash(str(exc), "warning")
+    nxt = request.form.get("next") or ""
+    if not (nxt.startswith("/") and not nxt.startswith("//")):
+        nxt = url_for("invoices.detail", invoice_id=invoice_id)
+    return redirect(nxt)
 
 
 @bp.route("/<int:invoice_id>/eliminar", methods=["POST"])
@@ -307,6 +306,9 @@ def delete(invoice_id):
     for doc in list(inv.documents):
         doc.invoice_id = None  # documents stay in the library
     audit("invoice_delete", inv.display_number)
+    from ..quotes.services import release_invoice
+
+    release_invoice(inv)
     db.session.delete(inv)
     db.session.commit()
     flash("Factura eliminada. Sus documentos siguen disponibles en «Documentos».", "success")

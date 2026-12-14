@@ -69,13 +69,14 @@ def create_app(config_name: str | None = None) -> Flask:
     from .mcp.routes import bp as mcp_bp
     from .bio.routes import bp as bio_bp
     from .finance.routes import bp as finance_bp
+    from .quotes.routes import bp as quotes_bp
     from .rentals.routes import bp as rentals_bp
     from .social.routes import bp as social_bp
     from .settings.routes import bp as settings_bp
     from .verifactu.routes import bp as verifactu_bp
 
     for bp in (auth_bp, admin_bp, main_bp, contacts_bp, invoices_bp, documents_bp, verifactu_bp,
-               fiscal_bp, rentals_bp, finance_bp, bio_bp, social_bp, dashboard_bp, settings_bp, mcp_bp):
+               fiscal_bp, rentals_bp, finance_bp, bio_bp, quotes_bp, social_bp, dashboard_bp, settings_bp, mcp_bp):
         app.register_blueprint(bp)
 
     # The MCP endpoint is authenticated with bearer tokens, not cookies: no CSRF.

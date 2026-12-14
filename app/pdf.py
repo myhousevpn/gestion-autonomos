@@ -84,21 +84,30 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     st = _styles(primary)
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm,
-                            bottomMargin=16 * mm, title=f"Factura {inv.display_number}",
+                            bottomMargin=16 * mm,
+                            title=f"{'Presupuesto' if getattr(inv, 'is_quote', False) else 'Factura'} "
+                                  f"{inv.display_number}",
                             author=profile.nombre_fiscal or "")
     story = []
 
     # Header: logo + title/number
-    title = TYPE_TITLES.get(inv.invoice_type, "FACTURA")
-    if inv.status == "borrador":
-        title = "BORRADOR — " + title
-    right = [_p(title, st["h1r"]),
-             _p(f"Nº {inv.display_number}", st["br"]),
-             _p(f"Fecha de expedición: {fmt_date(inv.issue_date)}", st["r"])]
-    if inv.operation_date and inv.operation_date != inv.issue_date:
-        right.append(_p(f"Fecha de operación: {fmt_date(inv.operation_date)}", st["r"]))
-    if inv.due_date:
-        right.append(_p(f"Vencimiento: {fmt_date(inv.due_date)}", st["r"]))
+    quote = getattr(inv, "is_quote", False)
+    if quote:
+        right = [_p("PRESUPUESTO", st["h1r"]), _p(f"Nº {inv.display_number}", st["br"]),
+                 _p(f"Fecha: {fmt_date(inv.issue_date)}", st["r"])]
+        if inv.valid_until:
+            right.append(_p(f"Válido hasta: {fmt_date(inv.valid_until)}", st["r"]))
+    else:
+        title = TYPE_TITLES.get(inv.invoice_type, "FACTURA")
+        if inv.status == "borrador":
+            title = "BORRADOR — " + title
+        right = [_p(title, st["h1r"]),
+                 _p(f"Nº {inv.display_number}", st["br"]),
+                 _p(f"Fecha de expedición: {fmt_date(inv.issue_date)}", st["r"])]
+        if inv.operation_date and inv.operation_date != inv.issue_date:
+            right.append(_p(f"Fecha de operación: {fmt_date(inv.operation_date)}", st["r"]))
+        if inv.due_date:
+            right.append(_p(f"Vencimiento: {fmt_date(inv.due_date)}", st["r"]))
     logo = _logo(logo_path)
     header = Table([[logo or "", right]], colWidths=[85 * mm, 93 * mm])
     header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (1, 0), (1, 0), "RIGHT")]))
@@ -193,8 +202,15 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     if inv.payment_method:
         mentions.append(f"Forma de pago: {inv.payment_method}" +
                         (f" · IBAN {profile.iban}" if profile.iban and "transfer" in inv.payment_method.lower() else ""))
+    if quote and inv.concept:
+        mentions.insert(0, inv.concept)
+    if quote and getattr(inv, "conditions", None):
+        mentions.append("Condiciones: " + inv.conditions)
     if inv.notes:
         mentions.append(inv.notes)
+    if quote:
+        mentions.append("Este documento es un presupuesto y no sustituye a la factura. "
+                        "Para aceptarlo, comunícalo dentro del plazo de validez.")
     for m in mentions:
         story.append(_p(m, st["n"]))
     if settings and settings.invoice_footer:

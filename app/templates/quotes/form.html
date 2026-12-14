@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}{{ 'Editar presupuesto ' ~ q.number if q.id else 'Nuevo presupuesto' }}{% endblock %}
+{% block page_title %}{{ 'Editar presupuesto ' ~ q.number if q.id else 'Nuevo presupuesto' }}{% endblock %}
+{% block content %}
+<form method="post" id="invoiceForm" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card mb-3">
+      <div class="card-header">Datos del presupuesto</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12 col-lg-8">
+            <label class="form-label">Cliente *</label>
+            <div class="input-group">
+              <select class="form-select" name="contact_id" id="contactSelect" required>
+                <option value="">— Selecciona —</option>
+                {% for c in contacts %}<option value="{{ c.id }}" data-country="{{ c.country }}" {{ 'selected' if (vals.contact_id|string) == (c.id|string) }}>{{ c.name }}{% if c.nif %} · {{ c.nif }}{% endif %}</option>{% endfor %}
+              </select>
+              <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#quickContact"><i class="bi bi-person-plus"></i> <span class="d-none d-sm-inline">Nuevo</span></button>
+            </div>
+          </div>
+          <div class="col-6 col-lg-2">
+            <label class="form-label">Fecha *</label>
+            <input class="form-control" type="date" name="issue_date" value="{{ vals.issue_date }}" required>
+          </div>
+          <div class="col-6 col-lg-2">
+            <label class="form-label">Válido hasta {{ help_tip('Pasada esta fecha el presupuesto aparece como caducado. Por defecto, 30 días.') }}</label>
+            <input class="form-control" type="date" name="valid_until" value="{{ vals.valid_until or '' }}">
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Categoría del ingreso</label>
+            <select class="form-select" name="category">
+              {% for k, label in categories.items() %}<option value="{{ k }}" {{ 'selected' if vals.category == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Tipo de operación {{ help_tip('Pasará igual a la factura. Las ventas a empresas de la UE con NIF-IVA van sin IVA.') }}</label>
+            <select class="form-select" name="operation_kind" id="operationKind">
+              {% for k, label in operation_kinds.items() %}<option value="{{ k }}" {{ 'selected' if vals.operation_kind == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Retención IRPF (%) {{ help_tip('15 % general para profesionales que facturan a empresas o autónomos en España; 7 % los tres primeros años. A particulares, 0.') }}</label>
+            <input class="form-control" name="irpf_rate" id="irpfRate" inputmode="decimal" value="{{ vals.irpf_rate }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Concepto</label>
+            <input class="form-control" name="concept" value="{{ vals.concept or '' }}" maxlength="255" placeholder="p. ej. Rediseño de la web corporativa">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex align-items-center">Líneas
+        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" id="addLine"><i class="bi bi-plus-lg"></i> Añadir línea</button></div>
+      <div class="card-body">
+        <div class="table-responsive">
+        <table class="table lines-table align-middle" id="linesTable">
+          <thead><tr><th style="width:38%">Descripción</th><th>Cant.</th><th>Precio (€)</th><th>Dto. %</th><th>IVA</th>
+            <th class="re-col">R.E. %</th><th class="num">Importe</th><th></th></tr></thead>
+          <tbody>
+          {% for l in lines %}
+            <tr>
+              <td class="line-desc"><input class="form-control" name="line_desc" value="{{ l.description }}" placeholder="Descripción del servicio o producto"></td>
+              <td data-label="Cantidad"><input class="form-control calc" name="line_qty" inputmode="decimal" value="{{ l.quantity }}"></td>
+              <td data-label="Precio"><input class="form-control calc" name="line_price" inputmode="decimal" value="{{ l.unit_price }}"></td>
+              <td data-label="Dto. %"><input class="form-control calc" name="line_discount" inputmode="decimal" value="{{ l.discount_pct }}"></td>
+              <td data-label="IVA"><select class="form-select calc vat-select" name="line_vat">
+                {% for r in ['21','10','4','5','2','0'] %}<option value="{{ r }}" {{ 'selected' if l.vat_rate == r }}>{{ r }} %</option>{% endfor %}
+              </select></td>
+              <td data-label="R.E. %" class="re-col"><input class="form-control calc" name="line_surcharge" inputmode="decimal" value="{{ l.surcharge_rate }}"></td>
+              <td data-label="Importe" class="num line-total fw-semibold">0,00 €</td>
+              <td><button type="button" class="btn btn-sm btn-link text-danger remove-line" title="Eliminar línea"><i class="bi bi-trash"></i></button></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <div class="form-check form-switch small">
+          <input class="form-check-input" type="checkbox" id="toggleRE"><label class="form-check-label" for="toggleRE">Mostrar recargo de equivalencia</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header">Condiciones y notas</div>
+      <div class="card-body row g-3">
+        <div class="col-md-6"><label class="form-label">Forma de pago</label>
+          <input class="form-control" name="payment_method" value="{{ vals.payment_method or '' }}" list="payMethods" placeholder="Transferencia bancaria">
+          <datalist id="payMethods"><option>Transferencia bancaria</option><option>Bizum</option><option>Tarjeta</option><option>Efectivo</option><option>Domiciliación</option></datalist></div>
+        <div class="col-md-6"><label class="form-label">Mención legal {{ help_tip('Solo si la operación es exenta o con inversión del sujeto pasivo; pasará a la factura.') }}</label>
+          <input class="form-control" name="legal_mention" value="{{ vals.legal_mention or '' }}"></div>
+        <div class="col-12"><label class="form-label">Condiciones {{ help_tip('Plazos de entrega, hitos de pago, garantía, qué no incluye… Aparecen en el PDF del presupuesto.') }}</label>
+          <textarea class="form-control" name="conditions" rows="3" placeholder="p. ej. 50 % a la aceptación y 50 % a la entrega. Plazo de entrega: 4 semanas.">{{ vals.conditions or '' }}</textarea></div>
+        <div class="col-12"><label class="form-label">Notas</label><textarea class="form-control" name="notes" rows="2">{{ vals.notes or '' }}</textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card position-sticky" style="top:84px">
+      <div class="card-header">Resumen</div>
+      <div class="card-body">
+        <div class="totals-box mb-3">
+          <div class="row-t"><span>Base imponible</span><span id="tBase" class="num">0,00 €</span></div>
+          <div id="tVatRows"></div>
+          <div class="row-t" id="tReRow" style="display:none"><span>Recargo equivalencia</span><span id="tRe" class="num">0,00 €</span></div>
+          <div class="row-t"><span>Retención IRPF</span><span id="tIrpf" class="num">0,00 €</span></div>
+          <div class="row-t grand"><span>Total</span><span id="tTotal">0,00 €</span></div>
+        </div>
+        <div class="d-grid gap-2">
+          <button class="btn btn-primary" name="action" value="send" type="submit"><i class="bi bi-send"></i> Guardar y marcar enviado</button>
+          <button class="btn btn-outline-secondary" name="action" value="save" type="submit"><i class="bi bi-save"></i> Guardar</button>
+          <p class="small text-muted mb-0 mt-1"><i class="bi bi-info-circle"></i> Un presupuesto no cuenta en tus impuestos. Cuando el cliente lo acepte, genera la factura con un clic.</p>
+          <a href="{{ url_for('quotes.detail', qid=q.id) if q.id else url_for('quotes.index') }}" class="btn btn-link">Cancelar</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</form>
+{% include 'partials/_quick_contact.html' %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/lines.js') }}" data-quick-url="{{ url_for('contacts.quick_create') }}" data-csrf="{{ csrf_token() }}" data-has-re="{{ 1 if has_re else 0 }}"></script>
+{% endblock %}

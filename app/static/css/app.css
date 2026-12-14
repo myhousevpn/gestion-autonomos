@@ -102,6 +102,11 @@ a { text-decoration: none; }
   .table-stack tbody td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .3rem .4rem; text-align: right; }
   .table-stack tbody td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
   .table-stack tbody td.nowrap { white-space: nowrap; }
+  .table-stack tbody td.text-truncate { max-width: none !important; white-space: normal; overflow: visible; }
+  .table-stack tbody td.text-truncate::before { flex-shrink: 0; }
+  .totals-row .card-body { padding: .5rem .6rem; }
+  .totals-row .fw-bold { font-size: .9rem; white-space: nowrap; }
+  .totals-row .small { font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .num { text-align: right; }
 }
 

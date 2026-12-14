@@ -469,23 +469,30 @@ def expense_delete(eid):
     return redirect(url_for("rentals.detail", pid=pid, tab="gastos", ejercicio=y))
 
 
+def save_carryover(p: Property, origin: int | None, amount) -> str | None:
+    """Gastos de reparación/conservación e intereses pendientes de años anteriores (art. 23.1.a LIRPF)."""
+    if not origin or origin < 2000 or origin > date.today().year or amount is None or amount < 0:
+        return "Indica un año válido y un importe pendiente mayor o igual que 0."
+    c = RentalCarryover.query.filter_by(property_id=p.id, origin_year=origin).first()
+    if amount == 0 and c:
+        db.session.delete(c)
+    elif amount > 0:
+        if not c:
+            c = RentalCarryover(user_id=p.user_id, property_id=p.id, origin_year=origin)
+            db.session.add(c)
+        c.amount = money(amount)
+    return None
+
+
 @bp.route("/<int:pid>/pendientes", methods=["POST"])
 @login_required
 def carryover_save(pid):
     p = _own_property(pid)
-    origin = request.form.get("origin_year", type=int)
-    amount = parse_decimal(request.form.get("amount"), None)
-    if not origin or origin < 2000 or origin > date.today().year or amount is None or amount < 0:
-        flash("Indica un año válido y un importe pendiente mayor o igual que 0.", "danger")
+    error = save_carryover(p, request.form.get("origin_year", type=int),
+                           parse_decimal(request.form.get("amount"), None))
+    if error:
+        flash(error, "danger")
     else:
-        c = RentalCarryover.query.filter_by(property_id=p.id, origin_year=origin).first()
-        if amount == 0 and c:
-            db.session.delete(c)
-        elif amount > 0:
-            if not c:
-                c = RentalCarryover(user_id=current_user.id, property_id=p.id, origin_year=origin)
-                db.session.add(c)
-            c.amount = money(amount)
         db.session.commit()
         flash("Pendiente de años anteriores guardado.", "success")
     return redirect(url_for("rentals.detail", pid=p.id, tab="pendientes", ejercicio=_year()))

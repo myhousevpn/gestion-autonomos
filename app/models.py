@@ -900,3 +900,124 @@ class SocialSecurityPayment(db.Model):
     personal_expense = db.relationship("PersonalExpense")
 
     __table_args__ = (db.Index("ix_ss_payment_period", "user_id", "year", "month", "kind"),)
+
+
+# ---------------------------------------------------------------------------
+# Presupuestos
+# ---------------------------------------------------------------------------
+QUOTE_STATUSES = {
+    "borrador": "Borrador", "enviado": "Enviado", "aceptado": "Aceptado", "rechazado": "Rechazado",
+    "facturado": "Facturado",
+}
+
+
+class Quote(db.Model):
+    """Presupuesto a un cliente. No tiene efectos fiscales: solo la factura que se genera al aceptarlo."""
+    __tablename__ = "quotes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    seq = db.Column(db.Integer, nullable=False)
+    year = db.Column(db.Integer, nullable=False)
+    number = db.Column(db.String(30), nullable=False)
+    status = db.Column(db.String(12), nullable=False, default="borrador")
+    issue_date = db.Column(db.Date, nullable=False, default=date.today)
+    valid_until = db.Column(db.Date)
+
+    contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id", ondelete="SET NULL"))
+    contact_name = db.Column(db.String(200))
+    contact_nif = db.Column(db.String(30))
+    contact_address = db.Column(db.String(400))
+    contact_country = db.Column(db.String(2), default="ES")
+
+    category = db.Column(db.String(40), default="servicios")
+    operation_kind = db.Column(db.String(20), nullable=False, default="nacional")
+    irpf_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
+    base_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    vat_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    surcharge_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    irpf_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+
+    concept = db.Column(db.String(255))
+    conditions = db.Column(db.Text)          # condiciones: plazos, forma de pago, garantía…
+    notes = db.Column(db.Text)
+    payment_method = db.Column(db.String(60))
+    legal_mention = db.Column(db.String(255))
+
+    sent_at = db.Column(db.DateTime)
+    decided_at = db.Column(db.DateTime)      # aceptado o rechazado
+    rejection_reason = db.Column(db.String(255))
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    contact = db.relationship("Contact")
+    invoice = db.relationship("Invoice")
+    lines = db.relationship("QuoteLine", back_populates="quote", cascade="all, delete-orphan",
+                            order_by="QuoteLine.position")
+
+    __table_args__ = (db.UniqueConstraint("user_id", "year", "seq", name="uq_quote_seq"),)
+
+    # Atributos que usa el generador de PDF (compartido con las facturas)
+    is_quote = True
+    invoice_type = "PR"
+    direction = "emitida"
+    intracom_key = None
+    verifactu_records: list = []
+
+    @property
+    def display_number(self) -> str:
+        return self.number
+
+    @property
+    def is_expired(self) -> bool:
+        return self.status in {"borrador", "enviado"} and bool(self.valid_until) and self.valid_until < date.today()
+
+    @property
+    def effective_status(self) -> str:
+        return "caducado" if self.is_expired else self.status
+
+    @property
+    def is_editable(self) -> bool:
+        return self.status in {"borrador", "enviado", "rechazado"}
+
+    @property
+    def is_self_assessed(self) -> bool:
+        return False
+
+    def vat_breakdown(self) -> list[dict]:
+        return Invoice.vat_breakdown(self)  # misma agrupación por tipo que una factura
+
+    def recompute_totals(self) -> None:
+        base = vat = surcharge = Decimal("0")
+        for line in self.lines:
+            line.recompute()
+            base += Decimal(line.base)
+            vat += Decimal(line.vat_amount)
+            surcharge += Decimal(line.surcharge_amount or 0)
+        self.base_total, self.vat_total, self.surcharge_total = money(base), money(vat), money(surcharge)
+        self.irpf_total = money(base * Decimal(self.irpf_rate or 0) / 100)
+        self.total = money(self.base_total + self.vat_total + self.surcharge_total - self.irpf_total)
+
+
+class QuoteLine(db.Model):
+    __tablename__ = "quote_lines"
+
+    id = db.Column(db.Integer, primary_key=True)
+    quote_id = db.Column(db.Integer, db.ForeignKey("quotes.id", ondelete="CASCADE"), nullable=False, index=True)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    description = db.Column(db.String(500), nullable=False)
+    quantity = db.Column(db.Numeric(12, 3), nullable=False, default=Decimal("1"))
+    unit_price = db.Column(db.Numeric(12, 4), nullable=False, default=Decimal("0"))
+    discount_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
+    vat_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("21"))
+    surcharge_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
+    base = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    vat_amount = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    surcharge_amount = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+
+    quote = db.relationship("Quote", back_populates="lines")
+
+    def recompute(self) -> None:
+        InvoiceLine.recompute(self)

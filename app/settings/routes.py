@@ -57,73 +57,104 @@ def index():
                            mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured())
 
 
-@bp.route("/perfil", methods=["POST"])
-@login_required
-def save_profile():
-    p = TaxProfile.query.filter_by(user_id=current_user.id).first()
-    f = request.form
-    for field in ("nif", "nombre_fiscal", "nombre_comercial", "apellidos", "nombre_pila", "direccion", "codigo_postal", "municipio", "provincia",
-                  "telefono", "email_facturacion", "iban", "epigrafe_iae", "actividad"):
-        setattr(p, field, (f.get(field) or "").strip() or None)
+def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
+    """Aplica los datos fiscales (formulario de Ajustes o MCP). Devuelve avisos.
+
+    Con ``partial`` solo se tocan los campos presentes en ``f`` (uso desde el MCP)."""
+    warnings: list[str] = []
+    has = (lambda k: k in f) if partial else (lambda k: True)
+    for field in ("nif", "nombre_fiscal", "nombre_comercial", "apellidos", "nombre_pila", "direccion", "codigo_postal",
+                  "municipio", "provincia", "telefono", "email_facturacion", "iban", "epigrafe_iae", "actividad"):
+        if has(field):
+            setattr(p, field, (f.get(field) or "").strip() or None)
     if p.nif:
         p.nif = p.nif.upper().replace(" ", "").replace("-", "")
     if p.iban:
         p.iban = p.iban.upper().replace(" ", "")
-    p.comunidad_autonoma = f.get("comunidad_autonoma") if f.get("comunidad_autonoma") in CCAA else "MD"
-    p.fecha_alta = parse_date(f.get("fecha_alta"))
+    if has("comunidad_autonoma"):
+        p.comunidad_autonoma = f.get("comunidad_autonoma") if f.get("comunidad_autonoma") in CCAA else "MD"
+    if has("fecha_alta"):
+        p.fecha_alta = parse_date(f.get("fecha_alta"))
     if f.get("clave_actividad") in ACTIVITY_KEYS:
         p.clave_actividad = f["clave_actividad"]
     if f.get("regimen_irpf") in {"directa_simplificada", "directa_normal", "modulos"}:
         p.regimen_irpf = f["regimen_irpf"]
     if f.get("regimen_iva") in {"general", "simplificado", "recargo_equivalencia", "exento"}:
         p.regimen_iva = f["regimen_iva"]
-    p.irpf_default_rate = parse_decimal(f.get("irpf_default_rate"), p.irpf_default_rate)
-    p.nuevo_autonomo = f.get("nuevo_autonomo") == "on"
-    p.rendimiento_neto_anterior = parse_decimal(f.get("rendimiento_neto_anterior"), None)
+    if has("irpf_default_rate"):
+        p.irpf_default_rate = parse_decimal(f.get("irpf_default_rate"), p.irpf_default_rate)
+    if has("nuevo_autonomo"):
+        p.nuevo_autonomo = f.get("nuevo_autonomo") == "on"
+    if has("rendimiento_neto_anterior"):
+        p.rendimiento_neto_anterior = parse_decimal(f.get("rendimiento_neto_anterior"), None)
     for flag in ("obligado_130", "obligado_111", "obligado_115", "obligado_349", "obligado_347"):
-        setattr(p, flag, f.get(flag) == "on")
+        if has(flag):
+            setattr(p, flag, f.get(flag) == "on")
     if p.nif:
         from ..contacts.routes import validate_spanish_nif
 
         if not validate_spanish_nif(p.nif):
-            flash("Atención: el NIF no supera la validación de la letra de control. Revísalo.", "warning")
+            warnings.append("Atención: el NIF no supera la validación de la letra de control. Revísalo.")
+    return warnings
+
+
+@bp.route("/perfil", methods=["POST"])
+@login_required
+def save_profile():
+    p = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    for w in apply_tax_profile(p, request.form):
+        flash(w, "warning")
     db.session.commit()
     flash("Perfil fiscal guardado.", "success")
     return redirect(url_for("settings.index", tab="perfil"))
+
+
+def apply_appearance(user_id: int, s: UserSettings, form, logo: bytes | None = None, partial: bool = False) -> list[str]:
+    """Colores, pie de factura, recordatorios y logo. Devuelve errores (lo válido se aplica igualmente)."""
+    errors: list[str] = []
+    has = (lambda k: k in form) if partial else (lambda k: True)
+    for field in ("primary_color", "secondary_color", "accent_color"):
+        value = form.get(field, "")
+        if HEX.match(value or ""):
+            setattr(s, field, value.lower())
+        elif value and partial:
+            errors.append(f"{field}: usa un color hexadecimal como #1e3a8a.")
+    if has("invoice_footer"):
+        s.invoice_footer = (form.get("invoice_footer") or "").strip() or None
+    if has("email_reminders"):
+        s.email_reminders = form.get("email_reminders") == "on"
+    if has("reminder_days_before"):
+        try:
+            s.reminder_days_before = max(1, min(30, int(form.get("reminder_days_before") or 7)))
+        except ValueError:
+            pass
+    if logo:
+        detected = detect_type(logo[:16])
+        if not detected or not detected[0].startswith("image/"):
+            errors.append("El logo debe ser una imagen PNG, JPG o WEBP.")
+        elif len(logo) > current_app.config["LOGO_MAX_BYTES"]:
+            errors.append("El logo no puede superar 2 MB.")
+        else:
+            folder = user_dir(user_id) / "branding"
+            folder.mkdir(exist_ok=True)
+            for old in folder.glob("logo.*"):
+                old.unlink()
+            name = f"logo.{detected[1]}"
+            (folder / name).write_bytes(logo)
+            s.logo_filename = name
+    if form.get("remove_logo"):
+        s.logo_filename = None
+    return errors
 
 
 @bp.route("/apariencia", methods=["POST"])
 @login_required
 def save_appearance():
     s = UserSettings.query.filter_by(user_id=current_user.id).first()
-    for field in ("primary_color", "secondary_color", "accent_color"):
-        value = request.form.get(field, "")
-        if HEX.match(value):
-            setattr(s, field, value.lower())
-    s.invoice_footer = (request.form.get("invoice_footer") or "").strip() or None
-    s.email_reminders = request.form.get("email_reminders") == "on"
-    try:
-        s.reminder_days_before = max(1, min(30, int(request.form.get("reminder_days_before") or 7)))
-    except ValueError:
-        pass
     logo = request.files.get("logo")
-    if logo and logo.filename:
-        data = logo.read()
-        detected = detect_type(data[:16])
-        if not detected or not detected[0].startswith("image/"):
-            flash("El logo debe ser una imagen PNG, JPG o WEBP.", "danger")
-        elif len(data) > current_app.config["LOGO_MAX_BYTES"]:
-            flash("El logo no puede superar 2 MB.", "danger")
-        else:
-            folder = user_dir(current_user.id) / "branding"
-            folder.mkdir(exist_ok=True)
-            for old in folder.glob("logo.*"):
-                old.unlink()
-            name = f"logo.{detected[1]}"
-            (folder / name).write_bytes(data)
-            s.logo_filename = name
-    if request.form.get("remove_logo"):
-        s.logo_filename = None
+    data = logo.read() if logo and logo.filename else None
+    for err in apply_appearance(current_user.id, s, request.form, data):
+        flash(err, "danger")
     db.session.commit()
     flash("Apariencia actualizada.", "success")
     return redirect(url_for("settings.index", tab="apariencia"))
@@ -138,40 +169,51 @@ def logo():
     return send_file(p, max_age=300)
 
 
+def apply_series(user_id: int, s: InvoiceSeries, form) -> tuple[list[str], list[str]]:
+    """Valida y aplica una serie de facturación. Devuelve (errores, avisos)."""
+    code = re.sub(r"[^A-Za-z0-9\-]", "", form.get("code", "") or "")[:10].upper()
+    if not code:
+        return ["El código de la serie es obligatorio."], []
+    clash = InvoiceSeries.query.filter_by(user_id=user_id, code=code).first()
+    if clash and clash.id != s.id:
+        return ["Ya existe una serie con ese código."], []
+    has_invoices = bool(s.id) and Invoice.query.filter(Invoice.series_id == s.id,
+                                                       Invoice.status != "borrador").first() is not None
+    fmt = form.get("number_format") or s.number_format or "{serie}{year}-{num:04d}"
+    try:
+        fmt.format(serie=code, year=2026, yy="26", num=1)
+    except (KeyError, ValueError, IndexError):
+        return ["Formato de numeración no válido. Usa {serie}, {year}, {yy} y {num:04d}."], []
+    warnings = []
+    if has_invoices and (code != s.code or fmt != s.number_format):
+        warnings.append("La serie ya tiene facturas emitidas: no se puede cambiar su código ni su formato.")
+    else:
+        s.code, s.number_format = code, fmt
+    s.description = (form.get("description") or "").strip()[:150]
+    s.reset_yearly = form.get("reset_yearly") == "on"
+    s.is_rectificative = form.get("is_rectificative") == "on"
+    s.is_simplified = form.get("is_simplified") == "on"
+    s.active = form.get("active") == "on"
+    if form.get("is_default") == "on":
+        InvoiceSeries.query.filter_by(user_id=user_id).update({"is_default": False})
+        s.is_default = True
+    return [], warnings
+
+
 @bp.route("/series", methods=["POST"])
 @login_required
 def save_series():
     sid = request.form.get("id", type=int)
     s = InvoiceSeries.query.filter_by(id=sid, user_id=current_user.id).first_or_404() if sid else \
         InvoiceSeries(user_id=current_user.id)
-    code = re.sub(r"[^A-Za-z0-9\-]", "", request.form.get("code", ""))[:10].upper()
-    if not code:
-        flash("El código de la serie es obligatorio.", "danger")
+    errors, warnings = apply_series(current_user.id, s, request.form)
+    if errors:
+        for e in errors:
+            flash(e, "danger")
+        db.session.rollback()
         return redirect(url_for("settings.index", tab="series"))
-    clash = InvoiceSeries.query.filter_by(user_id=current_user.id, code=code).first()
-    if clash and clash.id != s.id:
-        flash("Ya existe una serie con ese código.", "danger")
-        return redirect(url_for("settings.index", tab="series"))
-    has_invoices = bool(s.id) and Invoice.query.filter(Invoice.series_id == s.id,
-                                                       Invoice.status != "borrador").first() is not None
-    fmt = request.form.get("number_format") or "{serie}{year}-{num:04d}"
-    try:
-        fmt.format(serie=code, year=2026, yy="26", num=1)
-    except (KeyError, ValueError, IndexError):
-        flash("Formato de numeración no válido. Usa {serie}, {year}, {yy} y {num:04d}.", "danger")
-        return redirect(url_for("settings.index", tab="series"))
-    if has_invoices and (code != s.code or fmt != s.number_format):
-        flash("La serie ya tiene facturas emitidas: no se puede cambiar su código ni su formato.", "warning")
-    else:
-        s.code, s.number_format = code, fmt
-    s.description = (request.form.get("description") or "").strip()[:150]
-    s.reset_yearly = request.form.get("reset_yearly") == "on"
-    s.is_rectificative = request.form.get("is_rectificative") == "on"
-    s.is_simplified = request.form.get("is_simplified") == "on"
-    s.active = request.form.get("active") == "on"
-    if request.form.get("is_default") == "on":
-        InvoiceSeries.query.filter_by(user_id=current_user.id).update({"is_default": False})
-        s.is_default = True
+    for w in warnings:
+        flash(w, "warning")
     db.session.add(s)
     db.session.commit()
     flash("Serie guardada.", "success")

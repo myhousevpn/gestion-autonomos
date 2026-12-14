@@ -10,28 +10,40 @@
   {% endif %}
 {% endblock %}
 {% block content %}
-<ul class="nav nav-tabs mb-3">
-  <li class="nav-item"><a class="nav-link {{ 'active' if direction == 'emitida' }}" href="{{ url_for('invoices.index', tipo='emitida') }}"><i class="bi bi-arrow-down-left"></i> Emitidas (ingresos)</a></li>
-  <li class="nav-item"><a class="nav-link {{ 'active' if direction == 'recibida' }}" href="{{ url_for('invoices.index', tipo='recibida') }}"><i class="bi bi-arrow-up-right"></i> Recibidas (gastos)</a></li>
+<ul class="nav nav-tabs flex-nowrap mb-3">
+  <li class="nav-item"><a class="nav-link {{ 'active' if direction == 'emitida' }}" href="{{ url_for('invoices.index', tipo='emitida') }}"><i class="bi bi-arrow-down-left"></i> Emitidas<span class="d-none d-sm-inline"> (ingresos)</span></a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if direction == 'recibida' }}" href="{{ url_for('invoices.index', tipo='recibida') }}"><i class="bi bi-arrow-up-right"></i> Recibidas<span class="d-none d-sm-inline"> (gastos)</span></a></li>
 </ul>
 
 <form class="card card-body filters mb-3" method="get">
   <input type="hidden" name="tipo" value="{{ direction }}">
   <div class="row g-2 align-items-end">
-    <div class="col-12 col-md-3"><label class="form-label">Buscar</label><input class="form-control" name="q" value="{{ request.args.get('q') or '' }}" placeholder="Número, cliente, concepto…"></div>
-    <div class="col-6 col-md-2"><label class="form-label">Desde</label><input class="form-control" type="date" name="desde" value="{{ request.args.get('desde') or '' }}"></div>
-    <div class="col-6 col-md-2"><label class="form-label">Hasta</label><input class="form-control" type="date" name="hasta" value="{{ request.args.get('hasta') or '' }}"></div>
-    <div class="col-6 col-md-2"><label class="form-label">{{ 'Cliente' if direction == 'emitida' else 'Proveedor' }}</label>
+    <div class="col-12 col-md-6 col-xl-4"><label class="form-label">Buscar</label><input class="form-control" name="q" value="{{ request.args.get('q') or '' }}" placeholder="Número, cliente, concepto…"></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label">Desde</label><input class="form-control" type="date" name="desde" value="{{ request.args.get('desde') or '' }}"></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label">Hasta</label><input class="form-control" type="date" name="hasta" value="{{ request.args.get('hasta') or '' }}"></div>
+    <div class="col-12 col-md-4 col-xl-4"><label class="form-label">{{ 'Cliente' if direction == 'emitida' else 'Proveedor' }}</label>
       <select class="form-select" name="contacto"><option value="">Todos</option>
         {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if (request.args.get('contacto')|int(0)) == c.id }}>{{ c.name }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-2"><label class="form-label">Estado</label>
+    <div class="col-6 col-md-3 col-xl-3"><label class="form-label">Estado</label>
       <select class="form-select" name="estado"><option value="">Todos</option>
         {% for s in (['borrador','emitida','pagada','anulada'] if direction == 'emitida' else ['registrada','pagada']) %}<option value="{{ s }}" {{ 'selected' if request.args.get('estado') == s }}>{{ s|capitalize }}</option>{% endfor %}</select></div>
-    <div class="col-12 col-md-1 d-grid"><button class="btn btn-outline-primary"><i class="bi bi-funnel"></i></button></div>
+    <div class="col-6 col-md-3 col-xl-3"><label class="form-label">{{ 'Cobro' if direction == 'emitida' else 'Pago' }}</label>
+      <select class="form-select" name="cobro"><option value="">Todas</option>
+        <option value="pendiente" {{ 'selected' if request.args.get('cobro') == 'pendiente' }}>{{ 'No cobradas' if direction == 'emitida' else 'No pagadas' }}</option>
+        <option value="vencida" {{ 'selected' if request.args.get('cobro') == 'vencida' }}>Vencidas</option>
+        <option value="pagada" {{ 'selected' if request.args.get('cobro') == 'pagada' }}>{{ 'Cobradas' if direction == 'emitida' else 'Pagadas' }}</option></select></div>
+    <div class="col-12 col-md-2 col-xl-2 d-grid"><button class="btn btn-outline-primary"><i class="bi bi-funnel"></i> Filtrar</button></div>
   </div>
 </form>
 
-<div class="row g-3 mb-3">
+{% if pending[0] %}
+<a class="alert {{ 'alert-danger' if overdue else 'alert-warning' }} d-flex flex-wrap align-items-center gap-2 text-decoration-none" href="{{ url_for('invoices.index', tipo=direction, cobro='vencida' if overdue else 'pendiente') }}">
+  <i class="bi bi-hourglass-split"></i>
+  <span><strong>{{ pending[0] }}</strong> {{ 'factura' if pending[0] == 1 else 'facturas' }} {{ 'sin cobrar' if direction == 'emitida' else 'sin pagar' }} por <strong>{{ pending[1]|eur }}</strong>{% if overdue %} · <strong>{{ overdue }}</strong> {{ 'vencida' if overdue == 1 else 'vencidas' }}{% endif %}</span>
+  <span class="ms-auto small">Ver <i class="bi bi-arrow-right"></i></span>
+</a>
+{% endif %}
+<div class="row g-2 g-md-3 mb-3 totals-row">
   <div class="col-4"><div class="card card-body py-2"><div class="small text-muted">Base imponible</div><div class="fw-bold">{{ totals[0]|eur }}</div></div></div>
   <div class="col-4"><div class="card card-body py-2"><div class="small text-muted">IVA</div><div class="fw-bold">{{ totals[1]|eur }}</div></div></div>
   <div class="col-4"><div class="card card-body py-2"><div class="small text-muted">Total</div><div class="fw-bold">{{ totals[2]|eur }}</div></div></div>
@@ -41,18 +53,31 @@
   {% if page.items %}
   <div class="table-responsive">
   <table class="table table-hover align-middle table-stack">
-    <thead><tr><th>Número</th><th>Fecha</th><th>{{ 'Cliente' if direction == 'emitida' else 'Proveedor' }}</th><th>Concepto</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th><th>Estado</th><th class="text-end">Documento</th></tr></thead>
+    <thead><tr><th>Número</th><th>Fecha</th><th>{{ 'Cliente' if direction == 'emitida' else 'Proveedor' }}</th><th>Concepto</th><th class="num d-none d-xxl-table-cell">Base</th><th class="num d-none d-xxl-table-cell">IVA</th><th class="num">Total</th><th>Estado</th><th class="text-center">{{ 'Cobrada' if direction == 'emitida' else 'Pagada' }}</th><th class="text-end">Documento</th></tr></thead>
     <tbody>
     {% for inv in page.items %}
       <tr data-href="{{ url_for('invoices.detail', invoice_id=inv.id) }}">
         <td data-label="Número" class="fw-semibold nowrap">{{ inv.display_number }}{% if inv.invoice_type.startswith('R') %} <span class="badge text-bg-light">Rect.</span>{% endif %}</td>
         <td data-label="Fecha">{{ inv.issue_date|fdate }}</td>
         <td data-label="Contacto">{{ inv.contact_name or '—' }}</td>
-        <td data-label="Concepto" class="text-truncate" style="max-width:220px">{{ inv.concept or (inv.lines[0].description if inv.lines else '') }}</td>
-        <td data-label="Base" class="num">{{ inv.base_total|eur }}</td>
-        <td data-label="IVA" class="num">{{ inv.vat_total|eur }}</td>
+        <td data-label="Concepto" class="text-truncate" style="max-width:200px">{{ inv.concept or (inv.lines[0].description if inv.lines else '') }}</td>
+        <td data-label="Base" class="num d-none d-xxl-table-cell">{{ inv.base_total|eur }}</td>
+        <td data-label="IVA" class="num d-none d-xxl-table-cell">{{ inv.vat_total|eur }}</td>
         <td data-label="Total" class="num fw-semibold">{{ inv.total|eur }}</td>
-        <td data-label="Estado">{{ status_badge(inv.status) }}</td>
+        {% set ps = payment_state(inv, today) %}
+        <td data-label="Estado">{{ status_badge(inv.status) }}{% if ps == 'vencida' %} {{ status_badge('vencida') }}{% endif %}
+          {% if inv.due_date and ps in ['pendiente', 'vencida'] %}<div class="small {{ 'text-danger' if ps == 'vencida' else 'text-muted' }}">Vence {{ inv.due_date|fdate }}</div>{% endif %}</td>
+        <td data-label="{{ 'Cobrada' if direction == 'emitida' else 'Pagada' }}" class="text-center no-row-link">
+          {% if ps != 'n/a' %}
+          <form method="post" action="{{ url_for('invoices.toggle_paid', invoice_id=inv.id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <input type="hidden" name="estado" value="{{ 'pendiente' if ps == 'pagada' else 'pagada' }}">
+            <button class="btn btn-sm paid-toggle {{ 'btn-success' if ps == 'pagada' else 'btn-outline-secondary' }}" title="{{ ('Cobrada' if direction == 'emitida' else 'Pagada') ~ ' el ' ~ (inv.paid_date|fdate) ~ ' · pulsa para dejarla pendiente' if ps == 'pagada' else 'Marcar como ' ~ ('cobrada' if direction == 'emitida' else 'pagada') ~ ' hoy' }}">
+              <i class="bi bi-{{ 'check2-circle' if ps == 'pagada' else 'circle' }}"></i> <span>{{ ('Sí' if ps == 'pagada' else 'No') }}</span></button>
+          </form>
+          {% else %}<span class="text-muted small">—</span>{% endif %}
+        </td>
         <td data-label="Documento" class="text-end">
           {% set doc = inv.documents|first %}
           {% if doc %}

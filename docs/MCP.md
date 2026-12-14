@@ -32,6 +32,21 @@ curl -s $URL -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 - «He pagado 690 € por cambiar el termo del piso alquilado (adjunto factura): regístralo.» (el asistente consulta `guia_gastos_alquiler` y lo registra como reparación)
 - «Alta de contrato: Laura Gómez, 850 €/mes desde el 1 de marzo, zona tensionada, 29 años. Genera las rentas de este año.»
 
+## Todo sin abrir la web
+
+El MCP hace lo mismo que la web (ver la tabla del README). Ejemplos de conversación:
+
+- «Hazle un presupuesto a Acme (B12345674) de 40 horas de desarrollo a 45 € y el diseño por 1.800 €, válido 30 días, y pásamelo en PDF» → `guardar_presupuesto` + `descargar_presupuesto_pdf`.
+- «Acme ha aceptado el presupuesto de la web: factúralo ya» → `aceptar_presupuesto` con `emitir_factura=true`. La factura queda emitida y cuenta en el 303, el 130 y los libros.
+- «¿Qué facturas tengo sin cobrar? La A2026-0012 ya me la han pagado hoy» → `listar_facturas` con `cobro=pendiente` + `marcar_factura_pagada`.
+- «Genera el fichero del 303 del 4T para importarlo en la Sede» → `descargar_fichero_modelo` con `formato=boe`.
+- «Cambia el IBAN de mis facturas y pon el logo que te adjunto» → `guardar_datos_fiscales` + `guardar_apariencia`.
+- «Me he equivocado en la A2026-0010, el precio era 50 €» → `rectificar_factura` + `editar_factura` + `emitir_factura`.
+
+Las ediciones son **parciales**: envía solo los campos que cambian. Si envías `lineas`, sustituyen a todas las líneas. Los errores de negocio (NIF no válido, factura ya emitida, presupuesto rechazado…) llegan con el mismo texto que en la web, con `isError: true`.
+
+**No disponible por MCP, a propósito**: contraseña, 2FA, tokens MCP, usuarios (admin) y exportación completa de datos. Se hacen en la web, con sesión y segundo factor.
+
 ## Grok, ChatGPT y otros asistentes
 
 El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `Authorization: Bearer <token>`, así que sirve para cualquier cliente que admita servidores MCP remotos: Claude (web, escritorio o Claude Code), Grok (herramientas MCP remotas de la API de xAI), ChatGPT en modo desarrollador, Cursor… Configura la URL `https://TU_USUARIO.pythonanywhere.com/mcp` y la cabecera con tu token (créalo en **Ajustes → Integración IA**; para que el asistente pueda apuntar gastos, el token debe tener permiso de escritura).
@@ -48,10 +63,11 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 
 ## Herramientas
 
-Ver la tabla del README. Los esquemas JSON completos están en `app/mcp/tools.py` y los devuelve `tools/list`. Cada resultado se entrega como texto JSON y como `structuredContent`.
+Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
 
 ## Añadir una herramienta
 
-1. Escribe la función `def mi_herramienta(user, args) -> dict` en `app/mcp/tools.py` (lanza `ToolError` para errores visibles al modelo).
-2. Regístrala con `_reg(Tool(nombre, título, descripción, json_schema, función, write=False))`.
-3. Añade un test en `tests/test_app.py`.
+1. Si la pantalla tiene lógica propia, sácala a una función de servicio (como `apply_series`, `export_model`, `set_paid`) y llámala desde la ruta y desde la herramienta: una sola fuente de verdad.
+2. Escribe `def mi_herramienta(user, args) -> dict` (lanza `ToolError` o el error de negocio del módulo para errores visibles al modelo).
+3. Regístrala con `_reg(Tool(nombre, título, descripción, json_schema, función, write=..., destructive=...))`.
+4. Añade un test en `tests/test_mcp_parity.py`.

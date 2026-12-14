@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}Mis datos RETA{% endblock %}
+{% block page_title %}Mis datos en la Seguridad Social{% endblock %}
+{% block content %}
+<nav class="mb-3"><a href="{{ url_for('social.index') }}" class="small"><i class="bi bi-arrow-left"></i> Seguridad Social</a></nav>
+<div class="row g-3">
+<div class="col-xl-7">
+<form method="post" class="card" novalidate><div class="card-body row g-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="col-md-6"><label class="form-label" for="kind">Tipo de autónomo</label><select class="form-select" id="kind" name="kind">{% for k, l in kinds.items() %}<option value="{{ k }}" {{ 'selected' if p.kind == k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label" for="nuss">N.º de afiliación {{ help_tip('Número de la Seguridad Social (12 dígitos).') }}</label><input class="form-control" id="nuss" name="affiliation_number" value="{{ p.affiliation_number or '' }}" inputmode="numeric"></div>
+  <div class="col-6"><label class="form-label" for="sd">Fecha de alta en el RETA *</label><input type="date" class="form-control" id="sd" name="start_date" value="{{ p.start_date or '' }}" required></div>
+  <div class="col-6"><label class="form-label" for="ed">Fecha de baja {{ help_tip('Solo si ya te has dado de baja.') }}</label><input type="date" class="form-control" id="ed" name="end_date" value="{{ p.end_date or '' }}"></div>
+  <div class="col-md-6"><label class="form-label" for="inc">Rendimientos netos previstos al mes {{ help_tip('La previsión que comunicaste a la Seguridad Social: decide tu tramo.') }}</label><div class="input-group"><input class="form-control" id="inc" name="expected_monthly_income" value="{{ p.expected_monthly_income|num if p.expected_monthly_income is not none else '' }}" inputmode="decimal"><span class="input-group-text">€/mes</span></div></div>
+  <div class="col-md-6"><label class="form-label" for="base">Base de cotización elegida {{ help_tip('Déjala vacía para usar la base mínima de tu tramo.') }}</label><div class="input-group"><input class="form-control" id="base" name="chosen_base" value="{{ p.chosen_base|num if p.chosen_base else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div><div class="form-text" id="tramoHint"></div></div>
+  <div class="col-md-6"><label class="form-label" for="tps">Tarifa plana desde</label><input type="date" class="form-control" id="tps" name="flat_rate_start" value="{{ p.flat_rate_start or '' }}"></div>
+  <div class="col-md-6"><label class="form-label" for="tpm">Meses de tarifa plana</label><select class="form-select" id="tpm" name="flat_rate_months">{% for m, l in [(0, 'Sin tarifa plana'), (12, '12 meses'), (24, '24 meses (con prórroga o colectivos protegidos)')] %}<option value="{{ m }}" {{ 'selected' if p.flat_rate_months == m }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="dd" name="direct_debit" {{ 'checked' if p.direct_debit }}><label class="form-check-label" for="dd">Cuota domiciliada (cargo el último día hábil del mes)</label></div>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="rae" name="register_as_expense" {{ 'checked' if p.register_as_expense }}><label class="form-check-label" for="rae">Al pagar una cuota, anotarla como gasto deducible de la actividad (Facturas y Mis gastos)</label></div>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="ma" name="multiple_activity" {{ 'checked' if p.multiple_activity }}><label class="form-check-label" for="ma">Pluriactividad (también trabajo por cuenta ajena) {{ help_tip('Si en el año superas el límite de cotización conjunta, puedes pedir la devolución del exceso.') }}</label></div></div>
+  <div class="col-12"><label class="form-label" for="notes">Notas</label><textarea class="form-control" id="notes" name="notes" rows="2">{{ p.notes or '' }}</textarea></div>
+  <div class="col-12"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar y calcular cuotas</button> <a class="btn btn-link" href="{{ url_for('social.index') }}">Cancelar</a></div>
+</div></form>
+</div>
+<div class="col-xl-5"><div class="card"><div class="card-header fw-semibold">Tramos de {{ year }}</div><div class="table-responsive"><table class="table table-sm small mb-0">
+  <thead><tr><th>Rendimientos/mes</th><th class="text-end">Base mín.</th><th class="text-end">Base máx.</th></tr></thead>
+  <tbody>{% for t in tramos %}<tr data-to="{{ t.income_to or '' }}" data-min="{{ t.min_base }}" data-max="{{ t.max_base }}" data-name="{{ t.name }}"><td>{% if t.income_to %}hasta {{ t.income_to|eur }}{% else %}más de {{ t.income_from|eur }}{% endif %}</td><td class="text-end">{{ t.min_base|eur }}</td><td class="text-end">{{ t.max_base|eur }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const inc = document.getElementById('inc'), hint = document.getElementById('tramoHint');
+  const rows = [...document.querySelectorAll('tr[data-min]')];
+  const parse = v => { v = (v || '').replace(/\s|€/g, ''); if (v.includes(',') && v.includes('.')) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(',', '.'); return parseFloat(v); };
+  function show() { const n = parse(inc.value); rows.forEach(r => r.classList.remove('table-primary'));
+    if (isNaN(n)) { hint.textContent = ''; return; }
+    const r = rows.find(r => !r.dataset.to || n <= parseFloat(r.dataset.to)); r.classList.add('table-primary');
+    hint.textContent = r.dataset.name + ': base entre ' + fmtEur(+r.dataset.min) + ' y ' + fmtEur(+r.dataset.max) + '.'; }
+  inc.addEventListener('input', show); show();
+})();
+</script>
+{% endblock %}

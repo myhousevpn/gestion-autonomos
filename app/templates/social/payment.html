@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import doc_button %}
+{% block title %}Movimiento de la Seguridad Social{% endblock %}
+{% block page_title %}{{ pay.description or pay_kinds[pay.kind] if pay.id else 'Nuevo movimiento' }}{% endblock %}
+{% block content %}
+<nav class="mb-3"><a href="{{ url_for('social.index', ejercicio=pay.year) }}" class="small"><i class="bi bi-arrow-left"></i> Seguridad Social</a></nav>
+<div class="row justify-content-center"><div class="col-lg-8">
+<form method="post" enctype="multipart/form-data" class="card" novalidate><div class="card-body row g-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if not pay.id %}
+  <div class="col-md-6"><label class="form-label" for="kind">Tipo</label><select class="form-select" id="kind" name="kind">{% for k, l in pay_kinds.items() %}<option value="{{ k }}" {{ 'selected' if pay.kind == k }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-3 col-md-3"><label class="form-label" for="m">Mes</label><input type="number" class="form-control" id="m" name="month" min="1" max="12" value="{{ pay.month }}"></div>
+  <div class="col-3 col-md-3"><label class="form-label" for="y">Año</label><input type="number" class="form-control" id="y" name="year" value="{{ pay.year }}"></div>
+  {% else %}
+  <div class="col-12"><span class="badge rounded-pill text-bg-{{ status[pay.status][0] }}">{{ status[pay.status][1] }}</span> <span class="text-muted">{{ pay_kinds[pay.kind] }} · {{ '%02d'|format(pay.month) }}/{{ pay.year }}</span></div>
+  {% endif %}
+  <div class="col-md-4"><label class="form-label" for="amount">Importe</label><div class="input-group"><input class="form-control" id="amount" name="amount" value="{{ pay.amount|num if pay.amount else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+  <div class="col-md-4"><label class="form-label" for="base">Base de cotización</label><div class="input-group"><input class="form-control" id="base" name="base" value="{{ pay.base|num if pay.base else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+  <div class="col-md-4"><label class="form-label" for="due">Fecha de cargo</label><input type="date" class="form-control" id="due" name="due_date" value="{{ pay.due_date or '' }}"></div>
+  <div class="col-md-8"><label class="form-label" for="desc">Descripción</label><input class="form-control" id="desc" name="description" value="{{ pay.description or '' }}" maxlength="255"></div>
+  <div class="col-md-4"><label class="form-label" for="pd">Fecha de pago</label><input type="date" class="form-control" id="pd" name="paid_date" value="{{ pay.paid_date or today }}"></div>
+  <div class="col-12"><label class="form-label" for="doc">Justificante (recibo bancario o de la TGSS)</label>{% if pay.document %}<div class="mb-2">{{ doc_button(pay.document, pay.document.original_name) }}</div>{% endif %}<input class="form-control" type="file" id="doc" name="documento" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+  <div class="col-12 d-flex flex-wrap gap-2">
+    {% if pay.status != 'pagada' and pay.kind != 'devolucion' %}<button class="btn btn-success" name="action" value="pay"><i class="bi bi-check2-circle"></i> Registrar el pago</button>{% elif pay.status != 'pagada' %}<button class="btn btn-success" name="action" value="pay"><i class="bi bi-check2-circle"></i> Registrar el cobro</button>{% endif %}
+    <button class="btn btn-outline-primary" name="action" value="save"><i class="bi bi-save"></i> Guardar sin pagar</button>
+    <a class="btn btn-link" href="{{ url_for('social.index', ejercicio=pay.year) }}">Cancelar</a></div>
+  {% if pay.status != 'pagada' and pay.kind in ['cuota', 'regularizacion'] %}<div class="col-12 small text-muted"><i class="bi bi-info-circle"></i> Al registrar el pago se anota como gasto deducible de la actividad (si lo tienes activado en tus datos RETA). Los recargos se anotan como no deducibles.</div>{% endif %}
+</div></form>
+{% if pay.id %}
+<div class="d-flex justify-content-end gap-2 mt-3">
+  {% if pay.status == 'pagada' %}<form method="post" action="{{ url_for('social.payment_unpay', pid=pay.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Deshacer el pago</button></form>{% endif %}
+  <form method="post" action="{{ url_for('social.payment_delete', pid=pay.id) }}" data-confirm="¿Eliminar este movimiento?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar</button></form>
+</div>
+{% endif %}
+</div></div>
+{% endblock %}

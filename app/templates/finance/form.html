@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip, doc_button, fiscal_badge %}
+{% block title %}{{ e.concept or 'Nuevo gasto' }}{% endblock %}
+{% block page_title %}{{ e.concept if e.id else 'Nuevo gasto' }}{% endblock %}
+{% block content %}
+<nav class="mb-3"><a href="{{ url_for('finance.index') }}" class="small"><i class="bi bi-arrow-left"></i> Mis gastos</a></nav>
+<div class="row g-3">
+<div class="col-xl-7">
+<form method="post" enctype="multipart/form-data" class="card" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-body row g-3">
+    <div class="col-md-8"><label class="form-label" for="concept">Concepto *</label><input class="form-control" id="concept" name="concept" value="{{ e.concept or '' }}" maxlength="255" required placeholder="Compra semanal, gasolina, factura de la luz…"></div>
+    <div class="col-md-4"><label class="form-label" for="amount">Importe pagado *</label><div class="input-group"><input class="form-control" id="amount" name="amount" value="{{ e.amount|num if e.amount else '' }}" inputmode="decimal" required><span class="input-group-text">€</span></div><div class="form-text">IVA incluido.</div></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="date">Fecha</label><input type="date" class="form-control" id="date" name="date" value="{{ e.date or '' }}" required></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="pm">Forma de pago</label><select class="form-select" id="pm" name="payment_method">{% for k, l in payment_methods.items() %}<option value="{{ k }}" {{ 'selected' if e.payment_method == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label" for="cat">Categoría</label><select class="form-select" id="cat" name="category">{% for k, c in categories.items() %}<option value="{{ k }}" {{ 'selected' if e.category == k }}>{{ c.label }}</option>{% endfor %}</select></div>
+    <div class="col-md-8"><label class="form-label" for="mer">Comercio o proveedor</label><input class="form-control" id="mer" name="merchant" value="{{ e.merchant or '' }}" maxlength="200"></div>
+    <div class="col-md-4"><label class="form-label" for="mnif">NIF</label><input class="form-control text-uppercase" id="mnif" name="merchant_nif" value="{{ e.merchant_nif or '' }}"></div>
+    <div class="col-12"><label class="form-label" for="tags">Etiquetas {{ help_tip('Separadas por comas: viaje-madrid, coche, cliente-acme…') }}</label><input class="form-control" id="tags" name="tags" value="{{ e.tags or '' }}" placeholder="viaje-madrid, coche"></div>
+  </div>
+  <div class="card-header fw-semibold border-top d-flex justify-content-between align-items-center"><span><i class="bi bi-tag"></i> Clasificación fiscal</span>{% if e.id %}{{ fiscal_badge(e) }}{% endif %}</div>
+  <div class="card-body row g-3">
+    {% if e.classified_by and e.classified_by != 'usuario' %}<div class="col-12"><div class="alert alert-info small mb-0"><i class="bi bi-stars"></i> Clasificado por <strong>{{ e.classified_by }}</strong>{% if e.classified_at %} el {{ e.classified_at|fdate }}{% endif %}. Si lo cambias, quedará como clasificado por ti.</div></div>{% endif %}
+    <div class="col-12">
+      <div class="btn-group flex-wrap w-100" role="group" aria-label="Clasificación fiscal">
+        {% for k, v in statuses.items() %}
+        <input type="radio" class="btn-check" name="fiscal_status" id="fs_{{ k }}" value="{{ k }}" {{ 'checked' if e.fiscal_status == k }}>
+        <label class="btn btn-outline-{{ v[1] }} btn-sm" for="fs_{{ k }}"><i class="bi bi-{{ v[2] }}"></i> {{ v[0] }}</label>
+        {% endfor %}
+      </div>
+      <div class="form-text" id="suggest"></div>
+    </div>
+    <div class="col-md-4" id="pctBox"><label class="form-label" for="pct">% deducible {{ help_tip('100 si el gasto es solo profesional; la parte profesional si es mixto (p. ej. 6 % de la luz de casa trabajando en un 20 % de la vivienda).') }}</label><div class="input-group"><input class="form-control" id="pct" name="deductible_pct" value="{{ e.deductible_pct|num(0) if e.deductible_pct else '' }}" inputmode="decimal"><span class="input-group-text">%</span></div></div>
+    <div class="col-md-8"><label class="form-label" for="reason">Motivo</label><input class="form-control" id="reason" name="fiscal_reason" value="{{ e.fiscal_reason or '' }}" maxlength="2000" placeholder="Por qué es (o no es) deducible"></div>
+    <div class="col-12"><label class="form-label" for="doc">Ticket o factura (PDF o imagen)</label>{% if e.document %}<div class="mb-2">{{ doc_button(e.document, e.document.original_name) }}</div>{% endif %}<input class="form-control" type="file" id="doc" name="documento" accept=".pdf,.png,.jpg,.jpeg,.webp"></div>
+    <div class="col-12"><label class="form-label" for="notes">Notas</label><textarea class="form-control" id="notes" name="notes" rows="2">{{ e.notes or '' }}</textarea></div>
+    <div class="col-12 d-flex flex-wrap gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button>
+      {% if not e.id %}<button class="btn btn-outline-primary" name="next_action" value="otro"><i class="bi bi-plus-lg"></i> Guardar y añadir otro</button>{% endif %}
+      <a href="{{ url_for('finance.index') }}" class="btn btn-link">Cancelar</a></div>
+  </div>
+</form>
+{% if e.id %}
+<form method="post" action="{{ url_for('finance.delete', eid=e.id) }}" class="mt-3 text-end" data-confirm="¿Eliminar este gasto del registro?">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar</button></form>
+{% endif %}
+</div>
+
+<div class="col-xl-5">
+  {% if e.id and e.fiscal_status == 'actividad' %}
+  <div class="card mb-3 border-success"><div class="card-header fw-semibold"><i class="bi bi-receipt"></i> Registrar en la actividad</div><div class="card-body small">
+    {% if e.invoice_id %}<p class="mb-2"><i class="bi bi-check-circle-fill text-success"></i> Registrado como factura recibida.</p><a class="btn btn-sm btn-outline-success" href="{{ url_for('invoices.detail', invoice_id=e.invoice_id) }}">Ver la factura</a>
+    {% else %}
+    <p>Para deducirlo debe constar como <strong>factura recibida</strong> (con factura completa a tu nombre). Así cuenta en el 303, el 130 y los libros registro.</p>
+    <form method="post" action="{{ url_for('finance.to_business', eid=e.id) }}" class="row g-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-6"><label class="form-label" for="num">N.º de factura *</label><input class="form-control form-control-sm" id="num" name="numero" required></div>
+      <div class="col-6"><label class="form-label" for="pnif">NIF proveedor</label><input class="form-control form-control-sm text-uppercase" id="pnif" name="proveedor_nif" value="{{ e.merchant_nif or '' }}"></div>
+      <div class="col-6"><label class="form-label" for="vat">IVA</label><select class="form-select form-select-sm" id="vat" name="tipo_iva">{% for r in [21, 10, 4, 0] %}<option value="{{ r }}">{{ r }} %</option>{% endfor %}</select></div>
+      <div class="col-6"><label class="form-label" for="base">Base imponible {{ help_tip('Vacío: se calcula del importe y el IVA.') }}</label><input class="form-control form-control-sm" id="base" name="base_imponible" inputmode="decimal"></div>
+      <div class="col-12"><label class="form-label" for="bcat">Categoría del gasto</label><select class="form-select form-select-sm" id="bcat" name="categoria">{% for k, l in business_categories.items() %}<option value="{{ k }}" {{ 'selected' if categories[e.category].business_category == k }}>{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-12"><button class="btn btn-sm btn-success"><i class="bi bi-box-arrow-in-right"></i> Registrar como factura recibida</button></div>
+    </form>{% endif %}
+  </div></div>
+  {% elif e.id and e.fiscal_status == 'alquiler' %}
+  <div class="card mb-3 border-info"><div class="card-header fw-semibold"><i class="bi bi-buildings"></i> Anotar en el inmueble</div><div class="card-body small">
+    {% if e.rental_expense_id and e.rental_expense %}<p class="mb-2"><i class="bi bi-check-circle-fill text-success"></i> Anotado en el inmueble.</p><a class="btn btn-sm btn-outline-info" href="{{ url_for('rentals.detail', pid=e.rental_expense.property_id, tab='gastos', ejercicio=e.date.year) }}">Ver el inmueble</a>
+    {% elif properties %}
+    <form method="post" action="{{ url_for('finance.to_rental', eid=e.id) }}" class="row g-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-12"><label class="form-label" for="prop">Inmueble</label><select class="form-select form-select-sm" id="prop" name="property_id">{% for p in properties %}<option value="{{ p.id }}">{{ p.alias }}</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label" for="rcat">Tipo de gasto</label><select class="form-select form-select-sm" id="rcat" name="rental_category">{% for k, c in rental_categories.items() %}<option value="{{ k }}">{{ c.label }}</option>{% endfor %}</select></div>
+      <div class="col-12"><button class="btn btn-sm btn-info"><i class="bi bi-box-arrow-in-right"></i> Anotar en el inmueble</button></div>
+    </form>
+    {% else %}<p class="mb-0">Primero da de alta el inmueble en <a href="{{ url_for('rentals.index') }}">Inmuebles en alquiler</a>.</p>{% endif %}
+  </div></div>
+  {% endif %}
+  <div class="card"><div class="card-header fw-semibold"><i class="bi bi-journal-check"></i> ¿Es deducible?</div><div class="card-body small">
+    <div id="catHint" class="mb-2"></div>
+    {% for r in rules_list %}<details class="mb-1"><summary class="fw-semibold">{{ r.topic }}</summary><p class="mb-2 mt-1">{{ r.text }}</p></details>{% endfor %}
+    <a href="{{ url_for('finance.guide') }}">Guía completa</a>
+  </div></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const S = {{ suggestions|tojson }};
+  const labels = {{ statuses|tojson }};
+  const cat = document.getElementById('cat');
+  const pctBox = document.getElementById('pctBox');
+  const pct = document.getElementById('pct');
+  const hint = document.getElementById('catHint');
+  const sug = document.getElementById('suggest');
+  const isNew = {{ 'false' if e.id else 'true' }};
+  const radios = document.querySelectorAll('input[name=fiscal_status]');
+  const current = () => (document.querySelector('input[name=fiscal_status]:checked') || {}).value;
+  function togglePct() { const s = current(); pctBox.classList.toggle('d-none', !['actividad', 'alquiler', 'renta'].includes(s));
+    if (['actividad', 'alquiler', 'renta'].includes(s) && !pct.value) pct.value = '100'; }
+  function showHint(apply) {
+    const s = S[cat.value] || {};
+    hint.textContent = s.hint || '';
+    sug.textContent = s.status ? 'Sugerencia para esta categoría: ' + labels[s.status][0] + (s.hint ? '. ' + s.hint : '') : '';
+    if (apply && s.status) { const r = document.getElementById('fs_' + s.status); if (r) r.checked = true; pct.value = s.pct ? String(s.pct) : ''; }
+    togglePct();
+  }
+  cat.addEventListener('change', () => showHint(isNew));
+  radios.forEach(r => r.addEventListener('change', togglePct));
+  showHint(false);
+})();
+</script>
+{% endblock %}

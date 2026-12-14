@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import kpi, fiscal_badge, doc_button, help_tip %}
+{% block title %}Mis gastos{% endblock %}
+{% block page_title %}Mis gastos{% endblock %}
+{% block head %}<style>.viz-root { --s-ded: #00b894; --s-no: #f47230; --s-pen: #94a3b8; --grid: #eef1f6; --axis: #64748b; } .legend-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }</style>{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('finance.guide') }}"><i class="bi bi-journal-check"></i> <span class="d-none d-md-inline">¿Qué es deducible?</span></a>
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('finance.export_csv', **request.args) }}"><i class="bi bi-filetype-csv"></i> <span class="d-none d-md-inline">CSV</span></a>
+<a class="btn btn-primary btn-sm" href="{{ url_for('finance.form') }}"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nuevo gasto</span></a>
+{% endblock %}
+{% block content %}
+<div class="viz-root">
+<div class="explain mb-3">
+  <h6><i class="bi bi-lightbulb"></i> Todos tus gastos, con su etiqueta fiscal</h6>
+  <p>Apunta aquí cualquier gasto, personal o de trabajo, o pídeselo a tu asistente (Claude, Grok…) por MCP: «apunta este ticket» y él lo clasifica como <strong>deducible de la actividad</strong>, <strong>del alquiler</strong>, <strong>deducción en la Renta</strong> o <strong>no deducible</strong>, y explica por qué. Los deducibles de la actividad se pasan a <em>Facturas</em> con un clic y cuentan en el 303, el 130 y los libros; los de un piso alquilado, a <em>Inmuebles</em>.</p>
+</div>
+
+<form method="get" class="card card-body filters mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label" for="per">Periodo</label>
+      <select class="form-select" id="per" name="periodo" onchange="this.form.submit()">
+        {% for k, l in [('mes','Este mes'),('anio','Este año'),('12m','Últimos 12 meses'),('anio_pasado','Año pasado'),('rango','Personalizado')] %}<option value="{{ k }}" {{ 'selected' if preset == k }}>{{ l }}</option>{% endfor %}</select></div>
+    {% if preset == 'rango' %}
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label" for="de">Desde</label><input type="date" class="form-control" id="de" name="desde" value="{{ start }}"></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label" for="ha">Hasta</label><input type="date" class="form-control" id="ha" name="hasta" value="{{ end }}"></div>
+    {% endif %}
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label" for="st">Clasificación</label>
+      <select class="form-select" id="st" name="estado" onchange="this.form.submit()"><option value="">Todas</option>
+        {% for k, v in statuses.items() %}<option value="{{ k }}" {{ 'selected' if request.args.get('estado') == k }}>{{ v[0] }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-2"><label class="form-label" for="ca">Categoría</label>
+      <select class="form-select" id="ca" name="categoria" onchange="this.form.submit()"><option value="">Todas</option>
+        {% for k, c in categories.items() %}<option value="{{ k }}" {{ 'selected' if request.args.get('categoria') == k }}>{{ c.label }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-6 col-xl-3"><label class="form-label" for="q">Buscar</label><div class="input-group"><input class="form-control" id="q" name="q" value="{{ request.args.get('q', '') }}" placeholder="Concepto, comercio o etiqueta"><button class="btn btn-outline-secondary" aria-label="Buscar"><i class="bi bi-search"></i></button></div></div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">{{ kpi('Gastado', data.total|eur, 'wallet2', 'primary', data.count ~ ' gastos · media ' ~ data.monthly_avg|eur ~ '/mes') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Deducible', data.deductible|eur, 'check2-circle', 'success', 'Actividad, alquiler y Renta') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('No deducible', data.non_deductible|eur, 'x-circle', 'danger', 'Gastos personales') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Sin clasificar', data.pending_count, 'question-circle', 'warning', data.pending_amount|eur) }}</div>
+</div>
+
+{% if data.count %}
+<div class="row g-3 mb-3">
+  <div class="col-xl-7"><div class="card h-100"><div class="card-header d-flex flex-wrap justify-content-between gap-2"><span class="fw-semibold">Gasto por mes</span>
+    <span class="small text-muted"><span class="legend-key" style="background:var(--s-ded)"></span>Deducible <span class="legend-key ms-2" style="background:var(--s-no)"></span>No deducible <span class="legend-key ms-2" style="background:var(--s-pen)"></span>Sin clasificar</span></div>
+    <div class="card-body"><div class="chart-box"><canvas id="monthChart" role="img" aria-label="Gasto mensual por clasificación fiscal"></canvas></div></div></div></div>
+  <div class="col-xl-5"><div class="card h-100"><div class="card-header fw-semibold">Por categoría</div>
+    <div class="card-body"><div class="chart-box"><canvas id="catChart" role="img" aria-label="Gasto por categoría"></canvas></div></div></div></div>
+</div>
+{% endif %}
+
+{% if data.pending_count %}<div class="alert alert-warning d-flex align-items-center gap-2"><i class="bi bi-question-circle-fill"></i><div>Tienes <strong>{{ data.pending_count }}</strong> gasto(s) sin clasificar. <a class="alert-link" href="{{ url_for('finance.index', periodo=preset, estado='pendiente', desde=request.args.get('desde'), hasta=request.args.get('hasta')) }}">Revísalos</a> o pídele a tu asistente: «clasifica mis gastos pendientes».</div></div>{% endif %}
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center gap-2 flex-wrap"><span class="fw-semibold">Gastos del {{ start|fdate }} al {{ end|fdate }}</span>
+    <form method="post" action="{{ url_for('finance.import_invoices') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" title="Añade al registro las facturas recibidas que registraste en Facturas"><i class="bi bi-box-arrow-in-down"></i> Traer facturas recibidas</button></form></div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Fecha</th><th>Concepto</th><th class="d-none d-lg-table-cell">Categoría</th><th class="text-end">Importe</th><th class="d-none d-md-table-cell">Clasificación fiscal</th><th class="d-none d-sm-table-cell"></th></tr></thead>
+    <tbody>
+    {% for e in rows %}
+      <tr>
+        <td class="text-nowrap">{{ e.date|fdate }}</td>
+        <td><a href="{{ url_for('finance.form', eid=e.id) }}" class="fw-semibold">{{ e.concept }}</a>
+          <div class="small text-muted">{{ e.merchant or '' }}{% for t in e.tag_list %} <span class="badge text-bg-light border">#{{ t }}</span>{% endfor %}</div>
+          <div class="d-md-none mt-1">{{ fiscal_badge(e) }}</div></td>
+        <td class="d-none d-lg-table-cell small"><i class="bi bi-{{ categories[e.category].icon if e.category in categories else 'three-dots' }} text-muted"></i> {{ categories[e.category].label if e.category in categories else e.category }}</td>
+        <td class="text-end text-nowrap">{{ e.amount|eur }}{% if e.is_deductible and e.deductible_pct < 100 %}<div class="small text-success">{{ e.deductible_amount|eur }} ded.</div>{% endif %}</td>
+        <td class="d-none d-md-table-cell">{{ fiscal_badge(e) }}
+          {% if e.classified_by and e.classified_by != 'usuario' %}<div class="small text-muted"><i class="bi bi-stars"></i> {{ e.classified_by }}</div>{% endif %}
+          {% if e.invoice_id %}<div class="small"><a href="{{ url_for('invoices.detail', invoice_id=e.invoice_id) }}"><i class="bi bi-receipt"></i> En facturas</a></div>
+          {% elif e.rental_expense_id and e.rental_expense %}<div class="small"><a href="{{ url_for('rentals.detail', pid=e.rental_expense.property_id, tab='gastos', ejercicio=e.date.year) }}"><i class="bi bi-buildings"></i> En inmueble</a></div>
+          {% elif e.fiscal_status in ['actividad', 'alquiler'] %}<div class="small"><a class="text-warning-emphasis" href="{{ url_for('finance.form', eid=e.id) }}"><i class="bi bi-exclamation-triangle"></i> Falta registrarlo</a></div>{% endif %}</td>
+        <td class="text-end text-nowrap d-none d-sm-table-cell">{% if e.document %}{{ doc_button(e.document, '') }}{% endif %}
+          <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.form', eid=e.id) }}" title="Editar"><i class="bi bi-pencil"></i></a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="text-center text-muted py-5"><i class="bi bi-wallet2 fs-2 d-block mb-2"></i>{% if has_any %}No hay gastos con estos filtros.{% else %}Aún no has apuntado gastos. <a href="{{ url_for('finance.form') }}">Apunta el primero</a> o conecta tu asistente en <a href="{{ url_for('settings.index', tab='mcp') }}">Ajustes → Integración IA</a>.{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if data.count %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+(function () {
+  const css = getComputedStyle(document.querySelector('.viz-root'));
+  const v = n => css.getPropertyValue(n).trim();
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.color = v('--axis');
+  const d = {{ data|tojson }};
+  const eurAxis = x => new Intl.NumberFormat('es-ES', { notation: 'compact', maximumFractionDigits: 1 }).format(x) + ' €';
+  const tip = { backgroundColor: '#0f172a', padding: 10, boxPadding: 4,
+    callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmtEur(c.parsed.y ?? c.parsed.x) } };
+  const monthLabel = m => { const [y, mm] = m.split('-'); return new Date(+y, +mm - 1, 1).toLocaleDateString('es-ES', { month: 'short', year: '2-digit' }); };
+  const bar = (label, data, color) => ({ label, data, backgroundColor: color, borderColor: '#fff', borderWidth: 1,
+    borderRadius: 4, borderSkipped: false, maxBarThickness: 34, stack: 's' });
+  new Chart(document.getElementById('monthChart'), { type: 'bar',
+    data: { labels: d.months.map(monthLabel), datasets: [bar('Deducible', d.series.deducible, v('--s-ded')),
+      bar('No deducible', d.series.no_deducible, v('--s-no')), bar('Sin clasificar', d.series.pendiente, v('--s-pen'))] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: tip },
+      interaction: { mode: 'index', intersect: false },
+      scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, grid: { color: v('--grid') }, border: { display: false }, ticks: { callback: eurAxis } } } } });
+  const cats = d.by_category.slice(0, 10);
+  new Chart(document.getElementById('catChart'), { type: 'bar',
+    data: { labels: cats.map(c => c.label), datasets: [{ label: 'Gasto', data: cats.map(c => c.value), backgroundColor: '#257de0',
+      borderRadius: 4, borderSkipped: 'start', maxBarThickness: 20 }] },
+    options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false }, tooltip: tip },
+      scales: { x: { grid: { color: v('--grid') }, border: { display: false }, ticks: { callback: eurAxis } },
+        y: { grid: { display: false }, ticks: { callback: function (i) { const l = this.getLabelForValue(i); return l.length > 24 ? l.slice(0, 23) + '…' : l; } } } },
+      onClick: (e, els) => { if (els.length) { const u = new URL(location.href); u.searchParams.set('categoria', cats[els[0].index].key); location.href = u; } },
+      onHover: (e, els) => e.native.target.style.cursor = els.length ? 'pointer' : 'default' } });
+})();
+</script>
+{% endif %}
+{% endblock %}

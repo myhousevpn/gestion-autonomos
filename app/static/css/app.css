@@ -51,7 +51,7 @@ a { text-decoration: none; }
 .brand-logo { max-height: 36px; max-width: 120px; border-radius: 6px; background: #fff; padding: 2px; }
 .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: var(--brand); display: grid; place-items: center; font-size: 1.1rem; }
 .brand-name { font-weight: 700; letter-spacing: -.01em; }
-.sidebar-nav { padding: .25rem .6rem; overflow-y: auto; flex: 1; }
+.sidebar-nav { padding: .25rem .6rem; overflow-y: auto; overflow-x: hidden; flex: 1 1 auto; min-height: 0; flex-wrap: nowrap; }
 .sidebar-nav .nav-link { color: #cbd5e1; border-radius: 10px; padding: .55rem .75rem; display: flex; gap: .7rem; align-items: center; font-weight: 500; }
 .sidebar-nav .nav-link i { font-size: 1.05rem; opacity: .9; }
 .sidebar-nav .nav-link:hover { background: rgba(255,255,255,.07); color: #fff; }
@@ -148,6 +148,7 @@ a { text-decoration: none; }
 .cal-event.s-vencido { background: #dc2626; }
 .cal-event.s-en_plazo { background: #d97706; }
 .cal-event.s-proximo { background: var(--brand); }
+.cal-event.s-ss { background: #6d28d9; }
 @media (max-width: 767.98px) { .cal-wrap { display: none; } }
 .timeline-item { border-left: 3px solid var(--border); padding: .25rem 0 .9rem 1rem; position: relative; }
 .timeline-item::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 11px; height: 11px; border-radius: 50%; background: var(--brand); }

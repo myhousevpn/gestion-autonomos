@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.2 · diciembre de 2026
+Versión 1.3 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -13,6 +13,8 @@ Gestión Autónomos es una aplicación web para que un trabajador autónomo en E
 - Registrar los gastos y guardar la factura física (PDF o foto) de cada ingreso y gasto.
 - Calcular los modelos de la AEAT (303, 390, 130, 131, 100, 111, 115, 180, 190, 347, 349 y 036) a partir de tus facturas y **descargar el fichero oficial** que la Sede Electrónica importa directamente.
 - Descargar los **libros registro** de IVA e IRPF en el formato común de la AEAT.
+- Apuntar **todos tus gastos**, personales o de trabajo, con la etiqueta **deducible / no deducible** (la puede poner tu asistente de IA).
+- Llevar tus **cuotas de autónomo**: previstas, pagadas, regularización estimada y trámites con la Seguridad Social.
 - Calcular lo que declaras en la Renta por los **inmuebles que alquilas**, con los gastos deducibles, la amortización y la reducción por alquiler de vivienda.
 - Ver un calendario con tus plazos y recibir avisos por e-mail.
 - Analizar ingresos y gastos con paneles y llegar con un clic hasta la factura original.
@@ -33,6 +35,9 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Documentos | Todos los PDF e imágenes que has subido |
 | Verifactu | Registros de facturación (solo si lo has activado) |
 | Modelos AEAT | Cálculo, ficheros oficiales y estado de cada modelo; libros registro |
+| Mis gastos | Todos tus gastos con su etiqueta fiscal, gráficos y guía de deducibilidad |
+| Seguridad Social | Cuotas de autónomo, pagos, regularización estimada y tabla de cotización |
+| Trámites | Obligaciones con la Seguridad Social, Hacienda y otros organismos |
 | Inmuebles en alquiler | Pisos, locales y garajes que alquilas: contratos, ingresos, gastos y ficha para la Renta |
 | Calendario | Plazos de presentación |
 | Ayuda | Guía de obligaciones fiscales por comunidad autónoma |
@@ -211,7 +216,7 @@ Una factura emitida no se modifica nunca. Según el caso:
 | Crédito incobrable o cliente en concurso | **Rectificar** eligiendo el tipo R3 o R2. |
 
 <!-- s4 -->
-## 5. Flujo de gastos y documentos
+## 5. Flujo de gastos, documentos y Seguridad Social
 
 ### 5.1 Registrar una factura recibida (gasto)
 
@@ -240,6 +245,53 @@ La sección **Documentos** guarda todos los archivos: facturas recibidas, PDF de
 Los archivos se guardan fuera de la zona pública del servidor y solo su propietario puede abrirlos.
 
 > **Conservación.** Debes conservar las facturas y justificantes al menos **4 años** (plazo de prescripción, art. 66 LGT) y 6 años a efectos mercantiles (art. 30 del Código de Comercio).
+
+### 5.3 Mis gastos: todos tus gastos con su etiqueta fiscal
+
+**Mis gastos** es tu registro de finanzas: cualquier gasto, personal o de trabajo, con una **etiqueta fiscal** que dice si se puede deducir.
+
+| Etiqueta | Cuándo se usa | Qué pasa después |
+|---|---|---|
+| Deducible · actividad | Gasto necesario para tu actividad, con factura a tu nombre | Con **Registrar como factura recibida** pasa a Facturas y cuenta en el 303, el 130 y los libros registro |
+| Deducible · alquiler | Gasto de un piso o local que alquilas | Con **Anotar en el inmueble** cuenta en la ficha de la Renta de ese inmueble |
+| Deducción en la Renta | No es gasto, pero da derecho a deducción o reducción (donativos, plan de pensiones) | Se tiene en cuenta en la Renta |
+| No deducible | Gasto personal o familiar | Solo para tus finanzas |
+| Sin clasificar | Falta información | Aparece en el aviso «gastos sin clasificar» |
+
+**Apuntar un gasto a mano**
+
+1. **Mis gastos → Nuevo gasto**. Escribe el concepto, el importe pagado (IVA incluido), la fecha, la forma de pago y la categoría (supermercado, vivienda, vehículo, suscripciones, cuota de autónomos, gasto de la actividad…).
+2. Al elegir la categoría, la app **sugiere** la etiqueta y explica la regla a la derecha (por ejemplo, la luz de casa: 30 % de la parte afecta si trabajas en casa).
+3. Elige la etiqueta, el **% deducible** (100 o la parte profesional) y el motivo. Adjunta el ticket o la factura y, si quieres, etiquetas libres (#viaje-madrid).
+4. Pulsa **Guardar** (o **Guardar y añadir otro**).
+5. Si es de la actividad, en la ficha del gasto pulsa **Registrar como factura recibida** con el número de factura y el IVA. Si es de un inmueble alquilado, **Anotar en el inmueble**. Mientras no lo hagas, la lista muestra «Falta registrarlo».
+
+**Con tu asistente de IA (Claude, Grok…)**
+
+Conecta el asistente por MCP (capítulo 10) y dile, por ejemplo: «Apunta este ticket», «Apunta estos movimientos del extracto», o «Clasifica mis gastos pendientes». El asistente consulta los criterios de la app (herramienta `guia_deducibilidad`), decide la etiqueta, explica el motivo y lo guarda; el gasto muestra quién lo clasificó. Si es de la actividad y le das el número de factura, también lo registra como factura recibida. Puedes cambiar cualquier clasificación: quedará como hecha por ti.
+
+**El panel**
+
+Arriba ves lo gastado en el periodo, lo deducible, lo no deducible y lo pendiente de clasificar; un gráfico por meses y otro por categorías (pulsa una barra para filtrar). **Traer facturas recibidas** añade al registro las facturas que registraste directamente en Facturas, sin duplicar. **CSV** descarga la lista con su clasificación para tu asesor. **¿Qué es deducible?** abre la guía completa.
+
+### 5.4 Seguridad Social: cuotas, pagos y regularización
+
+1. Abre **Seguridad Social → Mis datos RETA**. Indica tu tipo de autónomo, la fecha de alta, los **rendimientos netos previstos al mes** (deciden tu tramo) y, si no cotizas por la mínima del tramo, tu **base elegida**. Si tienes **tarifa plana**, su fecha de inicio y duración.
+2. Al guardar, la app crea las **cuotas previstas** del año: base × 31,50 % en 2026 (88,64 € con tarifa plana), con la fecha de cargo (último día hábil del mes) y el primer mes prorrateado por días.
+3. Cuando se cobre cada cuota, pulsa **Pagar** (puedes adjuntar el recibo) o **Marcar como pagadas** todas las vencidas. Cada cuota pagada se anota sola como **gasto deducible** de la actividad (Facturas, concepto G45) y en Mis gastos.
+4. Registra también las **regularizaciones**, **recargos** (no deducibles) y **devoluciones** con **Otro movimiento**.
+5. La tarjeta **Regularización (estimación)** calcula tu rendimiento computable (rendimiento neto + cuotas − 7 % de gastos genéricos; 3 % si eres societario), el tramo que te corresponde y la diferencia con lo que has cotizado. Si sale a pagar, sube tu base en el próximo plazo de cambio (la app te dice hasta qué día).
+6. Los cargos y los plazos de cambio de base aparecen en el **Calendario** (y en el .ics) y la próxima cuota en **Inicio**.
+
+> **Importante.** La regularización la hace la Tesorería con los datos que le pasa Hacienda; la de la app es una estimación con las facturas registradas. Los meses de tarifa plana no se incluyen en la estimación.
+
+### 5.5 Trámites con la Seguridad Social y Hacienda
+
+**Trámites** reúne, con plazo, forma y enlace oficial, las obligaciones del autónomo:
+
+- **Seguridad Social**: alta en el RETA (hasta 60 días antes de empezar), tarifa plana, pago mensual domiciliado (recargo del 10 % o 20 % si se paga tarde), cambios de base (hasta 6 al año), regularización anual, variaciones de datos y baja (3 días), incapacidad temporal, cese de actividad y qué hacer si contratas trabajadores.
+- **Hacienda**: alta censal (036/037), declaraciones periódicas, facturación y libros.
+- **Otros**: licencia o declaración responsable del ayuntamiento, colegio profesional y protección de datos.
 
 <!-- s5 -->
 ## 6. Flujo de modelos AEAT: calcular, descargar el fichero oficial y presentar
@@ -486,6 +538,10 @@ El servidor MCP permite que un asistente de IA como Claude consulte tus datos y 
 | guia_gastos_alquiler | Saber si un gasto del alquiler es deducible y cómo |
 | guardar_inmueble / guardar_contrato / generar_rentas_contrato | Dar de alta inmuebles y contratos y crear las mensualidades |
 | registrar_ingreso_inmueble / registrar_gasto_inmueble | Anotar cobros y gastos del alquiler, con su recibo |
+| guia_deducibilidad | Criterios para decidir si un gasto es deducible |
+| registrar_gasto / registrar_gastos | Apuntar uno o hasta 100 gastos con su etiqueta fiscal y motivo |
+| clasificar_gasto / listar_gastos / resumen_finanzas | Clasificar los pendientes, buscar gastos y ver el resumen |
+| seguridad_social / registrar_pago_seguridad_social | Ver cuotas, regularización y trámites; registrar pagos |
 
 Ejemplos de lo que puedes pedir: «¿Cuánto he facturado este trimestre?», «¿Qué modelos tengo que presentar este mes?», «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo», «¿Es deducible la derrama del ascensor de mi piso alquilado?», «Apunta el IBI de 412,60 € del piso de la calle Olivo».
 
@@ -565,6 +621,10 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 
 **Mis intereses y reparaciones superan lo que cobro de alquiler.** Se deducen hasta los ingresos del inmueble; el resto queda pendiente y la app lo aplica en los 4 años siguientes (pestaña **Pendientes**).
 
+**¿Por qué la cuota de autónomos sale en Facturas y en Mis gastos?** Es el mismo pago visto desde dos sitios: en Facturas cuenta como gasto de la actividad (130, Renta, libros) y en Mis gastos forma parte de tus finanzas. No se suma dos veces.
+
+**Mi asistente clasificó mal un gasto.** Ábrelo, cambia la etiqueta y guarda: quedará como clasificado por ti. Si ya lo había registrado como factura, corrige o elimina la factura en Facturas.
+
 **No me llegan los recordatorios.** Actívalos en **Ajustes → Apariencia** y confirma con el administrador que el correo y la tarea diaria están configurados.
 
 ### Glosario
@@ -572,6 +632,7 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | Término | Significado |
 |---|---|
 | AEAT | Agencia Estatal de Administración Tributaria |
+| Base de cotización | Importe sobre el que se calcula la cuota de autónomo (tu cuota = base × tipo) |
 | Base imponible | Importe de la factura antes de impuestos |
 | CSV | Código seguro de verificación del justificante de presentación |
 | Estimación directa simplificada | Régimen de IRPF por ingresos menos gastos reales, con un 5 % adicional de gastos de difícil justificación |
@@ -582,12 +643,16 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | Imputación de rentas inmobiliarias | Renta que se declara por un inmueble urbano no alquilado ni usado como vivienda habitual (1,1 % o 2 % del valor catastral) |
 | ISP | Inversión del sujeto pasivo: el cliente declara el IVA en lugar del vendedor |
 | IVA repercutido / soportado | El que cobras en tus facturas / el que pagas en tus gastos |
+| MEI | Mecanismo de Equidad Intergeneracional: cotización adicional (0,90 % en 2026) |
 | MCP | Model Context Protocol, el estándar para conectar asistentes de IA con aplicaciones |
 | Rendimiento del capital inmobiliario | Lo que ganas al alquilar un inmueble: ingresos menos gastos deducibles y amortización |
+| RETA | Régimen Especial de Trabajadores Autónomos de la Seguridad Social |
+| Regularización (RETA) | Ajuste anual entre lo cotizado y lo que correspondía a tus rendimientos reales |
 | Recargo de equivalencia | Régimen de IVA de los comerciantes minoristas |
 | Rectificativa | Factura que corrige otra ya emitida |
 | Retención de IRPF | Parte del pago que el cliente adelanta a Hacienda en tu nombre |
 | Referencia catastral | Código de 20 caracteres que identifica un inmueble en el Catastro |
 | ROI | Registro de Operadores Intracomunitarios, necesario para facturar sin IVA a empresas de la UE |
 | Zona de mercado residencial tensionado | Zona declarada por la comunidad autónoma según la Ley 12/2023 de vivienda; da derecho a reducciones mayores |
+| Tarifa plana | Cuota reducida de 80 € al mes (más el MEI) para nuevos autónomos durante 12 meses, ampliable |
 | TOTP | Código temporal de 6 dígitos de la app de autenticación |

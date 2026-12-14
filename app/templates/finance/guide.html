@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}¿Qué gastos son deducibles?{% endblock %}
+{% block page_title %}¿Qué gastos son deducibles?{% endblock %}
+{% block content %}
+<nav class="mb-3"><a href="{{ url_for('finance.index') }}" class="small"><i class="bi bi-arrow-left"></i> Mis gastos</a></nav>
+<div class="explain mb-4"><h6><i class="bi bi-lightbulb"></i> Requisitos para deducir un gasto en la actividad (estimación directa)</h6>
+  <ol class="mb-0">{% for r in requirements %}<li>{{ r }}</li>{% endfor %}</ol></div>
+<h2 class="section-title">Las etiquetas</h2>
+<div class="row g-3 mb-4">
+  {% set desc = {'actividad': 'Necesario para tu actividad y con factura a tu nombre. Se registra como factura recibida (303, 130, libros).',
+                 'alquiler': 'Gasto de un piso o local que alquilas. Se anota en Inmuebles y reduce el rendimiento del alquiler.',
+                 'renta': 'No es gasto, pero da derecho a una deducción o reducción en la Renta (donativos, plan de pensiones…).',
+                 'no_deducible': 'Gasto personal o familiar: solo para tus finanzas.',
+                 'pendiente': 'Falta información para decidir. Tu asistente te preguntará lo que necesite.'} %}
+  {% for k, v in statuses.items() %}<div class="col-md-6 col-xl-4"><div class="card h-100"><div class="card-body small"><span class="badge text-bg-{{ v[1] }} mb-2"><i class="bi bi-{{ v[2] }}"></i> {{ v[0] }}</span><p class="mb-0">{{ desc[k] }}</p></div></div></div>{% endfor %}
+</div>
+<h2 class="section-title">Reglas clave</h2>
+<div class="row g-3 mb-4">
+  {% for r in rules_list %}<div class="col-md-6"><div class="card h-100"><div class="card-body small"><h6>{{ r.topic }}</h6><p class="mb-1">{{ r.text }}</p>{% if r.examples %}<ul class="mb-0 text-muted">{% for ex in r.examples %}<li>{{ ex }}</li>{% endfor %}</ul>{% endif %}</div></div></div>{% endfor %}
+</div>
+<h2 class="section-title">Por categoría</h2>
+<div class="card"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Categoría</th><th>Sugerencia</th><th>Nota</th></tr></thead>
+  <tbody>{% for k, c in categories.items() %}<tr><td class="text-nowrap"><i class="bi bi-{{ c.icon }} text-muted"></i> {{ c.label }}</td><td><span class="badge text-bg-{{ statuses[c.default_status][1] }}">{{ statuses[c.default_status][0] }}</span></td><td class="small">{{ c.hint }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<p class="small text-muted mt-3">Fuentes: arts. 28-30 de la Ley 35/2006 del IRPF y art. 9 de su Reglamento; art. 15 de la Ley 27/2014; art. 95 de la Ley 37/1992 del IVA; Ley 49/2002. Orientación general: ante la duda, consulta a tu asesor.</p>
+{% endblock %}

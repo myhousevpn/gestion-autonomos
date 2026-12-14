@@ -80,6 +80,12 @@ def index():
                        .order_by(Invoice.issue_date.asc())
                        .limit(5).all())
     recent = (Invoice.query.filter_by(user_id=current_user.id).order_by(Invoice.created_at.desc()).limit(6).all())
+    from ..models import PersonalExpense
+    from ..social.services import upcoming as ss_upcoming
+
+    ss_next = (ss_upcoming(current_user.id, today, 1) or [None])[0]
+    pending_expenses = PersonalExpense.query.filter_by(user_id=current_user.id, fiscal_status="pendiente").count()
     return render_template("main/index.html", quarter=quarter, year=year, q=q, iva=iva, irpf=irpf,
+                           ss_next=ss_next, pending_expenses=pending_expenses,
                            deadlines=next_deadlines, pending_collect=pending_collect, recent=recent,
                            profile=profile, settings=settings, today=today)

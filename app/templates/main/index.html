@@ -52,6 +52,14 @@
         <div class="d-flex justify-content-between mb-2"><span>Pago fraccionado IRPF (modelo 130)</span>
           <span class="fw-bold">{{ irpf.result|eur }} {{ result_badge(irpf.result_type) }}</span></div>
         {% endif %}
+        {% if ss_next %}
+        <div class="d-flex justify-content-between mb-2"><span>Próxima cuota de autónomos <span class="small text-muted">({{ ss_next.due_date|fdate }})</span></span>
+          <a class="fw-bold" href="{{ url_for('social.index') }}">{{ ss_next.amount|eur }}</a></div>
+        {% endif %}
+        {% if pending_expenses %}
+        <div class="d-flex justify-content-between mb-2"><span>Gastos sin clasificar</span>
+          <a class="fw-bold" href="{{ url_for('finance.index', estado='pendiente', periodo='12m') }}">{{ pending_expenses }}</a></div>
+        {% endif %}
         <p class="small text-muted mb-2">Calculado con las facturas registradas hasta hoy. Te recomendamos apartar estas cantidades para no llevarte sorpresas.</p>
         <a href="{{ url_for('fiscal.model_detail', code='303') }}" class="btn btn-sm btn-outline-primary">Ver el 303</a>
         {% if irpf %}<a href="{{ url_for('fiscal.model_detail', code='130') }}" class="btn btn-sm btn-outline-primary">Ver el 130</a>{% endif %}

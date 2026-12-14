@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Trámites del autónomo{% endblock %}
+{% block page_title %}Trámites del autónomo{% endblock %}
+{% block content %}
+<div class="explain mb-4">
+  <h6><i class="bi bi-lightbulb"></i> Tus obligaciones con la Seguridad Social, Hacienda y otros organismos</h6>
+  <p>Resumen de lo que debe hacer un autónomo persona física en territorio común. Ahora mismo, el próximo plazo para cambiar tu base de cotización termina el <strong>{{ base_deadline|fdate }}</strong> (efectos desde el {{ base_effect|fdate }}). Tu cuota se calcula con el {{ yr.rate|num }} % de tu base.</p>
+</div>
+{% set icons = {'Seguridad Social': 'shield-plus', 'Hacienda': 'bank', 'Otros': 'building'} %}
+{% for org, items in groups.items() %}
+<h2 class="section-title mt-2"><i class="bi bi-{{ icons.get(org, 'dot') }} text-primary"></i> {{ org }}</h2>
+<div class="accordion mb-4" id="acc{{ loop.index }}">
+  {% set outer = loop.index %}
+  {% for p in items %}
+  <div class="accordion-item">
+    <h3 class="accordion-header"><button class="accordion-button {{ 'collapsed' if not (outer == 1 and loop.first) }}" type="button" data-bs-toggle="collapse" data-bs-target="#p{{ outer }}_{{ loop.index }}">{{ p.title }}</button></h3>
+    <div id="p{{ outer }}_{{ loop.index }}" class="accordion-collapse collapse {{ 'show' if outer == 1 and loop.first }}" data-bs-parent="#acc{{ outer }}"><div class="accordion-body small">
+      <p class="mb-2"><strong>Cuándo:</strong> {{ p.when }}</p>
+      <p class="mb-2"><strong>Cómo:</strong> {{ p.how }}</p>
+      {% if p.where %}<p class="mb-0"><strong>Dónde:</strong> {% if p.url %}<a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.where }} <i class="bi bi-box-arrow-up-right"></i></a>{% else %}{{ p.where }}{% endif %}</p>{% endif %}
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+<p class="small text-muted">Fuentes: Ley General de la Seguridad Social (RDL 8/2015, art. 308 en la redacción del RDL 13/2022), RD 84/1996 (afiliación, altas y bajas), RD 2064/1995 (cotización), Ley 20/2007 del Estatuto del Trabajo Autónomo (art. 38 ter), Orden PJC/297/2026 de cotización para 2026, Ley 58/2003 General Tributaria y RD 1619/2012 de facturación. Orientación general: consulta a tu asesor o a la Seguridad Social ante cualquier duda.</p>
+{% endblock %}

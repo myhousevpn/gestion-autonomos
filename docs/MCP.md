@@ -32,6 +32,18 @@ curl -s $URL -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 - «He pagado 690 € por cambiar el termo del piso alquilado (adjunto factura): regístralo.» (el asistente consulta `guia_gastos_alquiler` y lo registra como reparación)
 - «Alta de contrato: Laura Gómez, 850 €/mes desde el 1 de marzo, zona tensionada, 29 años. Genera las rentas de este año.»
 
+## Grok, ChatGPT y otros asistentes
+
+El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `Authorization: Bearer <token>`, así que sirve para cualquier cliente que admita servidores MCP remotos: Claude (web, escritorio o Claude Code), Grok (herramientas MCP remotas de la API de xAI), ChatGPT en modo desarrollador, Cursor… Configura la URL `https://TU_USUARIO.pythonanywhere.com/mcp` y la cabecera con tu token (créalo en **Ajustes → Integración IA**; para que el asistente pueda apuntar gastos, el token debe tener permiso de escritura).
+
+## Clasificar gastos con el asistente
+
+- «Apunta este ticket» (con la foto o el PDF): el asistente llama a `guia_deducibilidad`, decide la etiqueta (actividad, alquiler, renta, no_deducible o pendiente), el % deducible y el motivo, y llama a `registrar_gasto` con su nombre en `asistente`.
+- «Apunta estos movimientos del banco»: `registrar_gastos` con hasta 100 gastos.
+- «Clasifica mis gastos pendientes»: `listar_gastos` con `clasificacion=pendiente` y `clasificar_gasto` en cada uno.
+- «¿Cuánto me queda por pagar de autónomos y me tocará regularizar?»: `seguridad_social`.
+- «Ya me han cobrado la cuota de noviembre»: `registrar_pago_seguridad_social`.
+
 ## Herramientas
 
 Ver la tabla del README. Los esquemas JSON completos están en `app/mcp/tools.py` y los devuelve `tools/list`. Cada resultado se entrega como texto JSON y como `structuredContent`.

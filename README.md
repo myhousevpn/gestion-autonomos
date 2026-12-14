@@ -60,7 +60,11 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **Inmuebles en alquiler** (rendimientos del capital inmobiliario en la Renta): inmuebles con referencia catastral y % de titularidad, contratos, mensualidades automáticas, gastos clasificados según el art. 13 RIRPF con su factura, límite de intereses y reparaciones con arrastre de 4 años, amortización (3 % sin suelo, mejoras, muebles al 10 %) por días alquilados, **reducción por alquiler de vivienda** según la fecha del contrato (60 %; 90/70/60/50 %; y la escala del RDL 29/2026 para contratos desde el 01-12-2026, con prórroga tácita), rendimiento mínimo entre parientes, imputación de rentas de días vacíos, retenciones y **ficha para Renta WEB** (pantalla y CSV). Guía de gastos deducibles integrada.
 
-**MCP**: servidor integrado (Streamable HTTP) con herramientas para consultar/subir facturas, preguntar por ingresos y gastos, recibir avisos de próximos modelos, consultar el estado de las presentaciones y gestionar los inmuebles en alquiler.
+**Mis gastos (finanzas personales)**: cualquier gasto, personal o de trabajo, con etiqueta fiscal (deducible de la actividad, del alquiler, deducción en la Renta, no deducible o sin clasificar), % deducible, motivo y autor de la clasificación (usuario o asistente de IA). Sugerencias por categoría y guía de deducibilidad (suministros 30 % de la parte afecta, dietas con límites del art. 9 RIRPF, vehículo, seguros de salud, atenciones a clientes…), paso a factura recibida o a gasto de inmueble con un clic, panel con gráficos, filtros, etiquetas y CSV.
+
+**Seguridad Social**: perfil RETA, cuotas previstas con las tablas de 2026 (Orden PJC/297/2026: 15 tramos, 31,50 %, base máxima 5.101,20 €, tarifa plana 88,64 €), fecha de cargo, pagos con justificante que se registran solos como gasto deducible (G45), regularización estimada por tramo, ventanas de cambio de base, eventos en el calendario y página de **trámites** con la Seguridad Social, Hacienda y otros organismos.
+
+**MCP**: servidor integrado (Streamable HTTP) con herramientas para consultar/subir facturas, preguntar por ingresos y gastos, recibir avisos de próximos modelos, consultar el estado de las presentaciones y gestionar los inmuebles en alquiler, apuntar y clasificar cualquier gasto y consultar la Seguridad Social. Compatible con Claude, Grok, ChatGPT y cualquier cliente MCP.
 
 ---
 
@@ -237,6 +241,12 @@ Autenticación: `Authorization: Bearer <token>` — créalo en **Ajustes → Int
 | `guardar_inmueble` / `guardar_contrato` | Alta o modificación de inmuebles y contratos | ✔ |
 | `generar_rentas_contrato` | Crea las mensualidades de un contrato | ✔ |
 | `registrar_ingreso_inmueble` / `registrar_gasto_inmueble` | Anota cobros y gastos del alquiler (con recibo opcional) | ✔ |
+| `guia_deducibilidad` | Criterios de deducibilidad y categorías para clasificar gastos | |
+| `registrar_gasto` / `registrar_gastos` | Apunta 1 o hasta 100 gastos con etiqueta fiscal, % y motivo (y ticket) | ✔ |
+| `clasificar_gasto` | Clasifica o reclasifica un gasto (p. ej. los pendientes) | ✔ |
+| `listar_gastos` / `resumen_finanzas` | Busca gastos y resume gasto, deducible y no deducible | |
+| `seguridad_social` | Cuotas, próximos cargos, regularización estimada y trámites | |
+| `registrar_pago_seguridad_social` | Registra el pago de una cuota, regularización, recargo o devolución | ✔ |
 
 **Claude Code**
 ```bash
@@ -289,7 +299,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 pip install -r requirements.txt
 python -m pytest -q
 ```
-100 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP).
+118 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario).
 
 ---
 

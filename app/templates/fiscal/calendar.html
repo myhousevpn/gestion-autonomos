@@ -7,11 +7,11 @@
 {% endblock %}
 {% block content %}
 <div class="explain small mb-3">
-  <strong>Plazos oficiales de la AEAT</strong> para los modelos que te corresponden según tu perfil. Si el último día cae en sábado, domingo o festivo nacional, el plazo pasa al siguiente día hábil.
+  <strong>Plazos oficiales de la AEAT</strong> y <strong>cargos y plazos de la Seguridad Social</strong> para los modelos que te corresponden según tu perfil. Si el último día cae en sábado, domingo o festivo nacional, el plazo pasa al siguiente día hábil.
   Si <strong>domicilias</strong> el pago, el plazo de presentación termina 5 días antes.
   <span class="d-inline-flex gap-2 ms-1 flex-wrap mt-1">
     <span class="cal-event s-proximo d-inline-block">Próximo</span><span class="cal-event s-en_plazo d-inline-block">En plazo</span>
-    <span class="cal-event s-presentado d-inline-block">Presentado</span><span class="cal-event s-vencido d-inline-block">Vencido sin marcar</span>
+    <span class="cal-event s-presentado d-inline-block">Presentado</span><span class="cal-event s-vencido d-inline-block">Vencido sin marcar</span><span class="cal-event s-ss d-inline-block"><i class="bi bi-shield-plus"></i> Seguridad Social</span>
   </span>
 </div>
 
@@ -41,6 +41,9 @@
               <a class="cal-event s-{{ i.status }}" href="{{ url_for('fiscal.model_detail', code=i.d.model, ejercicio=i.d.fiscal_year, periodo=i.d.period) }}"
                  title="Modelo {{ i.d.model }} · {{ i.d.period|period_label }} {{ i.d.fiscal_year }} · {{ i.d.start|fdate }} – {{ i.d.end|fdate }}">{{ i.d.model }} {{ i.d.period if i.d.period != '0A' else '' }}</a>
             {% endfor %}
+            {% for ev in ss_by_day.get(day, []) %}
+              <a class="cal-event s-ss" href="{{ url_for('social.index', ejercicio=ev.date.year) }}" title="{{ ev.title }} · {{ ev.detail }}"><i class="bi bi-shield-plus"></i> {{ 'Cuota' if ev.kind == 'cuota' else 'Base' }}</a>
+            {% endfor %}
           </div>
         {% endfor %}{% endfor %}
       </div>
@@ -56,7 +59,14 @@
               <div class="small text-muted">{{ i.d.period|period_label }} {{ i.d.fiscal_year }} · del {{ i.d.start|fdate }} al {{ i.d.end|fdate }}{% for n in i.d.notes %}<br>{{ n }}{% endfor %}</div></div>
             {{ status_badge(i.status) }}
           </a>
-        {% else %}<div class="p-3 text-muted small">No hay vencimientos este mes.</div>{% endfor %}
+        {% else %}<div class="p-3 text-muted small">No hay vencimientos de Hacienda este mes.</div>{% endfor %}
+        {% for ev in ss_events %}
+          <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" href="{{ url_for('social.index', ejercicio=ev.date.year) }}">
+            <div class="text-center" style="min-width:50px"><div class="fw-bold fs-5 lh-1">{{ ev.date.day }}</div><div class="small text-muted">{{ MONTHS_SHORT_ES[ev.date.month-1] }}</div></div>
+            <div class="flex-grow-1"><div class="fw-semibold"><i class="bi bi-shield-plus text-primary"></i> {{ ev.title }}</div><div class="small text-muted">Seguridad Social · {{ ev.detail }}</div></div>
+            {% if ev.kind == 'cuota' %}<span class="badge rounded-pill text-bg-{{ 'success' if ev.status == 'pagada' else 'warning' }}">{{ 'Pagada' if ev.status == 'pagada' else 'Prevista' }}</span>{% endif %}
+          </a>
+        {% endfor %}
       </div>
     </div>
   </div>

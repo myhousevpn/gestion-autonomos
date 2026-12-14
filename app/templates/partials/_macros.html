@@ -60,3 +60,13 @@
     <i class="bi bi-{{ 'file-earmark-pdf' if doc.is_pdf else 'image' }}"></i> {{ label }}
   </button>
 {%- endmacro %}
+
+{% macro fiscal_badge(e) -%}
+  {% set m = {'pendiente': ('secondary', 'Sin clasificar', 'question-circle'),
+              'actividad': ('success', 'Deducible · actividad', 'briefcase'),
+              'alquiler': ('info', 'Deducible · alquiler', 'buildings'),
+              'renta': ('primary', 'Deducción Renta', 'file-earmark-check'),
+              'no_deducible': ('danger', 'No deducible', 'x-circle')} %}
+  {% set s = m.get(e.fiscal_status, m['pendiente']) %}
+  <span class="badge rounded-pill text-bg-{{ s[0] }} badge-status" {% if e.fiscal_reason %}title="{{ e.fiscal_reason }}"{% endif %}><i class="bi bi-{{ s[2] }}"></i> {{ s[1] }}{% if e.fiscal_status in ['actividad', 'alquiler', 'renta'] and e.deductible_pct < 100 %} {{ e.deductible_pct|num(0) }} %{% endif %}</span>
+{%- endmacro %}

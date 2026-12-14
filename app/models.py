@@ -775,3 +775,106 @@ class RentalCarryover(db.Model):
     property = db.relationship("Property", back_populates="carryovers")
 
     __table_args__ = (db.UniqueConstraint("property_id", "origin_year", name="uq_carryover_year"),)
+
+
+# ---------------------------------------------------------------------------
+# Finanzas personales: cualquier gasto, con su clasificación fiscal
+# ---------------------------------------------------------------------------
+class PersonalExpense(db.Model):
+    """Gasto de cualquier tipo (personal o profesional) con su etiqueta fiscal.
+
+    La etiqueta la pone el usuario o un asistente de IA por MCP. Si el gasto es de
+    la actividad o de un inmueble alquilado, se enlaza con la factura recibida o
+    con el gasto del inmueble que se registra para Hacienda (sin duplicarlo).
+    """
+    __tablename__ = "personal_expenses"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    date = db.Column(db.Date, nullable=False, index=True)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)     # importe pagado, IVA incluido
+    concept = db.Column(db.String(255), nullable=False)
+    merchant = db.Column(db.String(200))
+    merchant_nif = db.Column(db.String(30))
+    category = db.Column(db.String(30), nullable=False, default="otros")
+    payment_method = db.Column(db.String(20), nullable=False, default="tarjeta")
+    # pendiente | actividad | alquiler | renta | no_deducible
+    fiscal_status = db.Column(db.String(15), nullable=False, default="pendiente", index=True)
+    deductible_pct = db.Column(db.Numeric(5, 2), nullable=False, default=0)
+    fiscal_reason = db.Column(db.Text)
+    classified_by = db.Column(db.String(60))       # «usuario», «Claude», «Grok»…
+    classified_at = db.Column(db.DateTime)
+    tags = db.Column(db.String(255))
+    notes = db.Column(db.Text)
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id", ondelete="SET NULL"), index=True)
+    rental_expense_id = db.Column(db.Integer, db.ForeignKey("rental_expenses.id", ondelete="SET NULL"))
+    document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    invoice = db.relationship("Invoice")
+    rental_expense = db.relationship("RentalExpense")
+    document = db.relationship("Document")
+
+    @property
+    def tag_list(self) -> list[str]:
+        return [t.strip() for t in (self.tags or "").split(",") if t.strip()]
+
+    @property
+    def is_deductible(self) -> bool:
+        return self.fiscal_status in {"actividad", "alquiler", "renta"} and Decimal(self.deductible_pct or 0) > 0
+
+    @property
+    def deductible_amount(self) -> Decimal:
+        if self.fiscal_status not in {"actividad", "alquiler", "renta"}:
+            return Decimal("0.00")
+        return money(Decimal(self.amount) * Decimal(self.deductible_pct or 0) / 100)
+
+
+# ---------------------------------------------------------------------------
+# Seguridad Social (RETA)
+# ---------------------------------------------------------------------------
+class SocialSecurityProfile(db.Model):
+    __tablename__ = "ss_profiles"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
+    affiliation_number = db.Column(db.String(15))    # n.º de afiliación (NUSS)
+    start_date = db.Column(db.Date)                  # alta en el RETA
+    end_date = db.Column(db.Date)                    # baja
+    kind = db.Column(db.String(20), nullable=False, default="persona_fisica")  # persona_fisica | societario | familiar
+    expected_monthly_income = db.Column(db.Numeric(12, 2))  # rendimientos netos mensuales comunicados
+    chosen_base = db.Column(db.Numeric(12, 2))              # base de cotización elegida
+    flat_rate_start = db.Column(db.Date)                    # inicio de la tarifa plana
+    flat_rate_months = db.Column(db.Integer, nullable=False, default=0)  # 0 = sin tarifa plana; 12 o 24
+    multiple_activity = db.Column(db.Boolean, nullable=False, default=False)  # pluriactividad
+    direct_debit = db.Column(db.Boolean, nullable=False, default=True)
+    register_as_expense = db.Column(db.Boolean, nullable=False, default=True)  # cuota pagada → gasto de la actividad
+    notes = db.Column(db.Text)
+
+
+class SocialSecurityPayment(db.Model):
+    """Cuota mensual (prevista o pagada), regularización o recargo de la TGSS."""
+    __tablename__ = "ss_payments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False)
+    month = db.Column(db.Integer, nullable=False)
+    kind = db.Column(db.String(15), nullable=False, default="cuota")  # cuota | regularizacion | recargo | devolucion
+    base = db.Column(db.Numeric(12, 2))
+    rate = db.Column(db.Numeric(5, 2))
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+    due_date = db.Column(db.Date, nullable=False)
+    status = db.Column(db.String(12), nullable=False, default="prevista")  # prevista | pagada | impagada
+    paid_date = db.Column(db.Date)
+    description = db.Column(db.String(255))
+    document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"))
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id", ondelete="SET NULL"))
+    personal_expense_id = db.Column(db.Integer, db.ForeignKey("personal_expenses.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    document = db.relationship("Document")
+    invoice = db.relationship("Invoice")
+    personal_expense = db.relationship("PersonalExpense")
+
+    __table_args__ = (db.Index("ix_ss_payment_period", "user_id", "year", "month", "kind"),)

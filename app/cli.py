@@ -173,6 +173,7 @@ def register_cli(app):
             d = (d.replace(day=1) + timedelta(days=32)).replace(day=8)
         db.session.commit()
         _seed_rental(user, year)
+        _seed_finance(user, year)
         click.echo("Datos de ejemplo cargados.")
 
 
@@ -213,4 +214,42 @@ def _seed_rental(user, year: int) -> None:
                                  provider_name="Fontanería Ruzafa"))
     db.session.add(RentalExpense(user_id=user.id, property_id=p.id, date=date(year - 1, 2, 15), category="formalizacion",
                                  amount=Decimal("450"), allocation="integro", description="Honorarios del contrato"))
+    db.session.commit()
+
+
+def _seed_finance(user, year: int) -> None:
+    """Perfil RETA con cuotas pagadas y algunos gastos personales clasificados (uno sin clasificar)."""
+    from datetime import datetime
+
+    from .models import PersonalExpense, SocialSecurityPayment
+    from .social.services import generate_year, get_profile, mark_paid
+
+    if PersonalExpense.query.filter_by(user_id=user.id, concept="Compra semanal").first():
+        return
+    p = get_profile(user.id)
+    p.start_date = date(year - 1, 9, 1)
+    p.expected_monthly_income = Decimal("1800")
+    p.direct_debit = p.register_as_expense = True
+    db.session.commit()
+    generate_year(user.id, year)
+    today = date.today()
+    for pay in SocialSecurityPayment.query.filter_by(user_id=user.id, year=year, kind="cuota"):
+        if pay.due_date < today:
+            mark_paid(user, pay)
+    rows = [
+        (1, 8, "Compra semanal", "Mercadona", "alimentacion", "84.30", "no_deducible", 0, "Gasto personal de alimentación.", "Claude"),
+        (1, 15, "Gasolina", "Repsol", "vehiculo", "62.00", "no_deducible", 0, "El coche no está afecto en exclusiva a la actividad.", "Claude"),
+        (2, 3, "Fibra y móvil", "Movistar", "telefono", "60.50", "actividad", 50, "Uso profesional del 50 % del móvil y la fibra.", "Claude"),
+        (2, 20, "Cena de cumpleaños", "La Pepica", "restauracion", "96.00", "no_deducible", 0, "Comida personal, sin relación con la actividad.", "Grok"),
+        (3, 2, "Donativo Cruz Roja", "Cruz Roja", "donativos", "60.00", "renta", 100, "Deducción del 80 % en la Renta (Ley 49/2002).", "Claude"),
+        (3, 12, "Curso de Python", "Udemy", "educacion", "19.99", "actividad", 100, "Formación relacionada con la actividad.", "Claude"),
+        (4, 5, "Farmacia", "Farmacia Ruzafa", "salud", "23.40", "no_deducible", 0, "Gasto personal.", "Grok"),
+        (4, 22, "Zapatillas", "Decathlon", "ropa", "54.99", "no_deducible", 0, "Ropa de calle: no es ropa de trabajo.", "Grok"),
+        (5, 10, "Supermercado", "Consum", "alimentacion", "71.25", "pendiente", 0, "", None),
+    ]
+    for m, d, concept, merchant, cat, amount, status, pct, reason, who in rows:
+        db.session.add(PersonalExpense(
+            user_id=user.id, date=date(year, m, d), amount=Decimal(amount), concept=concept, merchant=merchant,
+            category=cat, payment_method="tarjeta", fiscal_status=status, deductible_pct=Decimal(pct),
+            fiscal_reason=reason or None, classified_by=who, classified_at=datetime.now() if who else None))
     db.session.commit()

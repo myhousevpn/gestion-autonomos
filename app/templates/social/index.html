@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import kpi, help_tip, doc_button %}
+{% block title %}Seguridad Social{% endblock %}
+{% block page_title %}Seguridad Social{% endblock %}
+{% block page_actions %}
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('social.procedures') }}"><i class="bi bi-list-check"></i> <span class="d-none d-md-inline">Trámites</span></a>
+<form method="get" class="d-flex gap-2 align-items-center"><label class="small text-muted d-none d-sm-inline" for="ej">Ejercicio</label>
+  <select class="form-select form-select-sm" id="ej" name="ejercicio" onchange="this.form.submit()">{% for y in range(today.year + 1, today.year - 5, -1) %}<option {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}</select></form>
+<a class="btn btn-primary btn-sm" href="{{ url_for('social.profile') }}"><i class="bi bi-person-gear"></i> <span class="d-none d-sm-inline">Mis datos RETA</span></a>
+{% endblock %}
+{% block content %}
+{% if not p.start_date %}
+<div class="card card-body text-center py-5">
+  <i class="bi bi-shield-plus display-5 text-muted"></i>
+  <h5 class="mt-3">Configura tu cotización de autónomo</h5>
+  <p class="text-muted">Indica tu fecha de alta en el RETA, tu previsión de rendimientos y tu base. La app calcula tus cuotas, te avisa de cada cargo, registra los pagos como gasto deducible y estima la regularización.</p>
+  <div><a class="btn btn-primary" href="{{ url_for('social.profile') }}"><i class="bi bi-person-gear"></i> Introducir mis datos</a> <a class="btn btn-link" href="{{ url_for('social.procedures') }}">Ver los trámites con la Seguridad Social</a></div>
+</div>
+{% else %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">{{ kpi('Cuota mensual ' ~ year, (fee|eur) if fee else '—', 'shield-plus', 'primary', ('Base ' ~ planned|eur ~ ' × ' ~ yr.rate|num ~ ' %') if planned else '') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Pagado en ' ~ year, paid|eur, 'check2-circle', 'success', ('Devoluciones: ' ~ refunds|eur) if refunds else 'Gasto deducible de la actividad') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Pendiente', pending|eur, 'hourglass-split', 'warning', (overdue|length ~ ' vencida(s)') if overdue else 'Cuotas previstas del año') }}</div>
+  <div class="col-6 col-xl-3">{% if reg %}{{ kpi('Regularización estimada', reg.difference|abs|eur, 'arrow-left-right', 'danger' if reg.kind == 'pagar' else ('success' if reg.kind == 'devolver' else 'secondary'), {'pagar': 'A pagar', 'devolver': 'A devolver', 'ninguna': 'Sin diferencias'}[reg.kind]) }}{% else %}{{ kpi('Regularización estimada', '—', 'arrow-left-right', 'secondary', 'Sin datos del año') }}{% endif %}</div>
+</div>
+
+{% if overdue %}<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2"><i class="bi bi-exclamation-triangle-fill"></i><div class="flex-grow-1">Tienes {{ overdue|length }} cuota(s) con fecha de cargo pasada sin marcar como pagadas. Si están domiciliadas y se cobraron, márcalas: se anotan como gasto deducible.</div>
+  <form method="post" action="{{ url_for('social.pay_overdue', ejercicio=year) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-warning"><i class="bi bi-check2-all"></i> Marcar como pagadas</button></form></div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header fw-semibold"><i class="bi bi-calendar-event"></i> Próximos cargos</div><div class="card-body small">
+    {% for f in next_fees %}<div class="d-flex justify-content-between border-bottom py-2"><span>{{ f.description }} · {{ '%02d'|format(f.month) }}/{{ f.year }}<br><span class="text-muted">Cargo el {{ f.due_date|fdate }}</span></span><strong>{{ f.amount|eur }}</strong></div>
+    {% else %}<p class="text-muted mb-0">No hay cuotas previstas. <a href="#" onclick="document.getElementById('genForm').submit();return false;">Genera las del año</a>.</p>{% endfor %}
+    <p class="mt-3 mb-0"><i class="bi bi-arrow-repeat"></i> Próximo plazo para cambiar de base: <strong>hasta el {{ base_deadline|fdate }}</strong> (efectos desde el {{ base_effect|fdate }}). Se hace en <a href="https://portal.seg-social.gob.es/wps/portal/importass/importass" target="_blank" rel="noopener">Import@ss</a>.</p>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header fw-semibold"><i class="bi bi-arrow-left-right"></i> Regularización {{ year }} (estimación) {{ help_tip('La TGSS compara tu base con la que corresponde a tus rendimientos reales cuando Hacienda le pasa los datos del año.') }}</div><div class="card-body small">
+    {% if reg %}
+    <table class="table table-sm mb-2">
+      <tr><td>Rendimiento neto de la actividad{% if reg.projected %} (proyección anual){% endif %}</td><td class="text-end">{{ reg.net_activity|eur }}</td></tr>
+      <tr><td>Rendimiento computable (+ cuotas − {{ '3' if p.kind == 'societario' else '7' }} % gastos genéricos)</td><td class="text-end">{{ reg.computable_year|eur }}</td></tr>
+      <tr><td>Media mensual ({{ reg.months_considered }} meses)</td><td class="text-end fw-semibold">{{ reg.computable_month|eur }}</td></tr>
+      <tr><td>Tramo que te corresponde</td><td class="text-end">{{ reg.tramo.name }}<br><span class="text-muted">base {{ reg.tramo.min_base|eur }} – {{ reg.tramo.max_base|eur }}</span></td></tr>
+      <tr><td>Base media cotizada</td><td class="text-end">{{ reg.avg_base|eur }}</td></tr>
+      <tr class="fw-semibold"><td>{{ {'pagar': 'Diferencia a pagar', 'devolver': 'Diferencia a devolver', 'ninguna': 'Diferencia'}[reg.kind] }}</td><td class="text-end">{{ reg.difference|abs|eur }}</td></tr>
+    </table>
+    {% for n in reg.notes %}<div class="text-muted"><i class="bi bi-info-circle"></i> {{ n }}</div>{% endfor %}
+    {% if reg.kind == 'pagar' %}<div class="mt-2 text-warning-emphasis"><i class="bi bi-lightbulb"></i> Si tus ingresos se mantienen, sube tu base en el próximo plazo para evitar pagar la diferencia de golpe.</div>{% endif %}
+    {% else %}<p class="text-muted mb-0">Genera las cuotas del año y registra tus facturas para ver la estimación.</p>{% endif %}
+  </div></div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2"><span class="fw-semibold">Cuotas y pagos de {{ year }}</span>
+    <div class="d-flex gap-2">
+      <form method="post" id="genForm" action="{{ url_for('social.generate', ejercicio=year) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary" title="Crea o actualiza las cuotas previstas con tus datos actuales"><i class="bi bi-arrow-clockwise"></i> Recalcular previstas</button></form>
+      <a class="btn btn-sm btn-outline-primary" href="{{ url_for('social.payment', ejercicio=year) }}"><i class="bi bi-plus-lg"></i> Otro movimiento</a></div></div>
+  <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+    <thead><tr><th>Mes</th><th>Concepto</th><th class="text-end d-none d-md-table-cell">Base</th><th class="text-end">Importe</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for x in pays %}{% set s = status[x.status] %}
+      <tr>
+        <td class="text-nowrap">{{ '%02d'|format(x.month) }}/{{ x.year }}<div class="small text-muted">cargo {{ x.due_date|fdate }}</div></td>
+        <td>{{ x.description or pay_kinds[x.kind] }}{% if x.invoice_id %}<div class="small"><a href="{{ url_for('invoices.detail', invoice_id=x.invoice_id) }}"><i class="bi bi-receipt"></i> Gasto de la actividad</a></div>{% endif %}</td>
+        <td class="text-end d-none d-md-table-cell">{{ x.base|eur if x.base else '' }}</td>
+        <td class="text-end text-nowrap {{ 'text-success' if x.kind == 'devolucion' }}">{{ '−' if x.kind == 'devolucion' }}{{ x.amount|eur }}</td>
+        <td><span class="badge rounded-pill text-bg-{{ s[0] }}"><i class="bi bi-{{ s[2] }}"></i> {{ s[1] }}</span>{% if x.paid_date %}<div class="small text-muted">{{ x.paid_date|fdate }}</div>{% endif %}</td>
+        <td class="text-end text-nowrap">{% if x.document %}{{ doc_button(x.document, '') }}{% endif %}
+          <a class="btn btn-sm {{ 'btn-success' if x.status != 'pagada' else 'btn-outline-secondary' }}" href="{{ url_for('social.payment', pid=x.id) }}">{% if x.status != 'pagada' %}<i class="bi bi-check2"></i> Pagar{% else %}<i class="bi bi-pencil"></i>{% endif %}</a></td>
+      </tr>
+    {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Sin cuotas en {{ year }}. Pulsa «Recalcular previstas».</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+<details class="card"><summary class="card-header fw-semibold">Tabla de cotización {{ year }} {% if not yr.official %}<span class="badge text-bg-warning">sin orden publicada: se usan las del último año</span>{% endif %}</summary>
+  <div class="card-body small">
+    <p>Tipo total: <strong>{{ yr.rate|num }} %</strong> (contingencias comunes 28,30 %, profesionales 1,30 %, cese de actividad 0,90 %, formación profesional 0,10 % y MEI {{ yr.mei|num }} %). Tarifa plana: <strong>{{ yr.flat_rate|eur }}</strong>/mes. Base máxima: {{ yr.max_base|eur }}. Societarios y familiares colaboradores: base mínima {{ yr.corporate_min_base|eur }}.</p>
+    <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Tramo</th><th>Rendimientos netos mensuales</th><th class="text-end">Base mínima</th><th class="text-end">Cuota mínima</th><th class="text-end">Base máxima</th></tr></thead>
+    <tbody>{% for t in tramos %}<tr><td>{{ t.name }}</td><td>{% if t.income_to %}{{ 'Hasta ' if loop.first else 'De ' ~ t.income_from|eur ~ ' a ' }}{{ t.income_to|eur }}{% else %}Más de {{ t.income_from|eur }}{% endif %}</td><td class="text-end">{{ t.min_base|eur }}</td><td class="text-end">{{ (t.min_base * yr.rate / 100)|round(2)|eur }}</td><td class="text-end">{{ t.max_base|eur }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="text-muted mt-2 mb-0">Fuente: Orden PJC/297/2026, de 30 de marzo, de cotización a la Seguridad Social para 2026 (art. 18), que prorroga las tablas de 2025.</p>
+  </div></details>
+{% endblock %}

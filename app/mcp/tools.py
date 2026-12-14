@@ -41,6 +41,14 @@ class Tool:
 
 
 def _abs_url(endpoint: str, **kw) -> str:
+    from flask import has_request_context
+
+    if not has_request_context():  # llamada desde la CLI o una tarea programada
+        base = current_app.config.get("PUBLIC_BASE_URL")
+        if not base:
+            return ""
+        with current_app.test_request_context(base_url=base):
+            return base.rstrip("/") + url_for(endpoint, **kw)
     base = current_app.config.get("PUBLIC_BASE_URL") or request.host_url.rstrip("/")
     return base + url_for(endpoint, **kw)
 
@@ -383,3 +391,4 @@ _reg(Tool("marcar_modelo_presentado", "Marcar un modelo como presentado",
 
 # Herramientas de inmuebles en alquiler (se registran al importarse).
 from . import rental_tools  # noqa: E402,F401
+from . import finance_tools  # noqa: E402,F401

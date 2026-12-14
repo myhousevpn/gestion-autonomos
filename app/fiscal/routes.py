@@ -309,7 +309,14 @@ def calendar_view():
         by_day.setdefault(i["d"].end, []).append(i)
     prev_m = (date(year, month, 1) - timedelta(days=1))
     next_m = (end + timedelta(days=1))
+    from ..social.services import events_between
+
+    ss_events = [] if only else events_between(current_user.id, start, end)
+    ss_by_day: dict[date, list] = {}
+    for ev in ss_events:
+        ss_by_day.setdefault(ev["date"], []).append(ev)
     return render_template("fiscal/calendar.html", weeks=weeks, by_day=by_day, items=items, month_items=month_items,
+                           ss_events=ss_events, ss_by_day=ss_by_day,
                            year=year, month=month, today=today, prev_m=prev_m, next_m=next_m,
                            models=MODELS, applicable=applicable_models(profile), only=only)
 
@@ -333,6 +340,14 @@ def calendar_ics():
                   "DESCRIPTION:" + desc.replace(",", "\\,").replace(";", "\\;"),
                   "BEGIN:VALARM", "TRIGGER:-P5D", "ACTION:DISPLAY", f"DESCRIPTION:Modelo {d.model} vence en 5 días",
                   "END:VALARM", "END:VEVENT"]
+    from ..social.services import events_between
+
+    for ev in events_between(current_user.id, date(today.year, 1, 1), date(today.year + 1, 12, 31)):
+        uid = f"ss-{ev['kind']}-{ev['date']:%Y%m%d}-{current_user.id}@gestion-autonomos"
+        lines += ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{ev['date']:%Y%m%d}",
+                  f"DTEND;VALUE=DATE:{(ev['date'] + timedelta(days=1)):%Y%m%d}",
+                  "SUMMARY:" + ev["title"].replace(",", "\\,"),
+                  "DESCRIPTION:" + ev["detail"].replace(",", "\\,").replace(";", "\\;"), "END:VEVENT"]
     lines.append("END:VCALENDAR")
     return Response("\r\n".join(lines) + "\r\n", mimetype="text/calendar",
                     headers={"Content-Disposition": "attachment; filename=plazos-fiscales.ics"})

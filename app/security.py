@@ -186,9 +186,9 @@ def audit(action: str, detail: str = "", user_id: int | None = None) -> None:
 def register_security_headers(app) -> None:
     csp = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
-        "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; "
+        "script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "font-src 'self' data:; "
         "img-src 'self' data: blob:; "
         "frame-src 'self' blob:; object-src 'self'; "
         "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"

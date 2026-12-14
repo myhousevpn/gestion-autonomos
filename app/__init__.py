@@ -127,6 +127,11 @@ def _register_guards(app: Flask) -> None:
 
 
 def _register_errors(app: Flask) -> None:
+    @app.errorhandler(400)
+    def bad_request(e):
+        return render_template("errors/error.html", code=400, title="Petición no válida",
+                               message="La petición no es válida o el formulario ha caducado. Vuelve a intentarlo."), 400
+
     @app.errorhandler(403)
     def forbidden(e):
         return render_template("errors/error.html", code=403, title="Acceso denegado",

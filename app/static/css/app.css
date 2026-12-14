@@ -1,6 +1,11 @@
 /* Gestión Autónomos — UI layer on top of Bootstrap 5.3
    Brand colors come from CSS variables injected in base.html (Ajustes → Apariencia). */
 
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; src: url("../vendor/inter/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500; font-display: swap; src: url("../vendor/inter/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: swap; src: url("../vendor/inter/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: swap; src: url("../vendor/inter/inter-latin-700-normal.woff2") format("woff2"); }
+
 :root {
   --sidebar-w: 260px;
   --radius: 14px;
@@ -38,7 +43,10 @@ a { text-decoration: none; }
   position: fixed; inset: 0 auto 0 0; width: var(--sidebar-w); background: var(--brand-dark);
   color: #cbd5e1; display: flex; flex-direction: column; z-index: 1045;
 }
+/* Bootstrap's .offcanvas-lg forces a transparent background at >= lg: restore the brand color */
+.sidebar.offcanvas-lg, .sidebar { background-color: var(--brand-dark) !important; color: #cbd5e1; }
 @media (min-width: 992px) { .sidebar { visibility: visible !important; transform: none !important; } }
+@media (max-width: 991.98px) { .sidebar.offcanvas-lg { width: min(var(--sidebar-w), 85vw); } }
 .sidebar-brand { display: flex; align-items: center; gap: .65rem; padding: 1.1rem 1.1rem .8rem; color: #fff; }
 .brand-logo { max-height: 36px; max-width: 120px; border-radius: 6px; background: #fff; padding: 2px; }
 .brand-mark { width: 36px; height: 36px; border-radius: 10px; background: var(--brand); display: grid; place-items: center; font-size: 1.1rem; }
@@ -70,6 +78,11 @@ a { text-decoration: none; }
 .kpi .kpi-value { font-size: 1.55rem; font-weight: 700; letter-spacing: -.02em; margin-top: .2rem; }
 .kpi .kpi-sub { color: var(--text-muted); font-size: .8rem; }
 .kpi-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 1.2rem; }
+@media (max-width: 575.98px) {
+  .kpi .kpi-value { font-size: 1.15rem; white-space: nowrap; }
+  .kpi .kpi-icon { display: none; }
+  .kpi .card-body { padding: .8rem; }
+}
 .tone-primary { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
 .tone-success { background: #dcfce7; color: #15803d; }
 .tone-danger { background: #fee2e2; color: #b91c1c; }
@@ -81,13 +94,15 @@ a { text-decoration: none; }
 .table > :not(caption) > * > * { padding: .7rem .75rem; }
 .table thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 600; border-bottom-width: 1px; white-space: nowrap; }
 .table-hover tbody tr { cursor: pointer; }
+.nowrap { white-space: nowrap; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 767.98px) {
   .table-stack thead { display: none; }
   .table-stack tbody tr { display: block; border: 1px solid var(--border); border-radius: 12px; margin-bottom: .75rem; padding: .35rem .5rem; background: #fff; }
   .table-stack tbody td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .3rem .4rem; text-align: right; }
   .table-stack tbody td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
-  .table-stack tbody td.num { text-align: right; }
+  .table-stack tbody td.nowrap { white-space: nowrap; }
+.num { text-align: right; }
 }
 
 .badge-status { font-weight: 500; padding: .4em .7em; }
@@ -152,6 +167,11 @@ a { text-decoration: none; }
 
 /* Invoice lines editor */
 .lines-table input { min-width: 70px; }
+.lines-table .line-desc input { min-width: 190px; }
+.lines-table select { min-width: 96px; }
+.lines-table td[data-label="Precio"] input { min-width: 90px; }
+.lines-table select { min-width: 88px; }
+@media (max-width: 767.98px) { .lines-table .line-desc input, .lines-table select, .lines-table input { min-width: 0; } }
 .lines-table td { vertical-align: middle; }
 @media (max-width: 767.98px) {
   .lines-table thead { display: none; }
@@ -175,6 +195,8 @@ a { text-decoration: none; }
 .dropzone.drag { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, #fff); }
 
 /* Charts */
+.table-scroll { max-height: 560px; overflow: auto; }
+.table-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
 .chart-box { position: relative; height: 320px; }
 @media (max-width: 575.98px) { .chart-box { height: 240px; } }
 .filters .form-label { font-size: .75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; margin-bottom: .2rem; }

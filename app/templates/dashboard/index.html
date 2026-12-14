@@ -70,7 +70,7 @@
 <div class="card" id="detailCard">
   <div class="card-header d-flex align-items-center"><i class="bi bi-table me-2"></i> <span id="detailTitle">Facturas del periodo filtrado</span>
     <button class="btn btn-sm btn-link ms-auto d-none" id="clearDrill">Quitar selección</button></div>
-  <div class="table-responsive"><table class="table table-hover align-middle table-stack mb-0">
+  <div class="table-responsive table-scroll"><table class="table table-hover align-middle table-stack mb-0">
     <thead><tr><th>Fecha</th><th>Número</th><th>Tipo</th><th>Contacto</th><th>Categoría</th><th class="num">Base</th><th class="num">Total</th><th class="text-end">Factura</th></tr></thead>
     <tbody id="detailBody"><tr><td colspan="8" class="text-muted">Cargando…</td></tr></tbody>
   </table></div>
@@ -79,7 +79,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
 <script>
 (function () {
   const form = document.getElementById('filters');
@@ -179,7 +179,7 @@
     rows.forEach(r => {
       const tr = tb.insertRow(); tr.dataset.href = r.url;
       const cell = (label, text, cls) => { const td = tr.insertCell(); td.dataset.label = label; td.textContent = text; if (cls) td.className = cls; return td; };
-      cell('Fecha', r.date); cell('Número', r.number, 'fw-semibold');
+      cell('Fecha', r.date); cell('Número', r.number, 'fw-semibold nowrap');
       cell('Tipo', r.direction === 'emitida' ? 'Ingreso' : 'Gasto'); cell('Contacto', r.contact); cell('Categoría', r.category);
       cell('Base', fmtEur(r.base), 'num'); cell('Total', fmtEur(r.total), 'num');
       const td = cell('Factura', '', 'text-end');

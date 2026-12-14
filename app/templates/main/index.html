@@ -83,7 +83,7 @@
     {% for inv in recent %}
       <tr data-href="{{ url_for('invoices.detail', invoice_id=inv.id) }}">
         <td data-label="Tipo">{% if inv.direction == 'emitida' %}<i class="bi bi-arrow-down-left text-success"></i> Ingreso{% else %}<i class="bi bi-arrow-up-right text-danger"></i> Gasto{% endif %}</td>
-        <td data-label="Número" class="fw-semibold">{{ inv.display_number }}</td>
+        <td data-label="Número" class="fw-semibold nowrap">{{ inv.display_number }}</td>
         <td data-label="Fecha">{{ inv.issue_date|fdate }}</td>
         <td data-label="Contacto">{{ inv.contact_name or '—' }}</td>
         <td data-label="Total" class="num">{{ inv.total|eur }}</td>

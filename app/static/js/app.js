@@ -77,6 +77,6 @@
 
   // ---------- Euro formatting helper ----------
   window.fmtEur = function (n) {
-    return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n || 0);
+    return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }).format(n || 0);
   };
 })();

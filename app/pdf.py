@@ -40,6 +40,8 @@ def _styles(primary):
         "s": ParagraphStyle("s", parent=ss["Normal"], fontSize=7.5, leading=10, textColor=colors.HexColor("#475569")),
         "r": ParagraphStyle("r", parent=ss["Normal"], fontSize=9, leading=12, alignment=TA_RIGHT),
         "b": ParagraphStyle("b", parent=ss["Normal"], fontSize=9, leading=12, fontName="Helvetica-Bold"),
+        "h1r": ParagraphStyle("h1r", parent=ss["Heading1"], fontSize=20, textColor=primary, spaceAfter=2, alignment=TA_RIGHT),
+        "br": ParagraphStyle("br", parent=ss["Normal"], fontSize=10, leading=13, fontName="Helvetica-Bold", alignment=TA_RIGHT),
     }
 
 
@@ -90,13 +92,13 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     title = TYPE_TITLES.get(inv.invoice_type, "FACTURA")
     if inv.status == "borrador":
         title = "BORRADOR — " + title
-    right = [_p(title, st["h1"]),
-             _p(f"Nº {inv.display_number}", st["b"]),
-             _p(f"Fecha de expedición: {fmt_date(inv.issue_date)}", st["n"])]
+    right = [_p(title, st["h1r"]),
+             _p(f"Nº {inv.display_number}", st["br"]),
+             _p(f"Fecha de expedición: {fmt_date(inv.issue_date)}", st["r"])]
     if inv.operation_date and inv.operation_date != inv.issue_date:
-        right.append(_p(f"Fecha de operación: {fmt_date(inv.operation_date)}", st["n"]))
+        right.append(_p(f"Fecha de operación: {fmt_date(inv.operation_date)}", st["r"]))
     if inv.due_date:
-        right.append(_p(f"Vencimiento: {fmt_date(inv.due_date)}", st["n"]))
+        right.append(_p(f"Vencimiento: {fmt_date(inv.due_date)}", st["r"]))
     logo = _logo(logo_path)
     header = Table([[logo or "", right]], colWidths=[85 * mm, 93 * mm])
     header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (1, 0), (1, 0), "RIGHT")]))

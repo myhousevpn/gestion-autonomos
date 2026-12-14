@@ -45,7 +45,7 @@
     <tbody>
     {% for inv in page.items %}
       <tr data-href="{{ url_for('invoices.detail', invoice_id=inv.id) }}">
-        <td data-label="Número" class="fw-semibold">{{ inv.display_number }}{% if inv.invoice_type.startswith('R') %} <span class="badge text-bg-light">Rect.</span>{% endif %}</td>
+        <td data-label="Número" class="fw-semibold nowrap">{{ inv.display_number }}{% if inv.invoice_type.startswith('R') %} <span class="badge text-bg-light">Rect.</span>{% endif %}</td>
         <td data-label="Fecha">{{ inv.issue_date|fdate }}</td>
         <td data-label="Contacto">{{ inv.contact_name or '—' }}</td>
         <td data-label="Concepto" class="text-truncate" style="max-width:220px">{{ inv.concept or (inv.lines[0].description if inv.lines else '') }}</td>

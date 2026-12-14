@@ -1,0 +1,40 @@
+# Servidor MCP
+
+El servidor implementa el transporte **Streamable HTTP** del Model Context Protocol en modo *stateless*: cada `POST /mcp` recibe un mensaje JSON-RPC (o un lote) y responde con `application/json`. No usa SSE ni sesiones, por lo que funciona en PythonAnywhere sin procesos en segundo plano.
+
+- Versiones de protocolo aceptadas: `2025-06-18`, `2025-03-26`, `2024-11-05`.
+- Métodos: `initialize`, `notifications/*` (202 sin cuerpo), `ping`, `tools/list`, `tools/call`.
+- `GET /mcp` y `DELETE /mcp` devuelven 405 (no hay stream SSE ni sesiones que cerrar), conforme a la especificación.
+- Autenticación: `Authorization: Bearer ga_…` (token personal; en BD solo se guarda su hash SHA-256).
+- Los tokens de **solo lectura** no ven las herramientas de escritura en `tools/list`.
+- Límite: 120 peticiones/minuto por IP.
+
+## Prueba rápida con curl
+
+```bash
+URL=https://TU_USUARIO.pythonanywhere.com/mcp
+TOKEN=ga_xxxxx
+curl -s $URL -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+
+curl -s $URL -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"proximos_modelos","arguments":{"dias":60}}}'
+```
+
+## Ejemplos de preguntas a tu asistente
+
+- «¿Qué modelos tengo que presentar este mes y cuánto me saldrá el 303?»
+- «¿Cuánto he gastado en publicidad este año y quiénes son mis 3 mejores clientes?»
+- «Registra esta factura de la gestoría (adjunto PDF): 90 € + IVA con retención del 15 %.»
+- «¿Tengo algún modelo vencido sin presentar en 2026?»
+- «Ya he presentado el 130 del 3T con CSV ABC123: márcalo.»
+
+## Herramientas
+
+Ver la tabla del README. Los esquemas JSON completos están en `app/mcp/tools.py` y los devuelve `tools/list`. Cada resultado se entrega como texto JSON y como `structuredContent`.
+
+## Añadir una herramienta
+
+1. Escribe la función `def mi_herramienta(user, args) -> dict` en `app/mcp/tools.py` (lanza `ToolError` para errores visibles al modelo).
+2. Regístrala con `_reg(Tool(nombre, título, descripción, json_schema, función, write=False))`.
+3. Añade un test en `tests/test_app.py`.

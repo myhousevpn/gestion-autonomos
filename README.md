@@ -1,0 +1,294 @@
+# Gestión Autónomos (Flask)
+
+Aplicación web para la **gestión fiscal completa de autónomos en España**: facturación, gastos, modelos de la AEAT, calendario de plazos, dashboards, Verifactu y servidor MCP para conectar asistentes de IA. Segura (2FA obligatorio), multiusuario, 100 % responsive y lista para desplegar en **PythonAnywhere**.
+
+> ⚠️ La app **facilita** el día a día fiscal y prepara **borradores**, pero **no sustituye** los trámites oficiales: los modelos se presentan siempre en la Sede electrónica de la AEAT (la app enlaza a cada uno y permite marcarlos como presentados).
+
+| Inicio | Modelo 303 | Dashboards |
+|---|---|---|
+| ![Inicio](docs/img/inicio.png) | ![Modelo 303](docs/img/modelo303.png) | ![Dashboards](docs/img/dashboards.png) |
+
+---
+
+## Índice
+
+1. [Funcionalidades](#funcionalidades)
+2. [Tecnología y estructura](#tecnología-y-estructura)
+3. [Instalación local](#instalación-local)
+4. [Despliegue en PythonAnywhere](#despliegue-en-pythonanywhere)
+5. [Configuración del 2FA (usuarios)](#configuración-del-2fa-usuarios)
+6. [Verifactu](#verifactu)
+7. [Servidor MCP (Claude, ChatGPT…)](#servidor-mcp-claude-chatgpt)
+8. [Modelos AEAT: alcance y limitaciones](#modelos-aeat-alcance-y-limitaciones)
+9. [Seguridad](#seguridad)
+10. [Tests](#tests)
+11. [Actualizar la aplicación](#actualizar-la-aplicación)
+
+---
+
+## Funcionalidades
+
+**Seguridad y usuarios**
+- Login con **contraseña (Argon2id) + 2FA TOTP obligatorio** (Google Authenticator, Authy, Microsoft Authenticator, 1Password…). Sin 2FA no se accede a nada.
+- 10 **códigos de recuperación** de un solo uso.
+- Usuarios ilimitados con **roles** `admin` / `usuario`; cada usuario ve solo sus datos.
+- CSRF en todos los formularios, **rate limiting** en login/2FA/MCP, bloqueo temporal tras intentos fallidos, protección anti-reutilización de códigos TOTP, cabeceras de seguridad (CSP, HSTS…), registro de auditoría.
+
+**Facturación**
+- Facturas emitidas con **series** y **numeración correlativa** (por año), control de cronología, IVA por línea (21/10/4/5/2/0 %), recargo de equivalencia, **retención IRPF**, operaciones interiores, intracomunitarias, exportaciones, ISP y exentas.
+- Una factura emitida es **inalterable**: se anula o se emite una **rectificativa** (R1-R5) con un clic.
+- **PDF** profesional con tu logo y colores (se archiva automáticamente una copia).
+- **Facturas recibidas (gastos)** con categoría, % deducible, bienes de inversión y subida del PDF o foto (desde el móvil abre la cámara).
+- **Biblioteca de documentos** y **visor global**: cualquier factura física se abre en un visor modal desde el listado, el detalle, los dashboards o los modelos.
+
+**Verifactu** — estructura completa ya implementada y **activable con un solo botón** en Ajustes:
+huella SHA-256 encadenada (validada con los vectores oficiales de la AEAT), registros de alta y anulación **inalterables a nivel de base de datos**, QR tributario y leyenda «VERI*FACTU» en el PDF, XML `RegistroAlta`/`RegistroAnulacion`, verificación de integridad de la cadena y remisión SOAP opcional con certificado.
+
+**Modelos AEAT**: 303, 390, 130, 131, 100, 111, 190, 115, 180, 349, 347 y 036.
+Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consejos), **cálculo automático de casillas** a partir de tus facturas, exportación a **PDF/CSV/JSON**, botón **«Abrir en la AEAT»** (página oficial del procedimiento, en pestaña nueva) y **«Marcar como presentado»** con fecha, CSV y justificante.
+
+**Calendario y Ayuda**
+- Calendario mensual + lista anual con los **plazos oficiales** de los modelos que te aplican (ajuste a día hábil por fines de semana y festivos nacionales, fin de domiciliación), estado de cada uno y **exportación .ics** para Google/Outlook/Apple.
+- Pestaña **Ayuda**: cuándo se presenta cada modelo, obligaciones con Hacienda y Seguridad Social, estimación directa vs. módulos, cómo facturar bien, Verifactu y recordatorios, con **filtro por comunidad autónoma** (IGIC en Canarias, IPSI en Ceuta/Melilla, haciendas forales, impuestos turísticos, etc.).
+
+**Dashboards**: ingresos vs. gastos vs. beneficio, gastos por categoría, principales clientes/proveedores; filtros por fechas (con rangos rápidos), tipo, contacto, categoría, operación, estado y agrupación (día/mes/trimestre/año). **Clic en una barra → facturas de ese periodo → clic → factura física.**
+
+**Personalización**: logo, colores (principal, menú, acento) y pie de factura por usuario.
+
+**MCP**: servidor integrado (Streamable HTTP) con herramientas para consultar/subir facturas, preguntar por ingresos y gastos, recibir avisos de próximos modelos y consultar el estado de las presentaciones.
+
+---
+
+## Tecnología y estructura
+
+- **Python 3.10+**, Flask 3, SQLAlchemy 2, Flask-Login, Flask-WTF (CSRF), Flask-Limiter, Flask-Migrate.
+- argon2-cffi, pyotp, cryptography (Fernet), ReportLab (PDF), qrcode.
+- Bootstrap 5.3, Bootstrap Icons, Chart.js 4 y fuente Inter **empaquetados en `app/static/vendor`** (sin CDN: funciona con CSP estricta).
+- SQLite por defecto; MySQL soportado (recomendado en planes de pago de PythonAnywhere).
+
+```
+gestion-autonomos/
+├── wsgi.py                  # Punto de entrada WSGI (PythonAnywhere)
+├── mcp_stdio_bridge.py      # Puente MCP stdio → HTTP (Claude Desktop)
+├── requirements.txt  .env.example  migrations/
+├── app/
+│   ├── __init__.py          # create_app(): extensiones, blueprints, seguridad
+│   ├── config.py  extensions.py  models.py  security.py  utils.py  stats.py  pdf.py  cli.py
+│   ├── auth/       # login + 2FA + códigos de recuperación
+│   ├── admin/      # usuarios, roles, auditoría
+│   ├── main/       # inicio
+│   ├── contacts/   # clientes y proveedores
+│   ├── invoices/   # facturas (services.py = reglas de negocio)
+│   ├── documents/  # almacenamiento seguro + visor
+│   ├── verifactu/  # service.py (huella, QR, XML), sender.py (remisión)
+│   ├── fiscal/     # catalog.py, calculators.py, calendar.py, ccaa.py, routes.py
+│   ├── dashboard/  settings/  mcp/
+│   ├── templates/  static/
+└── tests/
+```
+
+---
+
+## Instalación local
+
+```bash
+git clone https://github.com/myhousevpn/gestion-autonomos.git
+cd gestion-autonomos
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(64))"   # pega el resultado en SECRET_KEY
+# Para desarrollo local (sin HTTPS) añade en .env:  FLASK_ENV=development
+
+flask --app wsgi db upgrade            # crea las tablas
+flask --app wsgi run                   # http://127.0.0.1:5000
+```
+
+Abre la app: la primera vez verás el asistente **/setup** para crear el administrador (también puedes usar `flask --app wsgi create-admin`). Para probar con datos ficticios: `flask --app wsgi seed-demo tu@email.es`.
+
+---
+
+## Despliegue en PythonAnywhere
+
+Funciona en cuentas gratuitas y de pago. Diseño pensado para sus limitaciones: **sin procesos en segundo plano** (las tareas periódicas son *Scheduled tasks*), **sin WebSockets/SSE** (el MCP es HTTP sin estado) y con cierre de conexiones MySQL inactivas (`pool_recycle=280`).
+
+### 1. Clonar el repositorio (privado)
+En PythonAnywhere abre una **Bash console**:
+```bash
+# Opción A (recomendada): token de GitHub de solo lectura (fine-grained, acceso a este repo)
+git clone https://<TU_TOKEN>@github.com/myhousevpn/gestion-autonomos.git
+# Opción B: clave SSH → ssh-keygen -t ed25519 y añade ~/.ssh/id_ed25519.pub como Deploy key del repo
+cd gestion-autonomos
+```
+
+### 2. Entorno virtual y dependencias
+```bash
+mkvirtualenv --python=python3.12 gestion
+pip install -r requirements.txt
+```
+
+### 3. Variables de entorno
+```bash
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+nano .env
+```
+Rellena como mínimo:
+```ini
+SECRET_KEY=<la clave generada>
+FLASK_ENV=production
+DATABASE_URL=sqlite:////home/TU_USUARIO/gestion-autonomos/instance/app.db
+PUBLIC_BASE_URL=https://TU_USUARIO.pythonanywhere.com
+```
+Con MySQL (pestaña *Databases*): `DATABASE_URL=mysql+mysqldb://TU_USUARIO:PASS@TU_USUARIO.mysql.pythonanywhere-services.com/TU_USUARIO$gestion` y descomenta `mysqlclient` en `requirements.txt`.
+
+### 4. Base de datos y administrador
+```bash
+flask --app wsgi db upgrade
+flask --app wsgi create-admin
+```
+
+### 5. Web app
+Pestaña **Web → Add a new web app → Manual configuration** (misma versión de Python).
+- **Virtualenv**: `/home/TU_USUARIO/.virtualenvs/gestion`
+- **WSGI configuration file** (enlace en la pestaña Web): borra el contenido y deja:
+  ```python
+  import sys
+  path = "/home/TU_USUARIO/gestion-autonomos"
+  if path not in sys.path:
+      sys.path.insert(0, path)
+  from wsgi import application  # noqa
+  ```
+- **Static files**: URL `/static/` → Directory `/home/TU_USUARIO/gestion-autonomos/app/static`
+- **Security**: activa **Force HTTPS**.
+- Pulsa **Reload**.
+
+### 6. Tareas programadas (opcional)
+Pestaña **Tasks**:
+| Tarea | Comando | Frecuencia |
+|---|---|---|
+| Recordatorios por e-mail | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi send-reminders` | Diaria |
+| Remisión Verifactu | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi verifactu-send` | Cada hora (planes de pago) |
+
+> En cuentas gratuitas, PythonAnywhere solo permite conexiones salientes a una lista blanca de dominios: el envío de correos SMTP y la remisión a la AEAT requieren normalmente un plan de pago. El resto de la app funciona igual.
+
+### 7. Copias de seguridad
+Guarda periódicamente `instance/app.db` (o un `mysqldump`) y la carpeta `instance/uploads/`. Las facturas y los registros Verifactu deben conservarse **al menos 4 años**.
+
+---
+
+## Configuración del 2FA (usuarios)
+
+1. Instala en el móvil **Google Authenticator**, **Authy**, Microsoft Authenticator o 1Password.
+2. Inicia sesión con tu e-mail y contraseña. La primera vez verás un **código QR**.
+3. En la app de autenticación pulsa **«+» → Escanear QR** (o introduce la clave manual que aparece debajo).
+4. Escribe el código de 6 dígitos y pulsa **Verificar y activar**.
+5. **Guarda los 10 códigos de recuperación** (se muestran una sola vez).
+6. En adelante: contraseña + código de 6 dígitos en cada acceso.
+
+- **¿Cambias de móvil?** *Ajustes → Seguridad → Reconfigurar 2FA* (pide contraseña y código actual).
+- **¿Has perdido el móvil?** Usa un código de recuperación en la pantalla de verificación. Si tampoco los tienes, un administrador puede **restablecer tu 2FA** en *Usuarios*.
+- El código depende de la hora: si falla, activa la **hora automática** del móvil.
+- El secreto TOTP se guarda **cifrado** con una clave derivada de `SECRET_KEY`. Si cambias `SECRET_KEY`, todos los usuarios tendrán que reconfigurar su 2FA.
+
+---
+
+## Verifactu
+
+Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
+
+- **Fecha de obligatoriedad vigente**: 6 de octubre de 2028 para sociedades y autónomos (Real Decreto-ley 43/2026, BOE 25/11/2026). Activarlo antes es voluntario.
+- **Activación**: *Ajustes → Verifactu → Activar* (entorno de pruebas o producción, confirmación escrita). Irreversible durante el ejercicio.
+- Desde ese momento cada factura emitida genera un `RegistroAlta` encadenado; anular genera un `RegistroAnulacion`. El PDF incluye el QR y la leyenda «VERI*FACTU».
+- **Remisión a la AEAT**: requiere certificado electrónico en PEM (`VERIFACTU_CERT_PEM`, `VERIFACTU_KEY_PEM`). Sin certificado, los registros se generan, encadenan y conservan (estado «pendiente»).
+- País Vasco (TicketBAI/BATUZ) y Navarra tienen sistemas propios: no aplica Verifactu.
+
+---
+
+## Servidor MCP (Claude, ChatGPT…)
+
+Endpoint: `POST https://TU_USUARIO.pythonanywhere.com/mcp` (JSON-RPC 2.0, *Streamable HTTP* sin estado, protocolo `2025-06-18`).
+Autenticación: `Authorization: Bearer <token>` — créalo en **Ajustes → Integración IA (MCP)** (lectura o lectura+escritura; revocable).
+
+| Herramienta | Qué hace | Escritura |
+|---|---|---|
+| `listar_facturas` | Facturas con filtros (tipo, fechas, estado, texto) | |
+| `obtener_factura` | Detalle, líneas, IVA, documentos, Verifactu | |
+| `resumen_ingresos_gastos` | Ingresos, gastos, beneficio, IVA, categorías, top clientes | |
+| `proximos_modelos` | Avisos de plazos próximos con estado y enlaces | |
+| `estado_presentaciones` | Estado de todos los modelos de un ejercicio | |
+| `calcular_modelo` | Borrador con casillas de cualquier modelo | |
+| `info_modelo` | Explicación de un modelo y enlace oficial | |
+| `subir_documento` | Sube un PDF/imagen (Base64) | ✔ |
+| `registrar_factura_recibida` | Registra un gasto (con fichero opcional) | ✔ |
+| `marcar_modelo_presentado` | Registra que ya presentaste un modelo | ✔ |
+
+**Claude Code**
+```bash
+claude mcp add --transport http gestion-autonomos https://TU_USUARIO.pythonanywhere.com/mcp \
+  --header "Authorization: Bearer ga_xxxxx"
+```
+**Claude Desktop** (puente stdio incluido, sin dependencias):
+```json
+{
+  "mcpServers": {
+    "gestion-autonomos": {
+      "command": "python3",
+      "args": ["/ruta/a/gestion-autonomos/mcp_stdio_bridge.py"],
+      "env": { "GA_MCP_URL": "https://TU_USUARIO.pythonanywhere.com/mcp", "GA_MCP_TOKEN": "ga_xxxxx" }
+    }
+  }
+}
+```
+**Otros clientes** (ChatGPT en modo desarrollador, Cursor…): servidor MCP remoto «Streamable HTTP» con la misma URL y cabecera. Más detalles y ejemplos en [`docs/MCP.md`](docs/MCP.md).
+
+---
+
+## Modelos AEAT: alcance y limitaciones
+
+Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
+
+- Los cálculos usan **tus facturas** (emitidas en estado emitida/pagada y todas las recibidas) más algunos **datos adicionales** que la app no puede deducir (amortizaciones, módulos, nóminas, saldos a compensar…).
+- La numeración de casillas sigue los formularios vigentes (2025-2026). La AEAT los revisa casi cada año: **contrasta siempre el borrador** con el formulario oficial antes de presentar.
+- Exportación a PDF, CSV y JSON. La generación del **fichero en formato BOE** (diseños de registro para importación directa en el formulario de la AEAT) está prevista como siguiente fase.
+- Territorio común. Canarias, Ceuta, Melilla, País Vasco y Navarra se señalan con avisos específicos.
+
+---
+
+## Seguridad
+
+- Contraseñas con **Argon2id** (rehash automático si cambian los parámetros); política: ≥ 12 caracteres, mayúsculas, minúsculas y números.
+- **2FA obligatorio**: la sesión solo se crea después del TOTP; los códigos no se pueden reutilizar; secreto cifrado en reposo.
+- Sesiones `Secure`, `HttpOnly`, `SameSite=Lax`, caducidad 8 h, regeneración en el login, `session_protection="strong"`.
+- **CSRF** en todos los formularios (Flask-WTF); el endpoint MCP usa tokens Bearer (hash SHA-256 en BD).
+- **Rate limiting** (10/min en login y 2FA, 120/min en MCP) + **bloqueo** de cuenta 15 min tras 8 fallos.
+- **Subidas**: tipo real por *magic bytes* (PDF, PNG, JPG, WEBP), nombre aleatorio, fuera de `/static`, servidas solo al propietario.
+- Cabeceras: CSP sin orígenes externos, HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Cache-Control: no-store`.
+- **Auditoría** de accesos y acciones sensibles (*Usuarios → Auditoría*).
+
+---
+
+## Tests
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q
+```
+28 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas y el servidor MCP.
+
+---
+
+## Actualizar la aplicación
+
+```bash
+cd ~/gestion-autonomos
+git pull
+workon gestion && pip install -r requirements.txt
+flask --app wsgi db upgrade
+```
+y pulsa **Reload** en la pestaña Web.
+
+---
+
+*Proyecto privado. Información fiscal divulgativa: consulta siempre la normativa vigente y, si lo necesitas, a un asesor fiscal.*

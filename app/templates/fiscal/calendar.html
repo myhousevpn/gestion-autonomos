@@ -11,7 +11,7 @@
   Si <strong>domicilias</strong> el pago, el plazo de presentación termina 5 días antes.
   <span class="d-inline-flex gap-2 ms-1 flex-wrap mt-1">
     <span class="cal-event s-proximo d-inline-block">Próximo</span><span class="cal-event s-en_plazo d-inline-block">En plazo</span>
-    <span class="cal-event s-presentado d-inline-block">Presentado</span><span class="cal-event s-vencido d-inline-block">Vencido sin marcar</span><span class="cal-event s-ss d-inline-block"><i class="bi bi-shield-plus"></i> Seguridad Social</span>
+    <span class="cal-event s-presentado d-inline-block">Presentado</span><span class="cal-event s-vencido d-inline-block">Vencido sin marcar</span><span class="cal-event s-ss d-inline-block"><i class="bi bi-shield-plus"></i> Seguridad Social</span>{% if rm_events is defined %}<span class="cal-event s-rm d-inline-block"><i class="bi bi-building"></i> Registro Mercantil</span>{% endif %}
   </span>
 </div>
 
@@ -44,6 +44,9 @@
             {% for ev in ss_by_day.get(day, []) %}
               <a class="cal-event s-ss" href="{{ url_for('social.index', ejercicio=ev.date.year) }}" title="{{ ev.title }} · {{ ev.detail }}"><i class="bi bi-shield-plus"></i> {{ 'Cuota' if ev.kind == 'cuota' else 'Base' }}</a>
             {% endfor %}
+            {% for ev in rm_by_day.get(day, []) %}
+              <a class="cal-event s-rm" href="{{ url_for('bio.index') }}#obligaciones" title="{{ ev.title }} · {{ ev.detail }}"><i class="bi bi-building"></i> R. Mercantil</a>
+            {% endfor %}
           </div>
         {% endfor %}{% endfor %}
       </div>
@@ -65,6 +68,12 @@
             <div class="text-center" style="min-width:50px"><div class="fw-bold fs-5 lh-1">{{ ev.date.day }}</div><div class="small text-muted">{{ MONTHS_SHORT_ES[ev.date.month-1] }}</div></div>
             <div class="flex-grow-1"><div class="fw-semibold"><i class="bi bi-shield-plus text-primary"></i> {{ ev.title }}</div><div class="small text-muted">Seguridad Social · {{ ev.detail }}</div></div>
             {% if ev.kind == 'cuota' %}<span class="badge rounded-pill text-bg-{{ 'success' if ev.status == 'pagada' else 'warning' }}">{{ 'Pagada' if ev.status == 'pagada' else 'Prevista' }}</span>{% endif %}
+          </a>
+        {% endfor %}
+        {% for ev in rm_events %}
+          <a class="list-group-item list-group-item-action d-flex gap-3 align-items-center" href="{{ url_for('bio.index') }}#obligaciones">
+            <div class="text-center" style="min-width:50px"><div class="fw-bold fs-5 lh-1">{{ ev.date.day }}</div><div class="small text-muted">{{ MONTHS_SHORT_ES[ev.date.month-1] }}</div></div>
+            <div class="flex-grow-1"><div class="fw-semibold"><i class="bi bi-building" style="color:#0f766e"></i> {{ ev.title }}</div><div class="small text-muted">Registro Mercantil · {{ ev.detail }}</div></div>
           </a>
         {% endfor %}
       </div>

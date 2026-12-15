@@ -6,17 +6,23 @@ explica, modelo a modelo, si aplica y por qué.
 
 Fuentes: Ley 35/2006 (IRPF) art. 96 y RD 439/2007 arts. 61 y 109; Ley 37/1992 (IVA)
 arts. 20, 148 y 164; Orden HAC/1148/2018 y órdenes de cada modelo; RD 1065/2007 (347
-y 349); Manual práctico de Renta 2025 (obligación de declarar).
+y 349); Manual práctico de Renta 2025 (obligación de declarar). Sociedades: Ley 27/2014
+(LIS), Ley de Sociedades de Capital y Ley 14/2013 (ver ``fiscal/sociedades.py``).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from datetime import date
+from decimal import Decimal
+
+from . import sociedades as soc
 from .ccaa import CCAA, is_foral, uses_iva
 
 SITUACIONES = {
     "autonomo": "Autónomo persona física (trabajo por mi cuenta)",
-    "societario": "Autónomo societario (administrador o socio de una sociedad)",
+    "empresa": "Empresa (una sociedad: SL, SA, cooperativa…; la app lleva sus impuestos)",
+    "societario": "Autónomo societario (administrador o socio de una sociedad; aquí llevo lo mío)",
     "no_autonomo": "No soy autónomo",
 }
 SITUACIONES_LABORALES = {
@@ -64,6 +70,17 @@ class Summary:
 
 def derive(p) -> None:
     """Aplica la bio a los regímenes y a los indicadores de obligaciones del perfil."""
+    if p.situacion == "empresa":
+        # Una sociedad no tiene IRPF, recargo de equivalencia ni régimen simplificado del IVA (solo personas físicas)
+        p.regimen_iva = "exento" if p.actividad_exenta else "general"
+        p.obligado_130 = False
+        p.obligado_111 = bool(p.tiene_empleados or p.paga_profesionales or p.paga_administrador)
+        p.obligado_115 = bool(p.alquila_local)
+        p.obligado_349 = bool(p.operaciones_ue)
+        p.obligado_347 = bool(p.operaciones_347)
+        if p.irpf_default_rate is None or p.irpf_default_rate in (Decimal("15"), Decimal("7")):
+            p.irpf_default_rate = Decimal("0")  # las facturas de una sociedad no llevan retención por defecto
+        return
     if not p.is_autonomo:
         p.obligado_130 = p.obligado_111 = p.obligado_115 = p.obligado_349 = p.obligado_347 = False
         return
@@ -76,6 +93,8 @@ def derive(p) -> None:
     else:
         p.regimen_iva = "general"
     exempt_130 = p.tipo_actividad in {"profesional", "agraria"} and p.retenciones_70
+    exempt_130 = exempt_130 or soc.irpf_pf_exempt(date.today().year, p.cifra_negocios_anterior,
+                                                   p.renta_anterior_a_devolver)
     p.obligado_130 = p.regimen_irpf != "modulos" and not exempt_130
     p.obligado_111 = bool(p.tiene_empleados or p.paga_profesionales)
     p.obligado_115 = bool(p.alquila_local)
@@ -119,10 +138,13 @@ def obligations(p) -> Summary:
         add(Obligation("SL", "Modelos de la sociedad", "Trimestral y anual", False,
                        "IVA (303/390), retenciones (111/115/190/180), Impuesto sobre Sociedades (200/202), 347, "
                        "349… los presenta la sociedad con su propio NIF, no tú como persona física.",
-                       note="Esta app está pensada para personas físicas: no gestiona la contabilidad de la "
-                            "sociedad."))
+                       note="Si quieres llevar también los impuestos de la sociedad, crea otro usuario para ella y "
+                            "elige «Empresa» en su perfil."))
         return Summary("Eres autónomo societario: la sociedad presenta sus modelos; tú, la Renta y la cuota "
                        "del RETA.", items, warn)
+
+    if p.situacion == "empresa":
+        return _company_obligations(p, ccaa, items, warn)
 
     # Autónomo persona física ----------------------------------------------------
     tipo = TIPOS_ACTIVIDAD.get(p.tipo_actividad, TIPOS_ACTIVIDAD["profesional"])[0].lower()
@@ -154,9 +176,16 @@ def obligations(p) -> Summary:
         add(Obligation("390", "Resumen anual de IVA", "—", False, "Sin 303 no hay resumen anual."))
     else:
         reg = "simplificado (módulos)" if p.regimen_iva == "simplificado" else "general"
+        small = p.cifra_negocios_anterior is not None and p.cifra_negocios_anterior <= Decimal("85000") \
+            and p.regimen_iva == "general"
         add(Obligation("303", "IVA trimestral", "Abril, julio, octubre y enero", True,
                        f"Repercutes IVA en tus facturas (régimen {reg}): cada trimestre ingresas la diferencia "
-                       "entre el IVA cobrado y el deducible."))
+                       "entre el IVA cobrado y el deducible.",
+                       note=("Desde 2027 puedes optar por el nuevo régimen de declaración anual del IVA (volumen de "
+                             "operaciones del año anterior ≤ 85.000 €): una declaración al año y tres pagos a cuenta "
+                             "domiciliados en abril, julio y octubre. La opción para 2027 se ejerce en marzo de 2027 "
+                             "con el 036; Hacienda aún no ha aprobado el modelo. RDL 43/2026, pendiente de "
+                             "convalidación.") if small else ""))
         add(Obligation("390", "Resumen anual de IVA", "Enero", True,
                        "Resumen informativo del IVA del año, junto con el 303 del 4.º trimestre.",
                        note="No lo presentan quienes solo alquilan inmuebles urbanos o solo están en el régimen "
@@ -171,8 +200,16 @@ def obligations(p) -> Summary:
         why = ("Como actividad empresarial no puedes acogerte a la exención del 70 %." if p.tipo_actividad in
                {"empresarial", "comercio_minorista"} else
                "Menos del 70 % de tus ingresos del año pasado llevó retención.")
+        pct = soc.irpf_pf_rate(date.today().year, p.cifra_negocios_anterior)
         add(Obligation("130", "Pago fraccionado de IRPF", "Abril, julio, octubre y enero", True,
-                       f"Actividad {tipo} en estimación directa: adelantas el 20 % del beneficio acumulado. {why}"))
+                       f"Actividad {tipo} en estimación directa: adelantas el {pct:g} % del beneficio acumulado. {why}",
+                       note="Desde 2027 (RDL 43/2026): 19 % si tu cifra de negocios del año anterior fue inferior a "
+                            "250.000 €, y sin pagos fraccionados si fue inferior a 85.000 € y tu última Renta salió a "
+                            "devolver al menos lo que pagaste a cuenta. Indica tu cifra de negocios en Mi perfil."))
+    elif soc.irpf_pf_exempt(date.today().year, p.cifra_negocios_anterior, p.renta_anterior_a_devolver):
+        add(Obligation("130", "Pago fraccionado de IRPF", "—", False,
+                       "Exento desde 2027: tu cifra de negocios del año anterior fue inferior a 85.000 € y tu última "
+                       "Renta salió a devolver al menos lo pagado a cuenta (art. 109.2 RIRPF, RDL 43/2026)."))
     else:
         add(Obligation("130", "Pago fraccionado de IRPF", "—", False,
                        "Exento: al menos el 70 % de tus ingresos profesionales del año anterior llevó retención "
@@ -227,13 +264,198 @@ def obligations(p) -> Summary:
 
 def as_dict(p) -> dict:
     s = obligations(p)
+    company = {}
+    if p.situacion == "empresa":
+        tramos, rate_text = soc.is_rates(p, date.today().year)
+        company = {"forma_juridica": p.forma_juridica, "fecha_constitucion": p.fecha_constitucion.isoformat()
+                   if p.fecha_constitucion else None,
+                   "activo_total": float(p.activo_total) if p.activo_total is not None else None,
+                   "plantilla_media": float(p.plantilla_media) if p.plantilla_media is not None else None,
+                   "entidad_patrimonial": p.entidad_patrimonial, "primer_ejercicio_positivo": p.primer_ejercicio_positivo,
+                   "modalidad_202": p.modalidad_202, "tamano": soc.size_label(p.cifra_negocios_anterior),
+                   "tipo_impuesto_sociedades": rate_text,
+                   "cuentas_anuales": soc.mercantile_size(p.activo_total, p.cifra_negocios_anterior, p.plantilla_media)}
     return {
         "situacion": p.situacion, "situacion_texto": SITUACIONES.get(p.situacion, ""),
         "bio": p.bio, "actividad": p.actividad, "epigrafe_iae": p.epigrafe_iae,
         "tipo_actividad": p.tipo_actividad, "clientes": p.clientes,
         "regimen_irpf": p.regimen_irpf, "regimen_iva": p.regimen_iva, "comunidad_autonoma": p.comunidad_autonoma,
+        "cifra_negocios_anterior": float(p.cifra_negocios_anterior) if p.cifra_negocios_anterior is not None else None,
+        **({"empresa": company} if company else {}),
         "resumen": s.headline,
         "obligaciones": [{"modelo": o.code, "nombre": o.name, "organismo": o.org, "periodicidad": o.period,
                           "aplica": o.applies, "motivo": o.reason, "nota": o.note} for o in s.items],
         "avisos": s.warnings,
     }
+
+
+# ---------------------------------------------------------------------------
+# Empresa (sociedad)
+# ---------------------------------------------------------------------------
+def _eur(v) -> str:
+    return f"{Decimal(v):,.0f} €".replace(",", ".")
+
+
+def _company_obligations(p, ccaa: str, items: list, warn: list) -> Summary:
+    add = items.append
+    year = date.today().year
+    incn = p.cifra_negocios_anterior
+    tramos, rate_text = soc.is_rates(p, year)
+    size = soc.size_label(incn)
+    forma = soc.FORMAS_JURIDICAS.get(p.forma_juridica or "", "Sociedad")
+    size_txt = {"micro": "microempresa a efectos del Impuesto sobre Sociedades (cifra de negocios < 1 M€)",
+                "erd": "empresa de reducida dimensión (cifra de negocios < 10 M€)",
+                "general": "empresa con cifra de negocios de 10 M€ o más",
+                "desconocido": "sociedad (indica su cifra de negocios para afinar)"}[size]
+
+    if is_foral(ccaa):
+        warn.append(f"Domicilio fiscal en {CCAA.get(ccaa)}: el Impuesto sobre Sociedades se rige por la normativa "
+                    "foral (otros tipos, modelos y plazos). Usa esta lista como orientación.")
+    add(Obligation("036", "Declaración censal", "Alta y cada cambio", True,
+                   "Alta antes de empezar (NIF definitivo, actividad, regímenes, ROI) y modificación en el mes "
+                   "siguiente a cualquier cambio. En febrero, si quieres cambiar la modalidad del pago fraccionado "
+                   "(modelo 202)."))
+    add(Obligation("200", "Impuesto sobre Sociedades", "Julio (1-25)", True,
+                   f"Toda sociedad lo presenta cada año, aunque no haya tenido actividad. {rate_text}.",
+                   note="Se presenta con Sociedades WEB en los 25 días naturales siguientes a los 6 meses del cierre "
+                        "(ejercicio natural: del 1 al 25 de julio). La app prepara las cifras desde tus facturas."))
+    must_base = incn is not None and incn > soc.PF_BASE_MANDATORY
+    if must_base:
+        add(Obligation("202", "Pagos fraccionados del Impuesto sobre Sociedades", "Abril, octubre y diciembre (1-20)",
+                       True, "Tu cifra de negocios supera 6 M€: pagas sobre la base imponible del año (art. 40.3 LIS) "
+                             "y debes presentarlo aunque salga cero."))
+    elif p.modalidad_202 == "base":
+        add(Obligation("202", "Pagos fraccionados del Impuesto sobre Sociedades", "Abril, octubre y diciembre (1-20)",
+                       True, "Has optado por calcularlo sobre la base imponible del año en curso (art. 40.3 LIS): pagas "
+                             "si la base acumulada a marzo, septiembre o noviembre es positiva."))
+    else:
+        add(Obligation("202", "Pagos fraccionados del Impuesto sobre Sociedades", "Abril, octubre y diciembre (1-20)",
+                       bool(p.cuota_200_positiva),
+                       "Pagas el 18 % de la cuota de tu último Impuesto sobre Sociedades vencido (cuota íntegra "
+                       "menos deducciones, bonificaciones y retenciones; art. 40.2 LIS)." if p.cuota_200_positiva else
+                       "Tu último Impuesto sobre Sociedades no tuvo cuota positiva: con la modalidad de cuota no hay "
+                       "pago fraccionado y no hace falta presentar el 202.",
+                       note="Si la sociedad es nueva, no hay pago fraccionado hasta tener un 200 con cuota, salvo que "
+                            "optes por la modalidad de base imponible."))
+
+    if not uses_iva(ccaa):
+        tax = "IGIC (Agencia Tributaria Canaria)" if ccaa == "CN" else "IPSI (Ciudad Autónoma)"
+        add(Obligation("303", "IVA trimestral", "—", False, f"En {CCAA.get(ccaa)} no hay IVA: declaras el {tax}."))
+        add(Obligation("390", "Resumen anual de IVA", "—", False, "No procede fuera del territorio del IVA."))
+    elif p.regimen_iva == "exento":
+        add(Obligation("303", "IVA trimestral", "—", False,
+                       "Actividad exenta de IVA (art. 20 LIVA): no repercutes IVA ni presentas el 303 por ella.",
+                       note="Sí lo presentas si haces adquisiciones intracomunitarias o compras con inversión del "
+                            "sujeto pasivo."))
+        add(Obligation("390", "Resumen anual de IVA", "—", False, "Sin 303 no hay resumen anual."))
+    else:
+        add(Obligation("303", "IVA trimestral", "Abril, julio, octubre y enero", True,
+                       "Las sociedades tributan en el régimen general del IVA (el recargo de equivalencia y el "
+                       "simplificado son solo para personas físicas)."))
+        add(Obligation("390", "Resumen anual de IVA", "Enero", True, "Resumen anual con el 303 del 4.º trimestre."))
+    if incn is not None and incn > soc.GRAN_EMPRESA:
+        warn.append("Con más de 6.010.121,04 € de volumen de operaciones eres «gran empresa»: el IVA (303) y las "
+                    "retenciones (111, 115, 123) pasan a ser mensuales y debes llevar los libros por el SII. La app "
+                    "calcula periodos trimestrales: revisa estos modelos con tu asesor.")
+
+    reasons = []
+    if p.tiene_empleados:
+        reasons.append("pagas nóminas")
+    if p.paga_administrador:
+        reasons.append(f"retribuyes al administrador (retención del {soc.admin_withholding(incn):g} %)")
+    if p.paga_profesionales:
+        reasons.append("pagas a profesionales con retención")
+    add(Obligation("111", "Retenciones de trabajo, administradores y profesionales", "Trimestral (1-20)",
+                   p.obligado_111, ("Ingresas las retenciones porque " + ", ".join(reasons) + ".") if reasons else
+                   "No pagas nóminas, ni retribuyes al administrador, ni a profesionales con retención.",
+                   note=("Retención del administrador: 35 %, o 19 % si la cifra de negocios del último ejercicio "
+                         "cerrado fue inferior a 100.000 € (art. 101.2 LIRPF).") if p.paga_administrador else ""))
+    add(Obligation("190", "Resumen anual de retenciones", "Enero", p.obligado_111,
+                   "Resumen del 111 con cada perceptor." if p.obligado_111 else "Sin 111 no hay 190."))
+    add(Obligation("115", "Retenciones por alquiler de local", "Trimestral (1-20)", p.obligado_115,
+                   "La sociedad alquila un local u oficina: retiene el 19 % de la renta." if p.alquila_local
+                   else "La sociedad no alquila locales."))
+    add(Obligation("180", "Resumen anual del alquiler de local", "Enero", p.obligado_115,
+                   "Resumen del 115." if p.obligado_115 else "Sin 115 no hay 180."))
+    add(Obligation("123", "Retenciones de dividendos e intereses", "Trimestral (1-20)", bool(p.reparte_dividendos),
+                   "Repartes dividendos o pagas intereses a socios o a terceros: retienes el 19 % e ingresas la "
+                   "retención el trimestre del pago." if p.reparte_dividendos else
+                   "No repartes dividendos ni pagas intereses con retención."))
+    add(Obligation("193", "Resumen anual de dividendos e intereses", "Enero", bool(p.reparte_dividendos),
+                   "Resumen del 123 con cada perceptor." if p.reparte_dividendos else "Sin 123 no hay 193."))
+    add(Obligation("349", "Operaciones intracomunitarias", "Trimestral", p.obligado_349,
+                   "Operas con empresas de otros países de la UE (alta en el ROI)." if p.operaciones_ue
+                   else "No operas con empresas de la UE."))
+    add(Obligation("347", "Operaciones con terceros", "Febrero", p.obligado_347,
+                   "Algún cliente o proveedor supera 3.005,06 € en el año." if p.operaciones_347
+                   else "Ningún cliente ni proveedor supera 3.005,06 € al año."))
+    add(Obligation("232", "Operaciones vinculadas", "Noviembre", bool(p.operaciones_vinculadas),
+                   "Operaciones con socios, administradores o sociedades del grupo de más de 250.000 € con la misma "
+                   "persona o entidad (o más de 100.000 € en operaciones específicas): se declaran en el 232."
+                   if p.operaciones_vinculadas else
+                   "No tienes operaciones con personas o entidades vinculadas por encima de los umbrales.",
+                   note="Las retribuciones del administrador por su cargo no cuentan como operación vinculada "
+                        "(art. 18.2 LIS)." if p.operaciones_vinculadas else ""))
+
+    # Registro Mercantil (no es la AEAT)
+    if p.forma_juridica in {"sl", "sa", None, ""}:
+        add(Obligation("LIBROS", "Legalización de libros", "Hasta el 30 de abril", True,
+                       "Libro diario, de inventarios y cuentas anuales, de actas y de socios (o de contratos con el "
+                       "socio único): se legalizan telemáticamente en los 4 meses siguientes al cierre.",
+                       org="Registro Mercantil",
+                       note="La app no lleva la contabilidad mercantil (libro diario por partida doble): necesitas un "
+                            "programa de contabilidad o un asesor. Aquí tienes las facturas, el IVA y los impuestos."))
+        add(Obligation("CUENTAS", "Cuentas anuales: formular, aprobar y depositar", "Marzo, junio y julio", True,
+                       "El administrador las formula en 3 meses (31 de marzo), la junta las aprueba en los 6 primeros "
+                       "meses (30 de junio) y se depositan en el Registro Mercantil en el mes siguiente (hasta el 30 de "
+                       "julio), con la declaración de titularidad real si ha cambiado.", org="Registro Mercantil",
+                       note=_accounts_note(p)))
+    elif p.forma_juridica == "cooperativa":
+        warn.append("Las cooperativas depositan sus cuentas en el Registro de Cooperativas y tienen tipos propios en "
+                    "el Impuesto sobre Sociedades (régimen fiscal de cooperativas): revísalo con tu asesor.")
+    if incn is not None:
+        if incn < soc.IAE_EXEMPT:
+            add(Obligation("IAE", "Impuesto sobre Actividades Económicas", "—", False,
+                           f"Exenta: cifra de negocios inferior a 1 M€ ({_eur(incn)}). Solo te das de alta con el 036.",
+                           org="Ayuntamiento"))
+        else:
+            add(Obligation("IAE", "Impuesto sobre Actividades Económicas", "Anual (recibo municipal)", True,
+                           "Con 1 M€ o más de cifra de negocios pagas el IAE: alta con el modelo 840 y recibo anual.",
+                           org="Ayuntamiento / AEAT"))
+    add(Obligation("SS", "Seguridad Social de los trabajadores", "Mensual", bool(p.tiene_empleados),
+                   "Cotizas por tus trabajadores cada mes (Sistema RED: liquidación directa y RNT)."
+                   if p.tiene_empleados else "Sin trabajadores no hay cotizaciones de empresa.",
+                   org="Seguridad Social",
+                   note="El administrador o socio con control efectivo cotiza en el RETA como autónomo societario, a "
+                        "título personal."))
+
+    if p.ejercicio_no_natural:
+        warn.append("Tu ejercicio no coincide con el año natural: el 200 se presenta en los 25 días siguientes a los 6 "
+                    "meses del cierre y los pagos fraccionados por la base se calculan desde el inicio del ejercicio. "
+                    "El calendario de la app usa el año natural.")
+    if incn is None:
+        warn.append("Indica la cifra de negocios del último ejercicio cerrado: decide si aplicas los tipos de "
+                    "microempresa (< 1 M€) o de reducida dimensión (< 10 M€) y la retención del administrador.")
+    if p.entidad_patrimonial:
+        warn.append("Entidad patrimonial (más de la mitad del activo son valores o inmuebles no afectos): no aplica "
+                    "los tipos de microempresa ni de reducida dimensión, ni los incentivos de las ERD.")
+    headline = (f"{forma}, {size_txt}: presentas " +
+                ", ".join(o.code for o in items if o.applies and o.code.isdigit() and o.code != "036") +
+                "; en el Registro Mercantil legalizas libros y depositas cuentas.")
+    return Summary(headline, items, warn)
+
+
+def _accounts_note(p) -> str:
+    sz = soc.mercantile_size(p.activo_total, p.cifra_negocios_anterior, p.plantilla_media)
+    if sz["balance_abreviado"] is None:
+        return "Indica activo, cifra de negocios y plantilla media para saber qué modelo de cuentas te toca."
+    parts = []
+    if sz["micro_pgc"]:
+        parts.append("puedes aplicar los criterios de microempresas del PGC de pymes")
+    if sz["balance_abreviado"]:
+        parts.append("balance y memoria abreviados")
+    if sz["pyg_abreviada"]:
+        parts.append("cuenta de pérdidas y ganancias abreviada")
+    text = "Con tus datos: " + ", ".join(parts) + "." if parts else "Con tus datos formulas cuentas normales."
+    text += " Auditoría obligatoria." if sz["auditoria"] else " Sin auditoría obligatoria."
+    return text + " (La ley exige cumplir los límites dos ejercicios seguidos.)"

@@ -22,7 +22,8 @@ from decimal import Decimal
 from flask import current_app
 
 from ..models import Invoice, TaxFiling, TaxProfile, money
-from ..utils import period_range, quarter_range
+from . import sociedades as soc
+from ..utils import PF_PERIODS, period_range, quarter_range
 
 ZERO = Decimal("0.00")
 
@@ -513,6 +514,8 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
     apply_dj = str(inputs.get("dificil_justificacion", "1" if simplified else "0")) in {"1", "true", "on"}
     rna = Decimal(profile.rendimiento_neto_anterior) if profile and profile.rendimiento_neto_anterior is not None else None
     cfg = current_app.config
+    incn_prev = profile.cifra_negocios_anterior if profile else None
+    pf_rate = soc.irpf_pf_rate(year, incn_prev)
 
     paid_before = ZERO       # suma de resultados positivos de trimestres anteriores (casilla 05)
     negatives_pending = ZERO  # resultados negativos aún no aplicados (casilla 15)
@@ -526,16 +529,17 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
         amortization = _d(q_inputs, "amortizaciones", ZERO)
         expenses += amortization
         dj = ZERO
+        dj_pct, dj_max = soc.dificil_justificacion(year, q, cfg["DIFICIL_JUSTIFICACION_PCT"],
+                                                   cfg["DIFICIL_JUSTIFICACION_MAX"])
         if simplified and apply_dj and income - expenses > 0:
-            dj = money(min((income - expenses) * Decimal(cfg["DIFICIL_JUSTIFICACION_PCT"]) / 100,
-                           Decimal(cfg["DIFICIL_JUSTIFICACION_MAX"])))
+            dj = money(min((income - expenses) * dj_pct / 100, dj_max))
         r = CalcResult("130", year, f"{q}T", inputs=dict(q_inputs))
         S1, S2 = "Actividades económicas (acumulado desde el 1 de enero)", "Liquidación"
         c01 = r.add("01", "Ingresos computables", income, S1)
-        c02 = r.add("02", "Gastos fiscalmente deducibles" + (" (incl. 5 % difícil justificación)" if dj else ""),
-                    expenses + dj, S1)
+        c02 = r.add("02", "Gastos fiscalmente deducibles" +
+                    (f" (incl. {dj_pct:g} % difícil justificación)" if dj else ""), expenses + dj, S1)
         c03 = r.add("03", "Rendimiento neto (01 − 02)", c01 - c02, S1)
-        c04 = r.add("04", "20 % del rendimiento neto (si es positivo)", max(c03, ZERO) * Decimal("0.20"), S1)
+        c04 = r.add("04", f"{pf_rate:g} % del rendimiento neto (si es positivo)", max(c03, ZERO) * pf_rate / 100, S1)
         c05 = r.add("05", "Pagos fraccionados de trimestres anteriores", paid_before, S1)
         c06 = r.add("06", "Retenciones e ingresos a cuenta", withholdings, S1)
         c07 = r.add("07", "Pago fraccionado previo (04 − 05 − 06)", c04 - c05 - c06, S1)
@@ -577,7 +581,21 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
     if profile and profile.rendimiento_neto_anterior is None:
         r.warnings.append("Indica en tu perfil fiscal el rendimiento neto del año anterior para aplicar la "
                           "minoración de la casilla 13 si te corresponde (≤ 12.000 €).")
-    r.summary = f"Beneficio acumulado {r.box('03'):.2f} € × 20 % = {r.box('04'):.2f} €"
+    if year == 2026 and target_q == 4 and simplified and apply_dj:
+        r.warnings.append("4.º trimestre de 2026: los gastos de difícil justificación son del 10 % con un máximo de "
+                          "3.000 € (antes 5 % y 2.000 €). " + soc.RDL_43_2026_NOTE)
+    if year >= 2027:
+        if pf_rate == 19:
+            r.warnings.append("Desde 2027 el pago fraccionado es del 19 % porque tu cifra de negocios del año anterior "
+                              "fue inferior a 250.000 € (art. 101.11 LIRPF). " + soc.RDL_43_2026_NOTE)
+        elif incn_prev is None:
+            r.warnings.append("Desde 2027 el pago fraccionado baja al 19 % si tu cifra de negocios del año anterior fue "
+                              "inferior a 250.000 €: indícala en Mi perfil.")
+        if profile and soc.irpf_pf_exempt(year, incn_prev, profile.renta_anterior_a_devolver):
+            r.warnings.append("No estás obligado a este pago fraccionado: tu cifra de negocios del año anterior fue "
+                              "inferior a 85.000 € y tu última Renta salió a devolver al menos lo pagado a cuenta "
+                              "(art. 109.2 RIRPF). " + soc.RDL_43_2026_NOTE)
+    r.summary = f"Beneficio acumulado {r.box('03'):.2f} € × {pf_rate:g} % = {r.box('04'):.2f} €"
     return r
 
 
@@ -699,6 +717,12 @@ def calc_111(user_id: int, year: int, period: str, inputs: dict | None = None) -
     r.result_type = "ingresar" if res > 0 else "cero"
     if res == 0:
         r.warnings.append("Sin retenciones en el periodo: no es obligatorio presentar el 111.")
+    profile = _profile(user_id)
+    if profile and profile.situacion == "empresa" and profile.paga_administrador:
+        rate = soc.admin_withholding(profile.cifra_negocios_anterior)
+        r.warnings.append(f"Incluye la retribución del administrador en «Rendimientos del trabajo» con una retención del "
+                          f"{rate:g} % (35 %, o 19 % si la cifra de negocios del último ejercicio fue inferior a "
+                          "100.000 €; art. 101.2 LIRPF).")
     r.summary = f"{len(rows)} perceptores · retenciones {c28:.2f} €"
     return r
 
@@ -892,10 +916,13 @@ def calc_100(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     r.add("A", "Amortizaciones", amort, S1)
     previo = r.add("RP", "Rendimiento neto previo", income - expenses - amort, S1)
     dj = ZERO
+    cfg = current_app.config
+    dj_pct, dj_max = soc.dificil_justificacion(year, None, cfg["DIFICIL_JUSTIFICACION_PCT"],
+                                               cfg["DIFICIL_JUSTIFICACION_MAX"])
     if (profile is None or profile.regimen_irpf == "directa_simplificada") and previo > 0:
-        cfg = current_app.config
-        dj = min(previo * Decimal(cfg["DIFICIL_JUSTIFICACION_PCT"]) / 100, Decimal(cfg["DIFICIL_JUSTIFICACION_MAX"]))
-    r.add("DJ", "Provisiones y gastos de difícil justificación (5 %, máx. 2.000 €)", dj, S1)
+        dj = min(previo * dj_pct / 100, dj_max)
+    r.add("DJ", f"Provisiones y gastos de difícil justificación ({dj_pct:g} %, máx. {dj_max:,.0f} €)".replace(",", "."),
+          dj, S1)
     rn = r.add("RN", "Rendimiento neto de la actividad", previo - dj, S1)
 
     pagos = ZERO
@@ -913,6 +940,12 @@ def calc_100(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     r.result_type = "informativa"
     r.warnings.append("Este es un resumen de tu actividad para contrastar con Renta WEB, donde se calcula la "
                       "cuota final teniendo en cuenta el resto de tus rentas y deducciones.")
+    if year == 2026:
+        r.warnings.append("Renta 2026: gastos de difícil justificación del 10 % con un máximo de 3.000 € y reducción "
+                          "general de módulos 5 puntos mayor. " + soc.RDL_43_2026_NOTE)
+    if profile and profile.situacion == "empresa":
+        r.warnings.insert(0, "Las sociedades no presentan la Renta: su impuesto es el de Sociedades (modelo 200). "
+                             "Los socios declaran en su Renta los sueldos y dividendos que cobren.")
     if investments:
         r.warnings.append("Incluye la amortización de tus bienes de inversión en el campo «Amortizaciones».")
     r.summary = f"Rendimiento neto de la actividad: {rn:.2f} €"
@@ -932,7 +965,25 @@ def calc_036(user_id: int, year: int, period: str = "AL", inputs: dict | None = 
                "modulos": "Estimación objetiva (módulos)"}
     iva = {"general": "Régimen general", "simplificado": "Régimen simplificado",
            "recargo_equivalencia": "Recargo de equivalencia", "exento": "Exento"}
-    if p:
+    if p and p.situacion == "empresa":
+        r.add("NIF", "NIF", p.nif or "—", S, kind="text")
+        r.add("NOM", "Razón social", p.nombre_fiscal or "—", S, kind="text")
+        r.add("FJ", "Forma jurídica", soc.FORMAS_JURIDICAS.get(p.forma_juridica or "", "—"), S, kind="text")
+        r.add("DOM", "Domicilio fiscal", ", ".join(filter(None, [p.direccion, p.codigo_postal, p.municipio,
+                                                                p.provincia])) or "—", S, kind="text")
+        r.add("CA", "Comunidad autónoma", CCAA.get(p.comunidad_autonoma, "—"), S, kind="text")
+        r.add("IAE", "Epígrafe IAE", p.epigrafe_iae or "—", S, kind="text")
+        r.add("ACT", "Actividad", p.actividad or "—", S, kind="text")
+        r.add("FC", "Fecha de constitución", p.fecha_constitucion.strftime("%d/%m/%Y") if p.fecha_constitucion
+              else "—", S, kind="text")
+        r.add("IS", "Impuesto directo", "Impuesto sobre Sociedades", S, kind="text")
+        r.add("PF", "Pagos fraccionados (202)", soc.MODALIDADES_202.get(p.modalidad_202, "—"), S, kind="text")
+        r.add("IVA", "Régimen IVA", iva.get(p.regimen_iva, p.regimen_iva), S, kind="text")
+        r.add("ROI", "Registro de Operadores Intracomunitarios", "Sí" if p.obligado_349 else "No", S, kind="text")
+        r.add("RET", "Obligado a retener (111/115/123)",
+              "Sí" if (p.obligado_111 or p.obligado_115 or p.reparte_dividendos) else "No", S, kind="text")
+        r.warnings.append("La modalidad de base imponible del 202 se elige (o se renuncia a ella) con el 036 en febrero.")
+    elif p:
         for code, label, value in [
             ("NIF", "NIF", p.nif or "—"), ("NOM", "Apellidos y nombre / razón social", p.nombre_fiscal or "—"),
             ("DOM", "Domicilio fiscal", ", ".join(filter(None, [p.direccion, p.codigo_postal, p.municipio, p.provincia])) or "—"),
@@ -952,9 +1003,324 @@ def calc_036(user_id: int, year: int, period: str = "AL", inputs: dict | None = 
     return r
 
 
+# ---------------------------------------------------------------------------
+# Sociedades: 200 (Impuesto sobre Sociedades), 202 (pagos fraccionados), 123, 193 y 232
+# ---------------------------------------------------------------------------
+def _saved_inputs(user_id: int, model: str, year: int, period: str) -> dict:
+    """Datos adicionales guardados con el borrador o la presentación de un modelo."""
+    import json
+
+    f = TaxFiling.query.filter_by(user_id=user_id, model=model, year=year, period=period).first()
+    if f and f.data_json:
+        try:
+            return json.loads(f.data_json).get("inputs", {}) or {}
+        except ValueError:
+            return {}
+    return {}
+
+
+def _filed_box(user_id: int, model: str, year: int, period: str, box: str) -> Decimal | None:
+    import json
+
+    f = TaxFiling.query.filter_by(user_id=user_id, model=model, year=year, period=period, status="presentado").first()
+    if not f or not f.data_json:
+        return None
+    try:
+        for b in json.loads(f.data_json).get("boxes", []):
+            if b.get("code") == box:
+                return Decimal(str(b.get("value") or 0))
+    except (ValueError, ArithmeticError):
+        return None
+    return None
+
+
+def _company_result(user_id: int, start: date, end: date, inputs: dict, profile, r: "CalcResult", section: str):
+    """Resultado contable estimado de una sociedad entre dos fechas (facturas + datos manuales)."""
+    issued = _invoices(user_id, "emitida", start, end)
+    received = _invoices(user_id, "recibida", start, end)
+    vat_is_cost = profile is not None and profile.regimen_iva == "exento"
+    income = sum((Decimal(i.base_total) for i in issued), ZERO)
+    expenses = investments = ZERO
+    for inv in received:
+        if not inv.deductible:
+            continue
+        amount = inv.deductible_base + (inv.deductible_vat if vat_is_cost else ZERO)
+        if inv.is_investment_good:
+            investments += amount
+        else:
+            expenses += amount
+    i1 = r.add("I1", "Importe neto de la cifra de negocios (facturas emitidas)", income, section)
+    i2 = r.add("I2", "Otros ingresos (subvenciones, financieros, extraordinarios…)", _d(inputs, "otros_ingresos"), section)
+    g1 = r.add("G1", "Gastos con factura (facturas recibidas deducibles)", expenses, section)
+    g2 = r.add("G2", "Gastos de personal (sueldos, administrador y Seguridad Social a cargo de la empresa)",
+               _d(inputs, "gastos_personal"), section)
+    g3 = r.add("G3", "Amortizaciones", _d(inputs, "amortizaciones"), section)
+    g4 = r.add("G4", "Otros gastos sin factura (tributos, seguros, intereses, comisiones bancarias…)",
+               _d(inputs, "otros_gastos"), section)
+    rc = r.add("RC", "Resultado contable antes de impuestos", i1 + i2 - g1 - g2 - g3 - g4, section)
+    withholdings = sum((Decimal(i.irpf_total) for i in issued), ZERO)
+    return rc, money(withholdings), money(investments), income
+
+
+def _company_inputs(inputs: dict) -> dict:
+    keys = ("otros_ingresos", "gastos_personal", "amortizaciones", "otros_gastos", "ajustes_positivos",
+            "ajustes_negativos", "bin_compensar", "reserva_capitalizacion", "reserva_nivelacion", "deducciones",
+            "retenciones_otras", "complementaria")
+    return {k: _d(inputs, k) for k in keys}
+
+
+def calc_200(user_id: int, year: int, period: str = "0A", inputs: dict | None = None) -> CalcResult:
+    """Estimación del Impuesto sobre Sociedades del ejercicio (año natural).
+
+    Parte de las facturas y de los datos que la contabilidad aporta (nóminas, amortizaciones, ajustes…). El 200 se
+    confecciona en Sociedades WEB con el balance y la cuenta de pérdidas y ganancias oficiales.
+    """
+    inputs = inputs or {}
+    profile = _profile(user_id)
+    no_pf = str(inputs.get("_sin_pf", "")) == "1"
+    clean = {k: v for k, v in inputs.items() if not k.startswith("_")}
+    r = CalcResult("200", year, "0A", inputs=dict(clean))
+    r.inputs.update(_company_inputs(clean))
+    S1, S2, S3, S4 = ("Cuenta de pérdidas y ganancias (estimada)", "Base imponible", "Cuota", "Liquidación")
+    rc, withholdings, investments, income = _company_result(user_id, date(year, 1, 1), date(year, 12, 31), clean,
+                                                            profile, r, S1)
+    ap = r.add("AP", "Ajustes positivos (gastos no deducibles: el propio IS, multas, donativos, liberalidades…)",
+               _d(clean, "ajustes_positivos"), S2)
+    an = r.add("AN", "Ajustes negativos (ingresos exentos, libertad de amortización…)", _d(clean, "ajustes_negativos"), S2)
+    bip = r.add("BIP", "Base imponible previa (resultado contable ± ajustes)", rc + ap - an, S2)
+    wanted = _d(clean, "bin_compensar")
+    allowed = ZERO
+    if bip > 0 and wanted > 0:
+        cap = bip if bip <= Decimal("1000000") else max(Decimal("1000000"), bip * Decimal("0.70"))
+        allowed = min(wanted, cap)
+        if allowed < wanted:
+            r.warnings.append("La compensación de bases negativas se limita al 70 % de la base previa (siempre se puede "
+                              "compensar hasta 1 M€; art. 26 LIS).")
+    binc = r.add("BIN", "Compensación de bases imponibles negativas de años anteriores", allowed, S2)
+    after_bin = bip - binc
+    rcap = r.add("RCAP", "Reducción por reserva de capitalización (art. 25 LIS)",
+                 min(_d(clean, "reserva_capitalizacion"), max(after_bin, ZERO)), S2)
+    size = soc.size_label(profile.cifra_negocios_anterior if profile else None)
+    rniv_in = _d(clean, "reserva_nivelacion")
+    if rniv_in and size not in {"micro", "erd"}:
+        r.warnings.append("La reserva de nivelación solo la aplican las entidades de reducida dimensión (art. 105 LIS).")
+        rniv_in = ZERO
+    rniv = r.add("RNIV", "Reducción por reserva de nivelación (ERD, art. 105 LIS)",
+                 min(rniv_in, max(after_bin - rcap, ZERO) * Decimal("0.10"), Decimal("1000000")), S2)
+    bi = r.add("BI", "Base imponible", after_bin - rcap - rniv, S2)
+
+    tramos, rate_text = soc.is_rates(profile, year) if profile else ([(None, soc.GENERAL_RATE)], "Tipo general del 25 %")
+    cuota, detail = soc.apply_rates(bi, tramos)
+    for n, (span, rate, q) in enumerate(detail, start=1):
+        r.add(f"T{n}", f"Base al {rate:g} %", span, S3)
+        r.add(f"Q{n}", f"Cuota al {rate:g} %", q, S3)
+    ci = r.add("CI", "Cuota íntegra", cuota, S3)
+    ded = r.add("DED", "Deducciones y bonificaciones", min(_d(clean, "deducciones"), ci), S3)
+    cl = r.add("CL", "Cuota líquida", ci - ded, S3)
+    ret = r.add("RET", "Retenciones e ingresos a cuenta (facturas emitidas con retención y otras)",
+                withholdings + _d(clean, "retenciones_otras"), S4)
+    r.add("B202", "Base de los pagos fraccionados del año siguiente (modalidad de cuota): cuota líquida − retenciones",
+          max(cl - ret, ZERO), S4)
+    pf = ZERO
+    if not no_pf:
+        filed = [f for f in TaxFiling.query.filter_by(user_id=user_id, model="202", year=year, status="presentado")]
+        if filed:
+            pf = sum((Decimal(f.result_amount or 0) for f in filed if (f.result_amount or 0) > 0), ZERO)
+        elif profile is not None and profile.situacion == "empresa":
+            for per in ("1P", "2P", "3P"):
+                res = calc_202(user_id, year, per, _saved_inputs(user_id, "202", year, per))
+                if res.result > 0:
+                    pf += res.result
+    if "pagos_fraccionados" in clean and str(clean.get("pagos_fraccionados")).strip() != "":
+        pf = _d(clean, "pagos_fraccionados")
+        r.inputs["pagos_fraccionados"] = pf
+    pfb = r.add("PF", "Pagos fraccionados del ejercicio (modelo 202)", pf, S4)
+    cd = r.add("CD", "Cuota diferencial (cuota líquida − retenciones − pagos fraccionados)", cl - ret - pfb, S4)
+    comp = r.add("COMP", "A deducir: resultado de la declaración anterior (complementaria)",
+                 _d(clean, "complementaria"), S4)
+    res = r.add("RES", "Resultado de la declaración", cd - comp, S4)
+    r.result = money(res)
+    r.result_type = "ingresar" if res > 0 else ("cero" if res == 0 else "devolver")
+    r.summary = f"Base imponible {bi:.2f} € · {rate_text.split(':')[0]} · cuota líquida {cl:.2f} €"
+    r.warnings.append(rate_text + ".")
+    if profile is None or profile.situacion != "empresa":
+        r.warnings.insert(0, "Este modelo es para sociedades: elige «Empresa» en Mi perfil si llevas una sociedad.")
+    r.warnings.append("Estimación a partir de tus facturas y de los datos que añadas. El resultado contable oficial sale "
+                      "de la contabilidad (libro diario) y el 200 se presenta con Sociedades WEB, que pide el balance y "
+                      "la cuenta de pérdidas y ganancias.")
+    if bi < 0:
+        r.warnings.append(f"Base imponible negativa: {-bi:.2f} € de pérdidas que podrás compensar con beneficios de "
+                          "los años siguientes, sin límite temporal (art. 26 LIS). Anótalas para el próximo 200.")
+    if investments:
+        r.warnings.append(f"Tienes {investments:.2f} € en bienes de inversión: no son gasto del año; indica su "
+                          "amortización en «Amortizaciones».")
+    if profile and profile.cifra_negocios_anterior is None:
+        r.warnings.append("Indica en Mi perfil la cifra de negocios del ejercicio anterior para aplicar el tipo de "
+                          "microempresa o de reducida dimensión.")
+    if income >= soc.MICRO_LIMIT and size == "micro":
+        r.warnings.append("Este año has facturado 1 M€ o más: el año que viene no aplicarás los tipos de microempresa.")
+    if rcap and after_bin > 0 and rcap > after_bin * Decimal("0.25"):
+        r.warnings.append("Revisa la reserva de capitalización: tiene un límite porcentual de la base (art. 25 LIS).")
+    return r
+
+
+def calc_202(user_id: int, year: int, period: str, inputs: dict | None = None) -> CalcResult:
+    """Pago fraccionado del Impuesto sobre Sociedades (art. 40 LIS): modalidad de cuota (40.2) o de base (40.3)."""
+    inputs = inputs or {}
+    if period not in PF_PERIODS:
+        period = "1P"
+    profile = _profile(user_id)
+    incn = profile.cifra_negocios_anterior if profile else None
+    forced_base = incn is not None and Decimal(incn) > soc.PF_BASE_MANDATORY
+    modalidad = "base" if forced_base else (inputs.get("modalidad") or (profile.modalidad_202 if profile else "cuota"))
+    if modalidad not in {"cuota", "base"}:
+        modalidad = "cuota"
+    r = CalcResult("202", year, period, inputs=dict(inputs))
+    r.inputs["modalidad"] = modalidad
+    comp = _d(inputs, "complementaria")
+    if modalidad == "cuota":
+        S = "A) Modalidad artículo 40.2 LIS (cuota del último ejercicio vencido)"
+        src_year = year - 2 if period == "1P" else year - 1
+        if str(inputs.get("base_40_2", "")).strip() != "":
+            base = _d(inputs, "base_40_2")
+            origin = "dato introducido"
+        else:
+            filed = _filed_box(user_id, "200", src_year, "0A", "B202")
+            if filed is not None:
+                base, origin = filed, f"modelo 200 de {src_year} presentado"
+            else:
+                src = calc_200(user_id, src_year, "0A", {**_saved_inputs(user_id, "200", src_year, "0A"), "_sin_pf": "1"})
+                base, origin = src.box("B202"), f"estimación del 200 de {src_year} en la app"
+                if not src.box("I1") and not src.box("G1"):
+                    r.warnings.append(f"No hay datos de {src_year} en la app: indica la base del pago fraccionado "
+                                      f"(cuota íntegra − deducciones − bonificaciones − retenciones de tu 200 de {src_year}).")
+        r.inputs["base_40_2"] = base
+        c01 = r.add("01", f"Base del pago fraccionado ({origin})", base, S)
+        c02 = r.add("02", "Resultado de la declaración anterior (solo complementarias)", comp, S)
+        c03 = r.add("03", "A ingresar (18 % de la base − complementaria)", max(c01, ZERO) * Decimal("0.18") - c02, S)
+        res = c03
+        r.summary = f"18 % × {base:.2f} € (cuota del 200 de {src_year})"
+        r.warnings.append(f"El pago de {'abril' if period == '1P' else ('octubre' if period == '2P' else 'diciembre')} "
+                          f"se calcula con el 200 de {src_year}, el último cuyo plazo había vencido el día 1 del mes.")
+    else:
+        S1, S2 = "B) Modalidad artículo 40.3 LIS (base imponible del año en curso)", "Liquidación"
+        start, end = period_range(year, period)
+        rc, withholdings, _inv, _income = _company_result(user_id, start, end, inputs, profile, r, S1)
+        ap = r.add("AP", "Ajustes positivos", _d(inputs, "ajustes_positivos"), S1)
+        an = r.add("AN", "Ajustes negativos", _d(inputs, "ajustes_negativos"), S1)
+        bip = rc + ap - an
+        binc = r.add("BIN", "Compensación de bases imponibles negativas", min(_d(inputs, "bin_compensar"), max(bip, ZERO)), S1)
+        base = r.add("BASE", f"Base del pago fraccionado (1 de enero a {end:%d/%m})", bip - binc, S1)
+        tramos, rate_text = soc.is_rates(profile, year) if profile else ([(None, soc.GENERAL_RATE)], "")
+        pf_tramos = [(lim, soc.pf_percentage(rate, incn)) for lim, rate in tramos]
+        amount, detail = soc.apply_rates(base, pf_tramos)
+        for n, (span, pct, q) in enumerate(detail, start=1):
+            r.add(f"P{n}", f"Base al {pct:g} % (5/7 del tipo del {tramos[n - 1][1]:g} %, redondeado por defecto)", span, S1)
+            r.add(f"I{n}", f"Importe al {pct:g} %", q, S1)
+        imp = r.add("IMP", "Importe del pago fraccionado", amount, S2)
+        ded = r.add("DED", "Bonificaciones", _d(inputs, "deducciones"), S2)
+        ret = r.add("RET", "Retenciones e ingresos a cuenta del periodo", withholdings + _d(inputs, "retenciones_otras"), S2)
+        prev = ZERO
+        for p_prev in list(PF_PERIODS)[: list(PF_PERIODS).index(period)]:
+            filed = _filed_result(user_id, "202", year, p_prev)
+            if filed is None:
+                filed = calc_202(user_id, year, p_prev, {**_saved_inputs(user_id, "202", year, p_prev),
+                                                         "modalidad": "base"}).result
+            prev += max(filed, ZERO)
+        pa = r.add("PA", "Pagos fraccionados anteriores del mismo ejercicio", prev, S2)
+        c02 = r.add("COMP", "Resultado de la declaración anterior (solo complementarias)", comp, S2)
+        res = imp - ded - ret - pa - c02
+        r.summary = f"Base {base:.2f} € × porcentaje 40.3 − retenciones − pagos anteriores"
+        if incn is not None and Decimal(incn) >= soc.PF_BIG:
+            r.warnings.append("Con 10 M€ o más de cifra de negocios hay un pago mínimo del 23 % del resultado contable "
+                              "positivo (DA 14.ª LIS): calcúlalo con tu asesor.")
+    res = max(res, ZERO)
+    r.add("RES", "Resultado a ingresar", res, "Resultado")
+    r.result = money(res)
+    r.result_type = "ingresar" if res > 0 else "cero"
+    if res == 0:
+        r.warnings.append("No hay nada que ingresar." + (" Con más de 6 M€ de cifra de negocios debes presentarlo "
+                                                        "igualmente (marcando «negativa»)." if forced_base else
+                                                        " Si no superas 6 M€ de cifra de negocios, no tienes que "
+                                                        "presentarlo."))
+    if forced_base:
+        r.warnings.append("Tu cifra de negocios supera 6 M€: la modalidad de base imponible es obligatoria.")
+    if profile is None or profile.situacion != "empresa":
+        r.warnings.insert(0, "Este modelo es para sociedades: elige «Empresa» en Mi perfil si llevas una sociedad.")
+    return r
+
+
+def calc_123(user_id: int, year: int, period: str, inputs: dict | None = None) -> CalcResult:
+    """Retenciones sobre dividendos e intereses pagados en el trimestre (19 %)."""
+    inputs = inputs or {}
+    r = CalcResult("123", year, period, inputs=dict(inputs))
+    S1, S2 = "Rentas pagadas en el periodo", "Liquidación"
+    n = int(_d(inputs, "perceptores"))
+    div = r.add("DIV", "Dividendos y participaciones en beneficios (importe íntegro)", _d(inputs, "dividendos"), S1)
+    intr = r.add("INT", "Intereses y otras rentas del capital (importe íntegro)", _d(inputs, "intereses"), S1)
+    r.add("N", "Número de perceptores", n, S1, kind="int")
+    rate = _d(inputs, "porcentaje", Decimal("19")) or Decimal("19")
+    r.inputs.update({"dividendos": div, "intereses": intr, "perceptores": n, "porcentaje": rate})
+    ret = r.add("RET", f"Retenciones e ingresos a cuenta ({rate:g} %)", (div + intr) * rate / 100, S2)
+    comp = r.add("COMP", "Resultado de la declaración anterior (complementaria)", _d(inputs, "complementaria"), S2)
+    res = r.add("RES", "Resultado a ingresar", ret - comp, S2)
+    r.result = money(res)
+    r.result_type = "ingresar" if res > 0 else "cero"
+    if not (div or intr):
+        r.warnings.append("Indica los dividendos o intereses pagados en el trimestre. Si no pagaste ninguno, no "
+                          "presentas el 123.")
+    r.summary = f"Rentas {div + intr:.2f} € × {rate:g} %"
+    return r
+
+
+def calc_193(user_id: int, year: int, period: str = "0A", inputs: dict | None = None) -> CalcResult:
+    r = CalcResult("193", year, "0A", inputs=dict(inputs or {}))
+    rows = []
+    total_base = total_ret = ZERO
+    for q in range(1, 5):
+        res = calc_123(user_id, year, f"{q}T", _saved_inputs(user_id, "123", year, f"{q}T"))
+        base = res.box("DIV") + res.box("INT")
+        if base:
+            rows.append({"periodo": f"{q}T", "base": base, "retencion": res.box("RET")})
+            total_base += base
+            total_ret += res.box("RET")
+    r.add("01", "Base de las retenciones del año (123 presentados o guardados)", total_base, "Resumen")
+    r.add("02", "Retenciones e ingresos a cuenta", total_ret, "Resumen")
+    r.tables.append({"title": "Trimestres con retenciones (modelo 123)", "columns": ["Periodo", "Base", "Retención"],
+                     "keys": ["periodo", "base", "retencion"], "rows": rows})
+    r.warnings.append("El 193 detalla cada socio o prestamista (NIF, clave de la renta, importe y retención): "
+                      "complétalo en el formulario de la Sede con esos datos.")
+    r.summary = f"Retenciones del año: {total_ret:.2f} €"
+    return r
+
+
+def calc_232(user_id: int, year: int, period: str = "0A", inputs: dict | None = None) -> CalcResult:
+    """Ayuda para el 232: terceros con más de 250.000 € en el año (revisa si son personas o entidades vinculadas)."""
+    r = CalcResult("232", year, "0A", inputs=dict(inputs or {}))
+    totals: dict[tuple, dict] = {}
+    for direction in ("emitida", "recibida"):
+        for inv in _invoices(user_id, direction, date(year, 1, 1), date(year, 12, 31)):
+            key = ((inv.contact_nif or "").upper(), inv.contact_name or "")
+            row = totals.setdefault(key, {"nif": key[0], "nombre": key[1], "ventas": ZERO, "compras": ZERO})
+            row["ventas" if direction == "emitida" else "compras"] += Decimal(inv.base_total)
+    rows = [dict(x, total=x["ventas"] + x["compras"]) for x in totals.values()
+            if x["ventas"] + x["compras"] > soc.OPS_VINCULADAS]
+    rows.sort(key=lambda x: -x["total"])
+    r.add("N", "Terceros con más de 250.000 € de operaciones en el año", len(rows), "Revisión", kind="int")
+    r.tables.append({"title": "Revisa si alguno es persona o entidad vinculada (socio ≥ 25 %, administrador, familiar, "
+                              "sociedad del grupo)", "columns": ["NIF", "Nombre", "Ventas", "Compras", "Total"],
+                     "keys": ["nif", "nombre", "ventas", "compras", "total"], "rows": rows})
+    r.warnings.append("La app no sabe quién está vinculado contigo. Además de estos terceros, revisa operaciones sin "
+                      "factura: préstamos con socios, alquileres al socio, compraventas de inmuebles o "
+                      "participaciones. Operaciones específicas de más de 100.000 € también se declaran.")
+    r.summary = f"{len(rows)} terceros por encima de 250.000 €"
+    return r
+
+
 CALCULATORS = {
     "303": calc_303, "390": calc_390, "130": calc_130, "131": calc_131, "111": calc_111, "190": calc_190,
     "115": calc_115, "180": calc_180, "349": calc_349, "347": calc_347, "100": calc_100, "036": calc_036,
+    "200": calc_200, "202": calc_202, "123": calc_123, "193": calc_193, "232": calc_232,
 }
 
 

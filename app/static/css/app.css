@@ -154,6 +154,7 @@ a { text-decoration: none; }
 .cal-event.s-en_plazo { background: #d97706; }
 .cal-event.s-proximo { background: var(--brand); }
 .cal-event.s-ss { background: #6d28d9; }
+.cal-event.s-rm { background: #0f766e; }
 @media (max-width: 767.98px) { .cal-wrap { display: none; } }
 .timeline-item { border-left: 3px solid var(--border); padding: .25rem 0 .9rem 1rem; position: relative; }
 .timeline-item::before { content: ""; position: absolute; left: -7px; top: .45rem; width: 11px; height: 11px; border-radius: 50%; background: var(--brand); }

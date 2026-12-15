@@ -134,6 +134,11 @@ def calendario_fiscal(user: User, args: dict) -> dict:
         for ev in events_between(user.id, start, end):
             items.append({"tipo": "seguridad_social", "fecha": ev["date"].isoformat(), "titulo": ev["title"],
                           "detalle": ev["detail"]})
+        from ..fiscal.calendar import mercantile_events
+
+        for ev in mercantile_events(profile, start, end):
+            items.append({"tipo": "registro_mercantil", "fecha": ev["date"].isoformat(), "titulo": ev["title"],
+                          "detalle": ev["detail"]})
     items.sort(key=lambda i: i.get("hasta") or i.get("fecha"))
     return {"desde": start.isoformat(), "hasta": end.isoformat(), "eventos": items,
             "ics_url": _abs_url("fiscal.calendar_ics")}
@@ -164,18 +169,25 @@ def panel_inicio(user: User, args: dict) -> dict:
     tq = totals_between(user.id, start, end)
     ty = totals_between(user.id, date(today.year, 1, 1), date(today.year, 12, 31))
     iva = calc_303(user.id, today.year, f"{q}T", {"compensar_anteriores": "0"})
-    irpf = calc_130(user.id, today.year, f"{q}T", {}) if profile and profile.regimen_irpf != "modulos" \
-        and profile.obligado_130 else None
+    irpf = calc_130(user.id, today.year, f"{q}T", {}) if profile and profile.situacion == "autonomo" and \
+        profile.regimen_irpf != "modulos" and profile.obligado_130 else None
     filings = filings_map(user.id)
     pend = Invoice.query.filter_by(user_id=user.id, direction="emitida", status="emitida") \
         .order_by(Invoice.issue_date.asc()).all()
     ss_next = (ss_upcoming(user.id, today, 1) or [None])[0]
+    is_est = None
+    if profile and profile.situacion == "empresa":
+        from ..fiscal.calculators import _saved_inputs, calc_200
+
+        est = calc_200(user.id, today.year, "0A", {**_saved_inputs(user.id, "200", today.year, "0A"), "_sin_pf": "1"})
+        is_est = {"base_imponible": _f(est.box("BI")), "cuota_liquida": _f(est.box("CL")), "resumen": est.summary}
     return {
         "trimestre": f"{q}T {today.year}",
         "trimestre_ingresos": _f(tq["income"]), "trimestre_gastos": _f(tq["expenses"]),
         "trimestre_beneficio": _f(tq["profit"]), "anio_ingresos": _f(ty["income"]), "anio_beneficio": _f(ty["profit"]),
         "iva_estimado": {"resultado": _f(iva.result), "tipo": iva.result_type},
         "pago_fraccionado_130_estimado": {"resultado": _f(irpf.result), "tipo": irpf.result_type} if irpf else None,
+        "impuesto_sociedades_estimado": is_est,
         "proximos_plazos": [{"modelo": d.model, "periodo": d.period, "ejercicio": d.fiscal_year,
                              "hasta": d.end.isoformat(), "estado": deadline_status(d, filings, today)}
                             for d in upcoming(profile, today, 75)][:6],
@@ -559,7 +571,8 @@ def eliminar_pago_ss(user: User, args: dict) -> dict:
 # Registro
 # ---------------------------------------------------------------------------
 _MODEL = {"modelo": {"type": "string", "enum": list(MODELS)}, "ejercicio": {"type": "integer"},
-          "periodo": {"type": "string", "description": "1T-4T (trimestrales), 0A (anuales), AL/MO/BA (036)"}}
+          "periodo": {"type": "string", "description": "1T-4T (trimestrales), 1P-3P (pagos del 202: abril, octubre, "
+                                                       "diciembre), 0A (anuales), AL/MO/BA (036)"}}
 _EXTRA = {"datos_adicionales": {"type": "object", "description": "Entradas manuales del modelo (p. ej. "
                                                                  "amortizaciones, cuotas a compensar)"}}
 _ID = {"id": {"type": "integer"}}
@@ -583,7 +596,8 @@ _r("descargar_libros_registro", "Descargar los libros registro (XLSX AEAT)",
     "amortizacion": {"type": "number", "description": "Dotación anual a amortizaciones (opcional)"}},
    descargar_libros_registro)
 _r("calendario_fiscal", "Calendario fiscal y de Seguridad Social",
-   "Plazos de los modelos que aplican al usuario (con su estado) y cargos de la Seguridad Social en un rango.",
+   "Plazos de los modelos que aplican al usuario (con su estado), cargos de la Seguridad Social e hitos del Registro "
+   "Mercantil (sociedades) en un rango.",
    {"desde": _DATE, "hasta": _DATE, "modelo": {"type": "string", "enum": list(MODELS)}}, calendario_fiscal)
 _r("panel_inicio", "Resumen de la pantalla de inicio",
    "Trimestre en curso, IVA y 130 estimados, próximos plazos, pendiente de cobro, presupuestos sin respuesta, "

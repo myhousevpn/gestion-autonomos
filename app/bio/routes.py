@@ -1,7 +1,7 @@
 """Mi perfil: bio fiscal del usuario y obligaciones que se derivan de ella."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -12,13 +12,28 @@ from ..fiscal.calendar import applicable_models
 from ..fiscal.ccaa import CCAA
 from ..models import SocialSecurityProfile, TaxProfile
 from ..security import audit
-from ..utils import parse_date
+from ..fiscal import sociedades as soc
+from ..utils import parse_date, parse_decimal
 
 bp = Blueprint("bio", __name__, url_prefix="/mi-perfil")
 
 BOOL_FIELDS = ("retenciones_70", "tiene_empleados", "paga_profesionales", "alquila_local", "operaciones_ue",
                "operaciones_fuera_ue", "operaciones_347", "actividad_exenta", "trabaja_por_cuenta_ajena",
-               "nuevo_autonomo")
+               "nuevo_autonomo", "renta_anterior_a_devolver",
+               # empresa
+               "paga_administrador", "reparte_dividendos", "operaciones_vinculadas", "cuota_200_positiva",
+               "entidad_patrimonial", "ejercicio_no_natural")
+MONEY_FIELDS = ("cifra_negocios_anterior", "activo_total", "plantilla_media")
+
+
+def _parse_amount(raw):
+    """Importes grandes escritos a la española: «1.200.000», «180.000», «95.000,50» o «95000.5»."""
+    import re
+
+    text = str(raw).strip().replace("€", "").replace(" ", "")
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", text):
+        text = text.replace(".", "").replace(",", ".")
+    return parse_decimal(text, None)
 
 
 def get_profile(user_id: int) -> TaxProfile:
@@ -57,6 +72,28 @@ def apply_bio(p: TaxProfile, data: dict, *, bools_present: bool = True) -> list[
         p.regimen_irpf = data["regimen_irpf"]
     if data.get("comunidad_autonoma") in CCAA:
         p.comunidad_autonoma = data["comunidad_autonoma"]
+    for f in MONEY_FIELDS:
+        if f in data:
+            raw = data.get(f)
+            value = _parse_amount(raw) if raw not in (None, "") else None
+            if raw not in (None, "") and value is None:
+                errors.append(f"No entiendo el importe «{raw}»: escríbelo como 180000 o 180.000.")
+            elif value is not None and value < 0:
+                errors.append("Las cifras de negocios, activo y plantilla no pueden ser negativas.")
+            else:
+                setattr(p, f, value)
+    if "forma_juridica" in data:
+        p.forma_juridica = data["forma_juridica"] if data["forma_juridica"] in soc.FORMAS_JURIDICAS else None
+    if data.get("modalidad_202") in soc.MODALIDADES_202:
+        p.modalidad_202 = data["modalidad_202"]
+    if "fecha_constitucion" in data:
+        p.fecha_constitucion = parse_date(data.get("fecha_constitucion")) if data.get("fecha_constitucion") else None
+    if "primer_ejercicio_positivo" in data:
+        raw = str(data.get("primer_ejercicio_positivo") or "").strip()
+        if raw and (not raw.isdigit() or not 1990 <= int(raw) <= 2100):
+            errors.append("Primer ejercicio con beneficio: indica un año (p. ej. 2025).")
+        else:
+            p.primer_ejercicio_positivo = int(raw) if raw else None
     for f in BOOL_FIELDS:
         if f in data:
             v = data[f]
@@ -86,7 +123,8 @@ def index():
     if request.method == "POST":
         before = set(applicable_models(p))
         data = {k: v for k, v in request.form.items() if k != "csrf_token"}
-        for f in ("situacion_laboral", "bio", "actividad", "epigrafe_iae", "fecha_alta"):
+        for f in ("situacion_laboral", "bio", "actividad", "epigrafe_iae", "fecha_alta", "fecha_constitucion",
+                  "primer_ejercicio_positivo", "forma_juridica", *MONEY_FIELDS):
             data.setdefault(f, "")
         errors = apply_bio(p, data)
         if errors:
@@ -108,4 +146,5 @@ def index():
     db.session.commit()
     return render_template("bio/index.html", p=p, s=ob.obligations(p), situaciones=ob.SITUACIONES,
                            laborales=ob.SITUACIONES_LABORALES, tipos=ob.TIPOS_ACTIVIDAD, clientes=ob.CLIENTES,
-                           ccaa=CCAA)
+                           ccaa=CCAA, formas=soc.FORMAS_JURIDICAS, modalidades=soc.MODALIDADES_202,
+                           rates=soc.is_rates(p, date.today().year)[1] if p.situacion == "empresa" else None)

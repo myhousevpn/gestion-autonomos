@@ -53,6 +53,7 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 
 ## Clasificar gastos con el asistente
 
+- «Tengo una SL de consultoría que facturó 300.000 € el año pasado»: `guardar_perfil_fiscal` con `situacion=empresa`, `forma_juridica=sl` y `cifra_negocios_anterior`; luego `calcular_modelo` con `modelo=200` o `modelo=202` (`periodo` 1P, 2P o 3P) estima el impuesto, y `calendario_fiscal` incluye los hitos del Registro Mercantil.
 - «Soy fisioterapeuta, tengo la consulta alquilada y no cobro IVA»: el asistente llama a `guardar_perfil_fiscal` y te dice qué modelos te tocan. Con `perfil_fiscal` lee tu bio al empezar.
 
 - «Apunta este ticket» (con la foto o el PDF): el asistente llama a `guia_deducibilidad`, decide la etiqueta (actividad, alquiler, renta, no_deducible o pendiente), el % deducible y el motivo, y llama a `registrar_gasto` con su nombre en `asistente`.

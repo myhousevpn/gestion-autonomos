@@ -28,7 +28,7 @@
   </div></div>
 {% endif %}
 
-{% for group, title in [('IVA', 'IVA'), ('IRPF', 'IRPF'), ('Informativa', 'Declaraciones informativas'), ('Censal', 'Censal')] %}
+{% for group, title in [('IVA', 'IVA'), ('IRPF', 'IRPF y retenciones'), ('IS', 'Impuesto sobre Sociedades'), ('Informativa', 'Declaraciones informativas'), ('Censal', 'Censal')] %}
 <h2 class="section-title mt-2">{{ title }}</h2>
 <div class="row g-3 mb-4">
   {% for code, m in models.items() if m.tax == group %}
@@ -48,7 +48,7 @@
         <div class="period-dots mb-3">
           {% for p, f in status[code] %}
             <span class="period-dot {{ 'done' if f and f.status == 'presentado' else ('draft' if f and f.status == 'borrador' else '') }}" title="{{ f.status if f else 'pendiente' }}">
-              {% if f and f.status == 'presentado' %}<i class="bi bi-check2"></i>{% endif %} {{ p|period_label if p != '0A' else 'Anual' }}</span>
+              {% if f and f.status == 'presentado' %}<i class="bi bi-check2"></i>{% endif %} {{ (p[0] ~ '.º pago') if p.endswith('P') else (p|period_label if p != '0A' else 'Anual') }}</span>
           {% endfor %}
         </div>
         {% endif %}

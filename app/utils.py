@@ -95,6 +95,8 @@ def period_range(year: int, period: str) -> tuple[date, date]:
     """'1T'..'4T' -> quarter, '0A' -> year, '01'..'12' -> month."""
     if period.endswith("T"):
         return quarter_range(year, int(period[0]))
+    if period in PF_PERIODS:  # pagos fraccionados del Impuesto sobre Sociedades: acumulado desde enero
+        return date(year, 1, 1), date(year, PF_PERIODS[period][1] + 1, 1) - timedelta(days=1)
     if period == "0A":
         return date(year, 1, 1), date(year, 12, 31)
     if period.isdigit():
@@ -105,9 +107,15 @@ def period_range(year: int, period: str) -> tuple[date, date]:
     return date(year, 1, 1), date(year, 12, 31)
 
 
+# Modelo 202: periodo → (mes de presentación, último mes de la base de la modalidad art. 40.3 LIS)
+PF_PERIODS = {"1P": (4, 3), "2P": (10, 9), "3P": (12, 11)}
+
+
 def period_label(period: str) -> str:
     if period.endswith("T"):
         return f"{period[0]}.º trimestre"
+    if period in PF_PERIODS:
+        return {"1P": "1.er pago (abril)", "2P": "2.º pago (octubre)", "3P": "3.er pago (diciembre)"}[period]
     if period == "0A":
         return "Anual"
     if period.isdigit():

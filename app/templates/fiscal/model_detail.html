@@ -44,6 +44,30 @@
               ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
       '115': [('complementaria', 'Complementaria: resultado anterior (€)', ''), ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
       '100': [('amortizaciones', 'Amortizaciones del año (€)', 'Amortización fiscal de tus bienes de inversión.')],
+      '200': [('otros_ingresos', 'Otros ingresos sin factura emitida (€)', 'Subvenciones, ingresos financieros, extraordinarios…'),
+              ('gastos_personal', 'Gastos de personal del año (€)', 'Sueldos brutos, retribución del administrador y Seguridad Social a cargo de la empresa.'),
+              ('amortizaciones', 'Amortizaciones del año (€)', 'Según las tablas del art. 12 LIS.'),
+              ('otros_gastos', 'Otros gastos sin factura (€)', 'Tributos, seguros, intereses, comisiones bancarias…'),
+              ('ajustes_positivos', 'Ajustes positivos (€)', 'Gastos no deducibles: el propio Impuesto sobre Sociedades, multas, donativos, liberalidades.'),
+              ('ajustes_negativos', 'Ajustes negativos (€)', 'Ingresos exentos, libertad de amortización…'),
+              ('bin_compensar', 'Bases imponibles negativas a compensar (€)', 'Pérdidas fiscales de años anteriores pendientes.'),
+              ('reserva_capitalizacion', 'Reserva de capitalización (€)', 'Reducción del art. 25 LIS (incremento de fondos propios).'),
+              ('reserva_nivelacion', 'Reserva de nivelación (€)', 'Solo entidades de reducida dimensión (máx. 10 % de la base).'),
+              ('deducciones', 'Deducciones y bonificaciones (€)', 'I+D+i, creación de empleo, donativos…'),
+              ('retenciones_otras', 'Otras retenciones soportadas (€)', 'Por ejemplo, de intereses bancarios.'),
+              ('pagos_fraccionados', 'Pagos fraccionados del año (€)', 'Vacío = los 202 presentados o calculados en la app.'),
+              ('complementaria', 'Complementaria: resultado anterior (€)', '')],
+      '202': [('base_40_2', 'Modalidad de cuota: base del pago (€)', 'Cuota íntegra − deducciones − bonificaciones − retenciones del último 200 vencido. Vacío = la app la toma de ese 200.'),
+              ('otros_ingresos', 'Modalidad de base: otros ingresos acumulados (€)', ''),
+              ('gastos_personal', 'Modalidad de base: gastos de personal acumulados (€)', ''),
+              ('amortizaciones', 'Modalidad de base: amortizaciones acumuladas (€)', ''),
+              ('otros_gastos', 'Modalidad de base: otros gastos sin factura (€)', ''),
+              ('ajustes_positivos', 'Modalidad de base: ajustes positivos (€)', ''),
+              ('bin_compensar', 'Modalidad de base: bases negativas a compensar (€)', ''),
+              ('complementaria', 'Complementaria: resultado anterior (€)', '')],
+      '123': [('dividendos', 'Dividendos pagados en el trimestre (importe íntegro, €)', ''), ('intereses', 'Intereses pagados en el trimestre (importe íntegro, €)', ''),
+              ('perceptores', 'Número de perceptores', ''), ('porcentaje', 'Porcentaje de retención (%)', '19 % con carácter general.'),
+              ('complementaria', 'Complementaria: resultado anterior (€)', '')],
     } %}
     {% if extra.get(model.code) %}
     <form method="get" class="card mb-3" id="inputsForm">
@@ -58,7 +82,13 @@
         {% if model.code == '130' %}
           <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_dificil_justificacion" value="0">
             <input class="form-check-input" type="checkbox" name="inp_dificil_justificacion" value="1" id="dj" {{ 'checked' if result.inputs.get('dificil_justificacion') == '1' }}>
-            <label class="form-check-label small" for="dj">Aplicar 5 % de gastos de difícil justificación (solo estimación directa simplificada, máx. 2.000 €/año)</label></div></div>
+            <label class="form-check-label small" for="dj">Aplicar gastos de difícil justificación (solo estimación directa simplificada: {{ '10 %, máx. 3.000 €/año en 2026' if year == 2026 and period == '4T' else '5 %, máx. 2.000 €/año' }})</label></div></div>
+        {% endif %}
+        {% if model.code == '202' %}
+          <div class="col-md-6"><label class="form-label small">Modalidad</label>
+            <select class="form-select form-select-sm" name="inp_modalidad">
+              {% for v, l in [('cuota', 'Sobre la cuota del último 200 (18 %)'), ('base', 'Sobre la base imponible del año (art. 40.3)')] %}<option value="{{ v }}" {{ 'selected' if result.inputs.get('modalidad') == v }}>{{ l }}</option>{% endfor %}</select>
+            <div class="form-text">La modalidad de base se elige con el 036 en febrero; con más de 6 M€ de cifra de negocios es obligatoria.</div></div>
         {% endif %}
         {% if model.code in ['303', '130', '131', '111', '115'] %}
           <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_domiciliar" value="0">

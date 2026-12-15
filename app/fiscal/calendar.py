@@ -4,8 +4,14 @@ Reglas generales (territorio común, AEAT):
 
 * Trimestrales: 1T → 1-20 abril · 2T → 1-20 julio · 3T → 1-20 octubre.
   4T → 1-30 enero (303, 130, 131, 349) o 1-20 enero (111, 115).
-* Anuales: 390 → 1-30 enero · 190 y 180 → 1-31 enero · 347 → febrero ·
+* Anuales: 390 → 1-30 enero · 190, 180 y 193 → 1-31 enero · 347 → febrero ·
   100 (Renta) → abril a 30 de junio.
+* Sociedades: 200 → 1-25 julio (25 días naturales tras los 6 meses del cierre, art. 124 LIS) ·
+  202 → 1-20 de abril, octubre y diciembre del propio ejercicio (art. 40.1 LIS) ·
+  123 → trimestral como el 111 · 232 → noviembre (mes siguiente a los 10 meses del cierre).
+* Registro Mercantil (no son modelos de la AEAT, se muestran como hitos): legalización de
+  libros hasta el 30 de abril, formulación de cuentas el 31 de marzo, junta el 30 de junio y
+  depósito hasta el 30 de julio (ejercicio natural).
 * Si el último día es sábado, domingo o festivo nacional, el plazo se
   traslada al siguiente día hábil (art. 30 Ley 39/2015 y Orden de cada modelo).
 * Con domiciliación bancaria el plazo de presentación termina 5 días antes.
@@ -18,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from ..utils import PF_PERIODS
 from .catalog import MODELS
 from .ccaa import is_foral, uses_iva
 
@@ -90,10 +97,31 @@ def applicable_models(profile) -> list[str]:
     """Modelos periódicos que aplican según el perfil fiscal del usuario."""
     if profile is None:
         return ["303", "390", "130", "100", "347"]
-    if getattr(profile, "situacion", "autonomo") in {"no_autonomo", "societario"}:
+    situacion = getattr(profile, "situacion", "autonomo")
+    if situacion in {"no_autonomo", "societario"}:
         return ["100"]  # la sociedad presenta sus propios modelos; el no autónomo, solo la Renta
     ccaa = profile.comunidad_autonoma
     models: list[str] = []
+    if situacion == "empresa":
+        if uses_iva(ccaa) and profile.regimen_iva != "exento":
+            models += ["303", "390"]
+        models.append("200")
+        incn = profile.cifra_negocios_anterior
+        if profile.modalidad_202 == "base" or profile.cuota_200_positiva or (incn is not None and incn > 6000000):
+            models.append("202")
+        if profile.obligado_111:
+            models += ["111", "190"]
+        if profile.obligado_115:
+            models += ["115", "180"]
+        if profile.reparte_dividendos:
+            models += ["123", "193"]
+        if profile.obligado_349:
+            models.append("349")
+        if profile.obligado_347:
+            models.append("347")
+        if profile.operaciones_vinculadas:
+            models.append("232")
+        return models
     iva_ok = uses_iva(ccaa) and profile.regimen_iva not in {"exento", "recargo_equivalencia"}
     if iva_ok:
         models += ["303", "390"]
@@ -118,11 +146,20 @@ def deadlines_for_fiscal_year(fy: int, models: list[str] | None = None) -> list[
     models = models or list(MODELS)
     out: list[Deadline] = []
     for model in models:
-        if model in {"303", "130", "131", "349", "111", "115"}:
+        if model in {"303", "130", "131", "349", "111", "115", "123"}:
             for q, (m, last) in enumerate([(4, 20), (7, 20), (10, 20)], start=1):
                 out.append(_mk(model, fy, f"{q}T", date(fy, m, 1), date(fy, m, last)))
-            last_jan = 20 if model in {"111", "115"} else 30
+            last_jan = 20 if model in {"111", "115", "123"} else 30
             out.append(_mk(model, fy, "4T", date(fy + 1, 1, 1), date(fy + 1, 1, last_jan)))
+        elif model == "202":
+            for period, (m, _) in PF_PERIODS.items():
+                out.append(_mk(model, fy, period, date(fy, m, 1), date(fy, m, 20)))
+        elif model == "200":
+            out.append(_mk(model, fy, "0A", date(fy + 1, 7, 1), date(fy + 1, 7, 25)))
+        elif model == "193":
+            out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 1, 31), domic=False))
+        elif model == "232":
+            out.append(_mk(model, fy, "0A", date(fy + 1, 11, 1), date(fy + 1, 11, 30), domic=False))
         elif model == "390":
             out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 1, 30), domic=False))
         elif model in {"190", "180"}:
@@ -135,7 +172,7 @@ def deadlines_for_fiscal_year(fy: int, models: list[str] | None = None) -> list[
             d.notes.append("La AEAT publica cada año la fecha exacta de inicio de la campaña de Renta.")
             out.append(d)
     for d in out:
-        if d.model in {"130", "131", "303", "111", "115"} and d.domiciliation_end:
+        if d.model in {"130", "131", "303", "111", "115", "123", "200", "202"} and d.domiciliation_end:
             d.notes.append(f"Si domicilias el pago, presenta antes del {d.domiciliation_end:%d/%m/%Y}.")
     return sorted(out, key=lambda d: (d.end, d.model))
 
@@ -155,3 +192,30 @@ def deadlines_between(start: date, end: date, profile=None) -> list[Deadline]:
 def upcoming(profile, today: date | None = None, days: int = 60) -> list[Deadline]:
     today = today or date.today()
     return [d for d in deadlines_between(today, today + timedelta(days=days), profile) if d.end >= today]
+
+
+def mercantile_events(profile, start: date, end: date) -> list[dict]:
+    """Hitos del Registro Mercantil de una sociedad con ejercicio natural (no son modelos de la AEAT)."""
+    if profile is None or getattr(profile, "situacion", "") != "empresa" or \
+            getattr(profile, "forma_juridica", None) not in {None, "", "sl", "sa"}:
+        return []
+    out = []
+    for y in range(start.year - 1, end.year + 1):
+        fy = y - 1  # hitos del año y que corresponden al ejercicio y-1
+        for d, title, detail in [
+            (date(y, 3, 31), f"Formular las cuentas anuales de {fy}",
+             "El órgano de administración formula cuentas, informe de gestión (si procede) y propuesta de aplicación "
+             "del resultado en los 3 meses siguientes al cierre (art. 253 LSC)."),
+            (date(y, 4, 30), f"Legalizar los libros de {fy}",
+             "Libro diario, de inventarios y cuentas anuales, de actas y de socios: telemáticamente en el Registro "
+             "Mercantil en los 4 meses siguientes al cierre (art. 18 Ley 14/2013)."),
+            (date(y, 6, 30), f"Junta general: aprobar las cuentas de {fy}",
+             "La junta ordinaria aprueba las cuentas y la aplicación del resultado en los 6 primeros meses (art. 164 "
+             "LSC)."),
+            (date(y, 7, 30), f"Depositar las cuentas de {fy} en el Registro Mercantil",
+             "En el mes siguiente a la aprobación (art. 279 LSC), con la declaración de titularidad real si ha "
+             "cambiado. Si la junta se celebra antes, el plazo termina antes."),
+        ]:
+            if start <= d <= end:
+                out.append({"date": d, "title": title, "detail": detail, "kind": "mercantil"})
+    return out

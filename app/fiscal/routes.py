@@ -18,7 +18,7 @@ from ..extensions import db
 from ..models import TaxFiling, TaxProfile, UserSettings, utcnow
 from ..pdf import filing_pdf
 from ..security import audit
-from ..utils import parse_date, parse_decimal, period_label, quarter_of, quarter_range
+from ..utils import PF_PERIODS, parse_date, parse_decimal, period_label, quarter_of, quarter_range
 from .calculators import calculate
 from .calendar import applicable_models, deadlines_between, deadlines_for_fiscal_year, upcoming
 from .catalog import MODELS, get_model
@@ -40,6 +40,8 @@ def periods_for(code: str) -> list[tuple[str, str]]:
     m = MODELS[code]
     if m.periodicity == "trimestral":
         return [(f"{q}T", period_label(f"{q}T")) for q in range(1, 5)]
+    if m.periodicity == "fraccionado":
+        return [(p, period_label(p)) for p in PF_PERIODS]
     if m.periodicity == "censal":
         return [("AL", "Alta"), ("MO", "Modificación"), ("BA", "Baja")]
     return [("0A", "Anual")]
@@ -54,8 +56,11 @@ def default_period(code: str, today: date | None = None) -> tuple[int, str]:
         return (today.year - 1, "4T") if q == 0 else (today.year, f"{q}T")
     if m.periodicity == "censal":
         return today.year, "MO"
-    # Annual returns are filed the following year (Renta until June)
-    return (today.year - 1 if today.month <= 6 else today.year), "0A"
+    if m.periodicity == "fraccionado":  # 202: el pago de abril, octubre o diciembre más cercano
+        return today.year, "1P" if today.month <= 4 else ("2P" if today.month <= 10 else "3P")
+    # Las anuales se presentan el año siguiente: Renta hasta junio, Sociedades en julio, 232 en noviembre
+    last_month = {"200": 7, "232": 11}.get(code, 6)
+    return (today.year - 1 if today.month <= last_month else today.year), "0A"
 
 
 def filings_map(user_id: int) -> dict[str, TaxFiling]:
@@ -159,7 +164,7 @@ def models_index():
     filings = filings_map(current_user.id)
     status = {}
     for code in MODELS:
-        if MODELS[code].periodicity == "trimestral":
+        if MODELS[code].periodicity in {"trimestral", "fraccionado"}:
             status[code] = [(p, filings.get(f"{code}-{year}-{p}")) for p, _ in periods_for(code)]
         elif MODELS[code].periodicity == "anual":
             status[code] = [("0A", filings.get(f"{code}-{year}-0A"))]
@@ -358,8 +363,14 @@ def calendar_view():
     ss_by_day: dict[date, list] = {}
     for ev in ss_events:
         ss_by_day.setdefault(ev["date"], []).append(ev)
+    from .calendar import mercantile_events
+
+    rm_events = [] if only else mercantile_events(profile, start, end)
+    rm_by_day: dict[date, list] = {}
+    for ev in rm_events:
+        rm_by_day.setdefault(ev["date"], []).append(ev)
     return render_template("fiscal/calendar.html", weeks=weeks, by_day=by_day, items=items, month_items=month_items,
-                           ss_events=ss_events, ss_by_day=ss_by_day,
+                           ss_events=ss_events, ss_by_day=ss_by_day, rm_events=rm_events, rm_by_day=rm_by_day,
                            year=year, month=month, today=today, prev_m=prev_m, next_m=next_m,
                            models=MODELS, applicable=applicable_models(profile), only=only)
 
@@ -373,7 +384,7 @@ def calendar_ics():
     items = deadlines_between(date(today.year, 1, 1), date(today.year + 1, 12, 31), profile)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//GestionAutonomos//ES", "CALSCALE:GREGORIAN",
-             "X-WR-CALNAME:Plazos fiscales autónomo"]
+             "X-WR-CALNAME:Plazos fiscales"]
     for d in items:
         model = MODELS[d.model]
         desc = f"{model.name}. Plazo: {d.start:%d/%m/%Y} - {d.end:%d/%m/%Y}. Presentación: {model.url}"
@@ -391,6 +402,16 @@ def calendar_ics():
                   f"DTEND;VALUE=DATE:{(ev['date'] + timedelta(days=1)):%Y%m%d}",
                   "SUMMARY:" + ev["title"].replace(",", "\\,"),
                   "DESCRIPTION:" + ev["detail"].replace(",", "\\,").replace(";", "\\;"), "END:VEVENT"]
+    from .calendar import mercantile_events
+
+    for ev in mercantile_events(profile, date(today.year, 1, 1), date(today.year + 1, 12, 31)):
+        uid = f"rm-{ev['date']:%Y%m%d}-{current_user.id}@gestion-autonomos"
+        lines += ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{ev['date']:%Y%m%d}",
+                  f"DTEND;VALUE=DATE:{(ev['date'] + timedelta(days=1)):%Y%m%d}",
+                  "SUMMARY:" + ev["title"].replace(",", "\\,"),
+                  "DESCRIPTION:" + ev["detail"].replace(",", "\\,").replace(";", "\\;"),
+                  "BEGIN:VALARM", "TRIGGER:-P10D", "ACTION:DISPLAY", "DESCRIPTION:" + ev["title"].replace(",", "\\,"),
+                  "END:VALARM", "END:VEVENT"]
     lines.append("END:VCALENDAR")
     return Response("\r\n".join(lines) + "\r\n", mimetype="text/calendar",
                     headers={"Content-Disposition": "attachment; filename=plazos-fiscales.ics"})

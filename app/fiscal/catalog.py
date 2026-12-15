@@ -222,6 +222,93 @@ MODELS: dict[str, TaxModel] = {
         tips=["Tras el 036, recuerda darte de alta en la Seguridad Social (RETA) antes de iniciar la actividad.",
               "Cambiar de estimación directa a módulos (o al revés) se comunica en diciembre para el año siguiente."],
     ),
+    # ---------------------------------------------------------------- Sociedades
+    "200": TaxModel(
+        code="200", name="Modelo 200 — Impuesto sobre Sociedades. Declaración anual", short="Impuesto sobre Sociedades",
+        tax="IS", periodicity="anual", url=SEDE + "GE04.shtml", icon="building",
+        what=("Es la declaración anual con la que una sociedad (SL, SA, cooperativa, sociedad civil con objeto "
+              "mercantil…) liquida el impuesto sobre su beneficio. Se parte del resultado contable, se hacen los "
+              "ajustes fiscales (gastos no deducibles, etc.), se compensan pérdidas de años anteriores y a la base "
+              "imponible se le aplica el tipo que corresponda a la sociedad. De la cuota se restan las deducciones, "
+              "las retenciones soportadas y los pagos fraccionados (202) del año."),
+        who=("Todas las sociedades y demás entidades sujetas al Impuesto sobre Sociedades con domicilio fiscal en "
+             "territorio común, aunque no hayan tenido actividad ni ingresos en el año."),
+        when=("En los 25 días naturales siguientes a los 6 meses posteriores al cierre del ejercicio: si coincide "
+              "con el año natural, del 1 al 25 de julio del año siguiente (si domicilias, 5 días antes)."),
+        how=("Tipos en 2026: general 25 %; entidades de reducida dimensión (cifra de negocios < 10 M€) 23 %; "
+             "microempresas (< 1 M€) 19 % hasta 50.000 € de base y 21 % el resto; entidades de nueva creación 15 % "
+             "el primer año con beneficio y el siguiente. La app calcula una estimación con tus facturas y los "
+             "datos que añadas (nóminas, amortizaciones, ajustes…); el 200 se confecciona en Sociedades WEB, que "
+             "pide el balance y la cuenta de pérdidas y ganancias de tu contabilidad."),
+        tips=[
+            "El resultado contable debe salir de la contabilidad oficial (libro diario): la app no la lleva por ti.",
+            "Los tipos de microempresa y de reducida dimensión dependen de la cifra de negocios del ejercicio anterior.",
+            "Gastos que no se deducen: el propio Impuesto sobre Sociedades, multas y sanciones, donativos, "
+            "liberalidades y gastos no justificados con factura.",
+            "Las pérdidas (bases imponibles negativas) se compensan en los años siguientes sin límite temporal.",
+            "La AEAT ofrece «datos fiscales» de Sociedades desde junio: compáralos con tus cifras.",
+        ],
+    ),
+    "202": TaxModel(
+        code="202", name="Modelo 202 — Impuesto sobre Sociedades. Pagos fraccionados", short="Pagos a cuenta de Sociedades",
+        tax="IS", periodicity="fraccionado", url=SEDE + "GE00.shtml", icon="cash-coin",
+        what=("Son los tres pagos a cuenta del Impuesto sobre Sociedades del año en curso. Hay dos modalidades: "
+              "sobre la cuota del último Impuesto sobre Sociedades vencido (18 %, art. 40.2 LIS) o sobre la base "
+              "imponible acumulada del año (5/7 del tipo de gravamen, redondeado por defecto, art. 40.3 LIS)."),
+        who=("Las sociedades cuyo último 200 vencido tuvo cuota positiva (modalidad de cuota), las que han optado por "
+             "la modalidad de base y, siempre, las que superaron 6 M€ de cifra de negocios en los 12 meses anteriores "
+             "(obligadas a la modalidad de base y a presentarlo aunque salga cero). Las demás no lo presentan si no "
+             "hay nada que ingresar."),
+        when=("Del 1 al 20 de abril, octubre y diciembre (si domicilias, hasta el 15). El de abril se calcula con el "
+              "200 de hace dos años (el del año anterior aún no ha vencido) y los de octubre y diciembre con el 200 "
+              "presentado en julio."),
+        how=("Modalidad de cuota: 18 % × (cuota íntegra − deducciones − bonificaciones − retenciones del último 200). "
+             "Modalidad de base: base imponible de enero a marzo, a septiembre o a noviembre × porcentaje (2026: "
+             "17 % con el 25 %; 16 % con el 23 %; microempresas 13 % hasta 50.000 € y 15 % el resto) − retenciones del "
+             "periodo − pagos anteriores del año."),
+        tips=[
+            "La modalidad de base se elige con el 036 en febrero y obliga ese año y los siguientes hasta que renuncies.",
+            "Si prevés pérdidas este año, la modalidad de base evita adelantar impuesto por el beneficio pasado.",
+            "Una sociedad nueva no hace pagos fraccionados hasta tener un 200 con cuota (salvo que elija la base).",
+        ],
+    ),
+    "123": TaxModel(
+        code="123", name="Modelo 123 — Retenciones sobre dividendos e intereses", short="Retenciones de capital",
+        tax="IRPF", periodicity="trimestral", url=SEDE + "GH04.shtml", icon="piggy-bank",
+        what=("Autoliquidación en la que ingresas las retenciones (19 %) que practicas al repartir dividendos a tus "
+              "socios o al pagar intereses (por ejemplo, de un préstamo de un socio a la sociedad)."),
+        who="Sociedades y autónomos que pagan dividendos, participaciones en beneficios o intereses sujetos a retención.",
+        when=("Del 1 al 20 de abril, julio y octubre, y del 1 al 20 de enero (4.º trimestre), solo en los trimestres "
+              "en que hayas pagado esas rentas. Grandes empresas: mensual."),
+        how="Base (importe íntegro pagado) × 19 % = retención a ingresar. Se presenta en el formulario de la Sede.",
+        tips=["El dividendo se retiene cuando se paga, no cuando se acuerda en la junta.",
+              "Los dividendos a otra sociedad pueden no llevar retención si aplica la exención por participación "
+              "(art. 21 LIS y art. 61 RIS): revísalo."],
+    ),
+    "193": TaxModel(
+        code="193", name="Modelo 193 — Resumen anual de retenciones sobre capital mobiliario", short="Resumen anual del 123",
+        tax="Informativa", periodicity="anual", url=SEDE + "GI12.shtml", autoliquidacion=False, icon="list-ol",
+        what="Resumen anual de los 123 del año con el detalle de cada socio o prestamista que cobró dividendos o intereses.",
+        who="Quien haya presentado algún 123 en el año.",
+        when="Del 1 al 31 de enero del año siguiente.",
+        how="Por perceptor: NIF, nombre, clave de la renta, importe íntegro y retención. Se presenta por fichero o formulario.",
+        tips=["La suma de las retenciones del 193 debe coincidir con lo ingresado en los 123 del año."],
+    ),
+    "232": TaxModel(
+        code="232", name="Modelo 232 — Operaciones vinculadas", short="Operaciones vinculadas",
+        tax="Informativa", periodicity="anual", url=SEDE + "GI43.shtml", autoliquidacion=False, icon="diagram-3",
+        what=("Declaración informativa de las operaciones con personas o entidades vinculadas (socios con al menos el "
+              "25 %, administradores, sus familiares, sociedades del grupo) y con paraísos fiscales."),
+        who=("Sociedades con operaciones con una misma persona o entidad vinculada de más de 250.000 € en el año "
+             "(a valor de mercado), o con operaciones específicas de más de 100.000 €, o con jurisdicciones no "
+             "cooperativas sea cual sea el importe."),
+        when="En el mes siguiente a los 10 meses posteriores al cierre: si es el año natural, del 1 al 30 de noviembre.",
+        how=("Por cada persona o entidad vinculada: tipo de operación, importe y método de valoración. La retribución "
+             "del administrador por su cargo no se declara (art. 18.2 LIS)."),
+        tips=["Las operaciones vinculadas deben hacerse a valor de mercado y conviene documentarlo (contrato, "
+              "cálculo del precio).",
+              "Un préstamo de la sociedad al socio (o al revés) es operación vinculada: fija un interés de mercado."],
+    ),
 }
 
 QUARTERLY_MODELS = [c for c, m in MODELS.items() if m.periodicity == "trimestral"]

@@ -11,7 +11,7 @@
 <div class="alert alert-primary d-flex flex-wrap align-items-center gap-2"><i class="bi bi-person-vcard fs-4"></i>
   <div class="flex-grow-1"><strong>Cuéntanos quién eres.</strong> Con unas preguntas sobre tu situación y tu actividad sabremos qué modelos tienes que presentar.</div>
   <a class="btn btn-sm btn-primary" href="{{ url_for('bio.index') }}">Completar mi perfil</a></div>
-{% elif profile.situacion != 'autonomo' %}
+{% elif profile.situacion in ['no_autonomo', 'societario'] %}
 <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2"><i class="bi bi-info-circle"></i>
   <div class="flex-grow-1">{{ 'No eres autónomo' if profile.situacion == 'no_autonomo' else 'Eres autónomo societario' }}: tu obligación con Hacienda como persona física es la Renta. Usa <a href="{{ url_for('finance.index') }}">Mis gastos</a> e <a href="{{ url_for('rentals.index') }}">Inmuebles</a> para tus finanzas.</div>
   <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('bio.index') }}">Mi perfil</a></div>
@@ -61,9 +61,13 @@
         <div class="d-flex justify-content-between mb-2"><span>Pago fraccionado IRPF (modelo 130)</span>
           <span class="fw-bold">{{ irpf.result|eur }} {{ result_badge(irpf.result_type) }}</span></div>
         {% endif %}
+        {% if sociedades %}
+        <div class="d-flex justify-content-between mb-2"><span>Impuesto sobre Sociedades del año <span class="small text-muted">(estimado, modelo 200)</span></span>
+          <a class="fw-bold text-nowrap ms-2" href="{{ url_for('fiscal.model_detail', code='200', ejercicio=today.year) }}">{{ sociedades.box('CL')|eur }}</a></div>
+        {% endif %}
         {% if ss_next %}
         <div class="d-flex justify-content-between mb-2"><span>Próxima cuota de autónomos <span class="small text-muted">({{ ss_next.due_date|fdate }})</span></span>
-          <a class="fw-bold" href="{{ url_for('social.index') }}">{{ ss_next.amount|eur }}</a></div>
+          <a class="fw-bold text-nowrap ms-2" href="{{ url_for('social.index') }}">{{ ss_next.amount|eur }}</a></div>
         {% endif %}
         {% if pending_expenses %}
         <div class="d-flex justify-content-between mb-2"><span>Gastos sin clasificar</span>

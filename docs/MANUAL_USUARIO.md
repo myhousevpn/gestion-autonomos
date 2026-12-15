@@ -1,11 +1,11 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.5 · diciembre de 2026
+Versión 1.6 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
 
-Gestión Autónomos es una aplicación web para que un trabajador autónomo en España lleve en un solo sitio su facturación, sus gastos, sus obligaciones con Hacienda y la documentación que las justifica. Funciona en el navegador del ordenador, la tableta o el móvil, y no hace falta instalar nada.
+Gestión Autónomos es una aplicación web para que un trabajador autónomo en España (o una pequeña sociedad: SL, SA, microempresa) lleve en un solo sitio su facturación, sus gastos, sus obligaciones con Hacienda y la documentación que las justifica. Funciona en el navegador del ordenador, la tableta o el móvil, y no hace falta instalar nada.
 
 **Qué puedes hacer con ella**
 
@@ -13,6 +13,7 @@ Gestión Autónomos es una aplicación web para que un trabajador autónomo en E
 - Emitir facturas legales (completas, simplificadas y rectificativas) con numeración correlativa y PDF con tu logo, y saber en todo momento cuáles están **cobradas** y cuáles no.
 - Registrar los gastos y guardar la factura física (PDF o foto) de cada ingreso y gasto.
 - Calcular los modelos de la AEAT (303, 390, 130, 131, 100, 111, 115, 180, 190, 347, 349 y 036) a partir de tus facturas y **descargar el fichero oficial** que la Sede Electrónica importa directamente.
+- Si tienes una **sociedad**, estimar el **Impuesto sobre Sociedades (modelo 200)** y sus **pagos fraccionados (202)**, las retenciones de dividendos (123 y 193), la informativa de operaciones vinculadas (232) y tener en el calendario los plazos del **Registro Mercantil** (formular, legalizar libros, aprobar y depositar cuentas).
 - Descargar los **libros registro** de IVA e IRPF en el formato común de la AEAT.
 - Apuntar **todos tus gastos**, personales o de trabajo, con la etiqueta **deducible / no deducible** (la puede poner tu asistente de IA).
 - Llevar tus **cuotas de autónomo**: previstas, pagadas, regularización estimada y trámites con la Seguridad Social.
@@ -111,7 +112,7 @@ Dedica diez minutos a este capítulo antes de emitir la primera factura: los dat
 
 Es lo primero que conviene rellenar. En **Mi perfil y obligaciones** cuentas quién eres y, si eres autónomo, a qué te dedicas. Con eso la app decide qué modelos tienes que presentar, los pone en el calendario y te explica cada uno.
 
-1. Elige tu situación: **autónomo persona física**, **autónomo societario** (administrador o socio de una sociedad) o **no soy autónomo** (indica si trabajas por cuenta ajena, eres pensionista, estás en desempleo…).
+1. Elige tu situación: **autónomo persona física**, **empresa** (la app lleva los impuestos de una sociedad: SL, SA, cooperativa…; apartado 3.0.1), **autónomo societario** (administrador o socio de una sociedad; aquí llevas lo tuyo como persona física) o **no soy autónomo** (indica si trabajas por cuenta ajena, eres pensionista, estás en desempleo…).
 2. Escribe una **breve bio**: unas líneas sobre ti y lo que haces. Tu asistente de IA la lee para clasificar mejor tus gastos.
 3. Si eres autónomo, describe tu actividad (a qué te dedicas, epígrafe del IAE, fecha de alta), el **tipo de actividad** (profesional, empresarial, comercio minorista o agraria), a quién facturas y cómo calculas el IRPF (estimación directa o módulos).
 4. Responde **sí o no**: si te diste de alta hace menos de 3 años, si el 70 % de tus ingresos llevó retención el año pasado, si tu actividad está exenta de IVA, si tienes trabajadores, si pagas a profesionales con retención, si alquilas un local, si operas con la UE o fuera de ella y si algún cliente o proveedor supera 3.005,06 € al año.
@@ -129,8 +130,38 @@ Ejemplos de lo que decide:
 | Operas con empresas de la UE | Alta en el ROI y modelo 349 |
 | No eres autónomo, o eres autónomo societario | Como persona física, solo la Renta (y la cuota del RETA si eres societario) |
 | Vives en Canarias, Ceuta o Melilla | IGIC o IPSI en vez del IVA |
+| Eliges **Empresa** | 200, 202 (si toca), 303/390 y los de retenciones; nunca 130 ni Renta; Registro Mercantil e IAE |
 
 Los indicadores de **Ajustes → Perfil fiscal** («Modelos que presento») se rellenan solos desde aquí; puedes ajustarlos a mano si tu asesor te indica otra cosa.
+
+### 3.0.1 Empresa y microempresa: la sociedad
+
+Si eliges **Empresa**, el usuario representa a la sociedad (su NIF empieza por letra: B para una SL, A para una SA, F para una cooperativa…). Si además eres el administrador, crea otro usuario para ti como **autónomo societario** y lleva allí tu cuota del RETA y tu Renta.
+
+1. En **La actividad de la sociedad** indica a qué se dedica, el epígrafe del IAE y la **cifra de negocios del último ejercicio cerrado** (puedes escribir «300.000» o «300000»). Es el dato que decide los tipos del impuesto.
+2. En **Tu sociedad** indica la forma jurídica, la fecha de constitución, el **primer año con beneficio** (si es reciente, aplica el 15 % de entidad de nueva creación), el activo total, la plantilla media y la **modalidad del pago fraccionado** (sobre la cuota o sobre la base).
+3. Responde sí o no: si el último 200 salió con cuota a pagar, si retribuye al administrador, si reparte dividendos o paga intereses a socios, si tiene operaciones con socios o el grupo de más de 250.000 €, si es una entidad patrimonial y si su ejercicio no coincide con el año natural.
+4. Pulsa **Guardar y ver mis obligaciones**.
+
+**Tipos del Impuesto sobre Sociedades que aplica la app**
+
+| Entidad (cifra de negocios del año anterior) | 2025 | 2026 | 2027 | 2028 | 2029 y siguientes |
+|---|---|---|---|---|---|
+| Microempresa (< 1 M€): primeros 50.000 € / resto | 21 % / 22 % | 19 % / 21 % | 17 % / 20 % | 17 % / 20 % | 17 % / 20 % |
+| Reducida dimensión (< 10 M€) | 24 % | 23 % | 22 % | 21 % | 20 % |
+| Resto | 25 % | 25 % | 25 % | 25 % | 25 % |
+| Nueva creación (primer año con base positiva y el siguiente) | 15 % | 15 % | 15 % | 15 % | 15 % |
+
+Las entidades patrimoniales no aplican los tipos reducidos (25 %). Fuente: Ley 27/2014, art. 29 y disposición transitoria 44.ª (Ley 7/2024).
+
+**Qué obligaciones verás**
+
+- **AEAT**: 036 (alta y cambios), 200 (anual, julio), 202 (abril, octubre y diciembre, si toca), 303 y 390, 111 y 190 (si paga al administrador, a trabajadores o a profesionales), 115 y 180 (local alquilado), 123 y 193 (dividendos o intereses), 347, 349 y 232. Con más de 6.010.121,04 € de facturación pasarías a gran empresa (liquidaciones mensuales y SII): la app te avisa.
+- **Registro Mercantil** (SL y SA): legalizar los libros (hasta el 30 de abril), formular las cuentas (31 de marzo), aprobarlas en junta (30 de junio) y depositarlas (30 de julio). Con activo, cifra de negocios y plantilla la app te dice si puedes usar el PGC de microempresas, balance y cuenta de pérdidas y ganancias abreviados y si la auditoría es obligatoria.
+- **IAE**: exenta si la cifra de negocios es inferior a 1 M€.
+- **Seguridad Social**: la sociedad cotiza por sus trabajadores (Sistema RED); el administrador con control efectivo es autónomo societario a título personal.
+
+> **Importante.** La app no lleva la contabilidad mercantil por partida doble (libro diario, balance). El 200 se presenta con **Sociedades WEB**, que necesita el balance y la cuenta de pérdidas y ganancias de tu contabilidad. Usa la estimación de la app para contrastar y prever el impuesto.
 
 ### 3.1 Perfil fiscal
 
@@ -397,18 +428,27 @@ Si el validador de la AEAT muestra avisos (por ejemplo, un NIF no identificado),
 | 131 Módulos | Sí (`131.txt`) | Formulario → Importar (salvo si aplicas la minoración de la casilla 09: entonces en el formulario) |
 | 100 Renta | Libros registro (`.xlsx`) | Renta WEB → «Importar Libros Registro» (apartado 6.6) |
 | 036 Censo | No | Formulario web de la Sede |
+| 200 Impuesto sobre Sociedades | No | Sociedades WEB (necesita la contabilidad); la app da el borrador de cifras |
+| 202 Pagos fraccionados de Sociedades | No | Formulario de la Sede: copia las casillas del borrador |
+| 123 Retenciones de dividendos e intereses | No | Formulario de la Sede |
+| 193 Resumen anual del 123 | No | Formulario de la Sede (con cada perceptor) |
+| 232 Operaciones vinculadas | No | Formulario de la Sede; la app lista los terceros que superan los umbrales |
 
 Cada fichero usa el diseño de registro oficial del ejercicio que declaras (por ejemplo, el 390 y el 190 de 2026 llevan los campos nuevos de ese año). Además, cada modelo se puede exportar con **Exportar** como **PDF** (borrador para revisar o enviar a tu asesor), **CSV** o **JSON**.
 
 ### 6.4 Notas por modelo
 
 - **303**: el IVA a compensar de trimestres anteriores se propone automáticamente, encadenando el saldo pendiente (casilla 87) de cada trimestre. En el 4T, un resultado negativo se solicita como devolución (necesitas el IBAN en el perfil). Si domicilias, el plazo acaba 5 días antes.
-- **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Resta los pagos de los trimestres anteriores y los resultados negativos pendientes. En estimación directa simplificada añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año). Los bienes de inversión se amortizan: indica la amortización acumulada.
+- **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Resta los pagos de los trimestres anteriores y los resultados negativos pendientes. En estimación directa simplificada añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año); para 2026 el Real Decreto-ley 43/2026 lo sube al **10 % con un máximo de 3.000 €**, también en el pago del 4.º trimestre. Desde 2027 el porcentaje del 130 baja al **19 %** si tu cifra de negocios del año anterior es inferior a 250.000 €, y no tienes que presentarlo si fue inferior a 85.000 € y tu última Renta salió a devolver al menos lo que pagaste a cuenta (indícalo en **Mi perfil**). El RDL está pendiente de convalidación: si se derogara, la app volverá a las reglas anteriores. Los bienes de inversión se amortizan: indica la amortización acumulada.
 - **131**: indica el rendimiento neto previo anual calculado con los módulos de tu actividad y el personal asalariado; la app aplica el porcentaje (2 %, 3 % o 4 %), las retenciones, la minoración y los negativos de trimestres anteriores con la numeración oficial de casillas. Si te corresponde la minoración (rendimiento neto del año anterior ≤ 12.000 €), presenta ese trimestre en el formulario copiando las casillas.
 - **390**: se genera con todas las facturas del año, la clave de actividad del perfil y el resultado del 303 del 4T.
 - **111 y 190**: recogen las retenciones que **tú** practicas (a profesionales, empleados…).
 - **115 y 180**: recogen las retenciones del alquiler de tu local. Requieren los datos del inmueble en la ficha del arrendador.
 - **347**: incluye a cada cliente o proveedor con el que superes 3.005,06 € en el año (IVA incluido), con el desglose trimestral. Las operaciones intracomunitarias y las facturas con retención no se incluyen.
+- **200**: parte de las facturas del año y de los datos que añades (gastos de personal, amortizaciones, ajustes, bases negativas, reservas de capitalización y nivelación, deducciones). Aplica los tipos por tramos según tu tamaño, la compensación de bases negativas con el límite del 70 % (siempre hasta 1 M€) y resta retenciones y pagos fraccionados. La casilla **B202** es la base de los pagos fraccionados del año siguiente.
+- **202**: en la **modalidad de cuota** (art. 40.2 LIS) es el 18 % de la cuota del último 200 vencido: el pago de abril usa el 200 de dos años antes y los de octubre y diciembre el del año anterior. En la **modalidad de base** (art. 40.3 LIS) aplica a la base acumulada los 5/7 del tipo, redondeados por defecto (2026: 13 % y 15 % la microempresa, 16 % la de reducida dimensión, 17 % el resto) y resta retenciones y pagos anteriores del año. Con más de 6 M€ de cifra de negocios la modalidad de base es obligatoria y hay que presentarlo aunque salga cero.
+- **123 y 193**: retención del 19 % sobre dividendos e intereses pagados a socios o prestamistas; el 193 resume los 123 del año.
+- **232**: se presenta en noviembre del año siguiente si hay operaciones con la misma persona o entidad vinculada de más de 250.000 €, o específicas de más de 100.000 €.
 - **349**: lista los clientes y proveedores de la UE por trimestre con la clave de operación (E entregas, A adquisiciones, S servicios prestados, I servicios recibidos). Una rectificativa de una operación de un trimestre anterior se declara como **rectificación** de ese trimestre (nueva base y base declarada antes), como exige el diseño de la AEAT.
 
 ### 6.5 Libros registro
@@ -652,6 +692,9 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | Art. 66 LGT y art. 30 del Código de Comercio | Conservación: no se pueden borrar facturas emitidas ni usuarios con facturas |
 | RGPD (UE) 2016/679 y LOPDGDD 3/2018 | Política de privacidad, minimización, exportación de datos (portabilidad), supresión, cifrado del secreto 2FA, contraseñas con Argon2, registro de auditoría |
 | LSSI 34/2002 (art. 22.2) | Solo cookie técnica de sesión; no requiere consentimiento |
+| Ley 27/2014 del Impuesto sobre Sociedades (arts. 26, 29, 40, 105; DT 44.ª) | Tipos por tamaño y año, compensación de bases negativas, pagos fraccionados en sus dos modalidades, reserva de nivelación |
+| Real Decreto Legislativo 1/2010 (Ley de Sociedades de Capital) y Ley 14/2013 | Plazos de formulación, junta, depósito de cuentas y legalización de libros en el calendario |
+| Real Decreto-ley 43/2026 | Gastos de difícil justificación de 2026, porcentaje del 130 desde 2027 y exención del 130 para rendimientos bajos |
 
 **Lo que sigue siendo responsabilidad tuya**
 

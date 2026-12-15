@@ -173,7 +173,8 @@ class TaxProfile(db.Model):
     obligado_347 = db.Column(db.Boolean, nullable=False, default=True)
 
     # Bio fiscal: quién es el usuario y a qué se dedica (deriva los modelos que debe presentar)
-    situacion = db.Column(db.String(20), nullable=False, default="autonomo")  # autonomo | societario | no_autonomo
+    situacion = db.Column(db.String(20), nullable=False, default="autonomo")
+    # autonomo | empresa | societario | no_autonomo
     situacion_laboral = db.Column(db.String(20))  # asalariado | pensionista | desempleado | estudiante | otro
     bio = db.Column(db.Text)
     tipo_actividad = db.Column(db.String(20), nullable=False, default="profesional")
@@ -190,11 +191,39 @@ class TaxProfile(db.Model):
     trabaja_por_cuenta_ajena = db.Column(db.Boolean, nullable=False, default=False)
     perfil_revisado_at = db.Column(db.DateTime)
 
+    # Cifra de negocios del último ejercicio cerrado: tipos del Impuesto sobre Sociedades (empresa) y,
+    # desde 2027, porcentaje y exención del modelo 130 (autónomos, RDL 43/2026)
+    cifra_negocios_anterior = db.Column(db.Numeric(14, 2))
+    renta_anterior_a_devolver = db.Column(db.Boolean, nullable=False, default=False)  # 130: art. 109.2 RIRPF (2027)
+
+    # Empresa (situacion = "empresa"): datos de la sociedad
+    forma_juridica = db.Column(db.String(20))  # sl | sa | cooperativa | sociedad_civil | otra
+    fecha_constitucion = db.Column(db.Date)
+    ejercicio_no_natural = db.Column(db.Boolean, nullable=False, default=False)
+    activo_total = db.Column(db.Numeric(14, 2))
+    plantilla_media = db.Column(db.Numeric(8, 2))
+    entidad_patrimonial = db.Column(db.Boolean, nullable=False, default=False)
+    primer_ejercicio_positivo = db.Column(db.Integer)  # nueva creación: tipo del 15 % ese año y el siguiente
+    modalidad_202 = db.Column(db.String(5), nullable=False, default="cuota")  # cuota (40.2) | base (40.3)
+    cuota_200_positiva = db.Column(db.Boolean, nullable=False, default=True)
+    paga_administrador = db.Column(db.Boolean, nullable=False, default=False)
+    reparte_dividendos = db.Column(db.Boolean, nullable=False, default=False)  # o paga intereses a socios: 123/193
+    operaciones_vinculadas = db.Column(db.Boolean, nullable=False, default=False)  # modelo 232
+
     user = db.relationship("User", back_populates="profile")
 
     @property
     def is_autonomo(self) -> bool:
         return (self.situacion or "autonomo") == "autonomo"
+
+    @property
+    def is_empresa(self) -> bool:
+        return self.situacion == "empresa"
+
+    @property
+    def has_activity(self) -> bool:
+        """Presenta modelos de actividad (IVA, retenciones…) con su propio NIF: autónomo o empresa."""
+        return self.is_autonomo or self.is_empresa
 
     @property
     def is_modulos(self) -> bool:

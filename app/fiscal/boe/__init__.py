@@ -50,6 +50,16 @@ NOT_APPLICABLE = {
            "Renta WEB» (formato de la AEAT) e impórtalo en el apartado de actividades en estimación directa "
            "(«Importar Libros Registro»): rellena los ingresos, los gastos y las retenciones.",
     "036": "El modelo 036 se cumplimenta directamente en el formulario web de la Sede; no existe fichero de importación.",
+    "200": "El Impuesto sobre Sociedades se confecciona y presenta con Sociedades WEB, que necesita el balance y la cuenta "
+           "de pérdidas y ganancias de tu contabilidad (o con un programa de contabilidad que genere el fichero). Usa el "
+           "borrador de la app para contrastar las cifras: base imponible, tipo, cuota, retenciones y pagos fraccionados.",
+    "202": "El modelo 202 se presenta en el formulario de la Sede («Modelo 202. Ejercicio 2026 y siguientes»): elige la "
+           "modalidad y copia las casillas del borrador (base, porcentaje, retenciones y pagos anteriores).",
+    "123": "El modelo 123 se presenta en el formulario de la Sede: copia la base y las retenciones del borrador.",
+    "193": "El modelo 193 se presenta por formulario o fichero en la Sede, con el detalle de cada perceptor (NIF, clave de "
+           "la renta, importe y retención), que la app no registra.",
+    "232": "El modelo 232 se presenta por formulario o fichero en la Sede con el detalle de cada operación vinculada; la "
+           "app te ayuda a detectar los terceros que superan 250.000 €.",
 }
 INFORMATIVE = {"190", "180", "347", "349"}
 

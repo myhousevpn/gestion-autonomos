@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..bio.routes import BOOL_FIELDS, apply_bio, get_profile
 from ..extensions import db
 from ..fiscal import obligations as ob
+from ..fiscal import sociedades as soc
 from ..fiscal.calendar import applicable_models
 from ..fiscal.ccaa import CCAA
 from ..models import User
@@ -38,8 +39,9 @@ def guardar_perfil_fiscal(user: User, args: dict) -> dict:
 
 
 _reg(Tool("perfil_fiscal", "Mi perfil fiscal y mis obligaciones",
-          "Bio del usuario (si es autónomo o no, a qué se dedica, a quién factura, regímenes) y la lista de modelos "
-          "y obligaciones que le corresponden con el motivo. Léela al empezar para adaptar tus respuestas.",
+          "Bio del usuario (autónomo, empresa/sociedad, autónomo societario o no autónomo; a qué se dedica, a quién "
+          "factura, regímenes, tamaño de la sociedad y tipo del Impuesto sobre Sociedades) y la lista de modelos y "
+          "obligaciones (AEAT, Seguridad Social, Registro Mercantil) con el motivo. Léela al empezar.",
           {"type": "object", "properties": {}, "additionalProperties": False}, perfil_fiscal))
 _reg(Tool("guardar_perfil_fiscal", "Completar o actualizar mi perfil fiscal",
           "Guarda la bio del usuario a partir de lo que te cuente y recalcula qué modelos debe presentar. Envía solo "
@@ -54,5 +56,16 @@ _reg(Tool("guardar_perfil_fiscal", "Completar o actualizar mi perfil fiscal",
               "clientes": {"type": "string", "enum": list(ob.CLIENTES)},
               "regimen_irpf": {"type": "string", "enum": ["directa_simplificada", "directa_normal", "modulos"]},
               "comunidad_autonoma": {"type": "string", "enum": list(CCAA)},
+              "cifra_negocios_anterior": {"type": "number", "minimum": 0,
+                                          "description": "Cifra de negocios (ventas sin IVA) del último ejercicio cerrado"},
+              "forma_juridica": {"type": "string", "enum": list(soc.FORMAS_JURIDICAS),
+                                 "description": "Solo empresa"},
+              "fecha_constitucion": _DATE,
+              "activo_total": {"type": "number", "minimum": 0, "description": "Empresa: activo total al cierre"},
+              "plantilla_media": {"type": "number", "minimum": 0, "description": "Empresa: plantilla media"},
+              "primer_ejercicio_positivo": {"type": "integer",
+                                            "description": "Empresa de nueva creación: primer año con base imponible "
+                                                           "positiva (tipo del 15 % ese año y el siguiente)"},
+              "modalidad_202": {"type": "string", "enum": list(soc.MODALIDADES_202)},
               **{f: {"type": "boolean"} for f in BOOL_FIELDS}},
            "additionalProperties": False}, guardar_perfil_fiscal, write=True))

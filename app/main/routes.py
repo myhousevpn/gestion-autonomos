@@ -71,7 +71,13 @@ def index():
 
     iva = calc_303(current_user.id, today.year, f"{q}T", {"compensar_anteriores": "0"})
     irpf = None
-    if profile and profile.regimen_irpf != "modulos" and profile.obligado_130:
+    sociedades = None
+    if profile and profile.situacion == "empresa":
+        from ..fiscal.calculators import _saved_inputs, calc_200
+
+        sociedades = calc_200(current_user.id, today.year, "0A",
+                              {**_saved_inputs(current_user.id, "200", today.year, "0A"), "_sin_pf": "1"})
+    elif profile and profile.regimen_irpf != "modulos" and profile.obligado_130:
         irpf = calc_130(current_user.id, today.year, f"{q}T", {})
 
     filings = filings_map(current_user.id)
@@ -85,7 +91,7 @@ def index():
 
     ss_next = (ss_upcoming(current_user.id, today, 1) or [None])[0]
     pending_expenses = PersonalExpense.query.filter_by(user_id=current_user.id, fiscal_status="pendiente").count()
-    return render_template("main/index.html", quarter=quarter, year=year, q=q, iva=iva, irpf=irpf,
+    return render_template("main/index.html", quarter=quarter, year=year, q=q, iva=iva, irpf=irpf, sociedades=sociedades,
                            ss_next=ss_next, pending_expenses=pending_expenses,
                            deadlines=next_deadlines, pending_collect=pending_collect, recent=recent,
                            profile=profile, settings=settings, today=today)

@@ -62,14 +62,19 @@ def descargar_fichero_modelo(user: User, args: dict) -> dict:
     if fmt not in EXPORT_FORMATS:
         raise ToolError("Formato: boe (fichero oficial para importar en la Sede de la AEAT), pdf, csv o json.")
     _period_ok(code, period)
-    out = export_model(user.id, code, year, period, fmt, {k: _s(v) for k, v in (args.get("datos_adicionales") or {}).items()})
+    from ..fiscal.calculators import _saved_inputs
+
+    out = export_model(user.id, code, year, period, fmt, {**_saved_inputs(user.id, code, year, period),
+                                                          **{k: _s(v) for k, v in
+                                                             (args.get("datos_adicionales") or {}).items()}})
     if fmt == "boe":
         audit("boe_export", f"{code} {year} {period}", user_id=user.id)
     data = _b64(out.content, out.filename, out.mimetype)
     data["avisos"] = out.warnings
     if fmt == "boe":
         data["como_presentar"] = ("En la Sede electrónica de la AEAT, entra en el modelo, elige «Importar» y "
-                                  "selecciona este fichero; revisa el borrador y preséntalo con tu certificado o Cl@ve.")
+                                  "selecciona este fichero; revisa el borrador y preséntalo con tu certificado o Cl@ve. "
+                                  "Para hacerlo en directo con el navegador, usa guia_presentacion_aeat.")
     return data
 
 

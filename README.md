@@ -2,7 +2,7 @@
 
 Aplicación web para la **gestión fiscal completa de autónomos y pequeñas sociedades (microempresas) en España**: facturación, gastos, modelos de la AEAT, calendario de plazos, dashboards, Verifactu y servidor MCP para conectar asistentes de IA. Segura (2FA obligatorio), multiusuario, 100 % responsive y lista para desplegar en **PythonAnywhere**.
 
-> ⚠️ La app **facilita** el día a día fiscal y prepara **borradores**, pero **no sustituye** los trámites oficiales: los modelos se presentan siempre en la Sede electrónica de la AEAT (la app enlaza a cada uno y permite marcarlos como presentados).
+> ⚠️ La app **facilita** el día a día fiscal y prepara **borradores**: los modelos se presentan en la Sede electrónica de la AEAT, por el usuario o por su asistente de IA en su navegador y con su OK (la app da la guía, el fichero y guarda el justificante).
 
 | Inicio | Modelo 303 | Dashboards |
 |---|---|---|
@@ -73,6 +73,8 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 **Contabilidad (PGC de pymes)**: libro diario por partida doble con asientos automáticos de facturas, cobros, pagos y modelos presentados; plantillas sencillas (capital, préstamos, nóminas, seguros sociales, dividendos, reparto del resultado…) y asientos libres; plan de cuentas con subcuentas; mayor, sumas y saldos, balance y pérdidas y ganancias con las casillas del modelo 200; liquidación del IVA, amortización (tabla del art. 12 LIS), Impuesto sobre Sociedades, cierre y apertura; cuadre automático con 303, 111, 115, 123 y 200; exportación a Excel, PDF y CSV. El 200 y el 202 por base se calculan desde la contabilidad cuando se lleva en la app.
 
 **Trámites con enlaces**: cada obligación del perfil explicada muy fácil (qué es, cuándo, pasos y qué necesitas) con el botón a la web oficial donde se hace (Sede de la AEAT, Import@ss, Sistema RED, Registradores, FNMT, DEHú).
+
+**Presentar en la AEAT (en directo)**: cada modelo tiene una guía para presentarlo uno mismo o con el asistente de IA en el navegador del usuario: enlace temporal al fichero oficial, página de la Sede, pasos con los botones de la AEAT («Importar», «Validar declaración», «Firmar y enviar», «Conforme»), casillas que hay que comprobar, forma de pago y enlace para subir el justificante. El usuario se identifica él mismo y da el OK antes de enviar (queda registrado). La app no guarda certificados ni claves.
 
 **MCP**: servidor integrado (Streamable HTTP) con **paridad completa con la web**: presupuestos, facturas, cobros, contactos, documentos, modelos y ficheros AEAT, libros registro, calendario, gastos, inmuebles, Seguridad Social, ajustes y Verifactu. El usuario puede llevar su fiscalidad entera hablando con Claude, Grok o ChatGPT sin abrir la app.
 

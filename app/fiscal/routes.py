@@ -200,8 +200,14 @@ def model_detail(code):
     boe_info = {"supported": code in SUPPORTED, "reason": NOT_APPLICABLE.get(code),
                 "design": load_layout(code, year)["design"] if code in SUPPORTED else None,
                 "informative": code in {"190", "180", "347", "349"}}
+    from . import presentacion as pres
+
+    def _ext(endpoint, **kw):
+        return url_for(endpoint, _external=True, **kw)
+
+    guide = pres.guide(current_user.id, code, year, period, _ext, include_iban=False)
     return render_template("fiscal/model_detail.html", model=model, result=result, year=year, period=period,
-                           boe=boe_info,
+                           boe=boe_info, guide=guide, guide_steps=pres.human_steps(guide),
                            periods=periods_for(code), filing=filing, deadline=deadline, foral=foral, no_iva=no_iva,
                            today=date.today(),
                            years=list(range(date.today().year + 1, date.today().year - 6, -1)))

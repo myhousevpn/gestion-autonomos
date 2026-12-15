@@ -33,7 +33,11 @@ INSTRUCTIONS = (
     "Mis gastos, inmuebles en alquiler, Seguridad Social, perfil fiscal, ajustes y Verifactu. "
     "Empieza por 'perfil_fiscal' y 'panel_inicio' para situarte. Las ediciones son parciales: envía solo lo que "
     "cambia. Antes de acciones irreversibles (emitir, anular, eliminar, activar Verifactu) confirma con el usuario. "
-    "Importes en euros. La app no presenta modelos ante la AEAT: prepara el fichero y registra su estado. "
+    "Importes en euros. Para presentar un modelo en la AEAT en directo, usa 'guia_presentacion_aeat' y un "
+    "navegador: pide permiso, deja que el usuario se identifique él mismo (nunca escribas sus claves), comprueba las "
+    "casillas, pregunta la forma de pago, enseña el resumen y, con su «sí», llama a 'autorizar_envio_aeat' antes de "
+    "«Firmar y enviar»; después guarda el justificante con 'marcar_modelo_presentado'. También hay contabilidad "
+    "(PGC de pymes) y 'tramites' con los enlaces oficiales. "
     "Por seguridad, la cuenta (contraseña, 2FA, tokens, usuarios, exportación completa) solo se gestiona en la web."
 )
 

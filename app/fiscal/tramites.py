@@ -30,7 +30,9 @@ RENTA = AEAT + "Sede/Renta.html"
 AEAT_STEPS = ["Entra en la web de Hacienda con tu certificado digital o Cl@ve.",
               "Rellena el modelo con las cifras de la app (o importa el fichero que te descarga).",
               "Pulsa «Firmar y enviar» y guarda el justificante en PDF.",
-              "Vuelve a la app y márcalo como presentado: así se apunta el pago."]
+              "Vuelve a la app y márcalo como presentado: así se apunta el pago.",
+              "¿Prefieres que lo haga tu asistente de IA? En la página del modelo, pestaña «Con mi asistente de IA»: "
+              "lo hace en tu navegador y no envía nada sin tu OK."]
 
 
 @dataclass(frozen=True)

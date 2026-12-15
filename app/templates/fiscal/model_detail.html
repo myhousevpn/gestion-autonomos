@@ -227,6 +227,40 @@
     </div>
     {% endif %}
 
+    {% if not (filing and filing.status == 'presentado') %}
+    <div class="card mb-3 border-primary" id="presentar">
+      <div class="card-header"><i class="bi bi-send me-2"></i> Presentarlo en la AEAT</div>
+      <div class="card-body small">
+        <ul class="nav nav-pills nav-fill mb-3" role="tablist">
+          <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#presYo" type="button">Lo hago yo</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#presIA" type="button">Con mi asistente de IA</button></li>
+        </ul>
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="presYo">
+            <ol class="ps-3 mb-2">{% for s in guide_steps %}<li class="mb-1">{{ s }}</li>{% endfor %}</ol>
+            <div class="d-flex flex-wrap gap-2">
+              {% if guide.fichero %}<a class="btn btn-outline-primary btn-sm" href="{{ guide.fichero.enlace_descarga }}"><i class="bi bi-download"></i> Descargar fichero</a>{% endif %}
+              <a class="btn btn-primary btn-sm" href="{{ guide.pagina_oficial }}" target="_blank" rel="noopener">Ir a la Sede de la AEAT <i class="bi bi-box-arrow-up-right"></i></a>
+              <a class="btn btn-link btn-sm" href="{{ guide.ayuda_tecnica_aeat }}" target="_blank" rel="noopener">Ayuda técnica de la AEAT</a>
+            </div>
+          </div>
+          <div class="tab-pane fade" id="presIA">
+            <p>Si tienes conectada la app a Claude (u otro asistente con navegador), pídeselo así. Abrirá la web de la AEAT en tu navegador, <strong>tú te identificas</strong>, él importa el fichero y comprueba las casillas, te pregunta cómo pagar y <strong>no envía nada sin tu «sí»</strong>. Al final guarda el justificante aquí.</p>
+            <textarea class="form-control form-control-sm mb-2" rows="4" readonly id="iaPrompt">Presenta en la Agencia Tributaria el modelo {{ model.code }} ({{ period|period_label }} {{ year }}) de mi app Gestión Autónomos. Usa la herramienta guia_presentacion_aeat y mi navegador. Pídeme permiso antes de empezar, déjame identificarme a mí, pregúntame la forma de pago y no pulses «Firmar y enviar» sin mi OK. Después guarda el justificante en la app.</textarea>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="copyPrompt"><i class="bi bi-clipboard"></i> Copiar</button>
+          </div>
+        </div>
+        {% if guide.plazo and guide.plazo.fuera_de_plazo %}<div class="alert alert-warning small mt-3 mb-0">El plazo terminó el {{ guide.plazo.hasta|fdate }}: será una presentación fuera de plazo (con recargo si sale a ingresar).</div>{% endif %}
+      </div>
+    </div>
+    <script>
+      document.getElementById('copyPrompt')?.addEventListener('click', e => {
+        const t = document.getElementById('iaPrompt'); t.select();
+        (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.resolve(document.execCommand('copy'))).then(() => { e.target.closest('button').innerHTML = '<i class="bi bi-check2"></i> Copiado'; });
+      });
+    </script>
+    {% endif %}
+
     <div class="card mb-3">
       <div class="card-header"><i class="bi bi-flag me-2"></i> Estado de la presentación</div>
       <div class="card-body">

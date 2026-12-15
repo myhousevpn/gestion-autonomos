@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.7 · diciembre de 2026
+Versión 1.8 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -567,6 +567,29 @@ Las sociedades están obligadas a llevar contabilidad por partida doble (Código
 
 > **Importante.** La contabilidad la firma y responde de ella el administrador. Revisa el cuadre antes de cerrar y consulta a tu asesor las operaciones poco habituales (ventas de inmovilizado, provisiones, subvenciones de capital, consolidación…).
 
+### 6.10 Presentar un modelo en la AEAT: tú solo o con tu asistente de IA
+
+En la página de cada modelo, el recuadro **Presentarlo en la AEAT** tiene dos pestañas:
+
+- **Lo hago yo**: los pasos numerados, el botón **Descargar fichero** (el fichero oficial para «Importar»), el botón **Ir a la Sede de la AEAT** y la ayuda técnica oficial.
+- **Con mi asistente de IA**: un texto listo para copiar y pegar en Claude (u otro asistente conectado por MCP que pueda usar tu navegador).
+
+Si se lo pides al asistente, hace esto, siempre en tu navegador y contigo delante:
+
+1. Te pide permiso y te enseña el resultado.
+2. Descarga el fichero oficial con un enlace temporal (caduca en 30 minutos) y abre la página del modelo en la Sede.
+3. **Tú te identificas** con Cl@ve, certificado o DNIe. El asistente nunca escribe tus claves ni elige tu certificado.
+4. Pulsa «Importar» (o «Leer fichero» en las informativas), «Validar declaración» y comprueba que las casillas de la AEAT coinciden con las de la app. Si algo no cuadra, para y te lo cuenta.
+5. Te pregunta **cómo quieres pagar** (domiciliación, NRC, reconocimiento de deuda) o en qué cuenta quieres la devolución. No paga por ti.
+6. Te enseña el resumen final y te pregunta: «¿Lo envío a Hacienda?». **Solo con tu «sí»** deja constancia en la app (registro de auditoría) y pulsa «Firmar y enviar» → «Conforme» → «Firmar y enviar».
+7. Guarda en la app el CSV, el número de justificante y el PDF, y el modelo queda **presentado** (y su pago, en la contabilidad).
+
+Para el 202, el 123, el 193, el 232 y el 036 no hay fichero para importar: el asistente rellena las casillas del formulario con las cifras de la app. El 200 se hace en Sociedades WEB con el balance y la cuenta de pérdidas y ganancias de Contabilidad, y la Renta en Renta WEB con «Importar Libros Registro».
+
+También tienes un **enlace para subir el justificante** sin iniciar sesión (caduca a las 3 horas): útil si presentas desde otro ordenador.
+
+> **Importante.** La app no se conecta sola a la AEAT ni guarda tus certificados o claves: la presentación la haces tú (o tu asistente en tu navegador, con tu permiso). Revisa siempre el resumen antes de decir que sí.
+
 <!-- s6 -->
 ## 7. Calendario y recordatorios
 
@@ -664,6 +687,7 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
 | Contabilidad | contabilidad_resumen, plan_de_cuentas, guardar_subcuenta, eliminar_subcuenta, listar_asientos, obtener_asiento, crear_asiento, editar_asiento, eliminar_asiento, plantillas_asiento, usar_plantilla, actualizar_asientos_automaticos, libro_mayor, balance_sumas_y_saldos, balance_de_situacion, cuenta_perdidas_ganancias, cuadre_contable, liquidar_iva_trimestre, amortizaciones, contabilizar_impuesto_sociedades, cerrar_ejercicio, reabrir_ejercicio, descargar_libro_contable |
 | Trámites | tramites (qué hacer, pasos y enlace oficial de cada uno) |
+| Presentar en la AEAT | guia_presentacion_aeat (fichero, pasos, casillas a comprobar, pago y justificante), autorizar_envio_aeat (registra tu OK antes de enviar), marcar_modelo_presentado |
 
 Ejemplos de lo que puedes pedir:
 
@@ -676,6 +700,7 @@ Ejemplos de lo que puedes pedir:
 - «Apunta la nómina de enero: 2.000 brutos, 300 de IRPF, 130 de Seguridad Social del trabajador y 640 de la empresa.»
 - «¿Cuadra la contabilidad con el 303 del segundo trimestre?» · «Cierra el ejercicio 2026.»
 - «¿Qué trámites tengo este mes y dónde se hacen?»
+- «Presenta el 303 del cuarto trimestre en la AEAT con mi navegador; pregúntame antes de enviar.»
 
 ### 10.3 Seguridad
 

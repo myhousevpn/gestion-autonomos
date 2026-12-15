@@ -7,9 +7,8 @@ from __future__ import annotations
 
 import base64
 import binascii
-import json
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Callable
 
@@ -17,6 +16,7 @@ from flask import current_app, request, url_for
 
 from ..documents.storage import UploadError, save_bytes
 from ..extensions import db
+from ..security import audit
 from ..fiscal.calculators import calculate
 from ..fiscal.calendar import deadlines_for_fiscal_year, upcoming
 from ..fiscal.catalog import MODELS
@@ -320,34 +320,21 @@ def marcar_modelo_presentado(user: User, args: dict) -> dict:
     period = args.get("periodo")
     if period not in dict(periods_for(code)):
         raise ToolError("Periodo no válido.")
-    res = calculate(code, user.id, year, period, {})
-    f = TaxFiling.query.filter_by(user_id=user.id, model=code, year=year, period=period).first()
-    if not f:
-        f = TaxFiling(user_id=user.id, model=code, year=year, period=period)
-        db.session.add(f)
-    f.status = "presentado"
-    pres = parse_date(args.get("fecha_presentacion"), date.today())
-    f.presented_at = datetime.combine(pres, datetime.min.time())
-    f.csv_code = (args.get("csv") or "")[:64] or None
-    f.receipt_number = (args.get("numero_justificante") or "")[:64] or f.receipt_number
-    amount = parse_decimal(args.get("importe"), None)
-    f.result_amount = amount if amount is not None else res.result
-    rtype = args.get("tipo_resultado") or res.result_type
-    f.result_type = rtype if rtype in {"ingresar", "devolver", "compensar", "cero", "negativa", "informativa"} \
-        else res.result_type
-    if args.get("notas"):
-        f.notes = args["notas"].strip()
-    f.data_json = json.dumps(res.to_dict(), ensure_ascii=False)
-    db.session.flush()
-    doc = None
+    from ..fiscal.presentacion import mark_presented
+
     decoded = _decode_file(args)
-    if decoded:
-        try:
-            d = save_bytes(user.id, decoded[0], decoded[1], filing_id=f.id, kind="justificante")
-            doc = {"id": d.id, "url": _abs_url("documents.view", doc_id=d.id)}
-        except UploadError as exc:
-            raise ToolError(f"Justificante no guardado: {exc}")
+    try:
+        f, d = mark_presented(user.id, code, year, period, csv=args.get("csv"),
+                              receipt=args.get("numero_justificante"),
+                              when=parse_date(args.get("fecha_presentacion"), date.today()),
+                              amount=parse_decimal(args.get("importe"), None), result_type=args.get("tipo_resultado"),
+                              notes=args.get("notas"), file=decoded)
+    except UploadError as exc:
+        db.session.rollback()
+        raise ToolError(f"Justificante no guardado: {exc}")
+    audit("filing_presented", f"{code} {year} {period}", user_id=user.id)
     db.session.commit()
+    doc = {"id": d.id, "url": _abs_url("documents.view", doc_id=d.id)} if d else None
     return {"ok": True, "modelo": code, "ejercicio": year, "periodo": period, "resultado": _f(f.result_amount),
             "justificante": doc}
 
@@ -450,3 +437,4 @@ from . import bio_tools  # noqa: E402,F401
 from . import billing_tools  # noqa: E402,F401
 from . import office_tools  # noqa: E402,F401
 from . import accounting_tools  # noqa: E402,F401
+from . import aeat_tools  # noqa: E402,F401

@@ -1,0 +1,21 @@
+{% extends 'auth/_layout.html' %}
+{% block title %}Justificante del modelo {{ model.code }}{% endblock %}
+{% block auth_body %}
+<h1 class="h5 fw-bold mb-1">Justificante del modelo {{ model.code }}</h1>
+<p class="text-muted small mb-3">{{ model.name }} · {{ period_text }} {{ year }}</p>
+{% if done %}
+<div class="alert alert-success"><i class="bi bi-check-circle"></i> ¡Hecho! El modelo queda marcado como presentado y el justificante está guardado en la app. Ya puedes cerrar esta página.</div>
+{% else %}
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<p class="small">Copia aquí lo que pone la hoja de respuesta de la AEAT («Su presentación ha sido realizada con éxito») y adjunta el PDF del justificante.</p>
+<form method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-2"><label class="form-label" for="csv">Código Seguro de Verificación (CSV)</label><input class="form-control" id="csv" name="csv_code" maxlength="64" autocomplete="off"></div>
+  <div class="mb-2"><label class="form-label" for="num">Número de justificante</label><input class="form-control" id="num" name="receipt_number" maxlength="64" inputmode="numeric" autocomplete="off"></div>
+  <div class="mb-2"><label class="form-label" for="fecha">Fecha de presentación</label><input type="date" class="form-control" id="fecha" name="presented_at"></div>
+  <div class="mb-3"><label class="form-label" for="pdf">Justificante en PDF</label><input type="file" class="form-control" id="pdf" name="receipt" accept="application/pdf,image/*"></div>
+  <button class="btn btn-primary w-100">Guardar justificante</button>
+</form>
+<p class="small text-muted mt-3 mb-0"><i class="bi bi-clock"></i> Este enlace es personal y caduca a las 3 horas.</p>
+{% endif %}
+{% endblock %}

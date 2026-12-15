@@ -228,5 +228,10 @@ def procedures():
     for proc in rules.PROCEDURES:
         groups.setdefault(proc.org, []).append(proc)
     deadline, effect = rules.next_base_change(date.today())
+    from ..fiscal import tramites
+    from ..models import TaxProfile
+
+    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
     return render_template("social/procedures.html", groups=groups, base_deadline=deadline, base_effect=effect,
-                           yr=rules.year_rules(date.today().year))
+                           yr=rules.year_rules(date.today().year), mine=tramites.for_profile(profile),
+                           profile=profile)

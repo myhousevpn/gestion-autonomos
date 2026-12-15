@@ -229,3 +229,21 @@ code.hash { word-break: break-all; font-size: .78rem; }
 .manual table { font-size: .875rem; }
 .manual code { white-space: nowrap; }
 .manual h1 { font-size: 1.6rem; font-weight: 700; }
+
+/* Contabilidad */
+.acc-nav .nav-link { border-radius: .5rem; }
+.step-card .step-num { width: 2rem; height: 2rem; border-radius: 50%; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+.entry-card .card-header form { margin: 0; }
+.statement td { vertical-align: top; }
+.statement details summary { cursor: pointer; font-size: .75rem; }
+.tpl-card .btn { min-height: 2.25rem; }
+/* Trámites */
+.tramite-card .tramite-icon { width: 2.75rem; height: 2.75rem; border-radius: .75rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; }
+.tramite-card ol { padding-left: 1.2rem; }
+.tramite-card .btn-go { font-weight: 600; }
+.entry-table .text-end, .statement .text-end { white-space: nowrap; }
+@media (min-width: 768px) { .entry-table .col-acc { width: 7rem; } .entry-table .col-amt { width: 8rem; } }
+@media (max-width: 575.98px) {
+  .entry-table td, .entry-table th { padding: .35rem .3rem; font-size: .78rem; }
+  .entry-table th { text-transform: none; }
+}

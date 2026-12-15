@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Sumas y saldos {{ year }}{% endblock %}
+{% block page_title %}Balance de sumas y saldos{% endblock %}
+{% block page_actions %}
+{% set book = 'sumas' %}{% include 'accounting/_export.html' %}
+{% include 'accounting/_year.html' %}
+{% endblock %}
+{% block content %}
+{% include 'accounting/_nav.html' %}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <span class="small text-muted">Ver:</span>
+  {% for n, label in [(0, 'Todas las subcuentas'), (3, 'Cuentas de 3 dígitos'), (2, 'Subgrupos'), (1, 'Grupos')] %}
+  <a class="btn btn-sm {{ 'btn-primary' if level == n else 'btn-outline-primary' }}" href="{{ url_with(nivel=n) }}">{{ label }}</a>
+  {% endfor %}
+  <span class="ms-auto badge {{ 'text-bg-success' if tb.cuadra else 'text-bg-danger' }}">{{ 'Cuadra' if tb.cuadra else 'No cuadra' }}</span>
+</div>
+<p class="small text-muted">Comprueba que todo cuadra: la suma del Debe es igual a la del Haber, y la de saldos deudores igual a la de acreedores. Se muestra antes del cierre.</p>
+<div class="card"><div class="table-responsive">
+  <table class="table table-sm mb-0 small">
+    <thead><tr><th>Cuenta</th><th>Nombre</th><th class="text-end">Sumas Debe</th><th class="text-end">Sumas Haber</th><th class="text-end">Saldo deudor</th><th class="text-end">Saldo acreedor</th></tr></thead>
+    <tbody>
+    {% for r in tb.filas %}
+      <tr><td>{% if r.cuenta|length >= 3 %}<a href="{{ url_for('accounting.ledger', cuenta=r.cuenta, ejercicio=year) }}">{{ r.cuenta }}</a>{% else %}{{ r.cuenta }}{% endif %}</td><td>{{ r.nombre }}</td><td class="text-end">{{ r.debe|eur }}</td><td class="text-end">{{ r.haber|eur }}</td><td class="text-end">{{ r.saldo_deudor|eur if r.saldo_deudor }}</td><td class="text-end">{{ r.saldo_acreedor|eur if r.saldo_acreedor }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr class="fw-bold"><td colspan="2">Totales</td>{% for k in ['debe', 'haber', 'saldo_deudor', 'saldo_acreedor'] %}<td class="text-end">{{ tb.totales[k]|eur }}</td>{% endfor %}</tr></tfoot>
+  </table>
+</div></div>
+{% endblock %}

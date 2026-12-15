@@ -38,6 +38,11 @@ def fmt_pct(value) -> str:
 def fmt_date(value, long: bool = False) -> str:
     if not value:
         return ""
+    if isinstance(value, str):
+        try:
+            value = date.fromisoformat(value[:10])
+        except ValueError:
+            return value
     if isinstance(value, datetime):
         value_d = value.date()
     else:

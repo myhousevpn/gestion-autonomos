@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar asiento' if entry else 'Nuevo asiento' }}{% endblock %}
+{% block page_title %}{{ 'Editar asiento' if entry else 'Nuevo asiento' }}{% endblock %}
+{% block content %}
+{% include 'accounting/_nav.html' %}
+{% set f = form %}
+<datalist id="accList">{% for code, name in accounts %}<option value="{{ code }}">{{ code }} · {{ name }}</option>{% endfor %}</datalist>
+
+{% if not entry %}
+<ul class="nav nav-tabs nav-fill flex-nowrap small mb-3" role="tablist">
+  <li class="nav-item"><button class="nav-link {{ 'active' if not (f and f.get('mode') == 'libre') }}" data-bs-toggle="tab" data-bs-target="#tplPane" type="button"><i class="bi bi-magic"></i> Fácil: con plantilla</button></li>
+  <li class="nav-item"><button class="nav-link {{ 'active' if f and f.get('mode') == 'libre' }}" data-bs-toggle="tab" data-bs-target="#freePane" type="button"><i class="bi bi-pencil-square"></i> Libre: Debe y Haber</button></li>
+</ul>
+{% endif %}
+<div class="tab-content">
+{% if not entry %}
+<div class="tab-pane fade {{ 'show active' if not (f and f.get('mode') == 'libre') }}" id="tplPane">
+  <div class="explain mb-3"><h6><i class="bi bi-lightbulb"></i> Elige qué ha pasado</h6><p class="mb-0">Toca la tarjeta que se parece a lo que ha pasado, escribe los importes y guarda. La app pone las cuentas por ti.</p></div>
+  <div class="row g-3 align-items-start">
+    {% for t in templates %}
+    <div class="col-md-6 col-xl-4">
+      <div class="card tpl-card {{ 'border-primary' if active_template == t.key }}">
+        <div class="card-body">
+          <h3 class="h6">{{ t.title }}</h3>
+          <p class="small text-muted">{{ t.help }}</p>
+          <form method="post" class="tpl-form" {{ '' if active_template == t.key else 'hidden' }} id="tpl-{{ t.key }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="mode" value="plantilla"><input type="hidden" name="template" value="{{ t.key }}">
+            <div class="mb-2"><label class="form-label small">Fecha</label><input type="date" class="form-control form-control-sm" name="date" value="{{ (f.get('date') if f and f.get('template') == t.key else '') or (year ~ '-12-31' if year < today_year else today_iso) }}" required></div>
+            {% for name, label in t.fields %}
+            <div class="mb-2"><label class="form-label small">{{ label }}</label><div class="input-group input-group-sm"><input class="form-control" name="{{ name }}" inputmode="decimal" value="{{ f.get(name, '') if f and f.get('template') == t.key else '' }}" placeholder="0,00"><span class="input-group-text">€</span></div></div>
+            {% endfor %}
+            <div class="mb-2"><label class="form-label small">Concepto (opcional)</label><input class="form-control form-control-sm" name="concept" maxlength="255" placeholder="{{ t.title }}"></div>
+            <button class="btn btn-primary btn-sm w-100"><i class="bi bi-check-lg"></i> Guardar asiento</button>
+          </form>
+          {% if active_template != t.key %}<button type="button" class="btn btn-outline-primary btn-sm tpl-open" data-target="tpl-{{ t.key }}">Usar</button>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="tab-pane fade {{ 'show active' if entry or (f and f.get('mode') == 'libre') }}" id="freePane">
+  <div class="explain mb-3"><h6><i class="bi bi-lightbulb"></i> Asiento libre</h6><p class="mb-0">Cada línea es una cuenta. Lo que <strong>entra o se tiene</strong> (dinero en el banco, un gasto, un ordenador) va al <strong>Debe</strong>; de <strong>dónde sale</strong> (el banco paga, un ingreso, una deuda) va al <strong>Haber</strong>. La suma del Debe y la del Haber tienen que ser iguales.</p></div>
+  <form method="post" id="entryForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="mode" value="libre">
+    <div class="row g-2 mb-3">
+      <div class="col-sm-4 col-lg-3"><label class="form-label">Fecha</label><input type="date" class="form-control" name="date" required value="{{ f.get('date') if f else (entry.date.isoformat() if entry else today_iso) }}"></div>
+      <div class="col-sm-8 col-lg-6"><label class="form-label">Concepto</label><input class="form-control" name="concept" required maxlength="255" value="{{ f.get('concept') if f else (entry.concept if entry else '') }}" placeholder="Qué ha pasado"></div>
+      <div class="col-lg-3"><label class="form-label">Documento (opcional)</label><input class="form-control" name="document_ref" maxlength="80" value="{{ f.get('document_ref') if f else (entry.document_ref or '' if entry else '') }}" placeholder="Nº de factura, recibo…"></div>
+    </div>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle" id="linesTable">
+      <thead><tr><th style="min-width:9rem">Cuenta</th><th style="min-width:10rem">Descripción</th><th style="min-width:7rem">Debe</th><th style="min-width:7rem">Haber</th><th title="Gasto no deducible en el Impuesto sobre Sociedades">No ded.</th><th></th></tr></thead>
+      <tbody>
+      {% set rows = [] %}
+      {% if f %}{% for a in f.getlist('line_account') %}{% set _ = rows.append({'account': a, 'description': f.getlist('line_desc')[loop.index0], 'debit': f.getlist('line_debit')[loop.index0], 'credit': f.getlist('line_credit')[loop.index0], 'nd': loop.index0|string in f.getlist('line_nd')}) %}{% endfor %}
+      {% elif entry %}{% for l in entry.lines %}{% set _ = rows.append({'account': l.account, 'description': l.description or '', 'debit': l.debit|num if l.debit else '', 'credit': l.credit|num if l.credit else '', 'nd': l.nondeductible}) %}{% endfor %}
+      {% else %}{% for i in range(2) %}{% set _ = rows.append({'account': '', 'description': '', 'debit': '', 'credit': '', 'nd': False}) %}{% endfor %}{% endif %}
+      {% for r in rows %}
+        <tr class="line-row">
+          <td><input class="form-control form-control-sm acc-input" name="line_account" list="accList" value="{{ r.account }}" inputmode="numeric" required><div class="form-text acc-name small"></div></td>
+          <td><input class="form-control form-control-sm" name="line_desc" value="{{ r.description }}" maxlength="255"></td>
+          <td><input class="form-control form-control-sm text-end amt debit" name="line_debit" value="{{ r.debit }}" inputmode="decimal"></td>
+          <td><input class="form-control form-control-sm text-end amt credit" name="line_credit" value="{{ r.credit }}" inputmode="decimal"></td>
+          <td class="text-center"><input class="form-check-input nd" type="checkbox" name="line_nd" value="{{ loop.index0 }}" {{ 'checked' if r.nd }}></td>
+          <td><button type="button" class="btn btn-link btn-sm text-danger del-line" title="Quitar"><i class="bi bi-x-lg"></i></button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr class="fw-bold"><td colspan="2"><button type="button" class="btn btn-outline-primary btn-sm" id="addLine"><i class="bi bi-plus-lg"></i> Añadir línea</button></td><td class="text-end" id="sumD">0,00</td><td class="text-end" id="sumC">0,00</td><td colspan="2" id="balanceState" class="small"></td></tr></tfoot>
+    </table>
+    </div>
+    <div class="d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button><a class="btn btn-outline-secondary" href="{{ url_for('accounting.entries', ejercicio=year) }}">Cancelar</a></div>
+  </form>
+</div>
+</div>
+<script src="{{ url_for('static', filename='js/accounting.js') }}"></script>
+{% endblock %}

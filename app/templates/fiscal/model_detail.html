@@ -90,6 +90,12 @@
               {% for v, l in [('cuota', 'Sobre la cuota del último 200 (18 %)'), ('base', 'Sobre la base imponible del año (art. 40.3)')] %}<option value="{{ v }}" {{ 'selected' if result.inputs.get('modalidad') == v }}>{{ l }}</option>{% endfor %}</select>
             <div class="form-text">La modalidad de base se elige con el 036 en febrero; con más de 6 M€ de cifra de negocios es obligatoria.</div></div>
         {% endif %}
+        {% if model.code in ['200', '202'] %}
+          <div class="col-md-6"><label class="form-label small">Origen de las cifras</label>
+            <select class="form-select form-select-sm" name="inp_fuente">
+              {% for v, l in [('', 'Mi contabilidad (si la llevo en la app)'), ('facturas', 'Solo facturas y los datos de aquí')] %}<option value="{{ v }}" {{ 'selected' if (result.inputs.get('fuente') == 'facturas') == (v == 'facturas') }}>{{ l }}</option>{% endfor %}</select>
+            <div class="form-text">Con contabilidad se usa la cuenta de pérdidas y ganancias (casillas 00255 a 00325).</div></div>
+        {% endif %}
         {% if model.code in ['303', '130', '131', '111', '115'] %}
           <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_domiciliar" value="0">
             <input class="form-check-input" type="checkbox" name="inp_domiciliar" value="1" id="dom" {{ 'checked' if result.inputs.get('domiciliar') in ['1', 1] }}>

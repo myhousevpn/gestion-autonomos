@@ -1,0 +1,9 @@
+{% if years is defined %}
+<form method="get" class="d-flex gap-2 align-items-center">
+  {% for k, v in request.args.items() if k != 'ejercicio' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <label class="small text-muted d-none d-sm-inline" for="yearSel">Ejercicio</label>
+  <select class="form-select form-select-sm" id="yearSel" name="ejercicio" onchange="this.form.submit()">
+    {% for y in (years + [year + 1, year - 1])|unique|sort(reverse=True) %}<option {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}
+  </select>
+</form>
+{% endif %}

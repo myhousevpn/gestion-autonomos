@@ -263,7 +263,10 @@ def obligations(p) -> Summary:
 
 
 def as_dict(p) -> dict:
+    from .tramites import links as _links
+
     s = obligations(p)
+    links = _links()
     company = {}
     if p.situacion == "empresa":
         tramos, rate_text = soc.is_rates(p, date.today().year)
@@ -284,7 +287,9 @@ def as_dict(p) -> dict:
         **({"empresa": company} if company else {}),
         "resumen": s.headline,
         "obligaciones": [{"modelo": o.code, "nombre": o.name, "organismo": o.org, "periodicidad": o.period,
-                          "aplica": o.applies, "motivo": o.reason, "nota": o.note} for o in s.items],
+                          "aplica": o.applies, "motivo": o.reason, "nota": o.note,
+                          **({"enlace_oficial": links[o.code][0], "donde": links[o.code][1]}
+                             if o.applies and o.code in links else {})} for o in s.items],
         "avisos": s.warnings,
     }
 
@@ -403,8 +408,8 @@ def _company_obligations(p, ccaa: str, items: list, warn: list) -> Summary:
                        "Libro diario, de inventarios y cuentas anuales, de actas y de socios (o de contratos con el "
                        "socio único): se legalizan telemáticamente en los 4 meses siguientes al cierre.",
                        org="Registro Mercantil",
-                       note="La app no lleva la contabilidad mercantil (libro diario por partida doble): necesitas un "
-                            "programa de contabilidad o un asesor. Aquí tienes las facturas, el IVA y los impuestos."))
+                       note="Lleva el libro diario en Contabilidad (PGC de pymes) y descarga allí el diario y las cuentas "
+                            "anuales en PDF para legalizarlos con Legalia 2."))
         add(Obligation("CUENTAS", "Cuentas anuales: formular, aprobar y depositar", "Marzo, junio y julio", True,
                        "El administrador las formula en 3 meses (31 de marzo), la junta las aprueba en los 6 primeros "
                        "meses (30 de junio) y se depositan en el Registro Mercantil en el mes siguiente (hasta el 30 de "

@@ -91,6 +91,7 @@
           <div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-semibold">{% if o.code.isdigit() %}<a href="{{ url_for('fiscal.model_detail', code=o.code) }}">Modelo {{ o.code }}</a>{% elif o.code == 'RETA' %}<a href="{{ url_for('social.index') }}">Seguridad Social</a>{% else %}{{ {'LIBROS': 'Registro Mercantil', 'CUENTAS': 'Registro Mercantil', 'IAE': 'IAE', 'SS': 'Seguridad Social'}.get(o.code, o.code) }}{% endif %} · {{ o.name }}</span><span class="badge text-bg-light border text-wrap text-end" style="max-width: 11rem">{{ o.period }}</span></div>
           <div class="small text-muted mt-1">{{ o.reason }}</div>
           {% if o.note %}<div class="small mt-1"><i class="bi bi-info-circle"></i> {{ o.note }}</div>{% endif %}
+          {% if links.get(o.code) %}<a class="btn btn-sm btn-outline-primary mt-2" href="{{ links[o.code][0] }}" target="_blank" rel="noopener">Ir a hacerlo: {{ links[o.code][1] }} <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
         </div>
       {% endfor %}
       </div>

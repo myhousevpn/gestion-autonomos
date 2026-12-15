@@ -51,7 +51,7 @@ NOT_APPLICABLE = {
            "(«Importar Libros Registro»): rellena los ingresos, los gastos y las retenciones.",
     "036": "El modelo 036 se cumplimenta directamente en el formulario web de la Sede; no existe fichero de importación.",
     "200": "El Impuesto sobre Sociedades se confecciona y presenta con Sociedades WEB, que necesita el balance y la cuenta "
-           "de pérdidas y ganancias de tu contabilidad (o con un programa de contabilidad que genere el fichero). Usa el "
+           "de pérdidas y ganancias de tu contabilidad (en Contabilidad tienes ambos con el número de casilla). Usa el "
            "borrador de la app para contrastar las cifras: base imponible, tipo, cuota, retenciones y pagos fraccionados.",
     "202": "El modelo 202 se presenta en el formulario de la Sede («Modelo 202. Ejercicio 2026 y siguientes»): elige la "
            "modalidad y copia las casillas del borrador (base, porcentaje, retenciones y pagos anteriores).",

@@ -64,7 +64,7 @@ def _invoice_summary(inv: Invoice) -> dict:
     return {
         "id": inv.id, "tipo": inv.direction, "numero": inv.display_number, "fecha": inv.issue_date.isoformat(),
         "estado": inv.status, "contacto": inv.contact_name, "nif_contacto": inv.contact_nif,
-        "categoria": inv.category, "operacion": inv.operation_kind,
+        "categoria": inv.category, "operacion": inv.operation_kind, "cuenta_contable": inv.accounting_account,
         "base": _f(inv.base_total), "iva": _f(inv.vat_total), "irpf": _f(inv.irpf_total), "total": _f(inv.total),
         "vencimiento": inv.due_date.isoformat() if inv.due_date else None,
         "pagada_el": inv.paid_date.isoformat() if inv.paid_date else None,
@@ -449,3 +449,4 @@ from . import finance_tools  # noqa: E402,F401
 from . import bio_tools  # noqa: E402,F401
 from . import billing_tools  # noqa: E402,F401
 from . import office_tools  # noqa: E402,F401
+from . import accounting_tools  # noqa: E402,F401

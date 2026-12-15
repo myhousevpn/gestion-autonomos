@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Mayor {{ m.cuenta }}{% endblock %}
+{% block page_title %}Libro mayor{% endblock %}
+{% block page_actions %}
+{% set book = 'mayor' %}{% set extra = {'cuenta': m.cuenta} %}{% include 'accounting/_export.html' %}
+{% include 'accounting/_year.html' %}
+{% endblock %}
+{% block content %}
+{% include 'accounting/_nav.html' %}
+<datalist id="accList">{% for code, name in accounts %}<option value="{{ code }}">{{ code }} · {{ name }}</option>{% endfor %}</datalist>
+<form method="get" class="d-flex gap-2 mb-3"><input type="hidden" name="ejercicio" value="{{ year }}"><input class="form-control" name="cuenta" list="accList" value="{{ m.cuenta }}" inputmode="numeric" placeholder="Cuenta" style="max-width:16rem"><button class="btn btn-outline-primary"><i class="bi bi-search"></i> Ver</button></form>
+<div class="explain mb-3"><p class="mb-0">Todos los movimientos de la cuenta <strong>{{ m.cuenta }} · {{ m.nombre }}</strong> en {{ year }}, con el saldo después de cada uno. {% if m.naturaleza_acreedora %}Es una cuenta de saldo <strong>acreedor</strong>: lo normal es que el saldo salga en negativo (lo que se debe o lo que se ha ingresado).{% else %}Es una cuenta de saldo <strong>deudor</strong>: lo normal es que el saldo salga en positivo (lo que se tiene o lo que se ha gastado).{% endif %}</p></div>
+<div class="card"><div class="table-responsive">
+  <table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>Fecha</th><th>Nº</th><th>Concepto</th><th class="d-none d-md-table-cell">Cuenta</th><th class="text-end">Debe</th><th class="text-end">Haber</th><th class="text-end">Saldo</th></tr></thead>
+    <tbody>
+      <tr class="table-light"><td>01/01/{{ year }}</td><td></td><td>Saldo inicial</td><td class="d-none d-md-table-cell"></td><td></td><td></td><td class="text-end">{{ m.saldo_inicial|eur }}</td></tr>
+      {% for mv in m.movimientos %}
+      <tr><td class="text-nowrap">{{ mv.fecha|fdate }}</td><td><a href="{{ url_for('accounting.entries', ejercicio=year) }}#a{{ mv.asiento_id }}">{{ mv.asiento }}</a></td><td>{{ mv.concepto }}{% if mv.descripcion %}<div class="text-muted">{{ mv.descripcion }}</div>{% endif %}</td><td class="d-none d-md-table-cell">{{ mv.cuenta }}</td><td class="text-end">{{ mv.debe|eur if mv.debe }}</td><td class="text-end">{{ mv.haber|eur if mv.haber }}</td><td class="text-end text-nowrap">{{ mv.saldo|eur }}</td></tr>
+      {% endfor %}
+      {% if not m.movimientos %}<tr><td colspan="7" class="text-muted">Sin movimientos en {{ year }}.</td></tr>{% endif %}
+    </tbody>
+    <tfoot><tr class="fw-bold"><td colspan="3">Totales</td><td class="d-none d-md-table-cell"></td><td class="text-end">{{ m.total_debe|eur }}</td><td class="text-end">{{ m.total_haber|eur }}</td><td class="text-end">{{ m.saldo_final|eur }}</td></tr></tfoot>
+  </table>
+</div></div>
+{% endblock %}

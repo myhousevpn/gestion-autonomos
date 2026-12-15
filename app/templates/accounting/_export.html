@@ -1,0 +1,9 @@
+{# Botón de descarga de un libro: book, extra (dict) #}
+<div class="dropdown">
+  <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-download"></i> <span class="d-none d-sm-inline">Descargar</span></button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% for fmt, label in [('xlsx', 'Excel (.xlsx)'), ('pdf', 'PDF (para legalizar o imprimir)'), ('csv', 'CSV')] %}
+    <li><a class="dropdown-item" href="{{ url_for('accounting.export', book=book, fmt=fmt, ejercicio=year, **(extra or {})) }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+</div>

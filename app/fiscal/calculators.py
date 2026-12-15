@@ -1035,7 +1035,45 @@ def _filed_box(user_id: int, model: str, year: int, period: str, box: str) -> De
 
 
 def _company_result(user_id: int, start: date, end: date, inputs: dict, profile, r: "CalcResult", section: str):
-    """Resultado contable estimado de una sociedad entre dos fechas (facturas + datos manuales)."""
+    """Resultado contable de una sociedad entre dos fechas.
+
+    Si la sociedad lleva la contabilidad en la app, sale de la cuenta de pérdidas y ganancias (casillas del 200,
+    sin el propio Impuesto sobre Sociedades). Si no, se estima con las facturas y los datos que se añadan.
+    Devuelve (resultado antes de impuestos, retenciones soportadas, inversiones, cifra de negocios, gastos no
+    deducibles contabilizados).
+    """
+    from ..accounting import reports as acc_reports
+
+    use_books = (profile is not None and profile.situacion == "empresa" and str(inputs.get("fuente", "")) != "facturas"
+                 and acc_reports.accounting_used(user_id, start.year))
+    if use_books:
+        from ..accounting import engine as acc_engine
+        from ..accounting import pgc as acc_pgc
+
+        acc_engine.sync(user_id, start.year)  # que las facturas recién cambiadas estén en la contabilidad
+
+        leaves, _detail = acc_reports.pyg_values(user_id, start, end, exclude_tax=True)
+        rows = acc_reports._resolve(acc_pgc.PYG, leaves)
+        for row in rows:
+            if row["clave"] in {"P19", "RDO"} or (not row["importe"] and not row["es_total"]):
+                continue
+            if row["clave"] == "RAI":
+                continue
+            r.add(row["casilla"], f"{row['partida']} [{row['casilla']}]", row["importe"], section)
+        rc = r.add("RC", "Resultado contable antes de impuestos [00325] (de tu contabilidad)",
+                   next(x["importe"] for x in rows if x["clave"] == "RAI"), section)
+        withholdings = ZERO
+        for acc, (d, _c) in acc_engine.balances(user_id, start, end, ("cierre", "apertura", "regularizacion",
+                                                                       "impuesto", "impuesto_sociedades")).items():
+            if acc.startswith("473"):
+                withholdings += d
+        income = next(x["importe"] for x in rows if x["clave"] == "P01")
+        nded = acc_reports.nondeductible_total(user_id, start, end)
+        r.inputs["fuente"] = "contabilidad"
+        r.warnings.append("Cifras tomadas de tu contabilidad (cuenta de pérdidas y ganancias del PGC de pymes). Los "
+                          "campos de gastos de personal, amortizaciones y otros gastos no se usan: apúntalos como "
+                          "asientos. Para calcular solo con facturas, elige «Facturas» como origen de los datos.")
+        return rc, money(withholdings), ZERO, income, nded
     issued = _invoices(user_id, "emitida", start, end)
     received = _invoices(user_id, "recibida", start, end)
     vat_is_cost = profile is not None and profile.regimen_iva == "exento"
@@ -1059,7 +1097,7 @@ def _company_result(user_id: int, start: date, end: date, inputs: dict, profile,
                _d(inputs, "otros_gastos"), section)
     rc = r.add("RC", "Resultado contable antes de impuestos", i1 + i2 - g1 - g2 - g3 - g4, section)
     withholdings = sum((Decimal(i.irpf_total) for i in issued), ZERO)
-    return rc, money(withholdings), money(investments), income
+    return rc, money(withholdings), money(investments), income, ZERO
 
 
 def _company_inputs(inputs: dict) -> dict:
@@ -1082,12 +1120,14 @@ def calc_200(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     r = CalcResult("200", year, "0A", inputs=dict(clean))
     r.inputs.update(_company_inputs(clean))
     S1, S2, S3, S4 = ("Cuenta de pérdidas y ganancias (estimada)", "Base imponible", "Cuota", "Liquidación")
-    rc, withholdings, investments, income = _company_result(user_id, date(year, 1, 1), date(year, 12, 31), clean,
-                                                            profile, r, S1)
+    rc, withholdings, investments, income, nded = _company_result(user_id, date(year, 1, 1), date(year, 12, 31),
+                                                                  clean, profile, r, S1)
+    if nded:
+        r.add("ND", "Gastos contabilizados como no deducibles (multas, parte no afecta…)", nded, S2)
     ap = r.add("AP", "Ajustes positivos (gastos no deducibles: el propio IS, multas, donativos, liberalidades…)",
-               _d(clean, "ajustes_positivos"), S2)
+               _d(clean, "ajustes_positivos") + nded, S2)
     an = r.add("AN", "Ajustes negativos (ingresos exentos, libertad de amortización…)", _d(clean, "ajustes_negativos"), S2)
-    bip = r.add("BIP", "Base imponible previa (resultado contable ± ajustes)", rc + ap - an, S2)
+    bip = r.add("BIP", "Base imponible antes de reserva de capitalización y compensación [00550]", rc + ap - an, S2)
     wanted = _d(clean, "bin_compensar")
     allowed = ZERO
     if bip > 0 and wanted > 0:
@@ -1096,7 +1136,7 @@ def calc_200(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
         if allowed < wanted:
             r.warnings.append("La compensación de bases negativas se limita al 70 % de la base previa (siempre se puede "
                               "compensar hasta 1 M€; art. 26 LIS).")
-    binc = r.add("BIN", "Compensación de bases imponibles negativas de años anteriores", allowed, S2)
+    binc = r.add("BIN", "Compensación de bases imponibles negativas de años anteriores [00547]", allowed, S2)
     after_bin = bip - binc
     rcap = r.add("RCAP", "Reducción por reserva de capitalización (art. 25 LIS)",
                  min(_d(clean, "reserva_capitalizacion"), max(after_bin, ZERO)), S2)
@@ -1105,20 +1145,21 @@ def calc_200(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     if rniv_in and size not in {"micro", "erd"}:
         r.warnings.append("La reserva de nivelación solo la aplican las entidades de reducida dimensión (art. 105 LIS).")
         rniv_in = ZERO
-    rniv = r.add("RNIV", "Reducción por reserva de nivelación (ERD, art. 105 LIS)",
+    rniv = r.add("RNIV", "Reducción por reserva de nivelación (ERD, art. 105 LIS) [01033]",
                  min(rniv_in, max(after_bin - rcap, ZERO) * Decimal("0.10"), Decimal("1000000")), S2)
-    bi = r.add("BI", "Base imponible", after_bin - rcap - rniv, S2)
+    bi = r.add("BI", "Base imponible [00552 − nivelación = 01330]", after_bin - rcap - rniv, S2)
 
     tramos, rate_text = soc.is_rates(profile, year) if profile else ([(None, soc.GENERAL_RATE)], "Tipo general del 25 %")
     cuota, detail = soc.apply_rates(bi, tramos)
     for n, (span, rate, q) in enumerate(detail, start=1):
         r.add(f"T{n}", f"Base al {rate:g} %", span, S3)
         r.add(f"Q{n}", f"Cuota al {rate:g} %", q, S3)
-    ci = r.add("CI", "Cuota íntegra", cuota, S3)
+    ci = r.add("CI", "Cuota íntegra [00562]", cuota, S3)
     ded = r.add("DED", "Deducciones y bonificaciones", min(_d(clean, "deducciones"), ci), S3)
-    cl = r.add("CL", "Cuota líquida", ci - ded, S3)
+    cl = r.add("CL", "Cuota líquida [00592]", ci - ded, S3)
     ret = r.add("RET", "Retenciones e ingresos a cuenta (facturas emitidas con retención y otras)",
                 withholdings + _d(clean, "retenciones_otras"), S4)
+    r.add("CE", "Cuota del ejercicio a ingresar o a devolver (cuota líquida − retenciones) [00599]", cl - ret, S4)
     r.add("B202", "Base de los pagos fraccionados del año siguiente (modalidad de cuota): cuota líquida − retenciones",
           max(cl - ret, ZERO), S4)
     pf = ZERO
@@ -1135,19 +1176,20 @@ def calc_200(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
         pf = _d(clean, "pagos_fraccionados")
         r.inputs["pagos_fraccionados"] = pf
     pfb = r.add("PF", "Pagos fraccionados del ejercicio (modelo 202)", pf, S4)
-    cd = r.add("CD", "Cuota diferencial (cuota líquida − retenciones − pagos fraccionados)", cl - ret - pfb, S4)
+    cd = r.add("CD", "Cuota diferencial (cuota líquida − retenciones − pagos fraccionados) [00611]", cl - ret - pfb, S4)
     comp = r.add("COMP", "A deducir: resultado de la declaración anterior (complementaria)",
                  _d(clean, "complementaria"), S4)
-    res = r.add("RES", "Resultado de la declaración", cd - comp, S4)
+    res = r.add("RES", "Resultado de la autoliquidación [01586]", cd - comp, S4)
     r.result = money(res)
     r.result_type = "ingresar" if res > 0 else ("cero" if res == 0 else "devolver")
     r.summary = f"Base imponible {bi:.2f} € · {rate_text.split(':')[0]} · cuota líquida {cl:.2f} €"
     r.warnings.append(rate_text + ".")
     if profile is None or profile.situacion != "empresa":
         r.warnings.insert(0, "Este modelo es para sociedades: elige «Empresa» en Mi perfil si llevas una sociedad.")
-    r.warnings.append("Estimación a partir de tus facturas y de los datos que añadas. El resultado contable oficial sale "
-                      "de la contabilidad (libro diario) y el 200 se presenta con Sociedades WEB, que pide el balance y "
-                      "la cuenta de pérdidas y ganancias.")
+    if r.inputs.get("fuente") != "contabilidad":
+        r.warnings.append("Estimación a partir de tus facturas y de los datos que añadas. Si llevas la contabilidad en la "
+                          "app (menú Contabilidad), el 200 sale de tu cuenta de pérdidas y ganancias. Se presenta con "
+                          "Sociedades WEB, que pide el balance y la cuenta de pérdidas y ganancias.")
     if bi < 0:
         r.warnings.append(f"Base imponible negativa: {-bi:.2f} € de pérdidas que podrás compensar con beneficios de "
                           "los años siguientes, sin límite temporal (art. 26 LIS). Anótalas para el próximo 200.")
@@ -1205,8 +1247,8 @@ def calc_202(user_id: int, year: int, period: str, inputs: dict | None = None) -
     else:
         S1, S2 = "B) Modalidad artículo 40.3 LIS (base imponible del año en curso)", "Liquidación"
         start, end = period_range(year, period)
-        rc, withholdings, _inv, _income = _company_result(user_id, start, end, inputs, profile, r, S1)
-        ap = r.add("AP", "Ajustes positivos", _d(inputs, "ajustes_positivos"), S1)
+        rc, withholdings, _inv, _income, nded = _company_result(user_id, start, end, inputs, profile, r, S1)
+        ap = r.add("AP", "Ajustes positivos", _d(inputs, "ajustes_positivos") + nded, S1)
         an = r.add("AN", "Ajustes negativos", _d(inputs, "ajustes_negativos"), S1)
         bip = rc + ap - an
         binc = r.add("BIN", "Compensación de bases imponibles negativas", min(_d(inputs, "bin_compensar"), max(bip, ZERO)), S1)

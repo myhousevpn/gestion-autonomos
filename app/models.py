@@ -405,6 +405,7 @@ class Invoice(db.Model):
     operation_kind = db.Column(db.String(20), nullable=False, default="nacional")
     intracom_key = db.Column(db.String(1))  # 349: E, A, S, I…
     aeat_concept = db.Column(db.String(3))  # libros registro: concepto de ingreso (I01…) o gasto (G01…); vacío = por categoría
+    accounting_account = db.Column(db.String(12))  # cuenta del PGC (p. ej. 629 o 217); vacía = según la categoría
     deductible = db.Column(db.Boolean, nullable=False, default=True)
     deductible_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("100"))
     is_investment_good = db.Column(db.Boolean, nullable=False, default=False)
@@ -1050,3 +1051,78 @@ class QuoteLine(db.Model):
 
     def recompute(self) -> None:
         InvoiceLine.recompute(self)
+
+
+# ---------------------------------------------------------------------------
+# Contabilidad (Plan General de Contabilidad de pymes)
+# ---------------------------------------------------------------------------
+class LedgerAccount(db.Model):
+    """Subcuenta o cuenta propia del usuario (las del PGC vienen de ``accounting/pgc.py``)."""
+    __tablename__ = "ledger_accounts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    code = db.Column(db.String(12), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "code", name="uq_ledger_account_code"),)
+
+
+class JournalEntry(db.Model):
+    """Asiento del libro diario. ``source`` identifica los asientos automáticos (factura, cobro, IVA…)."""
+    __tablename__ = "journal_entries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False)
+    date = db.Column(db.Date, nullable=False)
+    concept = db.Column(db.String(255), nullable=False)
+    kind = db.Column(db.String(20), nullable=False, default="manual")
+    source = db.Column(db.String(60))
+    document_ref = db.Column(db.String(80))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    lines = db.relationship("JournalLine", back_populates="entry", cascade="all, delete-orphan",
+                            order_by="JournalLine.position")
+
+    __table_args__ = (db.Index("ix_journal_user_year_date", "user_id", "year", "date"),
+                      db.Index("ix_journal_user_source", "user_id", "source"))
+
+    @property
+    def total(self) -> Decimal:
+        return sum((Decimal(line.debit or 0) for line in self.lines), Decimal("0"))
+
+    @property
+    def is_auto(self) -> bool:
+        return self.kind != "manual" and self.kind != "plantilla"
+
+
+class JournalLine(db.Model):
+    __tablename__ = "journal_lines"
+
+    id = db.Column(db.Integer, primary_key=True)
+    entry_id = db.Column(db.Integer, db.ForeignKey("journal_entries.id", ondelete="CASCADE"), nullable=False,
+                         index=True)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    account = db.Column(db.String(12), nullable=False, index=True)
+    debit = db.Column(db.Numeric(14, 2), nullable=False, default=Decimal("0"))
+    credit = db.Column(db.Numeric(14, 2), nullable=False, default=Decimal("0"))
+    description = db.Column(db.String(255))
+    nondeductible = db.Column(db.Boolean, nullable=False, default=False)  # gasto no deducible en el IS
+
+    entry = db.relationship("JournalEntry", back_populates="lines")
+
+
+class AccountingYear(db.Model):
+    __tablename__ = "accounting_years"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(10), nullable=False, default="abierto")  # abierto | cerrado
+    closed_at = db.Column(db.DateTime)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "year", name="uq_accounting_year"),)

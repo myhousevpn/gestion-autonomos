@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Balance {{ year }}{% endblock %}
+{% block page_title %}Balance de situación{% endblock %}
+{% block page_actions %}
+{% set book = 'balance' %}{% include 'accounting/_export.html' %}
+{% include 'accounting/_year.html' %}
+{% endblock %}
+{% block content %}
+{% include 'accounting/_nav.html' %}
+<div class="explain mb-3"><h6><i class="bi bi-lightbulb"></i> ¿Qué es?</h6><p class="mb-0">Una foto a 31 de diciembre de {{ year }}: a la izquierda <strong>lo que tiene</strong> la empresa (activo) y a la derecha <strong>de dónde ha salido</strong> (lo que es suyo y lo que debe). Las dos columnas suman lo mismo. Va en el <strong>modelo 200</strong> (páginas 3 a 6) con el número de casilla que ves, y en las cuentas que se depositan en el Registro Mercantil.</p></div>
+{% if not bs.cuadra %}<div class="alert alert-danger">El balance no cuadra por {{ bs.diferencia|eur }}: revisa el <a href="{{ url_for('accounting.trial', ejercicio=year) }}">balance de sumas y saldos</a>.</div>{% endif %}
+{% if bs.resultados_anteriores_sin_cerrar %}<div class="alert alert-warning small">Hay {{ bs.resultados_anteriores_sin_cerrar|eur }} de resultados de años sin cerrar: aparecen en «Resultados de ejercicios anteriores». Cierra esos ejercicios en <a href="{{ url_for('accounting.closing', ejercicio=year - 1) }}">Cierre</a>.</div>{% endif %}
+<div class="row g-3">
+  <div class="col-xl-6"><div class="card"><div class="card-header fw-bold">Activo</div><div class="table-responsive">{% set rows = bs.activo %}{% set show_prev = False %}{% include 'accounting/_statement.html' %}</div></div></div>
+  <div class="col-xl-6"><div class="card"><div class="card-header fw-bold">Patrimonio neto y pasivo</div><div class="table-responsive">{% set rows = bs.pasivo %}{% set show_prev = False %}{% include 'accounting/_statement.html' %}</div></div></div>
+</div>
+{% endblock %}

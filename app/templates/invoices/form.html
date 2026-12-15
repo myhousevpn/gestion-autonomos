@@ -60,6 +60,11 @@
             <div class="form-text" id="aeatConceptAuto" data-map='{{ concepto_por_categoria|tojson }}'></div>
           </div>
           <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Cuenta contable (opcional) {{ help_tip('Solo si llevas la contabilidad: la cuenta del Plan General Contable donde va ' ~ ('el ingreso (p. ej. 705 servicios, 700 ventas)' if direction == 'emitida' else 'el gasto (p. ej. 629 otros servicios) o el bien (217 ordenadores)') ~ '. Vacía = la app elige según la categoría.') }}</label>
+            <input class="form-control" name="accounting_account" value="{{ vals.accounting_account or '' }}" inputmode="numeric" maxlength="12" placeholder="Automática" list="pgcAccounts">
+            <datalist id="pgcAccounts">{% for code, name in pgc_suggestions %}<option value="{{ code }}">{{ code }} · {{ name }}</option>{% endfor %}</datalist>
+          </div>
+          <div class="col-sm-6 col-lg-4">
             <label class="form-label">Tipo de operación {{ help_tip('Determina dónde se declara en el 303 y si va al 349. Las ventas a empresas de la UE con NIF-IVA van sin IVA (intracomunitaria).') }}</label>
             <select class="form-select" name="operation_kind" id="operationKind">
               {% for k, label in operation_kinds.items() %}<option value="{{ k }}" {{ 'selected' if vals.operation_kind == k }}>{{ label }}</option>{% endfor %}

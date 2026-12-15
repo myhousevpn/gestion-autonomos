@@ -144,6 +144,7 @@ _INV_MAP = {"serie_id": "series_id", "tipo_factura": "invoice_type", "numero": "
             "categoria": "category", "concepto_aeat": "aeat_concept", "operacion": "operation_kind",
             "clave_349": "intracom_key", "retencion_irpf_pct": "irpf_rate", "concepto": "concept",
             "forma_pago": "payment_method", "mencion_legal": "legal_mention", "notas": "notes",
+            "cuenta_contable": "accounting_account",
             "deducible_pct": "deductible_pct"}
 _INV_FLAGS = {"deducible": "deductible", "bien_inversion": "is_investment_good", "pagada": "paid"}
 _LINE_KEYS = (("descripcion", "line_desc", ""), ("cantidad", "line_qty", "1"), ("precio", "line_price", "0"),
@@ -622,6 +623,8 @@ _INV_PROPS = {
     "contacto_id": {"type": "integer"}, "contacto": _NEW_CONTACT,
     "categoria": {"type": "string", "enum": sorted(set(INCOME_CATEGORIES) | set(EXPENSE_CATEGORIES))},
     "concepto_aeat": {"type": "string", "description": "Clave de los libros registro (I01…, G01…); vacío = automática"},
+    "cuenta_contable": {"type": "string", "description": "Cuenta del PGC de pymes para la contabilidad (705, 629, 217…); "
+                                                         "vacía = según la categoría"},
     "operacion": _OPS, "clave_349": {"type": "string", "enum": ["E", "S", "A", "I", ""]},
     "retencion_irpf_pct": {"type": "number", "minimum": 0, "maximum": 50},
     "concepto": {"type": "string"}, "forma_pago": {"type": "string"}, "mencion_legal": {"type": "string"},

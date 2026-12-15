@@ -25,6 +25,26 @@ class InvoiceError(ValueError):
     pass
 
 
+
+def _set_account(inv, form, user_id: int) -> None:
+    """Cuenta contable opcional (PGC de pymes): vacía = la que corresponde a la categoría."""
+    from ..accounting import engine as acc_engine
+    from ..accounting import pgc
+
+    code = pgc.normalize(form.get("accounting_account"))
+    if not code:
+        inv.accounting_account = None
+        return
+    try:
+        acc_engine.validate_account(user_id, code)
+    except acc_engine.AccountingError as exc:
+        raise InvoiceError(f"Cuenta contable: {exc}") from exc
+    if inv.direction == "emitida" and not code.startswith(("7", "4", "5")):
+        raise InvoiceError("La cuenta contable de un ingreso suele ser del grupo 7 (p. ej. 705 servicios, 700 ventas).")
+    if inv.direction == "recibida" and not code.startswith(("6", "2", "4", "5")):
+        raise InvoiceError("La cuenta contable de un gasto es del grupo 6 (p. ej. 629) o del 2 si es inmovilizado.")
+    inv.accounting_account = code
+
 def contact_snapshot(inv: Invoice, contact: Contact | None) -> None:
     if not contact:
         return
@@ -90,6 +110,7 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
 
         concept = (form.get("aeat_concept") or "").upper()
         inv.aeat_concept = concept if concept in CONCEPTOS_INGRESO else None
+        _set_account(inv, form, user_id)
     else:
         inv.number = (form.get("number") or "").strip()[:60] or None
         if not inv.number:
@@ -102,6 +123,7 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
 
         concept = (form.get("aeat_concept") or "").upper()
         inv.aeat_concept = concept if concept in CONCEPTOS_GASTO else None
+        _set_account(inv, form, user_id)
         inv.deductible = form.get("deductible") == "on"
         inv.deductible_pct = min(max(parse_decimal(form.get("deductible_pct"), Decimal("100")), Decimal(0)), Decimal(100))
         inv.is_investment_good = form.get("is_investment_good") == "on"

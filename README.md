@@ -70,6 +70,10 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **Seguridad Social**: perfil RETA, cuotas previstas con las tablas de 2026 (Orden PJC/297/2026: 15 tramos, 31,50 %, base máxima 5.101,20 €, tarifa plana 88,64 €), fecha de cargo, pagos con justificante que se registran solos como gasto deducible (G45), regularización estimada por tramo, ventanas de cambio de base, eventos en el calendario y página de **trámites** con la Seguridad Social, Hacienda y otros organismos.
 
+**Contabilidad (PGC de pymes)**: libro diario por partida doble con asientos automáticos de facturas, cobros, pagos y modelos presentados; plantillas sencillas (capital, préstamos, nóminas, seguros sociales, dividendos, reparto del resultado…) y asientos libres; plan de cuentas con subcuentas; mayor, sumas y saldos, balance y pérdidas y ganancias con las casillas del modelo 200; liquidación del IVA, amortización (tabla del art. 12 LIS), Impuesto sobre Sociedades, cierre y apertura; cuadre automático con 303, 111, 115, 123 y 200; exportación a Excel, PDF y CSV. El 200 y el 202 por base se calculan desde la contabilidad cuando se lleva en la app.
+
+**Trámites con enlaces**: cada obligación del perfil explicada muy fácil (qué es, cuándo, pasos y qué necesitas) con el botón a la web oficial donde se hace (Sede de la AEAT, Import@ss, Sistema RED, Registradores, FNMT, DEHú).
+
 **MCP**: servidor integrado (Streamable HTTP) con **paridad completa con la web**: presupuestos, facturas, cobros, contactos, documentos, modelos y ficheros AEAT, libros registro, calendario, gastos, inmuebles, Seguridad Social, ajustes y Verifactu. El usuario puede llevar su fiscalidad entera hablando con Claude, Grok o ChatGPT sin abrir la app.
 
 ---
@@ -312,7 +316,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 
 - Los cálculos usan **tus facturas** (emitidas en estado emitida/pagada y todas las recibidas) más algunos **datos adicionales** que la app no puede deducir (amortizaciones, módulos, nóminas, saldos a compensar…).
 - La numeración de casillas sigue los formularios vigentes (2025-2026). La AEAT los revisa casi cada año: **contrasta siempre el borrador** con el formulario oficial antes de presentar.
-- Exportación a PDF, CSV y JSON, y **fichero en formato oficial AEAT** para 303, 130, 131, 111, 115, 390, 190, 180, 347 y 349 (tabla completa en `docs/MODELOS.md`). Para la Renta (modelo 100) la app genera los **libros registro que importa Renta WEB**; el 036 se cumplimenta en la Sede. Los modelos de sociedades (200, 202, 123, 193 y 232) se presentan en la Sede (el 200 con Sociedades WEB): la app da el borrador de cifras, no el fichero. La app **no lleva la contabilidad por partida doble** que exige el Código de Comercio a las sociedades.
+- Exportación a PDF, CSV y JSON, y **fichero en formato oficial AEAT** para 303, 130, 131, 111, 115, 390, 190, 180, 347 y 349 (tabla completa en `docs/MODELOS.md`). Para la Renta (modelo 100) la app genera los **libros registro que importa Renta WEB**; el 036 se cumplimenta en la Sede. Los modelos de sociedades (200, 202, 123, 193 y 232) se presentan en la Sede (el 200 con Sociedades WEB): la app da el borrador de cifras, no el fichero. La contabilidad por partida doble se lleva en el menú **Contabilidad** (PGC de pymes).
 - Territorio común. Canarias, Ceuta, Melilla, País Vasco y Navarra se señalan con avisos específicos.
 
 ---

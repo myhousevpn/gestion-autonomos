@@ -244,7 +244,8 @@ def seguridad_social(user: User, args: dict) -> dict:
             "base_minima_tramo": _f(reg.tramo.min_base), "base_maxima_tramo": _f(reg.tramo.max_base),
             "base_media_cotizada": _f(reg.avg_base), "notas": reg.notes},
         "proximo_cambio_de_base": {"solicitar_antes_de": deadline.isoformat(), "efectos": effect.isoformat()},
-        "tramites": [{"organismo": t.org, "tramite": t.title, "cuando": t.when, "como": t.how} for t in srules.PROCEDURES],
+        "tramites": [{"organismo": t.org, "tramite": t.title, "cuando": t.when, "como": t.how,
+                      **({"enlace": t.url, "donde": t.where} if t.url else {})} for t in srules.PROCEDURES],
         "url": _abs_url("social.index", ejercicio=year),
     }
 

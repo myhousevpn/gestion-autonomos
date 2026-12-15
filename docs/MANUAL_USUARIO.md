@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.6 · diciembre de 2026
+Versión 1.7 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -41,8 +41,9 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Mi perfil y obligaciones | Tu bio fiscal y los modelos que debes presentar, con el motivo |
 | Mis gastos | Todos tus gastos con su etiqueta fiscal, gráficos y guía de deducibilidad |
 | Seguridad Social | Cuotas de autónomo, pagos, regularización estimada y tabla de cotización |
-| Trámites | Obligaciones con la Seguridad Social, Hacienda y otros organismos |
+| Trámites | Lo que te toca hacer, explicado fácil, con el botón a la web oficial donde se hace |
 | Inmuebles en alquiler | Pisos, locales y garajes que alquilas: contratos, ingresos, gastos y ficha para la Renta |
+| Contabilidad | Libro diario, mayor, sumas y saldos, balance y pérdidas y ganancias con el PGC de pymes; IVA, amortización, impuesto y cierre |
 | Calendario | Plazos de presentación |
 | Ayuda | Guía de obligaciones fiscales por comunidad autónoma |
 | Manual de usuario | Este manual, siempre a mano dentro de la aplicación |
@@ -161,7 +162,7 @@ Las entidades patrimoniales no aplican los tipos reducidos (25 %). Fuente: Ley 2
 - **IAE**: exenta si la cifra de negocios es inferior a 1 M€.
 - **Seguridad Social**: la sociedad cotiza por sus trabajadores (Sistema RED); el administrador con control efectivo es autónomo societario a título personal.
 
-> **Importante.** La app no lleva la contabilidad mercantil por partida doble (libro diario, balance). El 200 se presenta con **Sociedades WEB**, que necesita el balance y la cuenta de pérdidas y ganancias de tu contabilidad. Usa la estimación de la app para contrastar y prever el impuesto.
+> **Importante.** La contabilidad por partida doble se lleva en **Contabilidad** (apartado 6.9). El 200 se presenta con **Sociedades WEB**, copiando el balance y la cuenta de pérdidas y ganancias que te da la app con su número de casilla.
 
 ### 3.1 Perfil fiscal
 
@@ -374,9 +375,13 @@ Arriba ves lo gastado en el periodo, lo deducible, lo no deducible y lo pendient
 
 > **Importante.** La regularización la hace la Tesorería con los datos que le pasa Hacienda; la de la app es una estimación con las facturas registradas. Los meses de tarifa plana no se incluyen en la estimación.
 
-### 5.5 Trámites con la Seguridad Social y Hacienda
+### 5.5 Trámites: qué hacer y dónde, con su enlace
 
-**Trámites** reúne, con plazo, forma y enlace oficial, las obligaciones del autónomo:
+**Trámites** te enseña, según tu perfil, todo lo que tienes que hacer. Cada tarjeta dice **qué es** (en una frase), **cuándo**, los **pasos** numerados y **qué necesitas**, y tiene un botón azul que te lleva a la web oficial donde se hace. Si se puede preparar en la app, hay un segundo botón (por ejemplo, «Ver el borrador en la app» o «Descargar el libro diario»).
+
+1. **Antes de nada**: tu llave digital (certificado de la FNMT, DNI electrónico o Cl@ve). Si eres una sociedad, el certificado de representante de la empresa y el buzón de notificaciones **DEHú** (las cartas de Hacienda llegan ahí; si no las abres, cuentan como recibidas a los 10 días).
+2. **Lo que te toca a ti**: cada modelo con el enlace a su ficha en la Sede de la AEAT; la cuota de autónomos con Import@ss; los seguros sociales con el Sistema RED; la legalización de libros con Legalia 2 y el depósito de cuentas con el Registro online de los Registradores; el IAE con el modelo 840.
+3. **Guía general del autónomo** (si no eres una sociedad):
 
 - **Seguridad Social**: alta en el RETA (hasta 60 días antes de empezar), tarifa plana, pago mensual domiciliado (recargo del 10 % o 20 % si se paga tarde), cambios de base (hasta 6 al año), regularización anual, variaciones de datos y baja (3 días), incapacidad temporal, cese de actividad y qué hacer si contratas trabajadores.
 - **Hacienda**: alta censal (036/037), declaraciones periódicas, facturación y libros.
@@ -541,6 +546,27 @@ Si en el contrato hay **prórroga tácita** desde una fecha posterior al 01-12-2
 
 > **Importante.** Si alquilas un local, la renta lleva IVA del 21 % y debes declararlo en tu 303; esta sección calcula el IRPF del alquiler. El alquiler turístico con servicios propios de hostelería es una actividad económica y no se declara aquí.
 
+### 6.9 Contabilidad (Plan General Contable de pymes)
+
+Las sociedades están obligadas a llevar contabilidad por partida doble (Código de Comercio, art. 25). La app la lleva con el **Plan General de Contabilidad de pymes** y casi todo se apunta solo. En **Contabilidad → Inicio** verás seis pasos con su estado:
+
+1. **Tus facturas ya están apuntadas.** Cada factura emitida o recibida, cada cobro o pago que marcas y cada modelo que marcas como presentado se convierten en asientos. Si cambias la factura, el asiento cambia. Los clientes y proveedores tienen su propia subcuenta (43000012, 41000007…).
+2. **Apunta lo que no tiene factura** con una **plantilla**: los socios ponen el capital, préstamo, cuota del préstamo, nómina, pago de seguros sociales, sueldo del administrador, comisiones e intereses del banco, tributos, multas, subvenciones, cuenta con los socios, reparto del beneficio y pago del dividendo (autónomos: meter o sacar dinero del negocio). Si no hay plantilla, usa el **asiento libre**: cada línea es una cuenta con un importe en el Debe o en el Haber, y la app te avisa si no cuadra.
+3. **Liquida el IVA** de cada trimestre (Cierre): el IVA repercutido (477) y el soportado (472) pasan a la 4750 (a pagar) o la 4700 (a compensar).
+4. **Amortiza tus bienes** a fin de año: la app usa los coeficientes máximos de la tabla oficial (art. 12 LIS), proporcionales a los días, y puedes cambiar el porcentaje.
+5. **Impuesto sobre Sociedades** (solo empresas): la app calcula el 200 desde tu contabilidad y apunta el gasto (6300), lo pagado a cuenta (473) y lo que queda (4752 a pagar o 4709 a devolver).
+6. **Cierra el ejercicio**: regularización (gastos e ingresos a la 129), cierre y apertura del año siguiente. Un ejercicio cerrado no se puede cambiar salvo que lo reabras.
+
+**Libros e informes**: libro diario, libro mayor de cualquier cuenta, balance de sumas y saldos (por subcuenta, cuenta, subgrupo o grupo), **balance de situación** y **cuenta de pérdidas y ganancias** del modelo de pymes con el **número de casilla del modelo 200** en cada partida (páginas 3 a 8, según el Manual práctico de Sociedades de la AEAT). Todo se descarga en Excel, PDF (para legalizar con Legalia 2) o CSV.
+
+**Cuadre con la AEAT**: la app comprueba que el diario y el balance cuadran, que todas las facturas tienen asiento, que el IVA de cada trimestre coincide con las casillas 27 y 45 del 303, que las retenciones (4751) coinciden con el 111, 115 y 123 y que los pagos de los modelos presentados están apuntados.
+
+**Modelo 200 y 202 desde la contabilidad**: si la sociedad lleva la contabilidad en la app, el 200 parte del **resultado antes de impuestos (casilla 00325)** de la cuenta de pérdidas y ganancias y suma solos los gastos marcados como **no deducibles** (multas, la parte no deducible de una factura). El pago fraccionado por la modalidad de base también. Puedes elegir «Solo facturas» como origen de las cifras.
+
+**Cuenta contable en la factura** (opcional): en cada factura puedes indicar la cuenta del PGC (por ejemplo 629, 623 o 217). Si la dejas vacía, la app la elige por la categoría.
+
+> **Importante.** La contabilidad la firma y responde de ella el administrador. Revisa el cuadre antes de cerrar y consulta a tu asesor las operaciones poco habituales (ventas de inmovilizado, provisiones, subvenciones de capital, consolidación…).
+
 <!-- s6 -->
 ## 7. Calendario y recordatorios
 
@@ -636,6 +662,8 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Seguridad Social | seguridad_social, guardar_datos_reta, generar_cuotas_ss, registrar_pago_seguridad_social, pagar_cuotas_vencidas_ss, editar_pago_ss, deshacer_pago_ss, eliminar_pago_ss |
 | Ajustes | obtener_ajustes, guardar_datos_fiscales, guardar_serie, guardar_apariencia |
 | Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
+| Contabilidad | contabilidad_resumen, plan_de_cuentas, guardar_subcuenta, eliminar_subcuenta, listar_asientos, obtener_asiento, crear_asiento, editar_asiento, eliminar_asiento, plantillas_asiento, usar_plantilla, actualizar_asientos_automaticos, libro_mayor, balance_sumas_y_saldos, balance_de_situacion, cuenta_perdidas_ganancias, cuadre_contable, liquidar_iva_trimestre, amortizaciones, contabilizar_impuesto_sociedades, cerrar_ejercicio, reabrir_ejercicio, descargar_libro_contable |
+| Trámites | tramites (qué hacer, pasos y enlace oficial de cada uno) |
 
 Ejemplos de lo que puedes pedir:
 
@@ -645,6 +673,9 @@ Ejemplos de lo que puedes pedir:
 - «Genera el fichero del 303 del cuarto trimestre para importarlo en la Sede.»
 - «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo» (con el PDF adjunto).
 - «¿Es deducible la derrama del ascensor de mi piso alquilado?»
+- «Apunta la nómina de enero: 2.000 brutos, 300 de IRPF, 130 de Seguridad Social del trabajador y 640 de la empresa.»
+- «¿Cuadra la contabilidad con el 303 del segundo trimestre?» · «Cierra el ejercicio 2026.»
+- «¿Qué trámites tengo este mes y dónde se hacen?»
 
 ### 10.3 Seguridad
 

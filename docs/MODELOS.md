@@ -31,7 +31,7 @@ Código: `app/fiscal/calculators.py` (cálculo), `app/fiscal/catalog.py` (textos
 - **Bienes de inversión**: su IVA va a las casillas 30-31/38-39, pero en el IRPF no se imputan como gasto; introduce la amortización en el campo correspondiente.
 - **Tipos especiales** (0 %, 2 %, 5 %, 7,5 %) se agrupan en una fila «otros tipos» con aviso para revisar la casilla exacta del formulario.
 - **Modelo 349** trimestral; si tus entregas de bienes superan 50.000 € por trimestre, debe ser mensual.
-- **Sociedades**: la app no lleva contabilidad por partida doble; el 200 y el 202 por base son estimaciones a partir de facturas y datos añadidos. No se calculan el pago mínimo del 23 % (INCN ≥ 10 M€), consolidación fiscal, regímenes especiales (cooperativas, SOCIMI, ZEC…) ni ejercicios no naturales en el calendario (solo aviso).
+- **Sociedades**: si la sociedad lleva la contabilidad en la app, el 200 y el 202 por base parten de la cuenta de pérdidas y ganancias (casilla 00325) y suman los gastos marcados como no deducibles; si no, se estiman con facturas y datos añadidos. No se calculan el pago mínimo del 23 % (INCN ≥ 10 M€), consolidación fiscal, regímenes especiales (cooperativas, SOCIMI, ZEC…) ni ejercicios no naturales en el calendario (solo aviso).
 - **Calendario**: festivos nacionales; los autonómicos/locales podrían alargar un día algún plazo (la app nunca avisa tarde).
 
 ## Ficheros en formato oficial (botón «Descargar fichero»)

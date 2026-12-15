@@ -57,7 +57,8 @@ def _form_values(direction: str, inv: Invoice | None, form) -> tuple[dict, list[
                     irpf_rate=_num(inv.irpf_rate), concept=inv.concept, payment_method=inv.payment_method,
                     legal_mention=inv.legal_mention, notes=inv.notes, deductible=inv.deductible,
                     deductible_pct=_num(inv.deductible_pct), is_investment_good=inv.is_investment_good,
-                    paid=inv.status == "pagada", aeat_concept=inv.aeat_concept or "")
+                    paid=inv.status == "pagada", aeat_concept=inv.aeat_concept or "",
+                    accounting_account=inv.accounting_account or "")
         lines = [dict(description=l.description, quantity=_num(l.quantity), unit_price=_num(l.unit_price),
                       discount_pct=_num(l.discount_pct), vat_rate=_num(l.vat_rate), surcharge_rate=_num(l.surcharge_rate))
                  for l in inv.lines]
@@ -84,7 +85,11 @@ def _form_context(direction: str, inv: Invoice | None = None, form=None):
 
     conceptos = CONCEPTOS_INGRESO if direction == "emitida" else CONCEPTOS_GASTO
     by_cat = INGRESO_POR_CATEGORIA if direction == "emitida" else GASTO_POR_CATEGORIA
-    return dict(conceptos=conceptos, concepto_por_categoria=by_cat, direction=direction, inv=inv, contacts=contacts, series=series, profile=profile, vals=vals,
+    from ..accounting import pgc as _pgc
+
+    sugg = [(c, n) for c, n in _pgc.ACCOUNTS.items() if len(c) == 3 and c[0] in ({"7"} if direction == "emitida"
+                                                                                  else {"6", "2"})]
+    return dict(pgc_suggestions=sugg, conceptos=conceptos, concepto_por_categoria=by_cat, direction=direction, inv=inv, contacts=contacts, series=series, profile=profile, vals=vals,
                 lines=lines, has_re=has_re,
                 categories=INCOME_CATEGORIES if direction == "emitida" else EXPENSE_CATEGORIES,
                 operation_kinds=OPERATION_KINDS, invoice_types=VERIFACTU_INVOICE_TYPES, today=date.today())

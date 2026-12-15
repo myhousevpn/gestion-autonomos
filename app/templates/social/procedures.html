@@ -1,7 +1,38 @@
 {% extends 'base.html' %}
-{% block title %}Trámites del autónomo{% endblock %}
-{% block page_title %}Trámites del autónomo{% endblock %}
+{% block title %}Mis trámites{% endblock %}
+{% block page_title %}Mis trámites{% endblock %}
 {% block content %}
+{% macro card(t, period='', reason='') -%}
+<div class="col-md-6 col-xl-4">
+  <div class="card h-100 tramite-card">
+    <div class="card-body d-flex flex-column">
+      <div class="d-flex gap-3 align-items-start mb-2">
+        <span class="tramite-icon text-bg-{{ t.tone }}"><i class="bi bi-{{ t.icon }}"></i></span>
+        <div><h3 class="h6 mb-1">{{ t.title }}</h3>{% if period %}<div class="small"><i class="bi bi-calendar3"></i> {{ period }}</div>{% endif %}</div>
+      </div>
+      <p class="mb-2">{{ t.what }}</p>
+      {% if t.steps %}<ol class="small mb-2">{% for s in t.steps %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
+      {% if t.needs %}<p class="small text-muted mb-2"><i class="bi bi-key"></i> Necesitas: {{ t.needs }}</p>{% endif %}
+      <div class="mt-auto d-flex flex-wrap gap-2">
+        {% if t.url %}<a class="btn btn-primary btn-go" href="{{ t.url }}" target="_blank" rel="noopener">{{ t.button }} <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
+        {% if t.app %}<a class="btn btn-outline-primary" href="{{ url_for(t.app[0], **t.app[1]) }}">{{ t.app[2] }}</a>{% endif %}
+      </div>
+      {% if t.where %}<div class="small text-muted mt-2">Se hace en: {{ t.where }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+<div class="explain mb-4">
+  <h6><i class="bi bi-lightbulb"></i> Todo lo que tienes que hacer, con su enlace</h6>
+  <p class="mb-0">{{ mine.resumen }} Cada tarjeta te dice <strong>qué es</strong>, <strong>cuándo</strong> y <strong>qué pasos</strong> seguir. El botón azul te lleva directo a la web oficial donde se hace. {% if not profile or not profile.perfil_revisado_at %}<a href="{{ url_for('bio.index') }}">Rellena tu perfil</a> para que la lista sea exacta.{% endif %}</p>
+</div>
+<h2 class="section-title"><i class="bi bi-1-circle text-primary"></i> Antes de nada</h2>
+<div class="row g-3 mb-4">{% for t in mine.antes %}{{ card(t) }}{% endfor %}</div>
+<h2 class="section-title"><i class="bi bi-2-circle text-primary"></i> Lo que te toca a ti</h2>
+<div class="row g-3 mb-4">{% for c in mine.tuyos %}{{ card(c.t, c.period, c.reason) }}{% endfor %}
+  {% if not mine.tuyos %}<p class="text-muted">No hay trámites para tu perfil.</p>{% endif %}</div>
+{% if not profile or profile.situacion != 'empresa' %}
+<h2 class="section-title"><i class="bi bi-3-circle text-primary"></i> Guía general del autónomo</h2>
 <div class="explain mb-4">
   <h6><i class="bi bi-lightbulb"></i> Tus obligaciones con la Seguridad Social, Hacienda y otros organismos</h6>
   <p>Resumen de lo que debe hacer un autónomo persona física en territorio común. Ahora mismo, el próximo plazo para cambiar tu base de cotización termina el <strong>{{ base_deadline|fdate }}</strong> (efectos desde el {{ base_effect|fdate }}). Tu cuota se calcula con el {{ yr.rate|num }} % de tu base.</p>
@@ -23,5 +54,6 @@
   {% endfor %}
 </div>
 {% endfor %}
+{% endif %}
 <p class="small text-muted">Fuentes: Ley General de la Seguridad Social (RDL 8/2015, art. 308 en la redacción del RDL 13/2022), RD 84/1996 (afiliación, altas y bajas), RD 2064/1995 (cotización), Ley 20/2007 del Estatuto del Trabajo Autónomo (art. 38 ter), Orden PJC/297/2026 de cotización para 2026, Ley 58/2003 General Tributaria y RD 1619/2012 de facturación. Orientación general: consulta a tu asesor o a la Seguridad Social ante cualquier duda.</p>
 {% endblock %}

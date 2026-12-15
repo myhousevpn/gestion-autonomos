@@ -1,0 +1,16 @@
+{# Filas de un estado contable con casillas del 200: rows, show_prev #}
+<table class="table table-sm mb-0 small statement">
+  <thead><tr><th style="width:5.5rem">Casilla 200</th><th>Partida</th><th class="text-end">{{ year }}</th>{% if show_prev %}<th class="text-end d-none d-sm-table-cell">{{ year - 1 }}</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for r in rows if r.importe or r.es_total or (show_prev and r.anterior) %}
+    <tr class="{{ 'fw-bold table-light' if r.nivel == 0 else ('fw-semibold' if r.es_total else '') }}">
+      <td class="text-muted">{{ r.casilla }}</td>
+      <td style="padding-left: {{ 0.5 + r.nivel * 1 }}rem">{{ r.partida }}
+        {% if r.cuentas %}<details class="small fw-normal"><summary class="text-muted">Cuentas</summary>{% for c in r.cuentas %}<div><a href="{{ url_for('accounting.ledger', cuenta=c.cuenta, ejercicio=year) }}">{{ c.cuenta }}</a> {{ c.nombre }}: {{ c.importe|eur }}</div>{% endfor %}</details>{% endif %}
+      </td>
+      <td class="text-end text-nowrap">{{ r.importe|eur }}</td>
+      {% if show_prev %}<td class="text-end text-nowrap d-none d-sm-table-cell">{{ r.anterior|eur }}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>

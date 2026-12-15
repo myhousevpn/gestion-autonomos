@@ -13,6 +13,7 @@ from ..fiscal.ccaa import CCAA
 from ..models import SocialSecurityProfile, TaxProfile
 from ..security import audit
 from ..fiscal import sociedades as soc
+from ..fiscal import tramites
 from ..utils import parse_date, parse_decimal
 
 bp = Blueprint("bio", __name__, url_prefix="/mi-perfil")
@@ -147,4 +148,5 @@ def index():
     return render_template("bio/index.html", p=p, s=ob.obligations(p), situaciones=ob.SITUACIONES,
                            laborales=ob.SITUACIONES_LABORALES, tipos=ob.TIPOS_ACTIVIDAD, clientes=ob.CLIENTES,
                            ccaa=CCAA, formas=soc.FORMAS_JURIDICAS, modalidades=soc.MODALIDADES_202,
-                           rates=soc.is_rates(p, date.today().year)[1] if p.situacion == "empresa" else None)
+                           rates=soc.is_rates(p, date.today().year)[1] if p.situacion == "empresa" else None,
+                           links=tramites.links())

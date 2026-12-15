@@ -1,0 +1,9 @@
+{# Barra de la contabilidad: ejercicio y pestañas #}
+{% set tabs = [('accounting.index', 'house', 'Inicio'), ('accounting.entries', 'journal-text', 'Asientos'), ('accounting.chart', 'list-ol', 'Plan de cuentas'), ('accounting.ledger', 'book', 'Mayor'), ('accounting.trial', 'table', 'Sumas y saldos'), ('accounting.balance', 'bank', 'Balance'), ('accounting.pyg', 'graph-up', 'Pérdidas y ganancias'), ('accounting.reconcile', 'check2-square', 'Cuadre AEAT'), ('accounting.closing', 'lock', 'Cierre')] %}
+<div class="acc-nav mb-3">
+  <nav class="nav nav-pills flex-nowrap overflow-auto small">
+    {% for ep, icon, label in tabs %}
+    <a class="nav-link text-nowrap {{ 'active' if request.endpoint == ep or (ep == 'accounting.entries' and request.endpoint in ['accounting.new_entry', 'accounting.edit_entry']) }}" href="{{ url_for(ep, ejercicio=year) }}"><i class="bi bi-{{ icon }}"></i> {{ label }}</a>
+    {% endfor %}
+  </nav>
+</div>

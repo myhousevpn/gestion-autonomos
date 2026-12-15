@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Pérdidas y ganancias {{ year }}{% endblock %}
+{% block page_title %}Cuenta de pérdidas y ganancias{% endblock %}
+{% block page_actions %}
+{% set book = 'pyg' %}{% include 'accounting/_export.html' %}
+{% include 'accounting/_year.html' %}
+{% endblock %}
+{% block content %}
+{% include 'accounting/_nav.html' %}
+<div class="explain mb-3"><h6><i class="bi bi-lightbulb"></i> ¿Qué es?</h6><p class="mb-0">La película del año: los ingresos menos los gastos dan el <strong>resultado</strong>. En verde lo que suma, en negativo lo que resta. Va en el <strong>modelo 200</strong> (páginas 7 y 8) con estos números de casilla; el resultado (00500) es el punto de partida del Impuesto sobre Sociedades.</p></div>
+<div class="row g-3 mb-3">
+  <div class="col-sm-4"><div class="card"><div class="card-body"><div class="small text-muted">Resultado antes de impuestos [00325]</div><div class="fs-4 fw-bold">{{ st.resultado_antes_impuestos|eur }}</div></div></div></div>
+  <div class="col-sm-4"><div class="card"><div class="card-body"><div class="small text-muted">Impuesto sobre beneficios [00326]</div><div class="fs-4 fw-bold">{{ st.impuesto|eur }}</div></div></div></div>
+  <div class="col-sm-4"><div class="card"><div class="card-body"><div class="small text-muted">Resultado del ejercicio [00500]</div><div class="fs-4 fw-bold {{ 'text-success' if st.resultado > 0 else ('text-danger' if st.resultado < 0) }}">{{ st.resultado|eur }}</div></div></div></div>
+</div>
+<div class="card"><div class="table-responsive">{% set rows = st.filas %}{% set show_prev = True %}{% include 'accounting/_statement.html' %}</div></div>
+<p class="small text-muted mt-2">Modelo de pérdidas y ganancias de pymes (RD 1515/2007). Equivalencias de cuentas y casillas: Manual práctico de Sociedades de la AEAT, capítulo 4. <a href="{{ url_for('fiscal.model_detail', code='200', ejercicio=year) }}">Ver el modelo 200 con estas cifras</a>.</p>
+{% endblock %}

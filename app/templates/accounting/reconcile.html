@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Cuadre con la AEAT {{ year }}{% endblock %}
+{% block page_title %}¿Cuadra todo?{% endblock %}
+{% block page_actions %}{% include 'accounting/_year.html' %}{% endblock %}
+{% block content %}
+{% include 'accounting/_nav.html' %}
+<div class="explain mb-3"><h6><i class="bi bi-lightbulb"></i> Para dormir tranquilo</h6><p class="mb-0">La app compara tu contabilidad por dentro (que el Debe y el Haber sumen igual) y con lo que declaras a Hacienda: el IVA con el 303, las retenciones con el 111, 115 y 123, y el resultado con el 200. Verde = cuadra. Amarillo = míralo. Rojo = hay un error.</p></div>
+<div class="list-group">
+  {% for c in checks %}
+  <div class="list-group-item d-flex gap-3 align-items-start">
+    <i class="bi fs-4 {{ 'bi-check-circle-fill text-success' if c.ok else ('bi-x-circle-fill text-danger' if c.nivel == 'error' else 'bi-exclamation-circle-fill text-warning') }}"></i>
+    <div><div class="fw-semibold">{{ c.titulo }}</div><div class="small text-muted">{{ c.detalle }}</div></div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

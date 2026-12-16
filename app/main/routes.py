@@ -18,9 +18,14 @@ bp = Blueprint("main", __name__)
 
 @bp.route("/")
 def root():
+    """Portada pública: presenta la app y lleva a «Iniciar sesión». Con sesión iniciada, va a Inicio."""
+    from ..models import User
+
     if current_user.is_authenticated:
         return redirect(url_for("main.index"))
-    return redirect(url_for("auth.login"))
+    if User.query.count() == 0:  # primera instalación: crear el administrador
+        return redirect(url_for("auth.setup"))
+    return render_template("main/landing.html")
 
 
 @bp.route("/privacidad")

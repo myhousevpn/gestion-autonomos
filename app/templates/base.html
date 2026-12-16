@@ -9,16 +9,11 @@
   <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
-  <style>
-    :root {
-      --brand: {{ brand.primary_color if brand else '#2563eb' }};
-      --brand-dark: {{ brand.secondary_color if brand else '#0f172a' }};
-      --brand-accent: {{ brand.accent_color if brand else '#10b981' }};
-    }
-  </style>
+  <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
+  <meta name="theme-color" content="#1a1a1a">
   {% block head %}{% endblock %}
 </head>
-<body class="{% block body_class %}app{% endblock %}">
+<body class="{% block body_class %}app{% endblock %}{{ ' public-body' if not current_user.is_authenticated }}">
 {% if current_user.is_authenticated %}
   {% set ep = request.endpoint or '' %}
   {% macro nav(endpoint, icon, label, prefix=None, args={}) -%}
@@ -116,8 +111,49 @@
     </div>
   </div>
 {% else %}
-  {% include 'partials/_flash.html' %}
-  {% block public_content %}{% endblock %}
+  {% set ep = request.endpoint or '' %}
+  <header class="public-header">
+    <div class="public-header-inner">
+      <a class="public-logo" href="{{ url_for('main.root') }}" aria-label="Inicio">
+        <span class="brand-mark"><i class="bi bi-briefcase-fill"></i></span>
+      </a>
+      <a class="public-title text-decoration-none" href="{{ url_for('main.root') }}">
+        <strong>Gestión Autónomos</strong>
+        <span>Facturas, impuestos y nóminas sin líos</span>
+      </a>
+      <nav class="public-nav" aria-label="Menú">
+        <a href="{{ url_for('main.root') }}#funciones"><i class="bi bi-grid"></i> Funciones</a>
+        <a href="{{ url_for('main.root') }}#como"><i class="bi bi-signpost-2"></i> Cómo funciona</a>
+        <a href="{{ url_for('main.root') }}#ia"><i class="bi bi-stars"></i> Asistente IA</a>
+        <a href="{{ url_for('main.root') }}#seguridad"><i class="bi bi-shield-check"></i> Seguridad</a>
+        {% if not ep.startswith('auth.') %}<a class="cta" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>{% endif %}
+      </nav>
+      <button class="public-menu-btn" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="publicMobileNav"
+              onclick="var n=document.getElementById('publicMobileNav');n.classList.toggle('open');this.setAttribute('aria-expanded',n.classList.contains('open'))">
+        <i class="bi bi-list"></i>
+      </button>
+    </div>
+    <nav class="public-mobile-nav" id="publicMobileNav" aria-label="Menú móvil">
+      <a href="{{ url_for('main.root') }}#funciones"><i class="bi bi-grid"></i> Funciones</a>
+      <a href="{{ url_for('main.root') }}#como"><i class="bi bi-signpost-2"></i> Cómo funciona</a>
+      <a href="{{ url_for('main.root') }}#ia"><i class="bi bi-stars"></i> Asistente IA</a>
+      <a href="{{ url_for('main.root') }}#seguridad"><i class="bi bi-shield-check"></i> Seguridad</a>
+      <a class="cta" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>
+    </nav>
+  </header>
+  <main class="public-main">
+    <div class="container" style="max-width: 760px">{% include 'partials/_flash.html' %}</div>
+    {% block public_content %}{% endblock %}
+  </main>
+  <footer class="public-footer">
+    <div class="public-footer-inner">
+      <div>
+        <a href="{{ url_for('main.privacy') }}">Privacidad y cookies</a><span class="sep">|</span>
+        <a href="{{ url_for('auth.login') }}">Iniciar sesión</a>
+      </div>
+      <div class="small">Gestión Autónomos no es un servicio de la AEAT, la Seguridad Social ni de ninguna administración pública. Los trámites oficiales se hacen en sus sedes electrónicas.</div>
+    </div>
+  </footer>
 {% endif %}
 
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>

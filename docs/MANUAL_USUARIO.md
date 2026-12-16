@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.9 · diciembre de 2026
+Versión 2.0 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -88,6 +88,8 @@ El segundo factor es obligatorio para todos los usuarios. Necesitas una aplicaci
 Si un administrador te ha creado la cuenta con una contraseña temporal, la aplicación te pedirá cambiarla antes de continuar.
 
 ### 2.3 Iniciar sesión cada día
+
+Al abrir la dirección de la aplicación verás la **portada**: qué hace la app, cómo funciona, el asistente de IA y la seguridad. Pulsa **Iniciar sesión** (arriba a la derecha o en el centro). Si aún no tienes cuenta, pídesela al administrador.
 
 1. Escribe tu e-mail y contraseña y pulsa **Continuar**.
 2. Introduce el código de 6 dígitos de tu app de autenticación y pulsa **Entrar**.
@@ -193,7 +195,7 @@ Las entidades patrimoniales no aplican los tipos reducidos (25 %). Fuente: Ley 2
 **Ajustes → Apariencia**
 
 - **Logo**: PNG, JPG o WEBP de hasta 2 MB. Se muestra en el menú y en tus facturas.
-- **Colores**: principal (botones y cabecera de factura), oscuro (menú lateral) y de acento. Hay combinaciones predefinidas.
+- **Color de tus facturas y presupuestos**: el de las cabeceras y los totales del PDF. La estética de la aplicación (negro, amarillo y azul) es la misma para todos.
 - **Pie de factura**: un texto libre que se imprime al pie de cada factura (por ejemplo, datos registrales).
 - **Recordatorios por e-mail**: actívalos y elige con cuántos días de antelación quieres el primer aviso. También se avisa 3 días antes, 1 día antes y el último día. Para que lleguen, el administrador debe haber configurado el correo y la tarea programada diaria (ver README).
 

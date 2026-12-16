@@ -650,8 +650,9 @@ _w("guardar_serie", "Crear o modificar una serie de facturación",
     "formato": {"type": "string"}, "reinicio_anual": {"type": "boolean"}, "rectificativa": {"type": "boolean"},
     "simplificada": {"type": "boolean"}, "por_defecto": {"type": "boolean"}, "activa": {"type": "boolean"}},
    guardar_serie)
-_w("guardar_apariencia", "Cambiar la apariencia de facturas y app",
-   "Colores (#rrggbb), pie de factura, recordatorios por email y logo (PNG/JPG/WEBP en Base64, máx. 2 MB).",
+_w("guardar_apariencia", "Personalizar tus facturas y presupuestos",
+   "Color de tus facturas y presupuestos en PDF (#rrggbb), pie de factura, recordatorios por email y logo "
+   "(PNG/JPG/WEBP en Base64, máx. 2 MB; sale en el menú y en los documentos). La estética de la app es fija.",
    {"color_principal": {"type": "string"}, "color_secundario": {"type": "string"},
     "color_acento": {"type": "string"}, "pie_factura": {"type": "string"},
     "recordatorios_email": {"type": "boolean"}, "dias_aviso": {"type": "integer", "minimum": 1, "maximum": 30},

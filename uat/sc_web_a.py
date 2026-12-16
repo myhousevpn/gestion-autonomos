@@ -84,12 +84,24 @@ def run(u, env, P):
                     "Comprobar el acceso con contraseña y código 2FA, los mensajes de error y el cierre de sesión.",
                     "Ana García", ["UAT-01 superado: existe la cuenta con 2FA activo."],
                     [f"E-mail: {ANA}", "Contraseña errónea: «Incorrecta-123»", "Código 2FA erróneo: 123456"],
-                    [("Inicio", "Pantalla de acceso"), ("Pantalla de acceso", "¿Contraseña correcta?"),
+                    [("Inicio", "Portada pública"), ("Portada pública", "Pantalla de acceso"),
+                     ("Pantalla de acceso", "¿Contraseña correcta?"),
                      ("¿Contraseña correcta?", "Mensaje de error", "No"), ("Mensaje de error", "Pantalla de acceso"),
                      ("¿Contraseña correcta?", "Pedir código 2FA", "Sí"), ("Pedir código 2FA", "¿Código válido?"),
                      ("¿Código válido?", "Código incorrecto", "No"), ("Código incorrecto", "Pedir código 2FA"),
                      ("¿Código válido?", "Inicio de la app", "Sí"), ("Inicio de la app", "Cerrar sesión"),
                      ("Cerrar sesión", "Fin")]):
+        def landing():
+            env.go(L, "/")
+            if L.locator(".public-header").count() == 0 or "no es un servicio de la AEAT" not in L.inner_text("body"):
+                raise CheckFailed("No se ve la portada pública")
+            L.locator(".landing-hero a:has-text('Iniciar sesión')").click()
+            L.wait_for_load_state()
+            if "/login" not in L.url:
+                raise CheckFailed(L.url)
+            return "Portada con funciones, aviso de que no es un servicio oficial y botón «Iniciar sesión» → /login"
+        u.step("Abrir la dirección de la app sin sesión y pulsar «Iniciar sesión»",
+               "Se ve la portada pública; el botón lleva a la pantalla de acceso.", landing, L)
         u.step("Abrir una página privada sin sesión (/facturas/)", "Redirige a la pantalla de acceso.",
                lambda: (env.go(L, "/facturas/"), "/login" in L.url or (_ for _ in ()).throw(CheckFailed(L.url)),
                         see(L, "Iniciar sesión") if "Iniciar" in L.inner_text("body") else see(L, "Contraseña"))[2], L)

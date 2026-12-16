@@ -62,12 +62,12 @@
     {% if settings.logo_filename %}<img src="{{ url_for('settings.logo') }}" alt="Logo actual" class="mb-3 border rounded p-2 bg-white" style="max-height:90px;max-width:100%">
       <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="remove_logo" id="rl"><label class="form-check-label" for="rl">Quitar logo</label></div>{% endif %}
     <input class="form-control" type="file" name="logo" accept="image/png,image/jpeg,image/webp">
-    <div class="form-text">PNG, JPG o WEBP, máximo 2 MB. Se usa en el menú y en tus facturas.</div>
+    <div class="form-text">PNG, JPG o WEBP, máximo 2 MB. Sale en el menú y en tus facturas y presupuestos.</div>
   </div></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Colores</div><div class="card-body">
-    {% for f, l in [('primary_color','Color principal (botones, cabeceras de factura)'),('secondary_color','Color oscuro (menú lateral)'),('accent_color','Color de acento')] %}
-      <div class="d-flex align-items-center gap-3 mb-3"><input type="color" class="form-control form-control-color color-swatch" name="{{ f }}" value="{{ settings[f] }}"><span>{{ l }}</span></div>
-    {% endfor %}
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Colores de tus facturas y presupuestos</div><div class="card-body">
+    <div class="d-flex align-items-center gap-3 mb-2"><input type="color" class="form-control form-control-color color-swatch" name="primary_color" value="{{ settings.primary_color }}"><span>Color de las cabeceras y los totales de tus facturas y presupuestos en PDF</span></div>
+    <input type="hidden" name="secondary_color" value="{{ settings.secondary_color }}"><input type="hidden" name="accent_color" value="{{ settings.accent_color }}">
+    <p class="small text-muted mb-3">La estética de la aplicación es la misma para todos; este color solo personaliza tus documentos.</p>
     <div class="d-flex gap-2 flex-wrap">
       {% for p, s, a, n in [('#2563eb','#0f172a','#10b981','Azul'),('#0d9488','#134e4a','#f59e0b','Turquesa'),('#7c3aed','#1e1b4b','#ec4899','Violeta'),('#dc2626','#1c1917','#f59e0b','Rojo'),('#16a34a','#052e16','#0ea5e9','Verde')] %}
         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.querySelector('[name=primary_color]').value='{{ p }}';document.querySelector('[name=secondary_color]').value='{{ s }}';document.querySelector('[name=accent_color]').value='{{ a }}'"><span class="legend-key d-inline-block rounded" style="width:12px;height:12px;background:{{ p }}"></span> {{ n }}</button>

@@ -59,7 +59,9 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **Dashboards**: ingresos vs. gastos vs. beneficio, gastos por categoría, principales clientes/proveedores; filtros por fechas (con rangos rápidos), tipo, contacto, categoría, operación, estado y agrupación (día/mes/trimestre/año). **Clic en una barra → facturas de ese periodo → clic → factura física.**
 
-**Personalización**: logo, colores (principal, menú, acento) y pie de factura por usuario.
+**Personalización**: logo, color de las facturas y presupuestos en PDF y pie de factura por usuario.
+
+**Estética**: portada pública con botón «Iniciar sesión» y tema único inspirado en gastopublico.es (cabecera y menú en negro translúcido con filete dorado, amarillo para lo activo, azul para las acciones, tarjetas blancas redondeadas, fuente Inter). Hoja `app/static/css/theme.css`.
 
 **Inmuebles en alquiler** (rendimientos del capital inmobiliario en la Renta): inmuebles con referencia catastral y % de titularidad, contratos, mensualidades automáticas, gastos clasificados según el art. 13 RIRPF con su factura, límite de intereses y reparaciones con arrastre de 4 años, amortización (3 % sin suelo, mejoras, muebles al 10 %) por días alquilados, **reducción por alquiler de vivienda** según la fecha del contrato (60 %; 90/70/60/50 %; y la escala del RDL 29/2026 para contratos desde el 01-12-2026, con prórroga tácita), rendimiento mínimo entre parientes, imputación de rentas de días vacíos, retenciones y **ficha para Renta WEB** (pantalla y CSV). Guía de gastos deducibles integrada.
 
@@ -294,7 +296,7 @@ El MCP tiene **paridad completa con la web** (143 herramientas): todo lo que se 
 | Mis gastos | `guia_deducibilidad`, `registrar_gasto`✔, `registrar_gastos`✔, `clasificar_gasto`✔, `editar_gasto`✔, `eliminar_gasto`✔, `importar_facturas_a_gastos`✔, `listar_gastos`, `resumen_finanzas` |
 | Inmuebles | `listar_inmuebles`, `obtener_inmueble`, `calcular_rendimiento_alquiler`, `guia_gastos_alquiler`, `guardar_inmueble`✔, `guardar_contrato_alquiler`✔, `generar_rentas_alquiler`✔, `registrar_ingreso_inmueble`✔, `editar_ingreso_inmueble`✔, `registrar_gasto_inmueble`✔, `editar_gasto_inmueble`✔, `guardar_pendiente_inmueble`✔, `eliminar_elemento_inmueble`✔ |
 | Seguridad Social | `seguridad_social` (cuotas, regularización y trámites), `guardar_datos_reta`✔, `generar_cuotas_ss`✔, `registrar_pago_seguridad_social`✔, `pagar_cuotas_vencidas_ss`✔, `editar_pago_ss`✔, `deshacer_pago_ss`✔, `eliminar_pago_ss`✔ |
-| Ajustes | `obtener_ajustes`, `guardar_datos_fiscales`✔, `guardar_serie`✔, `guardar_apariencia`✔ (colores, pie y logo) |
+| Ajustes | `obtener_ajustes`, `guardar_datos_fiscales`✔, `guardar_serie`✔, `guardar_apariencia`✔ (color del PDF, pie y logo) |
 | Personal y nóminas | `resumen_personal`, `obtener_trabajador`, `guardar_trabajador`✔, `eliminar_trabajador`✔, `tipos_contrato_laboral`, `guardar_contrato_laboral`✔, `extinguir_contrato_laboral`✔ (simula el finiquito por defecto), `calcular_nominas`✔, `listar_nominas`, `obtener_nomina`, `ajustar_nomina`✔, `cambiar_estado_nomina`✔, `eliminar_nomina`✔, `simular_nomina`, `calcular_retencion_irpf`, `seguros_sociales_trabajadores`, `registrar_pago_seguros_sociales`✔, `fichar_jornada`✔, `resumen_jornada`, `anular_fichaje`✔, `certificado_retenciones`, `tramites_laborales`, `descargar_nomina_pdf`, `descargar_contrato_laboral_pdf`, `descargar_finiquito_pdf`, `descargar_certificado_retenciones_pdf` |
 | Hacienda Foral | `resumen_foral`, `plazos_forales`, `configurar_territorio`✔, `listar_ticketbai`, `enviar_ticketbai`✔ (exige `usuario_ha_confirmado`) |
 | Fuentes oficiales | `fuentes_oficiales` |

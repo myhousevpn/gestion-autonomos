@@ -211,16 +211,17 @@ def run(u, env, P, token):
             verify=lambda r: (need(r["tipo"] == 14.09, f"Tipo {r['tipo']}"), "Tipo 14,09 %")[1])
         dr = ana("Calcular abril (borrador) para probar el borrado", "Borradores de abril.", "nominas_calcular",
                  {"anio": YEAR, "mes": 4})
-        S["apr"] = [n["id"] for n in dr.get("nominas", [])]
-        ana("Borrar un borrador de abril", "Eliminada.", "nomina_eliminar", lambda: {"id": S["apr"][0]})
+        S["apr"] = {n["trabajador"]: n["id"] for n in dr.get("nominas", [])}
+        ana("Borrar el borrador de abril de Marta", "Eliminada.", "nomina_eliminar",
+            lambda: {"id": S["apr"]["Marta Ruiz Sanz"]})
 
         def baja():
-            env.go(A, f"/personal/nomina/{S['apr'][1]}")
+            env.go(A, f"/personal/nomina/{S['apr']['Luis Pérez Gómez']}")
             fill(A, {"it_inicio": f"{YEAR}-04-06", "it_fin": f"{YEAR}-04-30", "it_tipo": "comun"})
             _click(A, "button[value='recalcular']")
             return expect_flash(A, "recalculada") + " · " + see(A, "a cargo de la empresa", "pago delegado",
                                                                "primeros días")
-        u.step("Registrar una baja médica del 6 al 30 de abril en la otra nómina", "Días 1-3 sin prestación, 4-15 al "
+        u.step("Registrar una baja médica de Luis del 6 al 30 de abril", "Días 1-3 sin prestación, 4-15 al "
                "60 % a cargo de la empresa y desde el 16 en pago delegado; la base de cotización no baja.", baja, A,
                shot="full")
         u.step("Ver los seguros sociales de marzo", "Cuotas de trabajadores y empresa y vencimiento 30/04.",

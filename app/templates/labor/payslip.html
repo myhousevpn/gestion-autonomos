@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Nómina{% endblock %}
-{% block page_title %}{{ 'Liquidación' if s.kind == 'finiquito' else 'Nómina' }} {{ MONTHS_ES[s.month] }} {{ s.year }} · {{ s.employee.full_name }}{% endblock %}
+{% block page_title %}{{ 'Liquidación' if s.kind == 'finiquito' else 'Nómina' }} {{ MONTHS_ES[s.month - 1] }} {{ s.year }} · {{ s.employee.full_name }}{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('labor.payslip_pdf', sid=s.id) }}" target="_blank"><i class="bi bi-file-pdf"></i> Recibo de salarios</a>{% endblock %}
 {% block content %}
 {% include 'labor/_nav.html' %}

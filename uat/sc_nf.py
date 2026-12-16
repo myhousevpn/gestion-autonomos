@@ -20,10 +20,46 @@ def need(cond, msg):
         raise CheckFailed(msg)
 
 
+_OFFENDERS_JS = r"""
+() => {
+  const vw = document.documentElement.clientWidth, out = [];
+  const inScroller = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowX)) return true; } return false; };
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    if (!r.width || cs.visibility === 'hidden' || cs.position === 'fixed') continue;
+    if ((r.right > vw + 1 || r.left < -1) && !inScroller(el)) out.push(el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]);
+  }
+  return [document.documentElement.scrollWidth, vw, [...new Set(out)].slice(0, 4)];
+}
+"""
+
+
 def _no_overflow(page) -> str:
-    w = page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]")
-    need(w[0] <= w[1] + 1, f"La página se sale de la pantalla: {w[0]} px de ancho en una pantalla de {w[1]} px")
-    return f"Sin desbordamiento horizontal ({w[0]} ≤ {w[1]} px)"
+    sw, vw, bad = page.evaluate(_OFFENDERS_JS)
+    need(sw <= vw + 1 and not bad, f"La página se sale de la pantalla ({sw} px en {vw} px): {', '.join(bad)}")
+    return f"Sin desbordamiento horizontal ({sw} ≤ {vw} px)"
+
+
+def _sweep(page, width: int) -> str:
+    """Abre todas las pantallas del menú y sus pestañas con el ancho dado y comprueba que nada se sale."""
+    page.set_viewport_size({"width": width, "height": 800})
+    base = page.url.split("/", 3)[:3]
+    page.goto("/".join(base) + "/inicio")
+    paths = page.eval_on_selector_all("#sidebar a[href^='/']", "els => els.map(e => e.getAttribute('href'))")
+    paths = [p for p in dict.fromkeys(paths) if "logout" not in p and not p.endswith((".pdf", ".ics"))]
+    extra = []
+    for p in paths:
+        page.goto("/".join(base) + p)
+        page.wait_for_load_state("networkidle")
+        _no_overflow(page)
+        extra += [h for h in page.eval_on_selector_all(".nav-tabs a[href^='/'], .nav-pills a[href^='/']",
+                                                       "els => els.map(e => e.getAttribute('href'))") if h not in paths]
+    for p in list(dict.fromkeys(extra))[:40]:
+        page.goto("/".join(base) + p)
+        page.wait_for_load_state("networkidle")
+        _no_overflow(page)
+    return f"{len(paths)} pantallas del menú y {min(len(set(extra)), 40)} pestañas a {width} px: nada se sale"
 
 
 def _run(cmd, cwd=ROOT, timeout=600, env=None):
@@ -61,6 +97,30 @@ def run(u, env, P):
                             (f"/inmuebles/{env.ids.get('prop', 1)}", "Inmueble"), ("/ajustes/?tab=mcp", "Ajustes MCP")]:
             u.step(f"Abrir «{label}» en el móvil", "Se ve completo, sin desplazamiento lateral.",
                    (lambda p=path: (env.go(M, p), _no_overflow(M))[1]), M)
+        u.step("Recorrer todas las pantallas del menú y sus pestañas en un móvil pequeño (360 px)",
+               "Ninguna pantalla se sale por los lados.", lambda: _sweep(M, 360), M)
+        u.step("Recorrer todas las pantallas en una tableta (768 px)", "Ninguna pantalla se sale por los lados.",
+               lambda: _sweep(M, 768), M)
+
+        def public_mobile():
+            ctx = M.context.browser.new_context(viewport={"width": 360, "height": 780})
+            pg = ctx.new_page()
+            try:
+                pg.goto(env.base + "/")
+                pg.wait_for_load_state("networkidle")
+                _no_overflow(pg)
+                pg.click(".public-menu-btn")
+                pg.wait_for_timeout(450)
+                need(pg.locator("#publicMobileNav.open a:has-text('Iniciar sesión')").is_visible(), "El menú móvil no se abre")
+                pg.click("#publicMobileNav a:has-text('Iniciar sesión')")
+                pg.wait_for_load_state("networkidle")
+                need("/login" in pg.url, pg.url)
+                return "Portada sin desbordes; el menú móvil se abre y «Iniciar sesión» lleva al acceso. " + _no_overflow(pg)
+            finally:
+                ctx.close()
+        u.step("Abrir la portada en el móvil y entrar por el menú", "Portada adaptada y menú móvil operativo.",
+               public_mobile, M)
+        M.set_viewport_size({"width": 390, "height": 844})
 
     # ------------------------------------------------------------------ UAT-49
     with u.scenario("UAT-49", "Seguridad: accesos, aislamiento de datos y protecciones", "Seguridad",

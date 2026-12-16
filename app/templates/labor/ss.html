@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Seguros sociales{% endblock %}
-{% block page_title %}Seguros sociales de {{ MONTHS_ES[month] }} {{ year }}{% endblock %}
+{% block page_title %}Seguros sociales de {{ MONTHS_ES[month - 1] }} {{ year }}{% endblock %}
 {% block content %}
 {% include 'labor/_nav.html' %}
 {% include 'labor/_month.html' %}

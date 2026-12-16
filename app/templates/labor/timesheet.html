@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Registro de jornada{% endblock %}
-{% block page_title %}Registro de jornada · {{ MONTHS_ES[month] }} {{ year }}{% endblock %}
+{% block page_title %}Registro de jornada · {{ MONTHS_ES[month - 1] }} {{ year }}{% endblock %}
 {% block page_actions %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_with(formato='csv') }}"><i class="bi bi-filetype-csv"></i> Exportar CSV</a>{% endblock %}
 {% block content %}
 {% include 'labor/_nav.html' %}

@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import empty %}
 {% block title %}Nóminas{% endblock %}
-{% block page_title %}Nóminas de {{ MONTHS_ES[month] }} {{ year }}{% endblock %}
+{% block page_title %}Nóminas de {{ MONTHS_ES[month - 1] }} {{ year }}{% endblock %}
 {% block content %}
 {% include 'labor/_nav.html' %}
-<div class="d-flex flex-wrap gap-2 align-items-start">{% include 'labor/_month.html' %}
+<div class="d-flex flex-wrap gap-2 align-items-start labor-month-bar">{% include 'labor/_month.html' %}
   <form method="post" action="{{ url_for('labor.payslips_generate') }}" class="ms-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anio" value="{{ year }}"><input type="hidden" name="mes" value="{{ month }}">
     <button class="btn btn-primary btn-sm" {{ 'disabled' if not has_contracts }}><i class="bi bi-calculator"></i> Calcular nóminas del mes</button></form></div>
 {% if provisional %}<div class="alert alert-warning small">Parámetros de cotización de {{ year }} provisionales: la orden de cotización aún no se ha publicado. Se aplican los últimos oficiales y se avisa en cada nómina.</div>{% endif %}

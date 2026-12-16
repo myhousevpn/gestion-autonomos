@@ -57,7 +57,7 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Ajustes | Perfil fiscal, apariencia, series, Verifactu, seguridad e integración IA |
 | Usuarios | Gestión de usuarios y auditoría (solo administradores) |
 
-En el móvil, el menú se abre con el botón ☰ de la esquina superior izquierda.
+En el móvil, el menú se abre con el botón ☰ de la esquina superior izquierda. Todas las pantallas se adaptan al ancho del móvil (desde 320 px), la tableta y el ordenador: las listas largas se muestran como fichas, las tablas con muchas columnas se desplazan dentro de su recuadro y las pestañas de cada sección se deslizan con el dedo.
 
 > **Importante.** La aplicación calcula y prepara; la responsabilidad de lo que se presenta ante la AEAT, las Haciendas Forales y la Seguridad Social es tuya. Está pensada para que puedas llevarlo todo tú: cada cálculo enseña sus pasos y su fuente oficial. Revisa siempre las casillas antes de presentar y, en los casos que la app marca como «revisa» (convenios colectivos, despidos de contratos anteriores a 2012, tablas forales…), comprueba la norma enlazada.
 

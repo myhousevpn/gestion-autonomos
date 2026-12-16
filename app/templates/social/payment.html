@@ -9,8 +9,8 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if not pay.id %}
   <div class="col-md-6"><label class="form-label" for="kind">Tipo</label><select class="form-select" id="kind" name="kind">{% for k, l in pay_kinds.items() %}<option value="{{ k }}" {{ 'selected' if pay.kind == k }}>{{ l }}</option>{% endfor %}</select></div>
-  <div class="col-3 col-md-3"><label class="form-label" for="m">Mes</label><input type="number" class="form-control" id="m" name="month" min="1" max="12" value="{{ pay.month }}"></div>
-  <div class="col-3 col-md-3"><label class="form-label" for="y">Año</label><input type="number" class="form-control" id="y" name="year" value="{{ pay.year }}"></div>
+  <div class="col-6 col-md-3"><label class="form-label" for="m">Mes</label><input type="number" class="form-control" id="m" name="month" min="1" max="12" value="{{ pay.month }}"></div>
+  <div class="col-6 col-md-3"><label class="form-label" for="y">Año</label><input type="number" class="form-control" id="y" name="year" value="{{ pay.year }}"></div>
   {% else %}
   <div class="col-12"><span class="badge rounded-pill text-bg-{{ status[pay.status][0] }}">{{ status[pay.status][1] }}</span> <span class="text-muted">{{ pay_kinds[pay.kind] }} · {{ '%02d'|format(pay.month) }}/{{ pay.year }}</span></div>
   {% endif %}

@@ -2,6 +2,21 @@
 (function () {
   "use strict";
 
+  // ---------- Tablas: nunca desbordan la página en pantallas pequeñas ----------
+  document.querySelectorAll("main table.table").forEach(function (t) {
+    if (t.closest(".table-responsive, .table-scroll, .table-stack, .modal")) return;
+    var w = document.createElement("div");
+    w.className = "table-responsive";
+    t.parentNode.insertBefore(w, t);
+    w.appendChild(t);
+  });
+
+  // ---------- Pestañas desplazables: la activa siempre a la vista ----------
+  document.querySelectorAll(".nav.overflow-auto .nav-link.active").forEach(function (a) {
+    var nav = a.closest(".nav");
+    nav.scrollLeft = a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2;
+  });
+
   // ---------- Tooltips ----------
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
     new bootstrap.Tooltip(el);

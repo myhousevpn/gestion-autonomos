@@ -1,4 +1,4 @@
-<ul class="nav nav-pills small mb-3 flex-wrap">
+<ul class="nav nav-pills small mb-3 flex-nowrap overflow-auto">
   {% set ep = request.endpoint %}
   <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'labor.index' }}" href="{{ url_for('labor.index') }}"><i class="bi bi-people"></i> Trabajadores</a></li>
   <li class="nav-item"><a class="nav-link {{ 'active' if ep in ('labor.payslips', 'labor.payslip') }}" href="{{ url_for('labor.payslips') }}"><i class="bi bi-cash-stack"></i> Nóminas</a></li>

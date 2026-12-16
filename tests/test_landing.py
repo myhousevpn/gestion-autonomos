@@ -37,3 +37,21 @@ def test_app_theme_is_fixed_not_user_colors(app, client):
     html = client.get("/inicio").data.decode()
     assert "theme.css" in html and "--brand:" not in html
     assert "Color de las cabeceras y los totales" in client.get("/ajustes/?tab=apariencia").data.decode()
+
+
+def test_labor_month_names_are_not_shifted(app, client):
+    u = make_user()
+    login(client, u, app)
+    html = client.get("/personal/nominas?anio=2026&mes=1").data.decode()
+    assert "Nóminas de enero 2026" in html and '<option value="1" selected>Enero</option>' in html
+    html = client.get("/personal/seguros-sociales?anio=2026&mes=12").data.decode()
+    assert "Seguros sociales de diciembre 2026" in html and '<option value="12" selected>Diciembre</option>' in html
+
+
+def test_tables_get_scroll_wrapper_and_topbar_wraps(app, client):
+    u = make_user()
+    login(client, u, app)
+    html = client.get("/inicio").data.decode()
+    assert "topbar-actions" in html and "flex-wrap" in html
+    js = client.get("/static/js/app.js").data.decode()
+    assert "table-responsive" in js

@@ -1,5 +1,5 @@
 <form class="d-flex gap-2 align-items-center mb-3" method="get">
   {% for k, v in request.args.items() if k not in ('anio', 'mes') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-  <select name="mes" class="form-select form-select-sm w-auto" onchange="this.form.submit()">{% for i in range(1, 13) %}<option value="{{ i }}" {{ 'selected' if i == month }}>{{ MONTHS_ES[i]|capitalize }}</option>{% endfor %}</select>
+  <select name="mes" class="form-select form-select-sm w-auto" onchange="this.form.submit()">{% for i in range(1, 13) %}<option value="{{ i }}" {{ 'selected' if i == month }}>{{ MONTHS_ES[i - 1]|capitalize }}</option>{% endfor %}</select>
   <input type="number" name="anio" value="{{ year }}" class="form-control form-control-sm" style="width:6rem" onchange="this.form.submit()">
 </form>

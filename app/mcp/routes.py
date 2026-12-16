@@ -26,23 +26,25 @@ bp = Blueprint("mcp", __name__)
 SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 SERVER_INFO = {"name": "gestion-autonomos", "title": "Gestión Autónomos (España)", "version": "1.0.0"}
 INSTRUCTIONS = (
-    "Servidor de la app de gestión fiscal de un autónomo en España. Con estas herramientas se puede hacer todo lo "
-    "que permite la web, sin abrirla: contactos, presupuestos (crear, enviar, aceptar → factura, rechazar), "
-    "facturas emitidas y recibidas (crear, emitir, cobrada/no cobrada, rectificar, anular, PDF), documentos, "
-    "modelos AEAT (cálculo, fichero oficial BOE para importar en la Sede, presentado), libros registro, calendario, "
-    "Mis gastos, inmuebles en alquiler, Seguridad Social, perfil fiscal, ajustes y Verifactu. "
-    "Empieza por 'perfil_fiscal' y 'panel_inicio' para situarte. Las ediciones son parciales: envía solo lo que "
-    "cambia. Antes de acciones irreversibles (emitir, anular, eliminar, activar Verifactu) confirma con el usuario. "
-    "Importes en euros. Para presentar un modelo en la AEAT en directo, usa 'guia_presentacion_aeat' y un "
-    "navegador: pide permiso, deja que el usuario se identifique él mismo (nunca escribas sus claves), comprueba las "
-    "casillas, pregunta la forma de pago, enseña el resumen y, con su «sí», llama a 'autorizar_envio_aeat' antes de "
-    "«Firmar y enviar»; después guarda el justificante con 'marcar_modelo_presentado'. También hay contabilidad "
-    "(PGC de pymes) y 'tramites' con los enlaces oficiales. "
-    "Personal: trabajadores, contratos, nóminas (algoritmo oficial de retenciones), seguros sociales, jornada y "
-    "finiquitos ('personal_resumen' para empezar; 'contrato_extinguir' simula por defecto). Territorio foral "
-    "(País Vasco con TicketBAI, Navarra): 'foral_resumen'; 'ticketbai_enviar' solo con el «sí» del usuario. "
-    "Cita la norma de cada regla con 'fuentes_oficiales'. "
-    "Por seguridad, la cuenta (contraseña, 2FA, tokens, usuarios, exportación completa) solo se gestiona en la web."
+    "Eres el asistente de la app de gestión de un autónomo o microempresa en España. Puedes hacer todo lo que hace "
+    "la web.\n"
+    "1. EMPIEZA SIEMPRE con 'panel_inicio': su lista 'lo_que_te_toca' dice qué está pendiente y con qué herramienta "
+    "se resuelve. Para dudas de situación personal usa 'perfil_fiscal'.\n"
+    "2. Habla claro: el usuario no es experto. Explica en una frase qué vas a hacer y por qué.\n"
+    "3. Antes de una acción irreversible o que presenta algo ante un organismo (las marcadas como destructivas: "
+    "emitir, anular o eliminar, activar o enviar Verifactu, enviar TicketBAI, cerrar el ejercicio, extinguir un "
+    "contrato) resume lo que vas a hacer y espera el «sí» del usuario.\n"
+    "4. Presentar en la AEAT: 'guia_presentacion_aeat' y un navegador; el usuario se identifica él mismo (nunca "
+    "escribas sus claves); enséñale el resumen y, con su «sí», 'autorizar_envio_aeat'; luego "
+    "'marcar_modelo_presentado'.\n"
+    "5. Áreas: facturas y presupuestos; gastos ('registrar_gasto'); modelos AEAT ('calcular_modelo'); contabilidad; "
+    "inmuebles en alquiler; cuotas de autónomos ('seguridad_social'); trabajadores y nóminas ('resumen_personal'; "
+    "'extinguir_contrato_laboral' simula por defecto); País Vasco y Navarra ('resumen_foral'); trámites con enlace "
+    "oficial ('tramites', 'tramites_laborales').\n"
+    "6. Cuando expliques una regla, un importe o un plazo, cita la norma con 'fuentes_oficiales'.\n"
+    "Las ediciones son parciales (envía solo lo que cambia). Fechas AAAA-MM-DD, importes en euros con punto "
+    "decimal. Si una herramienta devuelve un error, léelo: dice qué falta o qué hacer. La cuenta (contraseña, 2FA, "
+    "tokens, usuarios, exportación completa) solo se gestiona en la web."
 )
 
 
@@ -112,8 +114,12 @@ def _handle(msg: dict, user: User, token: ApiToken):
         if tool.write and not token.can_write:
             return _rpc_result(id_, {"isError": True, "content": [
                 {"type": "text", "text": "Este token es de solo lectura."}]})
+        args = params.get("arguments") or {}
+        problem = _check_args(tool, args)
+        if problem:
+            return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text": problem}]})
         try:
-            data = tool.fn(user, params.get("arguments") or {})
+            data = tool.fn(user, args)
             if tool.write:
                 audit(f"mcp_{name}", f"token «{token.name}»", user_id=user.id)
                 db.session.commit()
@@ -123,7 +129,11 @@ def _handle(msg: dict, user: User, token: ApiToken):
         except (ToolError, *_domain_errors()) as exc:
             db.session.rollback()
             return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text": str(exc)}]})
-        except (KeyError, ValueError, TypeError) as exc:
+        except KeyError as exc:
+            db.session.rollback()
+            return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text":
+                               f"Falta el dato {exc}. Revisa los parámetros de «{name}» y vuelve a llamarla."}]})
+        except (ValueError, TypeError) as exc:
             db.session.rollback()
             return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text": f"Argumentos no válidos: {exc}"}]})
         except Exception:  # noqa: BLE001
@@ -135,6 +145,21 @@ def _handle(msg: dict, user: User, token: ApiToken):
     return _rpc_error(id_, -32601, f"Método no soportado: {method}")
 
 
+def _check_args(tool, args) -> str | None:
+    """Errores claros antes de ejecutar: parámetros que no existen (p. ej. mal escritos) u obligatorios que faltan."""
+    if not isinstance(args, dict):
+        return "Los argumentos deben ser un objeto JSON."
+    props = tool.schema.get("properties", {})
+    unknown = [k for k in args if k not in props]
+    if unknown and tool.schema.get("additionalProperties", True) is False or (unknown and props):
+        return (f"«{tool.name}» no tiene el parámetro {', '.join(repr(k) for k in unknown)}. "
+                f"Parámetros válidos: {', '.join(props) or 'ninguno'}.")
+    missing = [k for k in tool.schema.get("required", []) if args.get(k) in (None, "")]
+    if missing:
+        return f"Faltan datos obligatorios para «{tool.name}»: {', '.join(missing)}."
+    return None
+
+
 def _domain_errors() -> tuple:
     """Errores de negocio de la app: se devuelven al asistente tal cual (mismo texto que en la web)."""
     from ..documents.storage import UploadError
@@ -144,7 +169,11 @@ def _domain_errors() -> tuple:
     from ..quotes.services import QuoteError
     from ..verifactu.service import VerifactuError
 
-    return (InvoiceError, QuoteError, FinanceError, ExportError, VerifactuError, UploadError)
+    from ..labor.service import LaborError
+    from ..ticketbai.service import TicketBaiError
+
+    return (InvoiceError, QuoteError, FinanceError, ExportError, VerifactuError, UploadError, LaborError,
+            TicketBaiError)
 
 
 @bp.route("/mcp", methods=["POST"])

@@ -19,7 +19,7 @@ OBJ = {"type": "object", "additionalProperties": False}
 def _emp(user, eid) -> Employee:
     e = Employee.query.filter_by(id=int(eid or 0), user_id=user.id).first()
     if not e:
-        raise ToolError("No existe ese trabajador. Usa personal_resumen para ver los ids.")
+        raise ToolError("No existe ese trabajador. Usa resumen_personal para ver los ids.")
     return e
 
 
@@ -64,23 +64,23 @@ def _ym(args):
 
 
 # ---------------------------------------------------------------- consulta
-def personal_resumen(user, args):
+def resumen_personal(user, args):
     emps = Employee.query.filter_by(user_id=user.id).order_by(Employee.last_names).all()
     return {**service.summary(user.id), "lista": [service.employee_dict(e) for e in emps],
             "url": _abs_url("labor.index"),
-            "como_empezar": "1) trabajador_guardar con sus datos y su modelo 145; 2) contrato_guardar; "
-                            "3) nominas_calcular cada mes, revisar y nomina_estado → confirmada / pagada; "
-                            "4) seguros_sociales_mes para comprobar el recibo de la Seguridad Social."}
+            "como_empezar": "1) guardar_trabajador con sus datos y su modelo 145; 2) guardar_contrato_laboral; "
+                            "3) calcular_nominas cada mes, revisar y cambiar_estado_nomina → confirmada / pagada; "
+                            "4) seguros_sociales_trabajadores para comprobar el recibo de la Seguridad Social."}
 
 
-def trabajador_ver(user, args):
+def obtener_trabajador(user, args):
     e = _emp(user, args.get("id"))
     slips = Payslip.query.filter_by(employee_id=e.id).order_by(Payslip.year.desc(), Payslip.month.desc()).all()
     return {**service.employee_dict(e), "contratos": [service.contract_dict(c) for c in e.contracts],
             "nominas": [service.payslip_dict(s) for s in slips], "url": _abs_url("labor.employee", eid=e.id)}
 
 
-def contrato_tipos(user, args):
+def tipos_contrato_laboral(user, args):
     y = int(args.get("anio") or date.today().year)
     p = params_for(y)
     return {"tipos": service.CONTRACT_TYPES, "periodo_prueba": service.TRIAL_LIMITS,
@@ -90,7 +90,7 @@ def contrato_tipos(user, args):
             "fuentes": list(p.fuentes) + ["estatuto-trabajadores", "reforma-laboral-2021", "sepe-modelos-contrato"]}
 
 
-def nominas_listar(user, args):
+def listar_nominas(user, args):
     y, m = _ym(args)
     rows = Payslip.query.filter_by(user_id=user.id, year=y, month=m).all()
     return {"anio": y, "mes": m, "nominas": [service.payslip_dict(s) for s in rows],
@@ -101,13 +101,13 @@ def nominas_listar(user, args):
             "url": _abs_url("labor.payslips", anio=y, mes=m)}
 
 
-def nomina_ver(user, args):
+def obtener_nomina(user, args):
     s = _slip(user, args.get("id"))
     return {**service.payslip_dict(s, full=True), "pdf": _abs_url("labor.payslip_pdf", sid=s.id),
             "url": _abs_url("labor.payslip", sid=s.id)}
 
 
-def nomina_simular(user, args):
+def simular_nomina(user, args):
     """Nómina de prueba sin guardar nada (p. ej. «¿cuánto me cuesta contratar a alguien por 22.000 €?»)."""
     y, m = _ym(args)
     from types import SimpleNamespace as NS
@@ -133,7 +133,7 @@ def nomina_simular(user, args):
     return out
 
 
-def retencion_irpf_calcular(user, args):
+def calcular_retencion_irpf(user, args):
     y = int(args.get("anio") or date.today().year)
     retrib = Decimal(str(args["retribucion_anual"]))
     cot = Decimal(str(args.get("cotizaciones_anuales") or (retrib * Decimal("0.065")).quantize(Decimal("0.01"))))
@@ -149,12 +149,12 @@ def retencion_irpf_calcular(user, args):
             if service.is_foral(user.id) else None}
 
 
-def seguros_sociales_mes(user, args):
+def seguros_sociales_trabajadores(user, args):
     y, m = _ym(args)
     return {**service.ss_month(user.id, y, m), "url": _abs_url("labor.social_security", anio=y, mes=m)}
 
 
-def jornada_resumen(user, args):
+def resumen_jornada(user, args):
     y, m = _ym(args)
     return {**service.time_summary(user.id, y, m, args.get("trabajador_id")),
             "csv": _abs_url("labor.timesheet", anio=y, mes=m, formato="csv")}
@@ -171,24 +171,30 @@ def tramites_laborales(user, args):
 
 
 # ---------------------------------------------------------------- escritura
-def trabajador_guardar(user, args):
+EMP_PARAMS = {"nombre": "first_name", "apellidos": "last_names", "numero_afiliacion": "naf",
+              "fecha_nacimiento": "birth_date", "telefono": "phone", "direccion": "address", "codigo_postal": "postal_code",
+              "municipio": "city", "provincia": "province", "notas": "notes", "activo": "active",
+              "irpf_tipo_fijo": "irpf_manual_pct", "fecha_modelo_145": "modelo145_fecha"}
+
+
+def guardar_trabajador(user, args):
     e = _emp(user, args["id"]) if args.get("id") else None
-    data = {k: v for k, v in args.items() if k != "id"}
+    data = {EMP_PARAMS.get(k, k): v for k, v in args.items() if k != "id"}
     e = service.save_employee(user.id, data, e)
     return {"trabajador": service.employee_dict(e), "url": _abs_url("labor.employee", eid=e.id),
-            "siguiente": "Crea su contrato con contrato_guardar."}
+            "siguiente": "Crea su contrato con guardar_contrato_laboral."}
 
 
-def trabajador_eliminar(user, args):
+def eliminar_trabajador(user, args):
     e = _emp(user, args.get("id"))
     if Payslip.query.filter(Payslip.employee_id == e.id, Payslip.status != "borrador").first():
         raise ToolError("Tiene nóminas confirmadas: hay que conservarlas 4 años. Márcalo como inactivo "
-                        "(trabajador_guardar con active=false).")
+                        "(guardar_trabajador con active=false).")
     db.session.delete(e)
     return {"eliminado": True}
 
 
-def contrato_guardar(user, args):
+def guardar_contrato_laboral(user, args):
     c = _contract(user, args["id"]) if args.get("id") else None
     e = c.employee if c else _emp(user, args.get("trabajador_id"))
     data = {k: v for k, v in args.items() if k not in ("id", "trabajador_id")}
@@ -199,7 +205,7 @@ def contrato_guardar(user, args):
                          "comunicado_sepe."}
 
 
-def contrato_extinguir(user, args):
+def extinguir_contrato_laboral(user, args):
     c = _contract(user, args.get("id"))
     if args.get("simular", True):
         res = fin.compute(c, service._date(args.get("fecha_baja")), args.get("causa", ""),
@@ -212,18 +218,18 @@ def contrato_extinguir(user, args):
             "siguiente": "Confirma las dos nóminas, da de baja en la Seguridad Social en 3 días y envía Certific@2."}
 
 
-def nominas_calcular(user, args):
+def calcular_nominas(user, args):
     y, m = _ym(args)
     variables = {int(k): v for k, v in (args.get("variables_por_contrato") or {}).items()}
     rows = service.generate_month(user.id, y, m, variables)
     return {"nominas": [service.payslip_dict(s) for s in rows],
-            "siguiente": "Revísalas con el usuario y confírmalas con nomina_estado (estado=confirmada)."}
+            "siguiente": "Revísalas con el usuario y confírmalas con cambiar_estado_nomina (estado=confirmada)."}
 
 
-def nomina_variables(user, args):
+def ajustar_nomina(user, args):
     s = _slip(user, args.get("id"))
     if s.status != "borrador":
-        raise ToolError("Solo se recalculan nóminas en borrador (vuelve a borrador con nomina_estado).")
+        raise ToolError("Solo se recalculan nóminas en borrador (vuelve a borrador con cambiar_estado_nomina).")
     v = {k: args[k] for k in ("horas_extra", "horas_extra_fm", "incentivos", "anticipo", "dias", "otros_devengos",
                               "otras_deducciones", "it_inicio", "it_fin", "it_tipo", "it_complemento_pct",
                               "it_base_reguladora_diaria") if k in args}
@@ -232,7 +238,7 @@ def nomina_variables(user, args):
     return service.payslip_dict(s, full=True)
 
 
-def nomina_estado(user, args):
+def cambiar_estado_nomina(user, args):
     s = _slip(user, args.get("id"))
     service.set_status(s, args.get("estado", ""), args.get("fecha_pago"))
     db.session.flush()
@@ -240,12 +246,12 @@ def nomina_estado(user, args):
     return {**service.payslip_dict(s), "nota": "Las nóminas confirmadas ya cuentan en la contabilidad, el 111 y el 190."}
 
 
-def nomina_eliminar(user, args):
+def eliminar_nomina(user, args):
     service.delete_payslip(_slip(user, args.get("id")))
     return {"eliminada": True}
 
 
-def seguros_sociales_pagado(user, args):
+def registrar_pago_seguros_sociales(user, args):
     y, m = _ym(args)
     row = service.mark_ss_paid(user.id, y, m, args.get("fecha_pago"), args.get("importe"), args.get("referencia"))
     db.session.flush()
@@ -253,18 +259,19 @@ def seguros_sociales_pagado(user, args):
     return {"anio": y, "mes": m, "importe": float(row.amount), "fecha": row.paid_date.isoformat()}
 
 
-def jornada_fichar(user, args):
+def fichar_jornada(user, args):
     t = service.add_time_entry(user.id, _emp(user, args.get("trabajador_id")), args.get("dia"), args.get("entrada"),
                                args.get("salida"), args.get("pausa_minutos") or 0, args.get("notas"))
     return {"id": t.id, "dia": t.day.isoformat(), "horas": round(t.minutes / 60, 2)}
 
 
-def jornada_borrar(user, args):
+def anular_fichaje(user, args):
     t = TimeEntry.query.filter_by(id=int(args.get("id") or 0), user_id=user.id).first()
     if not t:
         raise ToolError("No existe ese registro de jornada.")
-    db.session.delete(t)
-    return {"borrado": True}
+    service.void_time_entry(t, args.get("motivo"))
+    return {"anulado": True, "motivo": t.void_reason,
+            "nota": "El fichaje queda en el registro marcado como anulado; si hacía falta, ficha el correcto."}
 
 
 S = {"type": "string"}
@@ -273,22 +280,31 @@ I = {"type": "integer"}
 B = {"type": "boolean"}
 YM = {"anio": I, "mes": {"type": "integer", "minimum": 1, "maximum": 12}}
 FAM = {"type": "array", "items": {"type": "object"},
-       "description": "[{\"anio\": 2020, \"entero\": true, \"discapacidad\": \"\"}] (ascendientes: convivencia en vez de entero)"}
+       "description": "Hijos y descendientes que conviven con él: [{\"anio\": 2020, \"entero\": true, \"discapacidad\": \"\"}]. "
+                      "entero=false si se comparte con el otro progenitor."}
+FAM_ASC = {"type": "array", "items": {"type": "object"},
+           "description": "Ascendientes mayores de 65 que conviven con él: [{\"anio\": 1950, \"convivencia\": 1, "
+                          "\"discapacidad\": \"\"}]; convivencia = nº de descendientes con los que viven."}
+DATE = {"type": "string", "description": "Fecha AAAA-MM-DD"}
 
-_reg(Tool("personal_resumen", "Personal: resumen",
+
+def d(schema: dict, description: str) -> dict:
+    return {**schema, "description": description}
+
+_reg(Tool("resumen_personal", "Personal: resumen",
           "Trabajadores, contratos vigentes y avisos (contratos que terminan, altas o comunicaciones pendientes).",
-          {**OBJ, "properties": {}}, _wrap(personal_resumen)))
-_reg(Tool("trabajador_ver", "Ver trabajador", "Datos, modelo 145, contratos y nóminas de un trabajador.",
-          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(trabajador_ver)))
-_reg(Tool("contrato_tipos", "Tipos de contrato y parámetros",
+          {**OBJ, "properties": {}}, _wrap(resumen_personal)))
+_reg(Tool("obtener_trabajador", "Ver trabajador", "Datos, modelo 145, contratos y nóminas de un trabajador.",
+          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(obtener_trabajador)))
+_reg(Tool("tipos_contrato_laboral", "Tipos de contrato y parámetros",
           "Modalidades de contrato (con su código SEPE y cuándo usarlas), periodo de prueba, grupos de cotización, "
-          "SMI y base máxima del año.", {**OBJ, "properties": {"anio": I}}, _wrap(contrato_tipos)))
-_reg(Tool("nominas_listar", "Nóminas del mes", "Nóminas de un mes con sus totales.",
-          {**OBJ, "properties": YM}, _wrap(nominas_listar)))
-_reg(Tool("nomina_ver", "Ver nómina", "Detalle de una nómina: devengos, deducciones, bases, cuotas de empresa, "
+          "SMI y base máxima del año.", {**OBJ, "properties": {"anio": I}}, _wrap(tipos_contrato_laboral)))
+_reg(Tool("listar_nominas", "Nóminas del mes", "Nóminas de un mes con sus totales.",
+          {**OBJ, "properties": YM}, _wrap(listar_nominas)))
+_reg(Tool("obtener_nomina", "Ver nómina", "Detalle de una nómina: devengos, deducciones, bases, cuotas de empresa, "
           "cálculo paso a paso del IRPF y enlace al recibo de salarios en PDF.",
-          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(nomina_ver)))
-_reg(Tool("nomina_simular", "Simular una nómina",
+          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(obtener_nomina)))
+_reg(Tool("simular_nomina", "Simular una nómina",
           "Calcula una nómina sin guardar nada: neto, IRPF, cuotas y coste para la empresa de un salario.",
           {**OBJ, "properties": {**YM, "salario_bruto_anual": N, "num_pagas": I, "pagas_prorrateadas": B,
                                  "tipo": {"type": "string", "enum": list(service.CONTRACT_TYPES)},
@@ -297,20 +313,20 @@ _reg(Tool("nomina_simular", "Simular una nómina",
                                  "anio_nacimiento": I, "situacion_familiar": {"type": "integer", "enum": [1, 2, 3]},
                                  "descendientes": FAM, "discapacidad": {"type": "string", "enum": ["", "33", "33mov", "65"]},
                                  "irpf_tipo_fijo": N},
-           "required": ["salario_bruto_anual"]}, _wrap(nomina_simular)))
-_reg(Tool("retencion_irpf_calcular", "Calcular retención de IRPF",
+           "required": ["salario_bruto_anual"]}, _wrap(simular_nomina)))
+_reg(Tool("calcular_retencion_irpf", "Calcular retención de IRPF",
           "Tipo de retención de un trabajador con el algoritmo oficial de la AEAT (2026 o 2027), con todos los pasos.",
           {**OBJ, "properties": {"anio": I, "retribucion_anual": N, "cotizaciones_anuales": N, "anio_nacimiento": I,
                                  "situacion_familiar": {"type": "integer", "enum": [1, 2, 3]}, "descendientes": FAM,
                                  "ascendientes": FAM, "discapacidad": {"type": "string", "enum": ["", "33", "33mov", "65"]},
                                  "movilidad_geografica": B, "prestamo_vivienda": B, "pensionista": B, "desempleado": B,
                                  "ceuta_melilla": B, "contrato_inferior_anio": B},
-           "required": ["retribucion_anual"]}, _wrap(retencion_irpf_calcular)))
-_reg(Tool("seguros_sociales_mes", "Seguros sociales del mes",
+           "required": ["retribucion_anual"]}, _wrap(calcular_retencion_irpf)))
+_reg(Tool("seguros_sociales_trabajadores", "Seguros sociales del mes",
           "Cuotas de trabajadores y empresa del mes, plazo de pago y estado.", {**OBJ, "properties": YM},
-          _wrap(seguros_sociales_mes)))
-_reg(Tool("jornada_resumen", "Registro de jornada del mes", "Fichajes del mes y horas por trabajador.",
-          {**OBJ, "properties": {**YM, "trabajador_id": I}}, _wrap(jornada_resumen)))
+          _wrap(seguros_sociales_trabajadores)))
+_reg(Tool("resumen_jornada", "Registro de jornada del mes", "Fichajes del mes y horas por trabajador.",
+          {**OBJ, "properties": {**YM, "trabajador_id": I}}, _wrap(resumen_jornada)))
 _reg(Tool("certificado_retenciones", "Certificado de retenciones",
           "Datos del certificado anual de retenciones de un trabajador y enlace al PDF.",
           {**OBJ, "properties": {"trabajador_id": I, "anio": I}, "required": ["trabajador_id"]},
@@ -319,45 +335,77 @@ _reg(Tool("tramites_laborales", "Trámites laborales", "Qué hay que hacer antes
           "cada trimestre y al terminar un contrato, con el enlace oficial de cada trámite.",
           {**OBJ, "properties": {}}, _wrap(tramites_laborales)))
 
-_reg(Tool("trabajador_guardar", "Guardar trabajador",
+_reg(Tool("guardar_trabajador", "Guardar trabajador",
           "Crea o modifica un trabajador con sus datos y los del modelo 145 (situación familiar, hijos, "
           "ascendientes, discapacidad…). irpf_manual_pct fija un tipo (tipo voluntario o tablas forales).",
-          {**OBJ, "properties": {"id": I, "first_name": S, "last_names": S, "nif": S, "naf": S, "birth_date": S,
-                                 "email": S, "phone": S, "address": S, "postal_code": S, "city": S, "province": S,
-                                 "iban": S, "situacion_familiar": {"type": "integer", "enum": [1, 2, 3]},
-                                 "nif_conyuge": S, "discapacidad": {"type": "string", "enum": ["", "33", "33mov", "65"]},
-                                 "movilidad_geografica": B, "prestamo_vivienda": B, "pension_compensatoria": N,
-                                 "anualidades_alimentos": N, "descendientes": FAM, "ascendientes": FAM,
-                                 "irpf_manual_pct": {"type": ["number", "null"]}, "modelo145_fecha": S, "notes": S,
-                                 "active": B}}, _wrap(trabajador_guardar), write=True))
-_reg(Tool("trabajador_eliminar", "Eliminar trabajador", "Borra un trabajador sin nóminas confirmadas.",
-          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(trabajador_eliminar), write=True,
+          {**OBJ, "properties": {
+              "id": d(I, "Id del trabajador para modificarlo; sin id se crea uno nuevo"),
+              "nombre": d(S, "Nombre de pila"), "apellidos": d(S, "Apellidos"), "nif": d(S, "NIF o NIE"),
+              "numero_afiliacion": d(S, "Número de afiliación a la Seguridad Social (12 dígitos)"),
+              "fecha_nacimiento": DATE, "email": d(S, "Correo del trabajador"), "telefono": d(S, "Teléfono"),
+              "direccion": d(S, "Domicilio"), "codigo_postal": d(S, "Código postal"), "municipio": d(S, "Municipio"),
+              "provincia": d(S, "Provincia"), "iban": d(S, "Cuenta donde cobra la nómina"),
+              "situacion_familiar": d({"type": "integer", "enum": [1, 2, 3]},
+                                      "Modelo 145: 1 monoparental con hijos, 2 casado con cónyuge sin rentas (<1.500 €), 3 otras"),
+              "nif_conyuge": d(S, "NIF del cónyuge (solo situación 2)"),
+              "discapacidad": d({"type": "string", "enum": ["", "33", "33mov", "65"]},
+                                "Grado de discapacidad del trabajador: vacío, 33 (33-64 %), 33mov (con movilidad reducida) o 65"),
+              "movilidad_geografica": d(B, "Ha cambiado de municipio para aceptar este trabajo"),
+              "prestamo_vivienda": d(B, "Paga hipoteca de vivienda habitual comprada antes de 2013"),
+              "pension_compensatoria": d(N, "Pensión compensatoria al cónyuge fijada por el juez (€/año)"),
+              "anualidades_alimentos": d(N, "Anualidades por alimentos a los hijos fijadas por el juez (€/año)"),
+              "descendientes": FAM, "ascendientes": FAM_ASC,
+              "irpf_tipo_fijo": d({"type": ["number", "null"]}, "Tipo de IRPF fijo (si el trabajador pide uno mayor o en "
+                                                                "territorio foral); null vuelve al cálculo oficial"),
+              "fecha_modelo_145": DATE, "notas": d(S, "Notas internas"), "activo": d(B, "false para darlo de baja en la lista")}},
+          _wrap(guardar_trabajador), write=True))
+_reg(Tool("eliminar_trabajador", "Eliminar trabajador", "Borra un trabajador sin nóminas confirmadas.",
+          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(eliminar_trabajador), write=True,
           destructive=True))
-_reg(Tool("contrato_guardar", "Guardar contrato",
-          "Crea o modifica el contrato de un trabajador. Comprueba el SMI, la jornada máxima, la causa y duración "
-          "de los temporales y el periodo de prueba, y asigna el código de contrato del SEPE.",
-          {**OBJ, "properties": {"id": I, "trabajador_id": I, "tipo": {"type": "string", "enum": list(service.CONTRACT_TYPES)},
-                                 "causa": S, "start_date": S, "end_date": S, "trial_days": I,
-                                 "jornada": {"type": "string", "enum": ["completa", "parcial"]}, "horas_semana": N,
-                                 "horario": S, "centro_trabajo": S, "puesto": S, "categoria": S,
-                                 "grupo_cotizacion": {"type": "integer", "minimum": 1, "maximum": 11}, "convenio": S,
-                                 "salario_bruto_anual": N, "num_pagas": I, "pagas_prorrateadas": B,
-                                 "complementos_mes": N, "plus_no_salarial_mes": N, "vacaciones_dias": I, "atep_pct": N,
-                                 "alta_ss": S, "comunicado_sepe": S}}, _wrap(contrato_guardar), write=True))
-_reg(Tool("contrato_extinguir", "Extinguir contrato y calcular finiquito",
+_reg(Tool("guardar_contrato_laboral", "Guardar contrato de trabajo",
+          "Crea o modifica el contrato de trabajo de un trabajador (no confundir con guardar_contrato_alquiler). "
+          "Comprueba el SMI, la jornada máxima, la causa y duración de los temporales y el periodo de prueba, y "
+          "asigna el código de contrato del SEPE. Mira antes tipos_contrato_laboral si dudas qué modalidad usar.",
+          {**OBJ, "properties": {
+              "id": d(I, "Id del contrato para modificarlo; sin id se crea"),
+              "trabajador_id": d(I, "Trabajador (obligatorio al crear)"),
+              "tipo": d({"type": "string", "enum": list(service.CONTRACT_TYPES)}, "Modalidad del contrato"),
+              "causa": d(S, "Temporales: causa concreta que justifica la temporalidad (obligatoria). Sustitución: a "
+                            "quién sustituye y por qué"),
+              "inicio": DATE, "fin": d(DATE, "Fecha de fin (obligatoria en el temporal por producción)"),
+              "periodo_prueba_dias": d(I, "Días de prueba (máximo legal 6 meses técnicos titulados, 2 meses resto)"),
+              "jornada": d({"type": "string", "enum": ["completa", "parcial"]}, "Tipo de jornada"),
+              "horas_semana": d(N, "Horas semanales (40 a jornada completa)"),
+              "horario": d(S, "Horario de trabajo, en texto"), "centro_trabajo": d(S, "Dirección del centro de trabajo"),
+              "puesto": d(S, "Puesto"), "categoria": d(S, "Categoría profesional según el convenio"),
+              "grupo_cotizacion": d({"type": "integer", "minimum": 1, "maximum": 11},
+                                    "Grupo de cotización a la Seguridad Social (1 ingenieros … 7 auxiliares administrativos, "
+                                    "8-11 oficiales y peones con base diaria); ver tipos_contrato_laboral"),
+              "convenio": d(S, "Nombre del convenio colectivo aplicable"),
+              "salario_bruto_anual": d(N, "Salario bruto anual en euros (sin complementos)"),
+              "num_pagas": d(I, "Pagas al año (12 a 16; normalmente 14)"),
+              "pagas_prorrateadas": d(B, "true si las pagas extra se cobran repartidas cada mes"),
+              "complementos_mes": d(N, "Complementos salariales fijos al mes (€)"),
+              "plus_no_salarial_mes": d(N, "Dietas o plus de transporte exentos al mes (€)"),
+              "vacaciones_dias": d(I, "Días naturales de vacaciones al año (mínimo 30)"),
+              "atep_pct": d(N, "Tipo de accidentes de trabajo (%): 1,50 en oficinas; si no, el de la tarifa de la LGSS"),
+              "alta_ss": d(DATE, "Fecha del alta en la Seguridad Social"),
+              "comunicado_sepe": d(DATE, "Fecha de comunicación del contrato al SEPE (Contrat@)")}},
+          _wrap(guardar_contrato_laboral), write=True))
+_reg(Tool("extinguir_contrato_laboral", "Extinguir contrato y calcular finiquito",
           "Calcula el finiquito (vacaciones, partes de pagas extra, indemnización exenta, preaviso). Con simular=true "
           "(por defecto) no cambia nada; con simular=false extingue el contrato y genera la nómina del mes y la de "
           "liquidación. Pide confirmación al usuario antes de simular=false.",
           {**OBJ, "properties": {"id": I, "fecha_baja": S, "causa": {"type": "string", "enum": list(fin.CAUSES)},
                                  "vacaciones_disfrutadas": N, "preaviso_no_dado_dias": I, "simular": B},
-           "required": ["id", "fecha_baja", "causa"]}, _wrap(contrato_extinguir), write=True, destructive=True))
-_reg(Tool("nominas_calcular", "Calcular nóminas del mes",
+           "required": ["id", "fecha_baja", "causa"]}, _wrap(extinguir_contrato_laboral), write=True, destructive=True))
+_reg(Tool("calcular_nominas", "Calcular nóminas del mes",
           "Calcula (o recalcula) en borrador las nóminas del mes de todos los contratos. variables_por_contrato: "
           "{id_contrato: {horas_extra, incentivos, dias, anticipo, otros_devengos:[{concepto, importe}], "
           "otras_deducciones:[...]}}. Las confirmadas o pagadas no se tocan.",
-          {**OBJ, "properties": {**YM, "variables_por_contrato": {"type": "object"}}}, _wrap(nominas_calcular),
+          {**OBJ, "properties": {**YM, "variables_por_contrato": {"type": "object"}}}, _wrap(calcular_nominas),
           write=True))
-_reg(Tool("nomina_variables", "Cambiar variables de una nómina",
+_reg(Tool("ajustar_nomina", "Cambiar variables de una nómina",
           "Recalcula una nómina en borrador con horas extra, incentivos, días, anticipos, otros conceptos o una baja "
           "médica (incapacidad temporal: días sin prestación, a cargo de la empresa y en pago delegado).",
           {**OBJ, "properties": {"id": I, "horas_extra": N, "horas_extra_fm": N, "incentivos": N, "anticipo": N,
@@ -368,20 +416,24 @@ _reg(Tool("nomina_variables", "Cambiar variables de una nómina",
                                  "it_tipo": {"type": "string", "enum": ["comun", "profesional"]},
                                  "it_complemento_pct": {"type": "number", "description": "Mejora del convenio: % hasta el que la empresa completa la prestación"},
                                  "it_base_reguladora_diaria": {"type": "number"}},
-           "required": ["id"]}, _wrap(nomina_variables), write=True))
-_reg(Tool("nomina_estado", "Confirmar o pagar nómina",
+           "required": ["id"]}, _wrap(ajustar_nomina), write=True))
+_reg(Tool("cambiar_estado_nomina", "Confirmar o pagar nómina",
           "Cambia el estado de una nómina: confirmada (cuenta para contabilidad, 111, 190 y seguros sociales), "
           "pagada (con fecha) o borrador.",
           {**OBJ, "properties": {"id": I, "estado": {"type": "string", "enum": ["borrador", "confirmada", "pagada"]},
-                                 "fecha_pago": S}, "required": ["id", "estado"]}, _wrap(nomina_estado), write=True))
-_reg(Tool("nomina_eliminar", "Eliminar nómina", "Borra una nómina en borrador.",
-          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(nomina_eliminar), write=True, destructive=True))
-_reg(Tool("seguros_sociales_pagado", "Registrar pago de seguros sociales",
+                                 "fecha_pago": S}, "required": ["id", "estado"]}, _wrap(cambiar_estado_nomina), write=True))
+_reg(Tool("eliminar_nomina", "Eliminar nómina", "Borra una nómina en borrador.",
+          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(eliminar_nomina), write=True, destructive=True))
+_reg(Tool("registrar_pago_seguros_sociales", "Registrar pago de seguros sociales",
           "Marca pagados los seguros sociales del mes (asiento 476 a 572).",
           {**OBJ, "properties": {**YM, "fecha_pago": S, "importe": N, "referencia": S}},
-          _wrap(seguros_sociales_pagado), write=True))
-_reg(Tool("jornada_fichar", "Fichar jornada", "Añade un registro de jornada (entrada, salida y pausa).",
+          _wrap(registrar_pago_seguros_sociales), write=True))
+_reg(Tool("fichar_jornada", "Fichar jornada", "Añade un registro de jornada (entrada, salida y pausa).",
           {**OBJ, "properties": {"trabajador_id": I, "dia": S, "entrada": S, "salida": S, "pausa_minutos": I, "notas": S},
-           "required": ["trabajador_id", "entrada"]}, _wrap(jornada_fichar), write=True))
-_reg(Tool("jornada_borrar", "Borrar fichaje", "Borra un registro de jornada.",
-          {**OBJ, "properties": {"id": I}, "required": ["id"]}, _wrap(jornada_borrar), write=True, destructive=True))
+           "required": ["trabajador_id", "entrada"]}, _wrap(fichar_jornada), write=True))
+_reg(Tool("anular_fichaje", "Anular un fichaje",
+          "Anula un fichaje equivocado. No se borra: queda marcado como anulado con su motivo, porque el registro de "
+          "jornada debe ser fiable (art. 34.9 ET). Después ficha el correcto con fichar_jornada.",
+          {**OBJ, "properties": {"id": d(I, "Id del fichaje (lo da resumen_jornada)"),
+                                 "motivo": d(S, "Por qué se anula, p. ej. «hora de salida equivocada»")},
+           "required": ["id", "motivo"]}, _wrap(anular_fichaje), write=True, destructive=True))

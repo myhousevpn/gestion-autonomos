@@ -348,5 +348,5 @@ def test_mcp_empresa(client, app):
     assert panel["impuesto_sociedades_estimado"] is not None
     cal = call("calendario_fiscal", {"desde": "2027-03-01", "hasta": "2027-07-31"})["structuredContent"]
     assert any(i.get("tipo") == "registro_mercantil" for i in cal["eventos"])
-    m = call("calcular_modelo", {"modelo": "202", "ejercicio": 2026, "periodo": "2P", "base_40_2": 1000})
+    m = call("calcular_modelo", {"modelo": "202", "ejercicio": 2026, "periodo": "2P", "datos_adicionales": {"base_40_2": 1000}})
     assert not m["isError"], m

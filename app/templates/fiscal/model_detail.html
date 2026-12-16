@@ -7,7 +7,7 @@
 {% endblock %}
 {% block content %}
 {% set qs = {'ejercicio': year, 'periodo': period} %}
-{% if foral %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> Tu domicilio fiscal está en un <strong>territorio foral</strong>: este modelo se presenta ante tu Hacienda Foral, con sus propios formularios. Usa este cálculo como referencia.</div>{% endif %}
+{% if foral or territorio_fiscal != 'comun' %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> Tu domicilio fiscal está en un <strong>territorio foral</strong>: este modelo se presenta ante tu Hacienda Foral, con sus propios formularios. Usa este cálculo como referencia. <a href="{{ url_for('ticketbai.plazos') }}">Ver mis modelos forales</a>.</div>{% endif %}
 {% if no_iva %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> En tu territorio no se aplica el IVA (IGIC en Canarias, IPSI en Ceuta y Melilla): <strong>no presentas este modelo</strong>. Consulta la <a href="{{ url_for('fiscal.help_page') }}">Ayuda</a>.</div>{% endif %}
 
 <div class="row g-3">

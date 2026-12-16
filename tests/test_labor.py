@@ -13,7 +13,7 @@ from app.fiscal.calculators import calc_111, calc_190
 from app.labor import finiquito as fin
 from app.labor import irpf, payroll, service
 from app.labor.params import params_for
-from app.models import Employee, JournalEntry, Payslip
+from app.models import Employee, JournalEntry, Payslip, TimeEntry
 from tests.conftest import login, make_user
 
 
@@ -94,7 +94,7 @@ def test_payslip_solidarity_and_temporal_rates():
     assert high.bccc == D("5101.20")
     assert any("solidaridad" in ln.concepto for ln in high.lineas)
     temp = payroll.compute(_contract(tipo="temporal_produccion", end_date=date(2026, 6, 30)), _employee(), 2026, 3)
-    assert any(ln.concepto.startswith("Desempleo (1.60") for ln in temp.lineas)
+    assert any(ln.concepto.startswith("Desempleo (1,60") for ln in temp.lineas)
 
 
 def test_payslip_foral_uses_manual_rate():
@@ -291,3 +291,40 @@ def test_it_pago_delegado_in_ss_and_books(employer):
     assert engine.saldo(u.id, "476", None, date(2026, 12, 31)) == 0
     for je in JournalEntry.query.filter_by(kind="nomina").all():
         assert sum(D(ln.debit) for ln in je.lines) == sum(D(ln.credit) for ln in je.lines)
+
+
+def test_time_entries_are_voided_not_deleted(employer, client):
+    u, e = employer
+    client.post("/personal/jornada?anio=2026&mes=3", data={"trabajador": str(e.id), "dia": "2026-03-02",
+                                                           "entrada": "09:00", "salida": "17:00"})
+    t = TimeEntry.query.one()
+    r = client.post("/personal/jornada?anio=2026&mes=3", data={"accion": "anular", "id": str(t.id), "motivo": ""},
+                    follow_redirects=True)
+    assert "motivo" in r.data.decode()
+    client.post("/personal/jornada?anio=2026&mes=3", data={"accion": "anular", "id": str(t.id), "motivo": "Error"})
+    db.session.refresh(t)
+    assert t.voided_at and TimeEntry.query.count() == 1
+    assert service.time_summary(u.id, 2026, 3)["resumen"][0]["horas"] == 0
+    csv = client.get("/personal/jornada?anio=2026&mes=3&formato=csv").data.decode("utf-8-sig")
+    assert "Anulado" in csv.splitlines()[0] and ";Error" in csv
+
+
+def test_payslip_receipt_separates_non_salary_items():
+    n = payroll.compute(_contract(plus_no_salarial_mes=D("60")), _employee(), 2026, 3,
+                        {"it_inicio": "2026-03-10", "it_fin": "2026-04-20"})
+    by = {ln.concepto: ln.salarial for ln in n.lineas if ln.tipo == "devengo"}
+    assert by["Salario base"] is True
+    assert not any(v for k, v in by.items() if "IT" in k or "Incapacidad" in k or "dietas" in k)
+    assert any("(4,70 %)" in ln.concepto for ln in n.lineas)
+
+
+def test_foral_payslip_needs_foral_rate_before_confirming(employer):
+    u, e = employer
+    from app.models import TaxProfile
+    TaxProfile.query.filter_by(user_id=u.id).first().territorio = "gipuzkoa"
+    s = service.generate_month(u.id, 2026, 1)[0]
+    with pytest.raises(service.LaborError, match="foral"):
+        service.set_status(s, "confirmada")
+    service.save_employee(u.id, {"irpf_manual_pct": "11"}, e)
+    s = service.generate_one(u.id, s.contract, 2026, 1)
+    assert service.set_status(s, "confirmada").irpf_pct == D("11.00")

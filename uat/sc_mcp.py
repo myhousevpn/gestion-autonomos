@@ -453,12 +453,12 @@ def run(u, env, P):
                  "valor_catastral": 60000, "valor_catastral_construccion": 36000, "precio_adquisicion": 110000,
                  "fecha_adquisicion": "2020-06-01"})
         S["p"] = p.get("inmueble_id")
-        lz = ana("Crear el contrato de vivienda", "Contrato creado.", "guardar_contrato",
+        lz = ana("Crear el contrato de vivienda", "Contrato creado.", "guardar_contrato_alquiler",
                  lambda: {"inmueble_id": S["p"], "arrendatario": "Marta Gil", "nif_arrendatario": "00000000T",
                           "tipo": "vivienda", "fecha_contrato": f"{YEAR}-01-20", "fecha_inicio": f"{YEAR}-02-01",
                           "renta_mensual": 650})
         S["lz"] = (lz.get("contrato") or {}).get("id")
-        ana("Generar las rentas del año", "11 mensualidades.", "generar_rentas_contrato",
+        ana("Generar las rentas del año", "11 mensualidades.", "generar_rentas_alquiler",
             lambda: {"contrato_id": S["lz"], "ejercicio": YEAR})
         i = ana("Registrar un ingreso extra", "Ingreso guardado.", "registrar_ingreso_inmueble",
                 lambda: {"inmueble_id": S["p"], "importe": 40, "concepto": "repercutidos", "fecha": f"{YEAR}-12-10"})

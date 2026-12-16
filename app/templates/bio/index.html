@@ -7,6 +7,11 @@
 <div class="explain mb-3"><h6><i class="bi bi-person-vcard"></i> Cuéntanos quién eres</h6>
   <p>Con unas pocas respuestas sobre tu situación y tu actividad (o la de tu sociedad), la app sabe qué modelos tienes que presentar, los pone en tu calendario y te explica por qué. Puedes cambiarlo cuando quieras.</p></div>
 {% endif %}
+{% if territorio_fiscal != 'comun' %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2"><i class="bi bi-geo-alt fs-5"></i>
+  <div class="flex-grow-1">Tributas en <strong>territorio foral</strong>: tus impuestos van a tu Hacienda Foral, no a la AEAT. Los modelos de abajo son los estatales y te sirven de guía; tus modelos, plazos y TicketBAI están en «Hacienda Foral».</div>
+  <a class="btn btn-sm btn-warning" href="{{ url_for('ticketbai.index') }}">Ir a Hacienda Foral</a></div>
+{% endif %}
 <div class="row g-3">
 <div class="col-xl-7">
 <form method="post" class="card" novalidate id="bioForm">
@@ -19,7 +24,8 @@
       {% endfor %}
     </div>
     <div class="col-md-6" data-show="no_autonomo"><label class="form-label" for="lab">Situación</label><select class="form-select" id="lab" name="situacion_laboral"><option value="">—</option>{% for k, l in laborales.items() %}<option value="{{ k }}" {{ 'selected' if p.situacion_laboral == k }}>{{ l }}</option>{% endfor %}</select></div>
-    <div class="col-md-6"><label class="form-label" for="ccaa">Comunidad autónoma (domicilio fiscal)</label><select class="form-select" id="ccaa" name="comunidad_autonoma">{% for k, l in ccaa.items() %}<option value="{{ k }}" {{ 'selected' if p.comunidad_autonoma == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label" for="ccaa">Comunidad autónoma (domicilio fiscal)</label><select class="form-select" id="ccaa" name="comunidad_autonoma">{% for k, l in ccaa.items() %}<option value="{{ k }}" {{ 'selected' if p.comunidad_autonoma == k }}>{{ l }}</option>{% endfor %}</select>
+      <div class="form-text">¿País Vasco o Navarra? Al guardar se activa tu Hacienda Foral (TicketBAI en el País Vasco). <a href="{{ url_for('ticketbai.index') }}">Elegir territorio</a></div></div>
     <div class="col-12"><label class="form-label" for="bio">Breve bio {{ help_tip('Unas líneas sobre ti y lo que haces. Tu asistente de IA la usa para clasificar mejor tus gastos.') }}</label>
       <textarea class="form-control" id="bio" name="bio" rows="3" maxlength="4000" placeholder="Ej.: Diseñadora gráfica freelance en Valencia. Trabajo desde casa para agencias españolas y algún cliente de Alemania. Alquilo un piso heredado.">{{ p.bio or '' }}</textarea></div>
     <div class="col-12" data-show="autonomo,no_autonomo"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tca" name="trabaja_por_cuenta_ajena" {{ 'checked' if p.trabaja_por_cuenta_ajena }}><label class="form-check-label" for="tca">Además trabajo por cuenta ajena (tengo nómina)</label></div></div>
@@ -101,7 +107,7 @@
       {% endif %}
       <div class="d-flex flex-wrap gap-2 mt-3"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('fiscal.calendar_view') }}"><i class="bi bi-calendar3"></i> Ver mi calendario</a><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('social.procedures') }}"><i class="bi bi-list-check"></i> Trámites</a></div>
     </div></div>
-  <p class="small text-muted">Orientación según la normativa estatal (Ley y Reglamento del IRPF, Ley del IVA, Ley del Impuesto sobre Sociedades, Ley de Sociedades de Capital y órdenes de cada modelo). Situaciones especiales (varias actividades, régimen agrario del IVA, grupos de sociedades, territorios forales) conviene revisarlas con tu asesor.</p>
+  <p class="small text-muted">Orientación según la normativa estatal (Ley y Reglamento del IRPF, Ley del IVA, Ley del Impuesto sobre Sociedades, Ley de Sociedades de Capital y órdenes de cada modelo). Situaciones especiales (varias actividades, régimen agrario del IVA, grupos de sociedades) conviene revisarlas con la norma enlazada en «Fuentes oficiales». Si tributas en el País Vasco o Navarra, usa «Hacienda Foral».</p>
 </div>
 </div>
 {% endblock %}

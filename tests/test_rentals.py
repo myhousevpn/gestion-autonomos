@@ -332,7 +332,7 @@ def test_mcp_rental_tools(client, app):
     names = {t["name"] for t in client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
                                             headers={"Authorization": f"Bearer {raw}"}).json["result"]["tools"]}
     assert {"listar_inmuebles", "calcular_rendimiento_alquiler", "guia_gastos_alquiler", "guardar_inmueble",
-            "guardar_contrato", "generar_rentas_contrato", "registrar_ingreso_inmueble",
+            "guardar_contrato_alquiler", "generar_rentas_alquiler", "registrar_ingreso_inmueble",
             "registrar_gasto_inmueble"} <= names
     res = call("guardar_inmueble", {"nombre": "Piso", "referencia_catastral": "1234567AB1234C0001DE",
                                     "titularidad_pct": 50, "precio_adquisicion": 150000, "gastos_adquisicion": 12000,
@@ -340,7 +340,7 @@ def test_mcp_rental_tools(client, app):
                                     "fecha_adquisicion": "2015-03-01"})
     assert not res["isError"], res
     pid = res["structuredContent"]["inmueble_id"]
-    res = call("guardar_contrato", {"inmueble_id": pid, "arrendatario": "Laura", "nif_arrendatario": "12345678Z",
+    res = call("guardar_contrato_alquiler", {"inmueble_id": pid, "arrendatario": "Laura", "nif_arrendatario": "12345678Z",
                                     "fecha_contrato": "2025-01-01", "renta_mensual": 900,
                                     "generar_rentas_ejercicio": 2025})
     assert not res["isError"], res

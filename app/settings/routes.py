@@ -268,24 +268,14 @@ def export_data():
 
     from ..documents.storage import document_path
     from ..fiscal.libros import build_workbook
-    from ..models import AuditLog, Contact, Document, Invoice, TaxFiling, VerifactuRecord
+    from ..models import Document, Invoice
 
     if not verify_totp(current_user, request.form.get("code", "")):
         flash("Código 2FA incorrecto.", "danger")
         return redirect(url_for("settings.index", tab="seguridad"))
     db.session.commit()  # persist TOTP counter (anti-replay)
 
-    def rows(model, exclude=()):
-        out = []
-        for obj in model.query.filter_by(user_id=current_user.id).all():
-            d = {}
-            for col in obj.__table__.columns:
-                if col.key in exclude:
-                    continue
-                v = getattr(obj, col.key if hasattr(obj, col.key) else col.name, None)
-                d[col.name] = v.isoformat() if hasattr(v, "isoformat") else (str(v) if v is not None and not isinstance(v, (int, float, bool, str)) else v)
-            out.append(d)
-        return out
+    from ..account_data import export_rows
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -293,13 +283,7 @@ def export_data():
             "exportado": _dt.now().isoformat(timespec="seconds"),
             "usuario": {"email": current_user.email, "nombre": current_user.name, "rol": current_user.role,
                         "alta": current_user.created_at.isoformat()},
-            "perfil_fiscal": rows(TaxProfile), "ajustes": rows(UserSettings),
-            "contactos": rows(Contact), "facturas": rows(Invoice),
-            "lineas_factura": [
-                {c.name: (str(getattr(l, c.key)) if getattr(l, c.key) is not None else None) for c in l.__table__.columns}
-                for inv in Invoice.query.filter_by(user_id=current_user.id) for l in inv.lines],
-            "presentaciones_modelos": rows(TaxFiling), "registros_verifactu": rows(VerifactuRecord),
-            "documentos": rows(Document), "auditoria": rows(AuditLog),
+            "tablas": export_rows(current_user.id),
         }
         z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=1, default=str))
         for doc in Document.query.filter_by(user_id=current_user.id).all():
@@ -311,7 +295,8 @@ def export_data():
             libros = build_workbook(current_user.id, y)
             z.writestr(f"libros_registro/{libros.filename}", libros.content)
         z.writestr("LEEME.txt", "Exportación de tus datos (art. 20 RGPD).\n"
-                   "datos.json: todos los registros en formato JSON.\n"
+                   "datos.json: todos tus registros en JSON, tabla a tabla (facturas, gastos, contabilidad, "
+                   "inmuebles, Seguridad Social, trabajadores, nóminas, jornada, TicketBAI, Verifactu…).\n"
                    "documentos/: facturas y justificantes originales.\n"
                    "libros_registro/: libros de facturas expedidas y recibidas por ejercicio (formato AEAT).\n")
     audit("data_export", "Exportación completa de datos")

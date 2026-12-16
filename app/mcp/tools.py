@@ -446,3 +446,6 @@ from . import aeat_tools  # noqa: E402,F401
 from . import legal_tools  # noqa: E402,F401
 from . import labor_tools  # noqa: E402,F401
 from . import foral_tools  # noqa: E402,F401
+from . import glossary  # noqa: E402
+
+glossary.apply(TOOLS)

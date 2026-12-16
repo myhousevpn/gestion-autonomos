@@ -243,6 +243,12 @@ def issue(invoice_id):
         audit("invoice_issue", inv.number)
         db.session.commit()
         flash(f"Factura {inv.number} emitida. Ya es definitiva e inalterable.", "success")
+        tbai = next((r for r in inv.ticketbai_records if r.record_type == "alta" and r.territorio != "navarra"), None)
+        if tbai and not tbai.signed:
+            flash("Atención: tu factura no lleva firma ni QR TicketBAI porque el servidor no tiene el certificado "
+                  "configurado. En el País Vasco no es válida hasta que se firme: avisa al administrador.", "warning")
+        elif tbai:
+            flash("Fichero TicketBAI firmado y QR añadido a la factura. Recuerda enviarlo en «Hacienda Foral».", "info")
     except InvoiceError as exc:
         db.session.rollback()
         flash(str(exc), "danger")

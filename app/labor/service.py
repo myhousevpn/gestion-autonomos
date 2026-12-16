@@ -399,6 +399,11 @@ def set_status(s: Payslip, status: str, paid_date=None) -> Payslip:
         raise LaborError("Estado: borrador, confirmada o pagada.")
     if status == "borrador" and s.status == "pagada":
         raise LaborError("Una nómina pagada no puede volver a borrador. Anula el pago primero (estado confirmada).")
+    if status in ("confirmada", "pagada") and s.status == "borrador" and is_foral(s.user_id) \
+            and s.employee.irpf_manual_pct is None:
+        raise LaborError(f"Tu empresa tributa en territorio foral: antes de confirmar, escribe en la ficha de "
+                         f"{s.employee.full_name} el tipo de IRPF que le corresponde según las tablas de tu Hacienda "
+                         "Foral (campo «tipo de IRPF fijo»). Sin él la nómina saldría sin retención.")
     s.status = status
     s.paid_date = (_date(paid_date) or date.today()) if status == "pagada" else None
     db.session.flush()
@@ -582,6 +587,18 @@ def add_time_entry(user_id: int, employee: Employee, day, start: str, end: str |
     return t
 
 
+def void_time_entry(t: TimeEntry, reason: str | None) -> TimeEntry:
+    """Anula un fichaje sin borrarlo: queda la marca, la fecha y el motivo (fiabilidad del registro)."""
+    reason = (reason or "").strip()
+    if len(reason) < 3:
+        raise LaborError("Escribe el motivo de la anulación (por ejemplo, «hora de salida equivocada»).")
+    if t.voided_at:
+        raise LaborError("Ese fichaje ya está anulado.")
+    t.voided_at, t.void_reason = datetime.now(), reason[:255]
+    db.session.flush()
+    return t
+
+
 def time_summary(user_id: int, year: int, month: int, employee_id: int | None = None) -> dict:
     a, b = payroll.month_bounds(year, month)
     q = TimeEntry.query.filter(TimeEntry.user_id == user_id, TimeEntry.day.between(a, b))
@@ -590,7 +607,7 @@ def time_summary(user_id: int, year: int, month: int, employee_id: int | None = 
     entries = q.order_by(TimeEntry.day, TimeEntry.start).all()
     per = defaultdict(int)
     for t in entries:
-        per[t.employee_id] += t.minutes
+        per[t.employee_id] += 0 if t.voided_at else t.minutes
     res = []
     for eid, mins in per.items():
         e = db.session.get(Employee, eid)
@@ -603,9 +620,13 @@ def time_summary(user_id: int, year: int, month: int, employee_id: int | None = 
     return {"anio": year, "mes": month, "resumen": res,
             "registros": [{"id": t.id, "trabajador": t.employee.full_name, "dia": t.day.isoformat(), "entrada": t.start,
                            "salida": t.end, "pausa_min": t.break_minutes, "horas": round(t.minutes / 60, 2),
-                           "notas": t.notes} for t in entries],
+                           "notas": t.notes, "anulado": t.voided_at.isoformat(timespec="minutes") if t.voided_at else None,
+                           "motivo_anulacion": t.void_reason,
+                           "registrado": t.created_at.isoformat(timespec="minutes") if t.created_at else None}
+                          for t in entries],
             "nota": "Registro diario obligatorio de inicio y fin de jornada (art. 34.9 ET). Consérvalo 4 años y tenlo a "
-                    "disposición del trabajador, sus representantes y la Inspección de Trabajo.",
+                    "disposición del trabajador, sus representantes y la Inspección de Trabajo. Los fichajes no se "
+                    "borran: si uno está mal, se anula con su motivo y se ficha de nuevo.",
             "fuentes": ["registro-jornada", "estatuto-trabajadores"]}
 
 

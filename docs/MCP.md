@@ -67,12 +67,12 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 
 ## Personal, nóminas y territorio foral
 
-- «Contrata a Marta como auxiliar con un indefinido de 20.000 € en 14 pagas desde el lunes»: `trabajador_guardar` (con su modelo 145) y `contrato_guardar`. La respuesta trae el código de contrato del SEPE, el PDF y lo que hay que hacer (alta en la Seguridad Social y Contrat@).
-- «Hazme las nóminas de enero; a Luis súmale 150 € de incentivos»: `nominas_calcular` con `variables_por_contrato`, o `nomina_variables` sobre una nómina; luego `nomina_estado` con `confirmada` y `pagada`. `nomina_ver` explica el cálculo del IRPF paso a paso.
-- «¿Cuánto me cuesta contratar a alguien por 22.000 €?»: `nomina_simular` (no guarda nada). «¿Qué retención le corresponde?»: `retencion_irpf_calcular` con el algoritmo oficial de la AEAT.
-- «¿Cuánto pago de seguros sociales este mes?»: `seguros_sociales_mes`; con el recibo, `seguros_sociales_pagado`.
-- «Calcula el finiquito de Luis si lo despido el 31 de marzo»: `contrato_extinguir` con `simular=true` (por defecto). Solo con el sí del usuario, `simular=false`.
-- «Estoy en Bizkaia: ¿qué presento y cuándo? ¿Está bien TicketBAI?»: `foral_resumen`, `foral_plazos` y `ticketbai_registros`. `ticketbai_enviar` exige `usuario_ha_confirmado=true` tras el «sí» del usuario.
+- «Contrata a Marta como auxiliar con un indefinido de 20.000 € en 14 pagas desde el lunes»: `guardar_trabajador` (con su modelo 145) y `guardar_contrato_laboral`. La respuesta trae el código de contrato del SEPE, el PDF y lo que hay que hacer (alta en la Seguridad Social y Contrat@).
+- «Hazme las nóminas de enero; a Luis súmale 150 € de incentivos»: `calcular_nominas` con `variables_por_contrato`, o `ajustar_nomina` sobre una nómina; luego `cambiar_estado_nomina` con `confirmada` y `pagada`. `obtener_nomina` explica el cálculo del IRPF paso a paso.
+- «¿Cuánto me cuesta contratar a alguien por 22.000 €?»: `simular_nomina` (no guarda nada). «¿Qué retención le corresponde?»: `calcular_retencion_irpf` con el algoritmo oficial de la AEAT.
+- «¿Cuánto pago de seguros sociales este mes?»: `seguros_sociales_trabajadores`; con el recibo, `registrar_pago_seguros_sociales`.
+- «Calcula el finiquito de Luis si lo despido el 31 de marzo»: `extinguir_contrato_laboral` con `simular=true` (por defecto). Solo con el sí del usuario, `simular=false`.
+- «Estoy en Bizkaia: ¿qué presento y cuándo? ¿Está bien TicketBAI?»: `resumen_foral`, `plazos_forales` y `listar_ticketbai`. `enviar_ticketbai` exige `usuario_ha_confirmado=true` tras el «sí» del usuario.
 - «¿De dónde sale este cálculo?»: `fuentes_oficiales` devuelve la norma oficial con su enlace.
 
 ## Herramientas

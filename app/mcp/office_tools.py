@@ -159,7 +159,7 @@ def ayuda_comunidad_autonoma(user: User, args: dict) -> dict:
 
 
 def panel_inicio(user: User, args: dict) -> dict:
-    """Lo mismo que la pantalla de Inicio: trimestre en curso, IVA y 130 estimados, plazos y pendientes."""
+    """Lo mismo que la pantalla de Inicio: lo que te toca hacer, trimestre en curso, impuestos estimados y plazos."""
     from ..fiscal.calculators import calc_130, calc_303
     from ..fiscal.calendar import upcoming
     from ..models import Invoice
@@ -177,6 +177,11 @@ def panel_inicio(user: User, args: dict) -> dict:
     irpf = calc_130(user.id, today.year, f"{q}T", {}) if profile and profile.situacion == "autonomo" and \
         profile.regimen_irpf != "modulos" and profile.obligado_130 else None
     filings = filings_map(user.id)
+    from ..fiscal import foral
+    from ..ticketbai.service import territory_of
+    from ..todo import tasks
+
+    territory = territory_of(profile)
     pend = Invoice.query.filter_by(user_id=user.id, direction="emitida", status="emitida") \
         .order_by(Invoice.issue_date.asc()).all()
     ss_next = (ss_upcoming(user.id, today, 1) or [None])[0]
@@ -193,9 +198,13 @@ def panel_inicio(user: User, args: dict) -> dict:
         "iva_estimado": {"resultado": _f(iva.result), "tipo": iva.result_type},
         "pago_fraccionado_130_estimado": {"resultado": _f(irpf.result), "tipo": irpf.result_type} if irpf else None,
         "impuesto_sociedades_estimado": is_est,
-        "proximos_plazos": [{"modelo": d.model, "periodo": d.period, "ejercicio": d.fiscal_year,
-                             "hasta": d.end.isoformat(), "estado": deadline_status(d, filings, today)}
-                            for d in upcoming(profile, today, 75)][:6],
+        "proximos_plazos": ([{"modelo": d.model, "periodo": d.period, "ejercicio": d.fiscal_year,
+                              "hasta": d.end.isoformat(), "estado": deadline_status(d, filings, today)}
+                             for d in upcoming(profile, today, 75)][:6] if territory == "comun" else
+                            [{"modelo": d["modelo"], "periodo": d["periodo"], "hasta": d["fin"].isoformat(),
+                              "hacienda": "foral", "orientativo": True}
+                             for d in foral.deadlines(territory, today.year - 1, profile) +
+                             foral.deadlines(territory, today.year, profile) if d["fin"] >= today][:6]),
         "pendiente_de_cobro": {"facturas": len(pend), "importe": round(sum(_f(i.total) for i in pend), 2),
                                "vencidas": sum(1 for i in pend if i.due_date and i.due_date < today)},
         "presupuestos_pendientes": Quote.query.filter(Quote.user_id == user.id,
@@ -204,6 +213,9 @@ def panel_inicio(user: User, args: dict) -> dict:
                              "fecha": ss_next.due_date.isoformat()} if ss_next else None,
         "gastos_sin_clasificar": PersonalExpense.query.filter_by(user_id=user.id, fiscal_status="pendiente").count(),
         "perfil_completo": bool(profile and profile.complete),
+        "lo_que_te_toca": [{"nivel": t["nivel"], "texto": t["texto"], "herramienta": t["herramienta_mcp"],
+                            "url": _abs_url(t["endpoint"], **t["params"])} for t in tasks(user.id, today)],
+        "territorio": territory,
         "url": _abs_url("main.index"),
     }
 
@@ -604,9 +616,12 @@ _r("calendario_fiscal", "Calendario fiscal y de Seguridad Social",
    "Plazos de los modelos que aplican al usuario (con su estado), cargos de la Seguridad Social e hitos del Registro "
    "Mercantil (sociedades) en un rango.",
    {"desde": _DATE, "hasta": _DATE, "modelo": {"type": "string", "enum": list(MODELS)}}, calendario_fiscal)
-_r("panel_inicio", "Resumen de la pantalla de inicio",
-   "Trimestre en curso, IVA y 130 estimados, próximos plazos, pendiente de cobro, presupuestos sin respuesta, "
-   "próxima cuota de autónomos y gastos sin clasificar. Úsalo para saludar o hacer un repaso rápido.", {},
+_r("panel_inicio", "Por dónde empezar: lo que te toca y resumen",
+   "EMPIEZA AQUÍ. Devuelve «lo_que_te_toca»: la lista de tareas pendientes ordenadas por urgencia (modelos que "
+   "vencen, nóminas por calcular o confirmar, seguros sociales, altas y comunicaciones de contratos, facturas "
+   "vencidas, gastos sin clasificar, ficheros TicketBAI), cada una con la herramienta que la resuelve. Además: "
+   "trimestre en curso, impuestos estimados, próximos plazos (forales si el usuario tributa en el País Vasco o "
+   "Navarra), pendiente de cobro y próxima cuota de autónomos.", {},
    panel_inicio)
 _r("ayuda_comunidad_autonoma", "Particularidades de una comunidad autónoma",
    "Diferencias fiscales de la comunidad (forales, Canarias/Ceuta/Melilla sin IVA, deducciones autonómicas…).",

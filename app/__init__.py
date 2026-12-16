@@ -119,9 +119,12 @@ def _register_context(app: Flask) -> None:
         if current_user.is_authenticated:
             settings = UserSettings.query.filter_by(user_id=current_user.id).first()
             profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+        from .ticketbai.service import territory_of
+
         return {
             "brand": settings,
             "profile": profile,
+            "territorio_fiscal": territory_of(profile) if profile else "comun",
             "app_name": (profile.nombre_comercial if profile and profile.nombre_comercial else "Gestión Autónomos"),
         }
 

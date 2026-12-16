@@ -706,8 +706,10 @@ def calc_111(user_id: int, year: int, period: str, inputs: dict | None = None) -
     payroll = None if typed or slips else _payroll_from_books(user_id, start, end)
     if slips:
         n_trab, b_trab, t_trab, count = slips
-        r.warnings.append(f"Rendimientos del trabajo tomados de tus nóminas confirmadas ({count} nómina(s) de "
-                          f"{n_trab} trabajador(es)). Si hay nóminas en borrador, confírmalas antes de presentar.")
+        r.warnings.append(f"Rendimientos del trabajo tomados de tus nóminas confirmadas ({count} "
+                          f"{'nómina' if count == 1 else 'nóminas'} de {n_trab} "
+                          f"{'trabajador' if n_trab == 1 else 'trabajadores'}). Si hay nóminas en borrador, "
+                          "confírmalas antes de presentar.")
     elif payroll:
         b_trab, t_trab, entries = payroll
         n_trab = n_trab or 1

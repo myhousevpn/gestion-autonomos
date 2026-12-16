@@ -12,6 +12,9 @@
 </form>
 {% endblock %}
 {% block content %}
+{% if territorio_fiscal != 'comun' %}<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2"><i class="bi bi-geo-alt"></i>
+  <div class="flex-grow-1">Tributas en <strong>territorio foral</strong>: no presentes estos modelos en la AEAT. Úsalos para calcular los importes y preséntalos con los modelos de tu Hacienda Foral.</div>
+  <a class="btn btn-sm btn-warning" href="{{ url_for('ticketbai.plazos') }}">Mis modelos forales</a></div>{% endif %}
 <div class="explain mb-4">
   <h6><i class="bi bi-lightbulb"></i> ¿Cómo funciona?</h6>
   <p>La app calcula un <strong>borrador</strong> de cada modelo con tus facturas. Revísalo, pulsa <strong>«Abrir en la AEAT»</strong> para presentarlo en la Sede electrónica (con certificado, Cl@ve o DNIe) y, cuando lo hayas enviado, <strong>márcalo como presentado</strong> guardando el justificante. Los modelos resaltados son los que te corresponden según tu <a href="{{ url_for('settings.index', tab='perfil') }}">perfil fiscal</a>.</p>

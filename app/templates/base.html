@@ -44,7 +44,7 @@
           {{ nav('quotes.index', 'file-earmark-text', 'Presupuestos', 'quotes.') }}
       {{ nav('contacts.index', 'people', 'Clientes y proveedores', 'contacts.') }}
       {{ nav('documents.index', 'folder2-open', 'Documentos', 'documents.') }}
-      {% if brand and brand.verifactu_enabled %}{{ nav('verifactu.index', 'shield-check', 'Verifactu', 'verifactu.') }}{% endif %}
+      {% if brand and brand.verifactu_enabled and territorio_fiscal == 'comun' %}{{ nav('verifactu.index', 'shield-check', 'Verifactu', 'verifactu.') }}{% endif %}
       <div class="nav-section">Finanzas</div>
       {{ nav('finance.index', 'wallet2', 'Mis gastos', 'finance.') }}
       {{ nav('rentals.index', 'buildings', 'Inmuebles en alquiler', 'rentals.') }}
@@ -53,7 +53,7 @@
       <div class="nav-section">Hacienda y Seguridad Social</div>
       {{ nav('bio.index', 'person-vcard', 'Mi perfil y obligaciones', 'bio.') }}
       {{ nav('fiscal.models_index', 'file-earmark-text', 'Modelos AEAT', 'fiscal.model') }}
-      {{ nav('ticketbai.index', 'geo-alt', 'Hacienda Foral y TicketBAI', 'ticketbai.') }}
+      {% if territorio_fiscal != 'comun' or request.endpoint and request.endpoint.startswith('ticketbai.') %}{{ nav('ticketbai.index', 'geo-alt', 'Hacienda Foral', 'ticketbai.') }}{% endif %}
       {{ nav('social.index', 'shield-plus', 'Seguridad Social', 'social.index') }}
       {{ nav('social.procedures', 'list-check', 'Trámites', 'social.procedures') }}
       {{ nav('fiscal.calendar_view', 'calendar3', 'Calendario', 'fiscal.calendar') }}

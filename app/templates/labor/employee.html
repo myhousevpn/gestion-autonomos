@@ -5,7 +5,8 @@
 {% block page_actions %}<a href="{{ url_for('labor.employee_form', eid=e.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar datos y 145</a> <a href="{{ url_for('labor.contract_form', eid=e.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-plus"></i> Nuevo contrato</a>{% endblock %}
 {% block content %}
 {% include 'labor/_nav.html' %}
-<div class="card card-body small mb-3">NIF {{ e.nif }} · NAF {{ e.naf or '—' }} · Situación familiar {{ e.situacion_familiar }}{% if e.irpf_manual_pct is not none %} · IRPF fijo {{ e.irpf_manual_pct }} %{% endif %}</div>
+{% set sf = {1: 'monoparental con hijos', 2: 'casado/a con cónyuge a cargo', 3: 'otras situaciones'} %}
+<div class="card card-body small mb-3">NIF {{ e.nif }} · Nº de la Seguridad Social {{ e.naf or '—' }} · Situación familiar: {{ sf.get(e.situacion_familiar, '—') }}{% if e.irpf_manual_pct is not none %} · IRPF fijo {{ e.irpf_manual_pct|num }} %{% endif %}{% if not e.modelo145_fecha %} · <span class="text-warning-emphasis">Falta la fecha del modelo 145: pídeselo firmado</span>{% endif %}</div>
 <h5>Contratos</h5>
 <div class="card mb-3">{% if e.contracts %}<div class="table-responsive"><table class="table align-middle mb-0 small">
   <thead><tr><th>Contrato</th><th>Inicio</th><th>Fin</th><th>Jornada</th><th class="num">Salario anual</th><th>Estado</th><th></th></tr></thead>

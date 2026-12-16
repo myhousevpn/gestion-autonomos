@@ -91,7 +91,18 @@ def index():
 
     ss_next = (ss_upcoming(current_user.id, today, 1) or [None])[0]
     pending_expenses = PersonalExpense.query.filter_by(user_id=current_user.id, fiscal_status="pendiente").count()
-    return render_template("main/index.html", quarter=quarter, year=year, q=q, iva=iva, irpf=irpf, sociedades=sociedades,
+    from ..fiscal import foral
+    from ..ticketbai.service import territory_of
+    from ..todo import tasks
+
+    territory = territory_of(profile)
+    foral_deadlines = None
+    if territory != "comun":
+        foral_deadlines = [d for d in foral.deadlines(territory, today.year - 1, profile) +
+                           foral.deadlines(territory, today.year, profile) if d["fin"] >= today][:6]
+    return render_template("main/index.html", todo=tasks(current_user.id, today), territory=territory,
+                           foral_deadlines=foral_deadlines, foral_name=foral.NAMES.get(territory),
+                           quarter=quarter, year=year, q=q, iva=iva, irpf=irpf, sociedades=sociedades,
                            ss_next=ss_next, pending_expenses=pending_expenses,
                            deadlines=next_deadlines, pending_collect=pending_collect, recent=recent,
                            profile=profile, settings=settings, today=today)

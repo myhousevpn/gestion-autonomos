@@ -16,6 +16,21 @@
   <div class="flex-grow-1">{{ 'No eres autónomo' if profile.situacion == 'no_autonomo' else 'Eres autónomo societario' }}: tu obligación con Hacienda como persona física es la Renta. Usa <a href="{{ url_for('finance.index') }}">Mis gastos</a> e <a href="{{ url_for('rentals.index') }}">Inmuebles</a> para tus finanzas.</div>
   <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('bio.index') }}">Mi perfil</a></div>
 {% endif %}
+{% if todo %}
+<div class="card mb-4 border-primary-subtle">
+  <div class="card-header fw-semibold"><i class="bi bi-list-check me-1"></i> Lo que te toca</div>
+  <div class="list-group list-group-flush">
+  {% for t in todo[:8] %}
+    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" href="{{ url_for(t.endpoint, **t.params) }}">
+      <span class="badge text-bg-{{ {'urgente': 'danger', 'importante': 'warning', 'aviso': 'secondary'}[t.nivel] }}">{{ t.nivel|capitalize }}</span>
+      <span class="flex-grow-1">{{ t.texto }}</span><i class="bi bi-chevron-right text-muted"></i></a>
+  {% endfor %}
+  </div>
+  {% if todo|length > 8 %}<div class="card-footer small text-muted">Y {{ todo|length - 8 }} más.</div>{% endif %}
+</div>
+{% else %}
+<div class="alert alert-success small"><i class="bi bi-check2-circle"></i> Estás al día: no tienes nada pendiente ahora mismo.</div>
+{% endif %}
 <p class="text-muted mb-4">Resumen del <strong>{{ q }}.º trimestre de {{ today.year }}</strong>. Los importes de ingresos y gastos son sin IVA (base imponible).</p>
 
 <div class="row g-3 mb-4">
@@ -27,6 +42,23 @@
 
 <div class="row g-3">
   <div class="col-lg-7">
+    {% if foral_deadlines is not none %}
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center"><i class="bi bi-geo-alt me-2"></i> Próximos plazos de la Hacienda Foral ({{ foral_name }})
+        <a href="{{ url_for('ticketbai.plazos') }}" class="ms-auto small">Calendario foral</a></div>
+      <div class="list-group list-group-flush">
+        {% for d in foral_deadlines %}
+          <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3" href="{{ url_for('ticketbai.plazos') }}">
+            <div class="text-center" style="min-width:56px"><div class="fw-bold fs-5 lh-1">{{ d.fin.day }}</div>
+              <div class="small text-muted text-uppercase">{{ MONTHS_SHORT_ES[d.fin.month-1] }}</div></div>
+            <div class="flex-grow-1"><div class="fw-semibold">Modelo {{ d.modelo }} · {{ d.nombre }}</div>
+              <div class="small text-muted">{{ d.periodo }} · del {{ d.inicio|fdate }} al {{ d.fin|fdate }} (orientativo)</div></div>
+          </a>
+        {% endfor %}
+      </div>
+      <div class="card-footer small text-muted">Tributas en territorio foral: estos modelos se presentan en tu Hacienda Foral, no en la AEAT.</div>
+    </div>
+    {% else %}
     <div class="card h-100">
       <div class="card-header d-flex align-items-center"><i class="bi bi-calendar-check me-2"></i> Próximas obligaciones con Hacienda
         <a href="{{ url_for('fiscal.calendar_view') }}" class="ms-auto small">Ver calendario</a></div>
@@ -50,6 +82,7 @@
         {% endfor %}
       </div>
     </div>
+    {% endif %}
   </div>
   <div class="col-lg-5">
     <div class="card mb-3">

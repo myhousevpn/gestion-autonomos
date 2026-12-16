@@ -27,6 +27,13 @@ def r2(x) -> D:
     return D(x).quantize(D("0.01"), rounding=ROUND_HALF_UP)
 
 
+def es(x, places: int = 2) -> str:
+    """Número con formato español: 1.234,56 (sin ceros sobrantes en porcentajes)."""
+    v = D(str(x)).quantize(D(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    txt = f"{v:,.{places}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return txt
+
+
 def dec(x, default=ZERO) -> D:
     try:
         return D(str(x)) if x not in (None, "") else default
@@ -42,10 +49,11 @@ class Linea:
     cotiza: bool = True
     tributa: bool = True
     nota: str = ""
+    salarial: bool = True  # recibo de salarios: percepción salarial o no salarial (Orden ESS/2098/2014)
 
     def as_dict(self):
         return {"concepto": self.concepto, "importe": float(self.importe), "tipo": self.tipo, "cotiza": self.cotiza,
-                "tributa": self.tributa, "nota": self.nota}
+                "tributa": self.tributa, "nota": self.nota, "salarial": self.salarial}
 
 
 @dataclass
@@ -265,7 +273,7 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
     salario = r2(base_mes * frac)
     if salario:
         n.add("Salario base", salario, "devengo",
-              nota=f"{base_mes} €/mes × {r2(frac * 30):g}/30 días" if frac != 1 else f"{int(contract.num_pagas or 12)} pagas al año"
+              nota=f"{es(base_mes)} €/mes × {es(frac * 30, 0)}/30 días" if frac != 1 else f"{int(contract.num_pagas or 12)} pagas al año"
               + (" (pagas extra prorrateadas)" if contract.pagas_prorrateadas and extras_per_year(contract) else ""))
     comp = r2(dec(contract.complementos_mes) * frac)
     if comp:
@@ -278,12 +286,12 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
         txt = IT_TIPOS[it["tipo"]]
         if it["empresa60"]:
             n.add(f"Incapacidad temporal a cargo de la empresa ({it['empresa60']} días al 60 %)",
-                  r2(br * D("0.60") * it["empresa60"]), "devengo", cotiza=False,
-                  nota=f"Días 4 a 15 de la baja por {txt}; base reguladora {br} €/día")
+                  r2(br * D("0.60") * it["empresa60"]), "devengo", cotiza=False, salarial=False,
+                  nota=f"Días 4 a 15 de la baja por {txt}; base reguladora {es(br)} €/día")
         pd = r2(br * D("0.60") * it["delegado60"] + br * D("0.75") * it["delegado75"])
         if pd:
             n.add(f"Prestación de IT en pago delegado ({it['delegado60']} días al 60 % y {it['delegado75']} al 75 %)",
-                  pd, "devengo", cotiza=False,
+                  pd, "devengo", cotiza=False, salarial=False,
                   nota="La adelanta la empresa y la descuenta de los seguros sociales (la paga el INSS o la mutua)")
             n.pago_delegado = pd
         mejora = dec(v.get("it_complemento_pct"), ZERO)
@@ -291,7 +299,8 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
             prest = sum((ln.importe for ln in n.lineas if ln.concepto.startswith(("Incapacidad temporal", "Prestación de IT"))), ZERO)
             comp_it = r2(max(br * mejora / 100 * it["dias"] - prest, ZERO))
             if comp_it:
-                n.add(f"Complemento de IT del convenio (hasta el {mejora:g} %)", comp_it, "devengo", cotiza=False)
+                n.add(f"Complemento de IT del convenio (hasta el {es(mejora, 0)} %)", comp_it, "devengo", cotiza=False, salarial=False,
+                      nota="Mejora voluntaria de la prestación (percepción no salarial)")
         if it["sin"]:
             n.avisos.append(f"Baja por {txt}: los {it['sin']} primeros días no tienen prestación salvo que el convenio "
                             "los complemente (campo «complemento de IT»).")
@@ -302,7 +311,7 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
         imp = r2(dec(item.get("importe")))
         if imp:
             n.add(item.get("concepto") or "Otro devengo", imp, "devengo", cotiza=bool(item.get("cotiza", True)),
-                  tributa=bool(item.get("tributa", True)))
+                  tributa=bool(item.get("tributa", True)), salarial=bool(item.get("salarial", True)))
     incent = r2(dec(v.get("incentivos")))
     if incent:
         n.add("Incentivos / comisiones", incent, "devengo")
@@ -318,15 +327,16 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
         extra_paid = r2(extra_amount(contract) * fr)
         if extra_paid:
             n.add("Paga extraordinaria", extra_paid, "devengo",
-                  nota="Semestre completo" if fr == 1 else f"Parte devengada: {fr * 100:.2f} %")
+                  nota="Semestre completo" if fr == 1 else f"Parte devengada: {es(fr * 100)} %")
     ns = r2(dec(contract.plus_no_salarial_mes) * frac)
     if ns:
         n.add("Percepciones no salariales (dietas y gastos de locomoción exentos)", ns, "devengo", cotiza=False,
-              tributa=False, nota="Exentas dentro de los límites del art. 9 RIRPF; si los superan, pásalas a «otros devengos»")
+              tributa=False, salarial=False, nota="Exentas dentro de los límites del art. 9 RIRPF; si los superan, pásalas a «otros devengos»")
     if finiquito:
         for item in finiquito.get("lineas", []):
             n.add(item["concepto"], r2(dec(item["importe"])), "devengo", cotiza=item.get("cotiza", True),
-                  tributa=item.get("tributa", True), nota=item.get("nota", ""))
+                  tributa=item.get("tributa", True), nota=item.get("nota", ""),
+                  salarial=item.get("salarial", not item.get("indemnizacion")))
             if item.get("indemnizacion"):
                 n.indemnizacion += r2(dec(item["importe"]))
 
@@ -352,14 +362,14 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
         bmin, bmax = ZERO, p.base_max_mes
     n.bccc = min(max(rem, bmin), bmax) if (n.days or solo_liquidacion) else ZERO
     if rem < bmin and n.days and not solo_liquidacion:
-        n.avisos.append(f"La remuneración ({rem} €) está por debajo de la base mínima del grupo {group} ({bmin} €): "
+        n.avisos.append(f"La remuneración ({es(rem)} €) está por debajo de la base mínima del grupo {group} ({es(bmin)} €): "
                         "se cotiza por la mínima. Revisa que el salario cumple el convenio y el SMI.")
     n.bccp = (min(max(rem + he + hefm, min(p.tope_min_atep * frac, bmax)), bmax)
               if (n.days or solo_liquidacion) else ZERO)
     n.add("Remuneración mensual", r2(cotizable), "base", nota="Devengos que cotizan, sin horas extra ni pagas extra")
     if prorrata:
         n.add("Prorrata de pagas extraordinarias", prorrata, "base")
-    n.add("Base de contingencias comunes", n.bccc, "base", nota=f"Mínima {bmin} € · máxima {bmax} € (grupo {group})")
+    n.add("Base de contingencias comunes", n.bccc, "base", nota=f"Mínima {es(bmin)} € · máxima {es(bmax)} € (grupo {group})")
     n.add("Base de contingencias profesionales (AT/EP, desempleo, FP, FOGASA)", n.bccp, "base")
 
     # ---------------------------------------------------------------- cuotas
@@ -368,15 +378,15 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
          ("Desempleo", des[1], n.bccp), ("Formación profesional", p.fp[1], n.bccp)]
     for concepto, pct, base in w:
         imp = r2(base * pct / 100)
-        n.add(f"{concepto} ({pct} %)", imp, "deduccion")
+        n.add(f"{concepto} ({es(pct)} %)", imp, "deduccion")
         n.ss_trabajador += imp
     if he:
         imp = r2(he * p.horas_extra[1] / 100)
-        n.add(f"Horas extraordinarias ({p.horas_extra[1]} %)", imp, "deduccion")
+        n.add(f"Horas extraordinarias ({es(p.horas_extra[1])} %)", imp, "deduccion")
         n.ss_trabajador += imp
     if hefm:
         imp = r2(hefm * p.horas_extra_fm[1] / 100)
-        n.add(f"Horas extraordinarias por fuerza mayor ({p.horas_extra_fm[1]} %)", imp, "deduccion")
+        n.add(f"Horas extraordinarias por fuerza mayor ({es(p.horas_extra_fm[1])} %)", imp, "deduccion")
         n.ss_trabajador += imp
     exceso = ZERO if solo_liquidacion else max(rem + he + hefm - p.base_max_mes * frac, ZERO)
     sol_w = sol_e = ZERO
@@ -386,7 +396,7 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
         sol_e += tramo * pe / 100
     if exceso:
         n.add("Cotización adicional de solidaridad", r2(sol_w), "deduccion",
-              nota=f"Sobre {r2(exceso)} € que superan la base máxima")
+              nota=f"Sobre {es(exceso)} € que superan la base máxima")
         n.ss_trabajador += r2(sol_w)
 
     atep = dec(contract.atep_pct, p.atep_oficina)
@@ -395,15 +405,15 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
          ("FOGASA", p.fogasa, n.bccp), ("Formación profesional", p.fp[0], n.bccp)]
     for concepto, pct, base in e:
         imp = r2(base * pct / 100)
-        n.add(f"{concepto} ({pct} %)", imp, "empresa")
+        n.add(f"{concepto} ({es(pct)} %)", imp, "empresa")
         n.ss_empresa += imp
     if he:
         imp = r2(he * p.horas_extra[0] / 100)
-        n.add(f"Horas extraordinarias ({p.horas_extra[0]} %)", imp, "empresa")
+        n.add(f"Horas extraordinarias ({es(p.horas_extra[0])} %)", imp, "empresa")
         n.ss_empresa += imp
     if hefm:
         imp = r2(hefm * p.horas_extra_fm[0] / 100)
-        n.add(f"Horas extraordinarias por fuerza mayor ({p.horas_extra_fm[0]} %)", imp, "empresa")
+        n.add(f"Horas extraordinarias por fuerza mayor ({es(p.horas_extra_fm[0])} %)", imp, "empresa")
         n.ss_empresa += imp
     if sol_e:
         n.add("Cotización adicional de solidaridad", r2(sol_e), "empresa")
@@ -440,7 +450,7 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
         n.irpf_pct = res.tipo
         n.retencion = res.as_dict()
     n.irpf_importe = r2(n.base_irpf * n.irpf_pct / 100)
-    n.add(f"Retención IRPF ({n.irpf_pct} %)", n.irpf_importe, "deduccion")
+    n.add(f"Retención IRPF ({es(n.irpf_pct)} %)", n.irpf_importe, "deduccion")
     for item in v.get("otras_deducciones") or []:
         imp = r2(dec(item.get("importe")))
         if imp:
@@ -454,5 +464,5 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
     n.coste_empresa = r2(n.devengado + n.ss_empresa)
     if not solo_liquidacion and contract.jornada != "parcial" and \
             dec(contract.salario_bruto_anual) + dec(contract.complementos_mes) * 12 < p.smi_anual:
-        n.avisos.append(f"El salario anual es inferior al SMI de {year} ({p.smi_anual} €): no es legal a jornada completa.")
+        n.avisos.append(f"El salario anual es inferior al SMI de {year} ({es(p.smi_anual)} €): no es legal a jornada completa.")
     return n

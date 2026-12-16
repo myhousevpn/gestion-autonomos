@@ -77,8 +77,8 @@ def payslip_pdf(slip, profile, settings) -> bytes:
     story.append(Spacer(1, 2 * mm))
 
     dev = [ln for ln in det["lineas"] if ln["tipo"] == "devengo"]
-    sal = [ln for ln in dev if ln["cotiza"] or ln["tributa"]]
-    nosal = [ln for ln in dev if not (ln["cotiza"] or ln["tributa"])]
+    sal = [ln for ln in dev if ln.get("salarial", ln["cotiza"] or ln["tributa"])]
+    nosal = [ln for ln in dev if ln not in sal]
     rows = [["I. DEVENGOS", "Importe"], ["1. Percepciones salariales", ""]]
     rows += [[_p("   " + ln["concepto"], st["n"]), fmt_eur(ln["importe"])] for ln in sal]
     rows += [["2. Percepciones no salariales", ""]]

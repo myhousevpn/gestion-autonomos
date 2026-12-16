@@ -224,7 +224,9 @@ def payslips_generate():
     try:
         rows = service.generate_month(current_user.id, y, m)
         db.session.commit()
-        flash(f"{len(rows)} nómina(s) calculada(s). Revísalas y confírmalas.", "success" if rows else "warning")
+        flash((f"{len(rows)} nóminas calculadas" if len(rows) != 1 else "1 nómina calculada") +
+              ". Revísalas y confírmalas." if rows else "No hay contratos vigentes ese mes: no se ha calculado ninguna "
+              "nómina.", "success" if rows else "warning")
     except LaborError as exc:
         db.session.rollback()
         flash(str(exc), "danger")
@@ -315,9 +317,9 @@ def timesheet():
     if request.method == "POST":
         f = request.form
         try:
-            if f.get("accion") == "borrar":
+            if f.get("accion") == "anular":
                 t = TimeEntry.query.filter_by(id=int(f["id"]), user_id=current_user.id).first_or_404()
-                db.session.delete(t)
+                service.void_time_entry(t, f.get("motivo"))
             else:
                 service.add_time_entry(current_user.id, _emp(int(f["trabajador"])), f.get("dia"), f.get("entrada"),
                                        f.get("salida"), f.get("pausa") or 0, f.get("notas"))
@@ -331,10 +333,12 @@ def timesheet():
     if request.args.get("formato") == "csv":
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
-        w.writerow(["Trabajador", "Día", "Entrada", "Salida", "Pausa (min)", "Horas", "Notas"])
+        w.writerow(["Trabajador", "Día", "Entrada", "Salida", "Pausa (min)", "Horas", "Notas", "Registrado",
+                    "Anulado", "Motivo de la anulación"])
         for r in data["registros"]:
             w.writerow([r["trabajador"], r["dia"], r["entrada"], r["salida"] or "", r["pausa_min"],
-                        str(r["horas"]).replace(".", ","), r["notas"] or ""])
+                        str(r["horas"]).replace(".", ","), r["notas"] or "", r["registrado"] or "",
+                        r["anulado"] or "", r["motivo_anulacion"] or ""])
         return Response("﻿" + buf.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="registro-jornada-{y}-{m:02d}.csv"'})
     emps = Employee.query.filter_by(user_id=current_user.id, active=True).order_by(Employee.last_names).all()

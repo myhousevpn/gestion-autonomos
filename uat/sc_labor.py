@@ -117,22 +117,22 @@ def run(u, env, P, token):
             return _get(env, u, A, f"/personal/contrato/{cid}/pdf")[0]
         u.step("Descargar el contrato en PDF para firmarlo", "PDF con las cláusulas del art. 8.5 ET.", cpdf, A)
         ana("Consultar los tipos de contrato y el SMI", "Modalidades con código SEPE, SMI y base máxima.",
-            "contrato_tipos", {"anio": YEAR},
+            "tipos_contrato_laboral", {"anio": YEAR},
             verify=lambda r: (need(r["smi"]["anual"] == 17094.0, "SMI incorrecto"), "SMI 2026: 17.094 €/año")[1])
-        e2 = ana("Dar de alta a Marta por el asistente", "Trabajadora guardada.", "trabajador_guardar",
-                 {"first_name": "Marta", "last_names": "Ruiz Sanz", "nif": "00000001R", "birth_date": "1998-09-10",
+        e2 = ana("Dar de alta a Marta por el asistente", "Trabajadora guardada.", "guardar_trabajador",
+                 {"nombre": "Marta", "apellidos": "Ruiz Sanz", "nif": "00000001R", "fecha_nacimiento": "1998-09-10",
                   "situacion_familiar": 3})
         S["emp2"] = (e2.get("trabajador") or {}).get("id")
-        c2 = ana("Crear su contrato temporal por producción con causa", "Contrato 402 guardado.", "contrato_guardar",
-                 lambda: {"trabajador_id": S["emp2"], "tipo": "temporal_produccion", "start_date": f"{YEAR}-01-15",
-                          "end_date": f"{YEAR}-04-15", "causa": "Pedido extraordinario de la campaña de invierno",
+        c2 = ana("Crear su contrato temporal por producción con causa", "Contrato 402 guardado.", "guardar_contrato_laboral",
+                 lambda: {"trabajador_id": S["emp2"], "tipo": "temporal_produccion", "inicio": f"{YEAR}-01-15",
+                          "fin": f"{YEAR}-04-15", "causa": "Pedido extraordinario de la campaña de invierno",
                           "salario_bruto_anual": 18000, "num_pagas": 12, "grupo_cotizacion": 7,
                           "convenio": "Oficinas y despachos de Madrid", "alta_ss": f"{YEAR}-01-15",
                           "comunicado_sepe": f"{YEAR}-01-16"},
                  verify=lambda r: (need(r["contrato"]["clave_sepe"] == "402", "Código SEPE"), "Código SEPE 402")[1])
         S["contract2"] = (c2.get("contrato") or {}).get("id")
-        ana("Ver la ficha de Marta", "Datos, 145 y contrato.", "trabajador_ver", lambda: {"id": S["emp2"]})
-        ana("Resumen del personal", "2 trabajadores activos.", "personal_resumen", {},
+        ana("Ver la ficha de Marta", "Datos, 145 y contrato.", "obtener_trabajador", lambda: {"id": S["emp2"]})
+        ana("Resumen del personal", "2 trabajadores activos.", "resumen_personal", {},
             verify=lambda r: (need(r["activos"] == 2, f"Activos: {r['activos']}"), "2 trabajadores activos")[1])
 
     # ------------------------------------------------------------------ UAT-53
@@ -160,7 +160,7 @@ def run(u, env, P, token):
             A.locator("tr:has-text('Luis Pérez Gómez')").first.click()
             A.wait_for_load_state("networkidle")
             S["slip"] = int(re.search(r"/nomina/(\d+)", A.url).group(1))
-            return see(A, "Contingencias comunes (4.70 %)", "Retención IRPF", "Cómo se ha calculado el IRPF")
+            return see(A, "Contingencias comunes (4,70 %)", "Retención IRPF", "Cómo se ha calculado el IRPF")
         u.step("Abrir la nómina de Luis", "Devengos, cotizaciones, IRPF con sus pasos y coste empresa.", open_luis, A,
                shot="full")
 
@@ -179,14 +179,14 @@ def run(u, env, P, token):
         u.step("Marcarla pagada el 30 de enero", "Nómina pagada.", pay, A)
         u.step("Descargar el recibo de salarios", "PDF con el formato de la Orden ESS/2098/2014.",
                lambda: _get(env, u, A, f"/personal/nomina/{S['slip']}/pdf")[0], A)
-        ana("Calcular las nóminas de febrero con el asistente", "Dos nóminas en borrador.", "nominas_calcular",
+        ana("Calcular las nóminas de febrero con el asistente", "Dos nóminas en borrador.", "calcular_nominas",
             {"anio": YEAR, "mes": 2},
             verify=lambda r: (S.__setitem__("feb", [n["id"] for n in r["nominas"]]),
                               need(len(r["nominas"]) == 2, "Faltan nóminas"), "2 nóminas en borrador")[2])
-        ana("Añadir horas extra a la primera", "Recalculada con horas extra.", "nomina_variables",
+        ana("Añadir horas extra a la primera", "Recalculada con horas extra.", "ajustar_nomina",
             lambda: {"id": S["feb"][0], "horas_extra": 80})
         for i in (0, 1):
-            ana(f"Confirmar la nómina {i + 1} de febrero", "Confirmada.", "nomina_estado",
+            ana(f"Confirmar la nómina {i + 1} de febrero", "Confirmada.", "cambiar_estado_nomina",
                 lambda i=i: {"id": S["feb"][i], "estado": "confirmada"})
         u.step("Calcular y confirmar en la web las de marzo", "Nóminas de marzo calculadas.", gen(3), A)
 
@@ -202,17 +202,17 @@ def run(u, env, P, token):
             env.go(A, f"/personal/nominas?anio={YEAR}&mes=3")
             return see(A, "confirmada", absent=("borrador",))
         u.step("Confirmar las nóminas de marzo", "Todas confirmadas.", confirm_march, A)
-        ana("Ver la lista de nóminas de marzo", "Totales del mes.", "nominas_listar", {"anio": YEAR, "mes": 3})
-        ana("Ver una nómina con su detalle", "Detalle y cálculo del IRPF.", "nomina_ver", lambda: {"id": S["feb"][0]})
-        ana("Simular el coste de contratar a alguien por 22.000 €", "Neto, IRPF y coste empresa.", "nomina_simular",
+        ana("Ver la lista de nóminas de marzo", "Totales del mes.", "listar_nominas", {"anio": YEAR, "mes": 3})
+        ana("Ver una nómina con su detalle", "Detalle y cálculo del IRPF.", "obtener_nomina", lambda: {"id": S["feb"][0]})
+        ana("Simular el coste de contratar a alguien por 22.000 €", "Neto, IRPF y coste empresa.", "simular_nomina",
             {"anio": YEAR, "mes": 3, "salario_bruto_anual": 22000})
         ana("Calcular la retención de 25.000 € (soltero, sin hijos)", "14,09 % con el algoritmo oficial.",
-            "retencion_irpf_calcular", {"anio": YEAR, "retribucion_anual": 25000, "cotizaciones_anuales": 1625},
+            "calcular_retencion_irpf", {"anio": YEAR, "retribucion_anual": 25000, "cotizaciones_anuales": 1625},
             verify=lambda r: (need(r["tipo"] == 14.09, f"Tipo {r['tipo']}"), "Tipo 14,09 %")[1])
-        dr = ana("Calcular abril (borrador) para probar el borrado", "Borradores de abril.", "nominas_calcular",
+        dr = ana("Calcular abril (borrador) para probar el borrado", "Borradores de abril.", "calcular_nominas",
                  {"anio": YEAR, "mes": 4})
         S["apr"] = {n["trabajador"]: n["id"] for n in dr.get("nominas", [])}
-        ana("Borrar el borrador de abril de Marta", "Eliminada.", "nomina_eliminar",
+        ana("Borrar el borrador de abril de Marta", "Eliminada.", "eliminar_nomina",
             lambda: {"id": S["apr"]["Marta Ruiz Sanz"]})
 
         def baja():
@@ -233,9 +233,9 @@ def run(u, env, P, token):
             submit(A, "Registrar pago")
             return expect_flash(A, "Pago de los seguros sociales")
         u.step("Registrar el pago de los seguros sociales de marzo", "Pago registrado (asiento 476 a 572).", ss_pay, A)
-        ana("Consultar los seguros sociales de enero", "Total y vencimiento.", "seguros_sociales_mes",
+        ana("Consultar los seguros sociales de enero", "Total y vencimiento.", "seguros_sociales_trabajadores",
             {"anio": YEAR, "mes": 1})
-        ana("Registrar el pago de enero", "Pagado.", "seguros_sociales_pagado",
+        ana("Registrar el pago de enero", "Pagado.", "registrar_pago_seguros_sociales",
             {"anio": YEAR, "mes": 1, "fecha_pago": f"{YEAR}-02-27"})
         u.step("Ver el modelo 111 del primer trimestre", "Rendimientos del trabajo tomados de las nóminas.",
                lambda: (env.go(A, f"/modelos/111?ejercicio={YEAR}&periodo=1T"), see(A, "nóminas confirmadas"))[1], A,
@@ -267,11 +267,12 @@ def run(u, env, P, token):
         u.step("Fichar la jornada de Luis del 2 de marzo", "Registro guardado: 8 horas.", fichar, A)
         u.step("Exportar el registro del mes en CSV", "CSV con día, entrada, salida, pausa y horas.",
                lambda: _get(env, u, A, f"/personal/jornada?anio={YEAR}&mes=3&formato=csv", "csv")[0], A)
-        t = ana("Fichar por el asistente", "Registro guardado.", "jornada_fichar",
+        t = ana("Fichar por el asistente", "Registro guardado.", "fichar_jornada",
                 lambda: {"trabajador_id": S["emp2"], "dia": f"{YEAR}-03-03", "entrada": "08:00", "salida": "15:00"})
         S["te"] = t.get("id")
-        ana("Ver el resumen de jornada de marzo", "Horas por trabajador.", "jornada_resumen", {"anio": YEAR, "mes": 3})
-        ana("Borrar el fichaje de prueba", "Borrado.", "jornada_borrar", lambda: {"id": S["te"]})
+        ana("Ver el resumen de jornada de marzo", "Horas por trabajador.", "resumen_jornada", {"anio": YEAR, "mes": 3})
+        ana("Anular el fichaje de prueba con su motivo", "Anulado (no se borra: queda con el motivo).",
+            "anular_fichaje", lambda: {"id": S["te"], "motivo": "Fichaje de prueba"})
 
         def calc_end():
             env.go(A, f"/personal/contrato/{S['contract2']}/extinguir")
@@ -290,7 +291,7 @@ def run(u, env, P, token):
         u.step("Descargar el documento de finiquito", "PDF de liquidación y finiquito.",
                lambda: _get(env, u, A, f"/personal/contrato/{S['contract2']}/finiquito.pdf")[0], A)
         ana("Simular el despido objetivo de Luis (sin extinguir)", "Finiquito calculado; el contrato sigue vigente.",
-            "contrato_extinguir", lambda: {"id": S["contract"], "fecha_baja": f"{YEAR}-12-31",
+            "extinguir_contrato_laboral", lambda: {"id": S["contract"], "fecha_baja": f"{YEAR}-12-31",
                                            "causa": "despido_objetivo", "vacaciones_disfrutadas": 22},
             verify=lambda r: (need(r["simulacion"] and r["finiquito"]["indemnizacion"] > 0, "Sin indemnización"),
                               f"Indemnización {r['finiquito']['indemnizacion']} € (simulación)")[1])
@@ -301,11 +302,11 @@ def run(u, env, P, token):
         u.step("Ver el modelo 190 con los trabajadores", "Perceptores con clave A tomados de las nóminas.",
                lambda: (env.go(A, f"/modelos/190?ejercicio={YEAR}&periodo=0A"), see(A, "clave A"))[1], A, shot="full")
         ana("Consultar los trámites laborales", "Pasos con enlaces oficiales.", "tramites_laborales", {})
-        e3 = ana("Dar de alta un trabajador de prueba", "Guardado.", "trabajador_guardar",
-                 {"first_name": "Prueba", "last_names": "Borrar", "nif": "00000002W"})
-        ana("Eliminar el trabajador de prueba (sin nóminas)", "Eliminado.", "trabajador_eliminar",
+        e3 = ana("Dar de alta un trabajador de prueba", "Guardado.", "guardar_trabajador",
+                 {"nombre": "Prueba", "apellidos": "Borrar", "nif": "00000002W"})
+        ana("Eliminar el trabajador de prueba (sin nóminas)", "Eliminado.", "eliminar_trabajador",
             lambda: {"id": (e3.get("trabajador") or {}).get("id")})
-        ana("Intentar eliminar a Luis (tiene nóminas)", "Rechazado: hay que conservarlas.", "trabajador_eliminar",
+        ana("Intentar eliminar a Luis (tiene nóminas)", "Rechazado: hay que conservarlas.", "eliminar_trabajador",
             lambda: {"id": S["emp"]}, error="conservar")
 
     # ------------------------------------------------------------------ UAT-55
@@ -339,7 +340,7 @@ def run(u, env, P, token):
                   lambda: {"tipo": "emitida", "contacto_id": S["acme"], "emitir": True,
                            "lineas": [{"descripcion": "Soporte informático", "cantidad": 1, "precio": 500, "iva_pct": 21}]})
         S["tinv"] = (inv.get("factura") or {}).get("id")
-        reg = ana("Ver su fichero TicketBAI", "Firmado, con código TBAI de 39 caracteres y QR.", "ticketbai_registros",
+        reg = ana("Ver su fichero TicketBAI", "Firmado, con código TBAI de 39 caracteres y QR.", "listar_ticketbai",
                   lambda: {"factura_id": S["tinv"], "con_xml": True},
                   verify=lambda r: (need(r["registros"][0]["firmado"] and len(r["registros"][0]["tbai"]) == 39,
                                          "Sin firma"), need("SignaturePolicyIdentifier" in r["registros"][0]["xml"],
@@ -362,15 +363,15 @@ def run(u, env, P, token):
         u.step("Comprobar el QR TicketBAI en el PDF de la factura", "QR y código TBAI impresos.", pdf_qr, A)
         ana("Anular la factura", "Anulada; se genera el fichero de anulación.", "anular_factura",
             lambda: {"id": S["tinv"]})
-        ana("Comprobar el fichero de anulación", "Fichero de anulación firmado.", "ticketbai_registros",
+        ana("Comprobar el fichero de anulación", "Fichero de anulación firmado.", "listar_ticketbai",
             lambda: {"factura_id": S["tinv"]},
             verify=lambda r: (need(any(x["tipo"] == "anulacion" for x in r["registros"]), "Sin anulación"),
                               "Alta y anulación registradas")[1])
-        ana("Pedir el resumen foral al asistente", "Gipuzkoa, modelos, plazos y pago fraccionado.", "foral_resumen", {})
-        ana("Plazos forales de Bizkaia", "Calendario orientativo con LROE.", "foral_plazos",
+        ana("Pedir el resumen foral al asistente", "Gipuzkoa, modelos, plazos y pago fraccionado.", "resumen_foral", {})
+        ana("Plazos forales de Bizkaia", "Calendario orientativo con LROE.", "plazos_forales",
             {"territorio": "bizkaia", "anio": YEAR})
         ana("Enviar a la Hacienda Foral sin el permiso del usuario", "Rechazado: necesita el «sí» del usuario.",
-            "ticketbai_enviar", {}, error="usuario_ha_confirmado")
+            "enviar_ticketbai", {}, error="usuario_ha_confirmado")
         u.step("Ver el calendario foral del año", "Modelos 300/303, 110, 130… con sus plazos.",
                lambda: (env.go(A, f"/foral/plazos?anio={YEAR}"), see(A, "Plazos orientativos", "130"))[1], A)
 
@@ -382,7 +383,7 @@ def run(u, env, P, token):
                     [("Inicio", "Cambiar a Navarra"), ("Cambiar a Navarra", "Emitir factura"),
                      ("Emitir factura", "Huella encadenada"), ("Huella encadenada", "Volver a territorio común"),
                      ("Volver a territorio común", "Fin")]):
-        ana("Cambiar a Navarra con el asistente", "Territorio Navarra.", "foral_configurar", {"territorio": "navarra"},
+        ana("Cambiar a Navarra con el asistente", "Territorio Navarra.", "configurar_territorio", {"territorio": "navarra"},
             verify=lambda r: (need(r["navarra"], "No es Navarra"), "Territorio: Navarra")[1])
         nav = ana("Emitir una factura en Navarra", "Factura emitida.", "crear_factura",
                   lambda: {"tipo": "emitida", "contacto_id": S["acme"], "emitir": True,
@@ -393,7 +394,7 @@ def run(u, env, P, token):
                                                   "Cadena íntegra"))[1], A, shot="full")
         u.step("Ver los plazos de Navarra", "F69 de IVA del 1 al 20.",
                lambda: (env.go(A, f"/foral/plazos?anio={YEAR}"), see(A, "F69"))[1], A)
-        ana("Volver a territorio común (Madrid)", "Territorio común.", "foral_configurar",
+        ana("Volver a territorio común (Madrid)", "Territorio común.", "configurar_territorio",
             {"territorio": "comun", "comunidad_autonoma": "MD"},
             verify=lambda r: (need(r["territorio"] == "comun", "Sigue foral"), "Territorio común")[1])
         u.step("Comprobar que la página foral indica territorio común", "Aviso de territorio común (AEAT y Verifactu).",

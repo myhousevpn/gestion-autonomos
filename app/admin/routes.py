@@ -130,25 +130,17 @@ def delete_user(user_id):
 
     from flask import current_app
 
-    from ..models import Invoice, VerifactuRecord
+    from ..account_data import delete_all, retention_blockers
 
     user = _get_other_user(user_id)
-    if Invoice.query.filter_by(user_id=user.id).filter(Invoice.status != "borrador").first() or \
-            VerifactuRecord.query.filter_by(user_id=user.id).first():
-        flash("No se puede eliminar: el usuario tiene facturas o registros de facturación que deben conservarse "
-              "(art. 66 y 70 LGT, art. 30 Código de Comercio). Puedes desactivarlo; antes, ofrécele «Exportar mis datos».",
-              "warning")
+    blockers = retention_blockers(user.id)
+    if blockers:
+        flash("No se puede eliminar: tiene " + "; ".join(blockers) + ". La ley obliga a conservarlos. Puedes "
+              "desactivarlo; antes, ofrécele «Exportar mis datos».", "warning")
         return redirect(url_for("admin.users"))
     email = user.email
     folder = current_app.config["UPLOAD_FOLDER"] + f"/{user.id}"
-    from ..models import ApiToken, AuditLog, Contact, Document, TaxFiling
-
-    for inv in Invoice.query.filter_by(user_id=user.id).all():
-        db.session.delete(inv)  # drafts only (checked above); lines cascade
-    for model in (Document, TaxFiling, Contact, ApiToken):
-        model.query.filter_by(user_id=user.id).delete()
-    AuditLog.query.filter_by(user_id=user.id).update({"user_id": None})
-    InvoiceSeries.query.filter_by(user_id=user.id).delete()
+    delete_all(user.id)
     db.session.delete(user)
     audit("user_deleted", email)
     db.session.commit()

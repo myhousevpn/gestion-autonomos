@@ -188,7 +188,7 @@ _LEASE_FLAGS = {"pariente": "related_party", "zona_tensionada": "tense_zone", "i
                 "gran_tenedor": "large_holder", "renovacion_mismo_inquilino": "renewal_same_tenant"}
 
 
-def guardar_contrato(user: User, args: dict) -> dict:
+def guardar_contrato_alquiler(user: User, args: dict) -> dict:
     if args.get("id"):
         lz = Lease.query.filter_by(id=int(args["id"]), user_id=user.id).first()
         if not lz:
@@ -223,7 +223,7 @@ def guardar_contrato(user: User, args: dict) -> dict:
     return {"ok": True, "contrato": _lease_info(lz), "mensualidades_creadas": created}
 
 
-def generar_rentas_contrato(user: User, args: dict) -> dict:
+def generar_rentas_alquiler(user: User, args: dict) -> dict:
     lz = Lease.query.filter_by(id=int(args.get("contrato_id") or 0), user_id=user.id).first()
     if not lz:
         raise ToolError("No existe ese contrato.")
@@ -309,7 +309,7 @@ _reg(Tool("guardar_inmueble", "Crear o modificar un inmueble",
               "amortizacion_pct": {"type": "number", "minimum": 0, "maximum": 3},
               "amortizacion_anterior": {"type": "number"}, "notas": {"type": "string"}},
            "additionalProperties": False}, guardar_inmueble, write=True))
-_reg(Tool("guardar_contrato", "Crear o modificar un contrato de alquiler",
+_reg(Tool("guardar_contrato_alquiler", "Crear o modificar un contrato de alquiler",
           "Registra un contrato de un inmueble (o lo modifica con id). La fecha de firma y las circunstancias "
           "determinan la reducción. Opcionalmente genera las mensualidades de un ejercicio.",
           {"type": "object", "properties": {
@@ -329,12 +329,12 @@ _reg(Tool("guardar_contrato", "Crear o modificar un contrato de alquiler",
               "inicio_prorroga_tacita": _DATE,
               "reduccion_manual_pct": {"type": "number", "minimum": 0, "maximum": 100},
               "generar_rentas_ejercicio": {"type": "integer"}, "notas": {"type": "string"}},
-           "additionalProperties": False}, guardar_contrato, write=True))
-_reg(Tool("generar_rentas_contrato", "Generar las mensualidades de un contrato",
+           "additionalProperties": False}, guardar_contrato_alquiler, write=True))
+_reg(Tool("generar_rentas_alquiler", "Generar las mensualidades de un contrato",
           "Crea una renta por cada mes del ejercicio con el contrato vigente (prorrateada en meses incompletos); "
           "no duplica las que ya existen.",
           {"type": "object", "properties": {"contrato_id": {"type": "integer"}, "ejercicio": _YEAR},
-           "required": ["contrato_id"], "additionalProperties": False}, generar_rentas_contrato, write=True))
+           "required": ["contrato_id"], "additionalProperties": False}, generar_rentas_alquiler, write=True))
 _reg(Tool("registrar_ingreso_inmueble", "Registrar un ingreso de alquiler",
           "Registra un cobro del inquilino (renta, gastos repercutidos u otros), sin IVA, con su retención si la hay.",
           {"type": "object", "properties": {

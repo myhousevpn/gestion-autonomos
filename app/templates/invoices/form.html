@@ -192,7 +192,7 @@
           {% if emitida %}
             <button class="btn btn-primary" name="action" value="issue" type="submit"><i class="bi bi-send"></i> Guardar y emitir</button>
             <button class="btn btn-outline-secondary" name="action" value="draft" type="submit"><i class="bi bi-save"></i> Guardar borrador</button>
-            <p class="small text-muted mb-0 mt-1"><i class="bi bi-info-circle"></i> Al emitir se asigna el número definitivo y la factura queda <strong>inalterable</strong>{% if brand and brand.verifactu_enabled %} y registrada en Verifactu{% endif %}.</p>
+            <p class="small text-muted mb-0 mt-1"><i class="bi bi-info-circle"></i> Al emitir se asigna el número definitivo y la factura queda <strong>inalterable</strong>{% if territorio_fiscal in ['araba', 'bizkaia', 'gipuzkoa'] %} y se genera su fichero TicketBAI con el QR{% elif territorio_fiscal == 'navarra' %} y queda en el registro encadenado de facturas{% elif brand and brand.verifactu_enabled %} y registrada en Verifactu{% endif %}.</p>
           {% else %}
             <button class="btn btn-primary" type="submit"><i class="bi bi-save"></i> Guardar gasto</button>
           {% endif %}

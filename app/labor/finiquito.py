@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal as D
 
-from .payroll import TEMPORAL, _extra_months, dec, extra_amount, extras_per_year, r2
+from .payroll import TEMPORAL, _extra_months, dec, es, extra_amount, extras_per_year, r2
 
 CAUSES = {
     "fin_contrato": ("Fin de contrato temporal", 12, None),
@@ -64,10 +64,10 @@ def compute(contract, end: date, cause: str, vacaciones_disfrutadas=0, preaviso_
 
     vac = vacation_days_pending(contract, end, dec(vacaciones_disfrutadas))
     if vac:
-        lineas.append({"concepto": f"Vacaciones no disfrutadas ({vac} días)", "importe": r2(diario * vac),
+        lineas.append({"concepto": f"Vacaciones no disfrutadas ({es(vac)} días)", "importe": r2(diario * vac),
                        "cotiza": True, "tributa": True,
                        "nota": f"{contract.vacaciones_dias or 30} días/año devengados hasta la baja, menos los disfrutados; "
-                               f"salario diario {r2(diario)} €"})
+                               f"salario diario {es(diario)} €"})
 
     if extras_per_year(contract) and not contract.pagas_prorrateadas:
         paid_months = _extra_months(contract)
@@ -92,12 +92,13 @@ def compute(contract, end: date, cause: str, vacaciones_disfrutadas=0, preaviso_
                 nombre = {6: "verano", 12: "Navidad"}.get(m, "beneficios")
                 lineas.append({"concepto": f"Parte proporcional de la paga extra de {nombre}", "importe": imp,
                                "cotiza": False, "tributa": True,
-                               "nota": f"{frac * 100:.2f} % de la paga. Ya cotizó con la prorrata mensual."})
+                               "nota": f"{es(frac * 100)} % de la paga. Ya cotizó con la prorrata mensual."})
 
     pre = int(preaviso_no_dado_dias or 0)
     if pre:
         lineas.append({"concepto": f"Falta de preaviso ({pre} días)", "importe": r2(diario * pre), "cotiza": True,
-                       "tributa": True, "nota": "Salario de los días no preavisados (arts. 49.1.c y 53.1.c ET)"})
+                       "tributa": True, "salarial": False,
+                       "nota": "Indemnización por los días no preavisados (arts. 49.1.c y 53.1.c ET)"})
     obligatorio = PREAVISO.get(cause, 0)
     if cause == "fin_contrato" and (end - contract.start_date).days < 365:
         obligatorio = 0

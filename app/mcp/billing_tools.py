@@ -236,6 +236,13 @@ def _invoice_full(inv: Invoice) -> dict:
                     "descuento_pct": _f(ln.discount_pct), "iva_pct": _f(ln.vat_rate),
                     "recargo_pct": _f(ln.surcharge_rate), "base": _f(ln.base)} for ln in inv.lines],
     })
+    tbai = next((r for r in getattr(inv, "ticketbai_records", []) if r.record_type == "alta"), None)
+    if tbai:
+        data["ticketbai"] = {"territorio": tbai.territorio, "firmado": tbai.signed, "codigo": tbai.tbai_id,
+                             "qr": tbai.qr_url, "estado_envio": tbai.submission_status,
+                             "aviso": None if tbai.signed or tbai.territorio == "navarra" else
+                             "Sin firma ni QR: el servidor no tiene certificado; en el País Vasco la factura no es "
+                             "válida hasta firmarla. Díselo al usuario."}
     if inv.direction == "recibida":
         data.update({"deducible": inv.deductible, "deducible_pct": _f(inv.deductible_pct),
                      "bien_inversion": inv.is_investment_good})

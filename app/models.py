@@ -1360,6 +1360,9 @@ class TimeEntry(db.Model):
     end = db.Column(db.String(5))
     break_minutes = db.Column(db.Integer, nullable=False, default=0)
     notes = db.Column(db.String(255))
+    # Un fichaje no se borra: se anula con su motivo y la fecha, para que el registro sea fiable (art. 34.9 ET)
+    voided_at = db.Column(db.DateTime)
+    void_reason = db.Column(db.String(255))
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 

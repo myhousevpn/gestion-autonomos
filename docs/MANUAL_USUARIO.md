@@ -45,7 +45,7 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Mis gastos | Todos tus gastos con su etiqueta fiscal, gráficos y guía de deducibilidad |
 | Seguridad Social | Cuotas de autónomo, pagos, regularización estimada y tabla de cotización |
 | Personal y nóminas | Trabajadores, contratos, nóminas, seguros sociales, registro de jornada, finiquitos y trámites laborales |
-| Hacienda Foral y TicketBAI | Territorio fiscal, TicketBAI (País Vasco), registro encadenado (Navarra), modelos y plazos forales |
+| Hacienda Foral | Solo si tributas en el País Vasco o Navarra: TicketBAI, registro encadenado, modelos y plazos forales |
 | Trámites | Lo que te toca hacer, explicado fácil, con el botón a la web oficial donde se hace |
 | Inmuebles en alquiler | Pisos, locales y garajes que alquilas: contratos, ingresos, gastos y ficha para la Renta |
 | Contabilidad | Libro diario, mayor, sumas y saldos, balance y pérdidas y ganancias con el PGC de pymes; IVA, amortización, impuesto y cierre |
@@ -112,6 +112,8 @@ Si has perdido el móvil y los códigos de recuperación, pide a un administrado
 
 <!-- s2 -->
 ## 3. Configuración inicial
+
+> **Lo que te toca.** La pantalla de **Inicio** empieza siempre por una lista de tareas pendientes, ordenadas por urgencia: modelos que vencen en los próximos días, nóminas por calcular o confirmar, seguros sociales que se cargan pronto, altas y comunicaciones de contratos, contratos que terminan, facturas vencidas, gastos sin clasificar y ficheros TicketBAI. Cada tarea es un enlace a la pantalla donde se resuelve. Si no hay nada, verás «Estás al día». Tu asistente de IA ve la misma lista con `panel_inicio`.
 
 Dedica diez minutos a este capítulo antes de emitir la primera factura: los datos del perfil aparecen en tus facturas y en los ficheros de la AEAT.
 
@@ -419,7 +421,7 @@ Todo lo de tus trabajadores por cuenta ajena está en **Personal y nóminas**. P
 **Seguros sociales, jornada, finiquito y certificados**
 
 - **Seguros sociales**: cuota de trabajadores y empresa del mes, desglosada, y vencimiento (último día del mes siguiente). La liquidación se hace en el Sistema RED; compara su recibo con este resumen y **Registra el pago**.
-- **Registro de jornada**: entrada, salida y pausas de cada día (obligatorio, art. 34.9 ET), resumen de horas frente a las del contrato y exportación a CSV. Consérvalo 4 años.
+- **Registro de jornada**: entrada, salida y pausas de cada día (obligatorio, art. 34.9 ET), resumen de horas frente a las del contrato y exportación a CSV. Para que el registro sea fiable, un fichaje equivocado no se borra: se **anula** escribiendo el motivo y se ficha el correcto. Consérvalo 4 años.
 - **Extinguir** un contrato: elige la causa (fin de contrato, despido objetivo o improcedente, dimisión, periodo de prueba…), la fecha y las vacaciones disfrutadas. **Calcular finiquito** muestra vacaciones pendientes, partes de pagas extra, preaviso e indemnización (12, 20 o 33 días por año con sus topes; exenta de IRPF y de cotización en la cuantía legal). Al confirmar se generan la nómina del mes y la de liquidación y el **documento de finiquito** en PDF. Después: baja en la Seguridad Social en 3 días y certificado de empresa con Certific@2.
 - **Certificado de retenciones** del año para cada trabajador (desde su ficha), con los mismos datos que el 190.
 
@@ -696,7 +698,7 @@ Desde ese momento:
 
 ### 9.4 País Vasco y Navarra: TicketBAI y Hacienda Foral
 
-Si tu domicilio fiscal está en Álava, Bizkaia, Gipuzkoa o Navarra, tus impuestos se presentan ante la **Hacienda Foral** y no ante la AEAT, y Verifactu no te aplica. Ve a **Hacienda Foral y TicketBAI** y elige tu territorio (la app lo propone a partir de tu comunidad y tu código postal).
+Si tu domicilio fiscal está en Álava, Bizkaia, Gipuzkoa o Navarra, tus impuestos se presentan ante la **Hacienda Foral** y no ante la AEAT, y Verifactu no te aplica. Elige tu territorio en **Mi perfil y obligaciones** (comunidad autónoma) o con el enlace «Elegir territorio»; la app lo deduce de tu comunidad y tu código postal. Desde entonces verás en el menú **Hacienda Foral**, la pantalla de Inicio te enseña los plazos forales y las pantallas de modelos de la AEAT te avisan de que no se presentan allí. En Inicio, «Lo que te toca» te recuerda los ficheros TicketBAI pendientes de enviar.
 
 **País Vasco: TicketBAI.** Desde ese momento, cada factura que emitas genera un **fichero TicketBAI**: XML con la versión 1.2 de la especificación, **firmado** con firma XAdES y la política de tu Diputación, **encadenado** con la firma de la factura anterior, con su **identificador TBAI** (39 caracteres con su código de control CRC-8) y el **código QR** que se imprime en la factura. Las anulaciones generan su fichero de anulación. Los ficheros no se pueden modificar ni borrar, y la página comprueba que la cadena está íntegra.
 
@@ -730,7 +732,7 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 
 | Área | Herramientas |
 |---|---|
-| Situarse | panel_inicio (lo mismo que la pantalla de Inicio), perfil_fiscal, guardar_perfil_fiscal |
+| Situarse | panel_inicio (lo que te toca y el resumen de Inicio: empieza siempre por aquí), perfil_fiscal, guardar_perfil_fiscal |
 | Clientes y proveedores | listar_contactos, obtener_contacto, guardar_contacto, eliminar_contacto |
 | Presupuestos | listar_presupuestos, obtener_presupuesto, guardar_presupuesto, marcar_presupuesto_enviado, aceptar_presupuesto, facturar_presupuesto, rechazar_presupuesto, reabrir_presupuesto, duplicar_presupuesto, eliminar_presupuesto, descargar_presupuesto_pdf |
 | Facturas | listar_facturas (también pendientes de cobro y vencidas), obtener_factura, crear_factura, editar_factura, emitir_factura, marcar_factura_pagada, duplicar_factura, rectificar_factura, anular_factura, eliminar_factura, descargar_factura_pdf, registrar_factura_recibida |
@@ -738,14 +740,14 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Modelos AEAT | proximos_modelos, estado_presentaciones, calcular_modelo, info_modelo, descargar_fichero_modelo (fichero oficial BOE, PDF, CSV o JSON), guardar_borrador_modelo, marcar_modelo_presentado, desmarcar_modelo_presentado, descargar_libros_registro, calendario_fiscal, ayuda_comunidad_autonoma |
 | Dashboards | resumen_ingresos_gastos |
 | Mis gastos | guia_deducibilidad, registrar_gasto, registrar_gastos, clasificar_gasto, editar_gasto, eliminar_gasto, importar_facturas_a_gastos, listar_gastos, resumen_finanzas |
-| Inmuebles en alquiler | listar_inmuebles, obtener_inmueble, calcular_rendimiento_alquiler, guia_gastos_alquiler, guardar_inmueble, guardar_contrato, generar_rentas_contrato, registrar_ingreso_inmueble, editar_ingreso_inmueble, registrar_gasto_inmueble, editar_gasto_inmueble, guardar_pendiente_inmueble, eliminar_elemento_inmueble |
+| Inmuebles en alquiler | listar_inmuebles, obtener_inmueble, calcular_rendimiento_alquiler, guia_gastos_alquiler, guardar_inmueble, guardar_contrato_alquiler, generar_rentas_alquiler, registrar_ingreso_inmueble, editar_ingreso_inmueble, registrar_gasto_inmueble, editar_gasto_inmueble, guardar_pendiente_inmueble, eliminar_elemento_inmueble |
 | Seguridad Social | seguridad_social, guardar_datos_reta, generar_cuotas_ss, registrar_pago_seguridad_social, pagar_cuotas_vencidas_ss, editar_pago_ss, deshacer_pago_ss, eliminar_pago_ss |
 | Ajustes | obtener_ajustes, guardar_datos_fiscales, guardar_serie, guardar_apariencia |
 | Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
 | Contabilidad | contabilidad_resumen, plan_de_cuentas, guardar_subcuenta, eliminar_subcuenta, listar_asientos, obtener_asiento, crear_asiento, editar_asiento, eliminar_asiento, plantillas_asiento, usar_plantilla, actualizar_asientos_automaticos, libro_mayor, balance_sumas_y_saldos, balance_de_situacion, cuenta_perdidas_ganancias, cuadre_contable, liquidar_iva_trimestre, amortizaciones, contabilizar_impuesto_sociedades, cerrar_ejercicio, reabrir_ejercicio, descargar_libro_contable |
 | Trámites | tramites (qué hacer, pasos y enlace oficial de cada uno) |
-| Personal y nóminas | personal_resumen, trabajador_ver, trabajador_guardar, trabajador_eliminar, contrato_tipos, contrato_guardar, contrato_extinguir (simula el finiquito antes de extinguir), nominas_calcular, nominas_listar, nomina_ver, nomina_variables, nomina_estado, nomina_eliminar, nomina_simular, retencion_irpf_calcular, seguros_sociales_mes, seguros_sociales_pagado, jornada_fichar, jornada_resumen, jornada_borrar, certificado_retenciones, tramites_laborales |
-| Hacienda Foral y TicketBAI | foral_resumen, foral_plazos, foral_configurar, ticketbai_registros, ticketbai_enviar (solo con tu permiso) |
+| Personal y nóminas | resumen_personal, obtener_trabajador, guardar_trabajador, eliminar_trabajador, tipos_contrato_laboral, guardar_contrato_laboral, extinguir_contrato_laboral (simula el finiquito antes de extinguir), calcular_nominas, listar_nominas, obtener_nomina, ajustar_nomina, cambiar_estado_nomina, eliminar_nomina, simular_nomina, calcular_retencion_irpf, seguros_sociales_trabajadores, registrar_pago_seguros_sociales, fichar_jornada, resumen_jornada, anular_fichaje, certificado_retenciones, tramites_laborales |
+| Hacienda Foral | resumen_foral, plazos_forales, configurar_territorio, listar_ticketbai, enviar_ticketbai (solo con tu permiso) |
 | Fuentes oficiales | fuentes_oficiales (de qué norma sale cada regla, con su enlace) |
 | Presentar en la AEAT | guia_presentacion_aeat (fichero, pasos, casillas a comprobar, pago y justificante), autorizar_envio_aeat (registra tu OK antes de enviar), marcar_modelo_presentado |
 

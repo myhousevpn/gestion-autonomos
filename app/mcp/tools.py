@@ -22,9 +22,8 @@ from ..fiscal.calendar import deadlines_for_fiscal_year, upcoming
 from ..fiscal.catalog import MODELS
 from ..invoices.services import payment_state
 from ..fiscal.routes import deadline_status, filings_map, periods_for
-from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, Contact, Invoice, InvoiceLine, TaxFiling, TaxProfile,
-                      User)
-from ..stats import base_query, dashboard_data, totals_between
+from ..models import EXPENSE_CATEGORIES, Contact, Invoice, InvoiceLine, TaxProfile, User
+from ..stats import dashboard_data, totals_between
 from ..utils import parse_date, parse_decimal, period_label
 
 

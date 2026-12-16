@@ -41,7 +41,19 @@ def test_mcp_payroll_cycle(mcp):  # noqa: F811
     assert mcp("anular_fichaje", check=False, id=t["id"])["isError"]  # sin motivo
     assert mcp("anular_fichaje", id=t["id"], motivo="Hora de salida equivocada")["anulado"]
     assert mcp("resumen_jornada", anio=2026, mes=1)["resumen"][0]["horas"] == 0
-    assert mcp("certificado_retenciones", trabajador_id=e["id"], anio=2026)["rendimientos_integros"] > 0
+    cert = mcp("certificado_retenciones", trabajador_id=e["id"], anio=2026)
+    assert cert["rendimientos_integros"] > 0 and cert["descargar_pdf_con"] == "descargar_certificado_retenciones_pdf"
+    import base64
+
+    def pdf_ok(r, name_start):
+        return base64.b64decode(r["contenido_base64"])[:5] == b"%PDF-" and r["nombre_fichero"].startswith(name_start) \
+            and r["tipo_mime"] == "application/pdf" and r["url"]
+    assert pdf_ok(mcp("descargar_nomina_pdf", id=sid), "nomina-2026-01-00000000T")
+    assert pdf_ok(mcp("descargar_contrato_laboral_pdf", id=c["contrato"]["id"]), "contrato-00000000T")
+    assert pdf_ok(mcp("descargar_certificado_retenciones_pdf", trabajador_id=e["id"], anio=2026),
+                  "certificado-retenciones-2026")
+    err = mcp("descargar_finiquito_pdf", check=False, id=c["contrato"]["id"])
+    assert err["isError"] and "extinguir_contrato_laboral" in err["content"][0]["text"]
     assert len(mcp("tramites_laborales")["pasos"]) == 5
     assert mcp("obtener_trabajador", id=e["id"])["nominas"]
     sim = mcp("extinguir_contrato_laboral", id=c["contrato"]["id"], fecha_baja="2026-03-31", causa="despido_improcedente")
@@ -49,6 +61,12 @@ def test_mcp_payroll_cycle(mcp):  # noqa: F811
     done = mcp("extinguir_contrato_laboral", id=c["contrato"]["id"], fecha_baja="2026-03-31", causa="despido_improcedente",
                simular=False)
     assert done["nomina_finiquito"]["tipo"] == "finiquito"
+    assert pdf_ok(mcp("descargar_finiquito_pdf", id=c["contrato"]["id"]), "finiquito-00000000T-2026-03-31")
+    draft = done["nomina_mes"]["id"]
+    err = mcp("descargar_nomina_pdf", check=False, id=draft)
+    assert err["isError"] and "borrador" in err["content"][0]["text"]
+    mcp("cambiar_estado_nomina", id=done["nomina_finiquito"]["id"], estado="confirmada")
+    assert pdf_ok(mcp("descargar_nomina_pdf", id=done["nomina_finiquito"]["id"]), "finiquito-2026-03")
     assert mcp("eliminar_trabajador", check=False, id=e["id"])["isError"]
     e2 = mcp("guardar_trabajador", nombre="Temp", apellidos="Borrar", nif="00000001R")["trabajador"]
     assert mcp("eliminar_trabajador", id=e2["id"])["eliminado"]
@@ -65,3 +83,24 @@ def test_mcp_foral(mcp):  # noqa: F811
     assert mcp("listar_ticketbai")["cadena"]["ok"]
     assert mcp("enviar_ticketbai", check=False)["isError"]
     assert "error" in mcp("enviar_ticketbai", usuario_ha_confirmado=True)
+
+
+def test_mcp_labor_isolation_between_users(mcp):  # noqa: F811
+    """Con tu token no se ven ni se descargan los trabajadores, nóminas ni contratos de otro usuario."""
+    from app.labor import service
+    from tests.conftest import make_user
+
+    other = make_user("ajeno@example.com")
+    e = service.save_employee(other.id, {"first_name": "Ajeno", "last_names": "X", "nif": "00000000T"})
+    c, _ = service.save_contract(other.id, e, {"tipo": "indefinido", "inicio": "2026-01-01",
+                                               "salario_bruto_anual": 20000, "convenio": "X"})
+    s = service.generate_month(other.id, 2026, 1)[0]
+    service.set_status(s, "confirmada")
+    db.session.commit()
+    for name, args in (("obtener_trabajador", {"id": e.id}), ("descargar_nomina_pdf", {"id": s.id}),
+                       ("descargar_contrato_laboral_pdf", {"id": c.id}), ("descargar_finiquito_pdf", {"id": c.id}),
+                       ("descargar_certificado_retenciones_pdf", {"trabajador_id": e.id, "anio": 2026}),
+                       ("cambiar_estado_nomina", {"id": s.id, "estado": "pagada"})):
+        r = mcp(name, check=False, **args)
+        assert r["isError"] and "No existe" in r["content"][0]["text"], name
+    assert mcp("resumen_personal")["trabajadores"] == 0

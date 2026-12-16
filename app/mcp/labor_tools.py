@@ -104,6 +104,7 @@ def listar_nominas(user, args):
 def obtener_nomina(user, args):
     s = _slip(user, args.get("id"))
     return {**service.payslip_dict(s, full=True), "pdf": _abs_url("labor.payslip_pdf", sid=s.id),
+            "descargar_pdf_con": "descargar_nomina_pdf",
             "url": _abs_url("labor.payslip", sid=s.id)}
 
 
@@ -163,7 +164,8 @@ def resumen_jornada(user, args):
 def certificado_retenciones(user, args):
     e = _emp(user, args.get("trabajador_id"))
     y = int(args.get("anio") or date.today().year - 1)
-    return {**service.certificate(user.id, e, y), "pdf": _abs_url("labor.certificate_pdf", eid=e.id, year=y)}
+    return {**service.certificate(user.id, e, y), "pdf": _abs_url("labor.certificate_pdf", eid=e.id, year=y),
+            "descargar_pdf_con": "descargar_certificado_retenciones_pdf"}
 
 
 def tramites_laborales(user, args):
@@ -200,6 +202,7 @@ def guardar_contrato_laboral(user, args):
     data = {k: v for k, v in args.items() if k not in ("id", "trabajador_id")}
     c, avisos = service.save_contract(user.id, e, data, c)
     return {"contrato": service.contract_dict(c), "avisos": avisos, "pdf": _abs_url("labor.contract_pdf", cid=c.id),
+            "descargar_pdf_con": "descargar_contrato_laboral_pdf",
             "siguiente": "Da de alta al trabajador en la Seguridad Social antes de que empiece y comunica el contrato "
                          f"al SEPE con Contrat@ (código {c.clave}). Luego guarda las fechas en alta_ss y "
                          "comunicado_sepe."}
@@ -215,6 +218,7 @@ def extinguir_contrato_laboral(user, args):
     res = service.extinguish(user.id, c, args.get("fecha_baja"), args.get("causa", ""),
                              args.get("vacaciones_disfrutadas") or 0, args.get("preaviso_no_dado_dias"))
     return {**res, "pdf_finiquito": _abs_url("labor.finiquito_pdf", cid=c.id),
+            "descargar_pdf_con": "descargar_finiquito_pdf (finiquito) y descargar_nomina_pdf (recibos)",
             "siguiente": "Confirma las dos nóminas, da de baja en la Seguridad Social en 3 días y envía Certific@2."}
 
 
@@ -272,6 +276,65 @@ def anular_fichaje(user, args):
     service.void_time_entry(t, args.get("motivo"))
     return {"anulado": True, "motivo": t.void_reason,
             "nota": "El fichaje queda en el registro marcado como anulado; si hacía falta, ficha el correcto."}
+
+
+# ---------------------------------------------------------------- documentos en PDF
+def _pdf_out(data: bytes, filename: str, url: str) -> dict:
+    from .billing_tools import _b64
+
+    return {**_b64(data, filename, "application/pdf"), "url": url,
+            "nota": "PDF completo en Base64: puedes guardarlo o adjuntarlo a un correo si el usuario lo pide."}
+
+
+def _ctx(user):
+    from ..models import TaxProfile, UserSettings
+
+    return (TaxProfile.query.filter_by(user_id=user.id).first(),
+            UserSettings.query.filter_by(user_id=user.id).first())
+
+
+def descargar_nomina_pdf(user, args):
+    from ..labor import pdfs
+
+    s = _slip(user, args.get("id"))
+    if s.status == "borrador":
+        raise ToolError("La nómina está en borrador: confírmala (cambiar_estado_nomina) antes de entregar el recibo, "
+                        "para que el trabajador firme la versión definitiva.")
+    profile, settings = _ctx(user)
+    return _pdf_out(pdfs.payslip_pdf(s, profile, settings), pdfs.payslip_filename(s),
+                    _abs_url("labor.payslip_pdf", sid=s.id))
+
+
+def descargar_contrato_laboral_pdf(user, args):
+    from ..labor import pdfs
+
+    c = _contract(user, args.get("id"))
+    profile, settings = _ctx(user)
+    return _pdf_out(pdfs.contract_pdf(c, profile, settings), pdfs.contract_filename(c),
+                    _abs_url("labor.contract_pdf", cid=c.id))
+
+
+def descargar_finiquito_pdf(user, args):
+    from ..labor import pdfs
+
+    c = _contract(user, args.get("id"))
+    if not c.finiquito:
+        raise ToolError("Ese contrato no está extinguido: calcula y confirma antes el finiquito con "
+                        "extinguir_contrato_laboral.")
+    profile, settings = _ctx(user)
+    return _pdf_out(pdfs.finiquito_pdf(c, profile, settings), pdfs.finiquito_filename(c),
+                    _abs_url("labor.finiquito_pdf", cid=c.id))
+
+
+def descargar_certificado_retenciones_pdf(user, args):
+    from ..labor import pdfs
+
+    e = _emp(user, args.get("trabajador_id"))
+    y = int(args.get("anio") or date.today().year - 1)
+    cert = service.certificate(user.id, e, y)
+    profile, settings = _ctx(user)
+    return _pdf_out(pdfs.certificate_pdf(cert, profile, settings), pdfs.certificate_filename(cert),
+                    _abs_url("labor.certificate_pdf", eid=e.id, year=y))
 
 
 S = {"type": "string"}
@@ -437,3 +500,25 @@ _reg(Tool("anular_fichaje", "Anular un fichaje",
           {**OBJ, "properties": {"id": d(I, "Id del fichaje (lo da resumen_jornada)"),
                                  "motivo": d(S, "Por qué se anula, p. ej. «hora de salida equivocada»")},
            "required": ["id", "motivo"]}, _wrap(anular_fichaje), write=True, destructive=True))
+
+_reg(Tool("descargar_nomina_pdf", "Descargar el recibo de salarios en PDF",
+          "Devuelve en Base64 el recibo de salarios oficial (Orden ESS/2098/2014) de una nómina confirmada o pagada, "
+          "o el de liquidación si es un finiquito, listo para que lo firme el trabajador o para adjuntarlo a un correo.",
+          {**OBJ, "properties": {"id": d(I, "Nómina (id de listar_nominas u obtener_trabajador)")}, "required": ["id"]},
+          _wrap(descargar_nomina_pdf)))
+_reg(Tool("descargar_contrato_laboral_pdf", "Descargar el contrato de trabajo en PDF",
+          "Devuelve en Base64 el contrato de trabajo con el contenido del art. 8.5 del Estatuto de los Trabajadores, "
+          "para firmarlo por duplicado.",
+          {**OBJ, "properties": {"id": d(I, "Contrato de trabajo (id de obtener_trabajador)")}, "required": ["id"]},
+          _wrap(descargar_contrato_laboral_pdf)))
+_reg(Tool("descargar_finiquito_pdf", "Descargar el documento de finiquito en PDF",
+          "Devuelve en Base64 el documento de liquidación y finiquito de un contrato ya extinguido, con el detalle "
+          "de vacaciones, pagas extra, preaviso e indemnización.",
+          {**OBJ, "properties": {"id": d(I, "Contrato de trabajo extinguido")}, "required": ["id"]},
+          _wrap(descargar_finiquito_pdf)))
+_reg(Tool("descargar_certificado_retenciones_pdf", "Descargar el certificado de retenciones en PDF",
+          "Devuelve en Base64 el certificado anual de retenciones e ingresos a cuenta de un trabajador (art. 108.3 "
+          "RIRPF), con los mismos datos que el modelo 190. Hay que entregárselo antes de la campaña de la Renta.",
+          {**OBJ, "properties": {"trabajador_id": d(I, "Trabajador (id de resumen_personal)"),
+                                 "anio": d(I, "Ejercicio (por defecto, el año pasado)")},
+           "required": ["trabajador_id"]}, _wrap(descargar_certificado_retenciones_pdf)))

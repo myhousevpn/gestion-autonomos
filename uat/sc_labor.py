@@ -4,6 +4,7 @@ Se ejecutan desde ``sc_mcp`` antes de la comprobación de cobertura (UAT-47), co
 """
 from __future__ import annotations
 
+import base64
 import re
 
 from .env import YEAR
@@ -24,6 +25,15 @@ def _get(env, u, page, path, kind="pdf") -> str:
     if kind == "csv" and b";" not in body:
         raise CheckFailed("No es un CSV")
     return f"{path.split('/')[-1].split('?')[0]} ({len(body):,} bytes)".replace(",", "."), body
+
+
+def _pdf_b64(prefix):
+    """Verificación de una descarga MCP en PDF: Base64 válido, PDF real y nombre esperado."""
+    def check(r):
+        data = base64.b64decode(r["contenido_base64"])
+        need(data[:5] == b"%PDF-" and r["nombre_fichero"].startswith(prefix), f"PDF no válido: {r['nombre_fichero']}")
+        return f"{r['nombre_fichero']} ({len(data):,} bytes) en Base64".replace(",", ".")
+    return check
 
 
 def _click(page, selector):
@@ -116,6 +126,8 @@ def run(u, env, P, token):
             S["contract"] = cid
             return _get(env, u, A, f"/personal/contrato/{cid}/pdf")[0]
         u.step("Descargar el contrato en PDF para firmarlo", "PDF con las cláusulas del art. 8.5 ET.", cpdf, A)
+        ana("Pedir el contrato en PDF al asistente para enviarlo", "PDF completo en Base64.",
+            "descargar_contrato_laboral_pdf", lambda: {"id": S["contract"]}, verify=_pdf_b64("contrato-00000000T"))
         ana("Consultar los tipos de contrato y el SMI", "Modalidades con código SEPE, SMI y base máxima.",
             "tipos_contrato_laboral", {"anio": YEAR},
             verify=lambda r: (need(r["smi"]["anual"] == 17094.0, "SMI incorrecto"), "SMI 2026: 17.094 €/año")[1])
@@ -179,6 +191,8 @@ def run(u, env, P, token):
         u.step("Marcarla pagada el 30 de enero", "Nómina pagada.", pay, A)
         u.step("Descargar el recibo de salarios", "PDF con el formato de la Orden ESS/2098/2014.",
                lambda: _get(env, u, A, f"/personal/nomina/{S['slip']}/pdf")[0], A)
+        ana("Pedir el recibo de salarios al asistente", "PDF del recibo en Base64, listo para adjuntar.",
+            "descargar_nomina_pdf", lambda: {"id": S["slip"]}, verify=_pdf_b64(f"nomina-{YEAR}-01-00000000T"))
         ana("Calcular las nóminas de febrero con el asistente", "Dos nóminas en borrador.", "calcular_nominas",
             {"anio": YEAR, "mes": 2},
             verify=lambda r: (S.__setitem__("feb", [n["id"] for n in r["nominas"]]),
@@ -290,6 +304,8 @@ def run(u, env, P, token):
                confirm_end, A)
         u.step("Descargar el documento de finiquito", "PDF de liquidación y finiquito.",
                lambda: _get(env, u, A, f"/personal/contrato/{S['contract2']}/finiquito.pdf")[0], A)
+        ana("Pedir el finiquito en PDF al asistente", "PDF del finiquito en Base64.", "descargar_finiquito_pdf",
+            lambda: {"id": S["contract2"]}, verify=_pdf_b64("finiquito-00000001R"))
         ana("Simular el despido objetivo de Luis (sin extinguir)", "Finiquito calculado; el contrato sigue vigente.",
             "extinguir_contrato_laboral", lambda: {"id": S["contract"], "fecha_baja": f"{YEAR}-12-31",
                                            "causa": "despido_objetivo", "vacaciones_disfrutadas": 22},
@@ -299,6 +315,9 @@ def run(u, env, P, token):
                lambda: _get(env, u, A, f"/personal/trabajador/{S['emp']}/certificado/{YEAR}.pdf")[0], A)
         ana("Pedir los datos del certificado al asistente", "Rendimientos, retenciones y gastos deducibles.",
             "certificado_retenciones", lambda: {"trabajador_id": S["emp"], "anio": YEAR})
+        ana("Pedir el certificado de retenciones en PDF", "PDF del certificado en Base64.",
+            "descargar_certificado_retenciones_pdf", lambda: {"trabajador_id": S["emp"], "anio": YEAR},
+            verify=_pdf_b64(f"certificado-retenciones-{YEAR}-00000000T"))
         u.step("Ver el modelo 190 con los trabajadores", "Perceptores con clave A tomados de las nóminas.",
                lambda: (env.go(A, f"/modelos/190?ejercicio={YEAR}&periodo=0A"), see(A, "clave A"))[1], A, shot="full")
         ana("Consultar los trámites laborales", "Pasos con enlaces oficiales.", "tramites_laborales", {})

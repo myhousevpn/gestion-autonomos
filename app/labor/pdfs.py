@@ -28,6 +28,23 @@ MONTHS = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "a
           "noviembre", "diciembre"]
 
 
+def payslip_filename(s) -> str:
+    kind = "finiquito" if s.kind == "finiquito" else "nomina"
+    return f"{kind}-{s.year}-{s.month:02d}-{s.employee.nif}.pdf"
+
+
+def contract_filename(c) -> str:
+    return f"contrato-{c.employee.nif}-{c.start_date}.pdf"
+
+
+def finiquito_filename(c) -> str:
+    return f"finiquito-{c.employee.nif}-{c.extinction_date}.pdf"
+
+
+def certificate_filename(cert: dict) -> str:
+    return f"certificado-retenciones-{cert['anio']}-{cert['nif']}.pdf"
+
+
 def _doc(buf, title):
     return SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=13 * mm,
                              bottomMargin=14 * mm, title=title)

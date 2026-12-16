@@ -15,7 +15,7 @@ from flask_login import current_user, login_required
 
 from ..documents.storage import UploadError, save_upload
 from ..extensions import db
-from ..models import TaxFiling, TaxProfile, UserSettings, utcnow
+from ..models import TaxFiling, TaxProfile, UserSettings
 from ..pdf import filing_pdf
 from ..security import audit
 from ..utils import PF_PERIODS, parse_date, parse_decimal, period_label, quarter_of, quarter_range

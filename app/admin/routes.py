@@ -12,7 +12,7 @@ from flask_login import current_user, login_required
 
 from ..auth.routes import ensure_user_rows
 from ..extensions import db
-from ..models import AuditLog, InvoiceSeries, RecoveryCode, User
+from ..models import AuditLog, RecoveryCode, User
 from ..security import admin_required, audit, hash_password
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")

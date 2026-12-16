@@ -746,7 +746,7 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
 | Contabilidad | contabilidad_resumen, plan_de_cuentas, guardar_subcuenta, eliminar_subcuenta, listar_asientos, obtener_asiento, crear_asiento, editar_asiento, eliminar_asiento, plantillas_asiento, usar_plantilla, actualizar_asientos_automaticos, libro_mayor, balance_sumas_y_saldos, balance_de_situacion, cuenta_perdidas_ganancias, cuadre_contable, liquidar_iva_trimestre, amortizaciones, contabilizar_impuesto_sociedades, cerrar_ejercicio, reabrir_ejercicio, descargar_libro_contable |
 | Trámites | tramites (qué hacer, pasos y enlace oficial de cada uno) |
-| Personal y nóminas | resumen_personal, obtener_trabajador, guardar_trabajador, eliminar_trabajador, tipos_contrato_laboral, guardar_contrato_laboral, extinguir_contrato_laboral (simula el finiquito antes de extinguir), calcular_nominas, listar_nominas, obtener_nomina, ajustar_nomina, cambiar_estado_nomina, eliminar_nomina, simular_nomina, calcular_retencion_irpf, seguros_sociales_trabajadores, registrar_pago_seguros_sociales, fichar_jornada, resumen_jornada, anular_fichaje, certificado_retenciones, tramites_laborales |
+| Personal y nóminas | resumen_personal, obtener_trabajador, guardar_trabajador, eliminar_trabajador, tipos_contrato_laboral, guardar_contrato_laboral, extinguir_contrato_laboral (simula el finiquito antes de extinguir), calcular_nominas, listar_nominas, obtener_nomina, ajustar_nomina, cambiar_estado_nomina, eliminar_nomina, simular_nomina, calcular_retencion_irpf, seguros_sociales_trabajadores, registrar_pago_seguros_sociales, fichar_jornada, resumen_jornada, anular_fichaje, certificado_retenciones, tramites_laborales, y los PDF para firmar o enviar por correo: descargar_nomina_pdf, descargar_contrato_laboral_pdf, descargar_finiquito_pdf, descargar_certificado_retenciones_pdf |
 | Hacienda Foral | resumen_foral, plazos_forales, configurar_territorio, listar_ticketbai, enviar_ticketbai (solo con tu permiso) |
 | Fuentes oficiales | fuentes_oficiales (de qué norma sale cada regla, con su enlace) |
 | Presentar en la AEAT | guia_presentacion_aeat (fichero, pasos, casillas a comprobar, pago y justificante), autorizar_envio_aeat (registra tu OK antes de enviar), marcar_modelo_presentado |
@@ -761,15 +761,22 @@ Ejemplos de lo que puedes pedir:
 - «¿Es deducible la derrama del ascensor de mi piso alquilado?»
 - «Da de alta a Marta con un indefinido de 24.000 € en 14 pagas y hazme las nóminas de enero.» · «¿Cuánto me cuesta contratar a alguien por 22.000 €?»
 - «Calcula el finiquito de Luis si lo despido el 31 de marzo por causas objetivas; no lo extingas todavía.»
+- «Mándame en PDF las nóminas de marzo y el certificado de retenciones de Luis.»
 - «Estoy en Gipuzkoa: ¿qué modelos tengo este trimestre y está bien la cadena TicketBAI?»
 - «¿Cuadra la contabilidad con el 303 del segundo trimestre?» · «Cierra el ejercicio 2026.»
 - «¿Qué trámites tengo este mes y dónde se hacen?»
 - «Presenta el 303 del cuarto trimestre en la AEAT con mi navegador; pregúntame antes de enviar.»
 
-### 10.3 Seguridad
+### 10.3 Qué no hace el asistente
+
+- **Tu cuenta** solo se gestiona en la web, a propósito: contraseña, doble factor y códigos de recuperación, crear o revocar tokens, «Exportar mis datos» y todo lo de administración (usuarios, roles, auditoría). Así una IA nunca puede darse acceso a sí misma.
+- **Presentar ante los organismos** lo haces tú: en la AEAT el asistente prepara el fichero y te guía con un navegador, pero te identificas tú y das el «sí» antes de enviar. Las altas y bajas en la Seguridad Social y el pago de los seguros sociales (Sistema RED), Contrat@ y Certific@2 del SEPE y los modelos de las Haciendas Forales se hacen en sus sedes. La app calcula los importes, prepara los documentos y te recuerda los plazos. Las excepciones son Verifactu y TicketBAI: el asistente los envía, siempre con tu permiso.
+- **Pantallas de consulta**: el manual, la privacidad y la declaración responsable de Verifactu se leen en la web. Los gráficos de Inicio y las descargas en CSV no salen como tales, pero el asistente tiene los mismos datos. El calendario `.ics` se da como enlace para suscribirte.
+
+### 10.4 Seguridad
 
 - Por MCP **no** se puede: cambiar la contraseña, configurar el 2FA, crear o revocar tokens, gestionar usuarios ni exportar todos tus datos. Eso solo se hace en la web, con tu sesión y tu segundo factor. Así, aunque alguien obtuviera tu token, no podría quedarse con tu cuenta ni llevarse todos tus datos de golpe.
-- Las herramientas que borran o anulan (eliminar una factura en borrador, anular una emitida, eliminar un presupuesto…) van marcadas para que tu asistente te pida confirmación. Activar Verifactu exige además que confirmes escribiendo «ACTIVAR».
+- Las herramientas que borran, anulan o no tienen vuelta atrás (eliminar o anular, emitir una factura, enviar Verifactu o TicketBAI, cerrar el ejercicio, extinguir un contrato…) van marcadas para que tu asistente te pida confirmación. Activar Verifactu exige además que confirmes escribiendo «ACTIVAR».
 - Las reglas legales son las mismas que en la web: una factura emitida no se puede editar ni borrar por MCP; se rectifica o se anula.
 - Usa un token de **solo lectura** si solo quieres hacer consultas.
 - Revoca un token en cuanto dejes de usarlo o si sospechas que se ha filtrado (**Revocar**).

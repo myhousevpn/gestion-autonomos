@@ -167,7 +167,7 @@ def contract_form(eid=None, cid=None):
 def contract_pdf(cid):
     c = _contract(cid)
     profile, settings = _ctx()
-    return _pdf(pdfs.contract_pdf(c, profile, settings), f"contrato-{c.employee.nif}-{c.start_date}.pdf")
+    return _pdf(pdfs.contract_pdf(c, profile, settings), pdfs.contract_filename(c))
 
 
 @bp.route("/contrato/<int:cid>/extinguir", methods=["GET", "POST"])
@@ -202,7 +202,7 @@ def finiquito_pdf(cid):
     if not c.finiquito:
         abort(404)
     profile, settings = _ctx()
-    return _pdf(pdfs.finiquito_pdf(c, profile, settings), f"finiquito-{c.employee.nif}.pdf")
+    return _pdf(pdfs.finiquito_pdf(c, profile, settings), pdfs.finiquito_filename(c))
 
 
 # ---------------------------------------------------------------- nóminas
@@ -285,7 +285,7 @@ def payslip(sid):
 def payslip_pdf(sid):
     s = _slip(sid)
     profile, settings = _ctx()
-    return _pdf(pdfs.payslip_pdf(s, profile, settings), f"nomina-{s.year}-{s.month:02d}-{s.employee.nif}.pdf")
+    return _pdf(pdfs.payslip_pdf(s, profile, settings), pdfs.payslip_filename(s))
 
 
 # ---------------------------------------------------------------- seguros sociales
@@ -356,4 +356,4 @@ def certificate_pdf(eid, year):
         flash(str(exc), "warning")
         return redirect(url_for("labor.employee", eid=eid))
     profile, settings = _ctx()
-    return _pdf(pdfs.certificate_pdf(cert, profile, settings), f"certificado-retenciones-{year}-{e.nif}.pdf")
+    return _pdf(pdfs.certificate_pdf(cert, profile, settings), pdfs.certificate_filename(cert))

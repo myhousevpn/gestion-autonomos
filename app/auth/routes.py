@@ -50,7 +50,7 @@ def _register_failure(user: User | None) -> None:
     if user.failed_logins >= current_app.config["LOGIN_MAX_FAILED"]:
         user.locked_until = utcnow() + timedelta(minutes=current_app.config["LOGIN_LOCKOUT_MINUTES"])
         user.failed_logins = 0
-        audit("account_locked", f"Bloqueo temporal tras intentos fallidos", user.id)
+        audit("account_locked", "Bloqueo temporal tras intentos fallidos", user.id)
     db.session.commit()
 
 

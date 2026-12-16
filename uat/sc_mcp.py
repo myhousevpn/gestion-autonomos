@@ -169,12 +169,15 @@ def run(u, env, P):
                 u.evidence(f"MCP · tools/list ({'escritura' if expect_all else 'solo lectura'})", {"method": "tools/list"},
                            {"total": len(tools), "solo_lectura": ro, "herramientas": names})
                 if expect_all:
-                    need(len(tools) == 139, f"Se esperaban 139 herramientas y hay {len(tools)}")
+                    from app.mcp.tools import TOOLS
+
+                    need(len(tools) == len(TOOLS) and {t["name"] for t in tools} == set(TOOLS),
+                         f"Se esperaban {len(TOOLS)} herramientas y hay {len(tools)}")
                 else:
                     need(len(tools) == ro, "El token de lectura ve herramientas de escritura")
                 return f"{len(tools)} herramientas ({ro} de lectura)"
             return f
-        u.step("Listar herramientas con el token de escritura", "139 herramientas con su descripción y permisos.",
+        u.step("Listar herramientas con el token de escritura", "Todas las herramientas registradas, con su descripción y permisos.",
                tl("rw", True), u.evidence_page)
         u.step("Listar herramientas con el token de solo lectura", "Solo las de lectura.", tl("ro", False),
                u.evidence_page)

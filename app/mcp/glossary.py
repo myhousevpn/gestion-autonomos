@@ -137,7 +137,6 @@ DESCRIPTIONS = {
     "rechazar_presupuesto": "Marca el presupuesto como rechazado por el cliente, con su motivo.",
     "duplicar_presupuesto": "Crea una copia en borrador del presupuesto para reutilizarlo.",
     "eliminar_documento": "Borra un documento de la biblioteca (no se pueden borrar los vinculados a facturas emitidas).",
-    "eliminar_gasto": "Borra un gasto de Mis gastos.",
     "editar_ingreso_inmueble": "Modifica un ingreso de alquiler (envía solo lo que cambia).",
     "editar_gasto_inmueble": "Modifica un gasto de un inmueble (envía solo lo que cambia).",
     "generar_cuotas_ss": "Crea las 12 cuotas de autónomos previstas del año con la base elegida.",

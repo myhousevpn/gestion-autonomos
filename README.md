@@ -23,7 +23,8 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
    · [Manual de usuario](docs/MANUAL_USUARIO.md)
 9. [Seguridad](#seguridad)
 10. [Tests](#tests)
-11. [Actualizar la aplicación](#actualizar-la-aplicación)
+11. [Pruebas de aceptación (UAT)](#pruebas-de-aceptación-uat)
+12. [Actualizar la aplicación](#actualizar-la-aplicación)
 
 ---
 
@@ -342,7 +343,29 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 pip install -r requirements.txt
 python -m pytest -q
 ```
-156 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario), presupuestos (ciclo completo hasta la factura y el 303), cobrada/no cobrada y la paridad del MCP con la web (incluido el aislamiento entre usuarios y los tokens de solo lectura).
+Más de 220 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario), presupuestos (ciclo completo hasta la factura y el 303), cobrada/no cobrada y la paridad del MCP con la web (incluido el aislamiento entre usuarios y los tokens de solo lectura).
+
+---
+
+## Pruebas de aceptación (UAT)
+
+La carpeta `uat/` contiene la UAT completa: 50 escenarios de usuario (web, asistente de IA por MCP, móvil, seguridad e
+instalación) que se ejecutan sobre la app real con un navegador automatizado, guardan una captura de cada paso, pintan
+el diagrama de flujo de cada escenario y generan la documentación en Word (un documento por escenario y un documento
+maestro con el resumen, los defectos y las matrices de trazabilidad de rutas y herramientas MCP).
+
+```bash
+pip install playwright pyotp requests pillow pypdf && python -m playwright install chromium
+# además: graphviz (dot) y node con el paquete «docx» (npm install -g docx)
+bash uat/build_all.sh /tmp/uat_resultados /tmp/UAT_Gestion_Autonomos
+```
+
+| Fichero | Qué hace |
+|---|---|
+| `uat/run.py` | Arranca la app con una base de datos nueva y ejecuta los escenarios (`sc_web_a/b/c`, `sc_mcp`, `sc_nf`). |
+| `uat/diagrams.py` | Diagramas de flujo por escenario y mapas generales (Graphviz). |
+| `uat/prepare_docs.py`, `uat/build_docs.js` | Matrices de cobertura y documentos Word. |
+| `uat/defects.json` | Defectos encontrados en la UAT y su corrección. |
 
 ---
 

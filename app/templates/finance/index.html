@@ -71,7 +71,17 @@
           {% if e.classified_by and e.classified_by != 'usuario' %}<div class="small text-muted"><i class="bi bi-stars"></i> {{ e.classified_by }}</div>{% endif %}
           {% if e.invoice_id %}<div class="small"><a href="{{ url_for('invoices.detail', invoice_id=e.invoice_id) }}"><i class="bi bi-receipt"></i> En facturas</a></div>
           {% elif e.rental_expense_id and e.rental_expense %}<div class="small"><a href="{{ url_for('rentals.detail', pid=e.rental_expense.property_id, tab='gastos', ejercicio=e.date.year) }}"><i class="bi bi-buildings"></i> En inmueble</a></div>
-          {% elif e.fiscal_status in ['actividad', 'alquiler'] %}<div class="small"><a class="text-warning-emphasis" href="{{ url_for('finance.form', eid=e.id) }}"><i class="bi bi-exclamation-triangle"></i> Falta registrarlo</a></div>{% endif %}</td>
+          {% elif e.fiscal_status in ['actividad', 'alquiler'] %}<div class="small"><a class="text-warning-emphasis" href="{{ url_for('finance.form', eid=e.id) }}"><i class="bi bi-exclamation-triangle"></i> Falta registrarlo</a></div>{% endif %}
+          {% if e.fiscal_status == 'pendiente' %}
+          <form method="post" action="{{ url_for('finance.quick_classify', eid=e.id) }}" class="d-flex gap-1 mt-1 quick-classify">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+            <select class="form-select form-select-sm" name="fiscal_status" aria-label="Clasificar" required>
+              <option value="">Clasificar…</option>
+              {% for k, s in statuses.items() if k != 'pendiente' %}<option value="{{ k }}">{{ s[0] }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-primary" title="Guardar clasificación"><i class="bi bi-check2"></i></button>
+          </form>
+          {% endif %}</td>
         <td class="text-end text-nowrap d-none d-sm-table-cell">{% if e.document %}{{ doc_button(e.document, '') }}{% endif %}
           <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.form', eid=e.id) }}" title="Editar"><i class="bi bi-pencil"></i></a></td>
       </tr>

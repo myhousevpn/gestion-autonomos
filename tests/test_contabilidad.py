@@ -382,7 +382,7 @@ def test_mcp_cuenta_contable_en_factura(mcp):
     u = mcp.user
     _empresa(u)
     base = dict(tipo="recibida", fecha="2026-05-02", categoria="otros",
-                contacto={"nombre": "Proveedor SL", "nif": "B12345678"},
+                contacto={"nombre": "Proveedor SL", "nif": "B84444447"},
                 lineas=[{"descripcion": "Asesoría", "cantidad": 1, "precio": 100, "iva_pct": 21}])
     bad = mcp("crear_factura", check=False, numero="R-0", cuenta_contable="999", **base)
     assert bad["isError"] and "Cuenta contable" in bad["content"][0]["text"]
@@ -408,3 +408,29 @@ def test_tramites_con_enlaces(app, user, auth_client):
     assert "registradores.org" in page and "Ir a Hacienda" in page and "dehu.redsara.es" in page
     bio = auth_client.get("/mi-perfil/").get_data(as_text=True)
     assert "Ir a hacerlo" in bio and "sede.agenciatributaria.gob.es" in bio
+
+
+def test_reconcile_quarter_without_vat_is_green(app):
+    """Regresión UAT-35: un trimestre sin IVA no pide liquidar nada."""
+    from app.accounting.reports import reconciliation
+
+    u = make_user("sinIVA@x.es")
+    checks = [c for c in reconciliation(u.id, 2025) if "liquidado en la contabilidad" in c["titulo"]]
+    assert len(checks) == 4 and all(c["ok"] for c in checks)
+
+
+def test_111_takes_payroll_from_books(app):
+    """Regresión UAT-36: las nóminas contabilizadas con plantilla alimentan el 111 y el cuadre."""
+    from app.fiscal.calculators import calculate
+
+    u = make_user("nominas@x.es")
+    engine.post_template(u.id, "nomina", date(2026, 5, 31),
+                         {"bruto": "2000", "irpf": "300", "ss_trabajador": "130", "ss_empresa": "640"})
+    db.session.commit()
+    r = calculate("111", u.id, 2026, "2T", {})
+    assert r.box("02") == D("2000.00") and r.box("03") == D("300.00") and r.result == D("300.00")
+    typed = calculate("111", u.id, 2026, "2T", {"trabajo_perceptores": "2", "trabajo_base": "100",
+                                                 "trabajo_retenciones": "10"})
+    assert typed.box("03") == D("10")
+    checks = {c["titulo"]: c for c in reports.reconciliation(u.id, 2026)}
+    assert checks["Retenciones practicadas cuadran con 111, 115 y 123"]["ok"]

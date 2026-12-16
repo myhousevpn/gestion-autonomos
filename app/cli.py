@@ -159,13 +159,13 @@ def register_cli(app):
                            city=city, address="Calle Principal 1", postal_code="28001" if c == "ES" else "10115")
                    for n, nif, c, city in [("Acme Soluciones S.L.", "B12345674", "ES", "Madrid"),
                                            ("Logística Norte S.A.", "A58818501", "ES", "Bilbao"),
-                                           ("Estudio Creativo Sur S.L.", "B87654321", "ES", "Sevilla"),
+                                           ("Estudio Creativo Sur S.L.", "B87654323", "ES", "Sevilla"),
                                            ("Digital GmbH", "DE123456789", "DE", "Berlín")]]
         suppliers = [Contact(user_id=user.id, kind="proveedor", name=n, nif=nif, country=c, is_eu_operator=c != "ES",
                              catastral_ref=cat, address="Calle Comercio 2", postal_code="28004" if c == "ES" else "D04",
                              property_address="Calle Mayor 1" if cat else None, property_city="Madrid" if cat else None,
                              property_postal_code="28013" if cat else None)
-                     for n, nif, c, cat in [("Inmobiliaria Centro S.L.", "B11111111", "ES", "9872023VH5797S0001WX"),
+                     for n, nif, c, cat in [("Inmobiliaria Centro S.L.", "B11111119", "ES", "9872023VH5797S0001WX"),
                                             ("Gestoría López", "50000001J", "ES", None),
                                             ("Telefónica de España S.A.U.", "A82018474", "ES", None),
                                             ("Google Ireland Ltd", "IE6388047V", "IE", None),
@@ -294,7 +294,7 @@ def _seed_rental(user, year: int) -> None:
                 (1, "comunidad", "720.00", "anual", "Comunidad de propietarios", None),
                 (3, "seguros", "236.40", "anual", "Aseguradora Hogar", None),
                 (12, "intereses", "1840.00", "anual", "Banco", None),
-                (4, "servicios", "120.00", "fecha", "Gestión Fincas Levante SL", "B46123456")):
+                (4, "servicios", "120.00", "fecha", "Gestión Fincas Levante SL", "B46123451")):
             db.session.add(RentalExpense(user_id=user.id, property_id=p.id, date=date(y, m, 1), category=cat,
                                          amount=Decimal(amount), allocation=alloc, provider_name=prov,
                                          provider_nif=nif))

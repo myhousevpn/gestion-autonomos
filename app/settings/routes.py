@@ -308,8 +308,8 @@ def export_data():
                 z.write(path, f"documentos/{doc.id}_{doc.original_name}")
         years = sorted({inv.year for inv in Invoice.query.filter_by(user_id=current_user.id) if inv.year})
         for y in years:
-            name, xlsx = build_workbook(current_user.id, y)
-            z.writestr(f"libros_registro/{name}", xlsx)
+            libros = build_workbook(current_user.id, y)
+            z.writestr(f"libros_registro/{libros.filename}", libros.content)
         z.writestr("LEEME.txt", "Exportación de tus datos (art. 20 RGPD).\n"
                    "datos.json: todos los registros en formato JSON.\n"
                    "documentos/: facturas y justificantes originales.\n"

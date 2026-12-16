@@ -36,7 +36,9 @@ def index():
                                                Invoice.number.ilike(f"%{term}%"),
                                                Invoice.contact_name.ilike(f"%{term}%")))
     docs = q.order_by(Document.uploaded_at.desc()).limit(500).all()
-    return render_template("documents/index.html", docs=docs, term=term)
+    invoices = (Invoice.query.filter(Invoice.user_id == current_user.id, Invoice.status != "anulada")
+                .order_by(Invoice.issue_date.desc(), Invoice.id.desc()).limit(300).all())
+    return render_template("documents/index.html", docs=docs, term=term, invoices=invoices)
 
 
 @bp.route("/subir", methods=["POST"])

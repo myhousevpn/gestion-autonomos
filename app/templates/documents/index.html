@@ -41,6 +41,16 @@
         {% elif d.filing %}<span class="d-block"><i class="bi bi-bank"></i> Modelo {{ d.filing.model }} {{ d.filing.period }}/{{ d.filing.year }}</span>
         {% else %}
           <a class="d-block" href="{{ url_for('invoices.new', direction='recibida') }}"><i class="bi bi-plus-circle"></i> Registrar gasto</a>
+          {% if invoices %}
+          <form method="post" action="{{ url_for('documents.link', doc_id=d.id) }}" class="d-flex gap-1 mt-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select class="form-select form-select-sm" name="invoice_id" aria-label="Factura a vincular" required>
+              <option value="">Vincular a…</option>
+              {% for i in invoices %}<option value="{{ i.id }}">{{ i.display_number }} · {{ i.contact_name or '' }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-primary" title="Vincular"><i class="bi bi-link-45deg"></i></button>
+          </form>
+          {% endif %}
         {% endif %}
       </div>
       <div class="card-footer bg-transparent p-2 d-flex gap-1">

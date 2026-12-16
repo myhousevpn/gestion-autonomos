@@ -149,6 +149,44 @@ def test_data_export_requires_2fa(client, app):
     assert "datos.json" in z.namelist() and "LEEME.txt" in z.namelist()
 
 
+def test_data_export_includes_libros_registro(client, app):
+    """Regresión UAT-26: con facturas, el ZIP incluye los libros registro (antes daba error 500)."""
+    u = make_user("exp2@x.es")
+    c = Contact(user_id=u.id, kind="cliente", name="Acme", nif="B12345674", address="C/ Uno 1")
+    db.session.add(c)
+    db.session.flush()
+    issue(_draft(u, c))
+    db.session.commit()
+    secret = login(client, u, app)
+    import time
+
+    r = client.post("/ajustes/seguridad/exportar-datos", data={"code": pyotp.TOTP(secret).at(time.time() + 30)})
+    assert r.status_code == 200 and r.mimetype == "application/zip"
+    names = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
+    assert any(n.startswith("libros_registro/") and n.endswith(".xlsx") for n in names)
+
+
+def test_347_excludes_social_security_and_withheld(app):
+    """Regresión UAT-15: las cuotas de autónomos y las operaciones con retención no van al 347."""
+    from app.fiscal.calculators import calculate
+
+    u = make_user("c347@x.es")
+    tgss = Contact(user_id=u.id, kind="proveedor", name="Tesorería General de la Seguridad Social", nif="Q2827003A")
+    db.session.add(tgss)
+    db.session.flush()
+    for m in range(1, 13):
+        inv = Invoice(user_id=u.id, direction="recibida", status="registrada", number=f"RETA-{m}",
+                      issue_date=date(2026, m, 28), contact_id=tgss.id, contact_name=tgss.name, contact_nif=tgss.nif,
+                      category="seguridad_social", operation_kind="nacional")
+        inv.lines.append(InvoiceLine(description="Cuota", quantity=D(1), unit_price=D("430"), vat_rate=D(0)))
+        inv.recompute_totals()
+        db.session.add(inv)
+    db.session.commit()
+    assert sum(i.total for i in Invoice.query.filter_by(user_id=u.id)) > D("3005.06")
+    r = calculate("347", u.id, 2026, "0A")
+    assert r.tables[0]["rows"] == []
+
+
 def test_admin_cannot_delete_user_with_invoices(client, app):
     admin = make_user("adm@x.es", role="admin")
     other = make_user("other@x.es")
@@ -287,3 +325,12 @@ def test_issued_invoice_imputed_by_operation_date(auth_client, user):
     db.session.commit()
     assert calculate("303", user.id, 2026, "1T").box("09") == D("21.00")
     assert calculate("303", user.id, 2026, "2T").box("09") == D("0.00")
+
+
+def test_cif_control_character():
+    """Regresión UAT-30: el NIF de una entidad se valida con su dígito o letra de control."""
+    from app.contacts.routes import validate_spanish_nif as ok
+
+    assert ok("B12345674") and ok("A28015865") and ok("Q2827003A") and ok("B84444447")
+    assert not ok("B12345678") and not ok("B87654321") and not ok("Q2827003B")
+    assert ok("12345678Z") and not ok("12345678A") and ok("X1234567L")

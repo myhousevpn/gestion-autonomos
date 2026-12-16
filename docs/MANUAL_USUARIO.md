@@ -212,7 +212,7 @@ Para cada serie defines:
 **Clientes y proveedores → Nuevo**
 
 1. Elige el tipo: cliente, proveedor o ambos.
-2. Escribe el **NIF**. La aplicación comprueba la letra de control de NIF y NIE españoles. Para empresas de la UE usa el NIF-IVA con el prefijo del país (por ejemplo, `FR12345678901`).
+2. Escribe el **NIF**. La aplicación comprueba el carácter de control de los NIF españoles: DNI, NIE y NIF de sociedades y entidades (B…, A…, Q…), igual que la AEAT. Para empresas de la UE usa el NIF-IVA con el prefijo del país (por ejemplo, `FR12345678901`).
 3. Completa el **domicilio**, el **país** y el e-mail. El domicilio del destinatario es obligatorio en una factura completa.
 4. **Solo para arrendadores** (modelos 115 y 180): despliega **Inmueble arrendado** y escribe la dirección, la población y el código postal del local que alquilas.
 5. Pulsa **Guardar**.
@@ -328,7 +328,7 @@ La aplicación rechaza registrar dos veces la misma factura del mismo proveedor.
 La sección **Documentos** guarda todos los archivos: facturas recibidas, PDF de facturas emitidas, justificantes de presentación de modelos y cualquier otro documento.
 
 - **Subir**: arrastra uno o varios archivos. Se comprueba el tipo real del archivo, no solo su extensión.
-- **Vincular** un documento suelto a una factura.
+- **Vincular** un documento suelto a una factura: en la lista, elige la factura en el desplegable «Vincular a…» que aparece bajo cada documento sin vincular y pulsa el botón.
 - **Ver** abre el visor integrado (PDF o imagen) en una ventana superpuesta, sin salir de la pantalla en la que estás. El mismo visor se abre desde facturas, paneles y modelos.
 - **Descargar** o **Eliminar** (un documento vinculado a una factura emitida debe conservarse).
 
@@ -346,7 +346,7 @@ Los archivos se guardan fuera de la zona pública del servidor y solo su propiet
 | Deducible · alquiler | Gasto de un piso o local que alquilas | Con **Anotar en el inmueble** cuenta en la ficha de la Renta de ese inmueble |
 | Deducción en la Renta | No es gasto, pero da derecho a deducción o reducción (donativos, plan de pensiones) | Se tiene en cuenta en la Renta |
 | No deducible | Gasto personal o familiar | Solo para tus finanzas |
-| Sin clasificar | Falta información | Aparece en el aviso «gastos sin clasificar» |
+| Sin clasificar | Falta información | Aparece en el aviso «gastos sin clasificar»; clasifícalo desde la propia lista con el desplegable «Clasificar…» |
 
 **Apuntar un gasto a mano**
 
@@ -551,7 +551,7 @@ Si en el contrato hay **prórroga tácita** desde una fecha posterior al 01-12-2
 Las sociedades están obligadas a llevar contabilidad por partida doble (Código de Comercio, art. 25). La app la lleva con el **Plan General de Contabilidad de pymes** y casi todo se apunta solo. En **Contabilidad → Inicio** verás seis pasos con su estado:
 
 1. **Tus facturas ya están apuntadas.** Cada factura emitida o recibida, cada cobro o pago que marcas y cada modelo que marcas como presentado se convierten en asientos. Si cambias la factura, el asiento cambia. Los clientes y proveedores tienen su propia subcuenta (43000012, 41000007…).
-2. **Apunta lo que no tiene factura** con una **plantilla**: los socios ponen el capital, préstamo, cuota del préstamo, nómina, pago de seguros sociales, sueldo del administrador, comisiones e intereses del banco, tributos, multas, subvenciones, cuenta con los socios, reparto del beneficio y pago del dividendo (autónomos: meter o sacar dinero del negocio). Si no hay plantilla, usa el **asiento libre**: cada línea es una cuenta con un importe en el Debe o en el Haber, y la app te avisa si no cuadra.
+2. **Apunta lo que no tiene factura** con una **plantilla**: los socios ponen el capital, préstamo, cuota del préstamo, nómina, pago de seguros sociales, sueldo del administrador, comisiones e intereses del banco, tributos, multas, subvenciones, cuenta con los socios, reparto del beneficio y pago del dividendo (autónomos: meter o sacar dinero del negocio). Las nóminas y el sueldo del administrador apuntados así **rellenan solos el modelo 111** del trimestre (sueldos y retenciones; revisa el número de perceptores). Si no hay plantilla, usa el **asiento libre**: cada línea es una cuenta con un importe en el Debe o en el Haber, y la app te avisa si no cuadra.
 3. **Liquida el IVA** de cada trimestre (Cierre): el IVA repercutido (477) y el soportado (472) pasan a la 4750 (a pagar) o la 4700 (a compensar).
 4. **Amortiza tus bienes** a fin de año: la app usa los coeficientes máximos de la tabla oficial (art. 12 LIS), proporcionales a los días, y puedes cambiar el porcentaje.
 5. **Impuesto sobre Sociedades** (solo empresas): la app calcula el 200 desde tu contabilidad y apunta el gasto (6300), lo pagado a cuenta (473) y lo que queda (4752 a pagar o 4709 a devolver).

@@ -275,6 +275,11 @@ def registrar_factura_recibida(user: User, args: dict) -> dict:
     if not contact:
         contact = Contact.query.filter_by(user_id=user.id, name=name).first()
     if not contact:
+        from ..contacts.routes import validate_spanish_nif
+
+        country = (args.get("pais") or "ES").upper()[:2]
+        if nif and country == "ES" and not validate_spanish_nif(nif):
+            raise ToolError(f"El NIF {nif} no es válido (revisa el carácter de control).")
         contact = Contact(user_id=user.id, kind="proveedor", name=name, nif=nif,
                           country=(args.get("pais") or "ES").upper()[:2])
         db.session.add(contact)

@@ -296,11 +296,13 @@ def reconciliation(user_id: int, year: int) -> list[dict]:
                              + ("" if ok else " La diferencia suele venir de regularizaciones, prorrata o IVA "
                                 "deducido en otro trimestre: revísalo."), "aviso"))
         settled = JournalEntry.query.filter_by(user_id=user_id, source=f"iva:{year}:{q}").first()
+        nothing = not settled and abs(acc_rep) < D("0.005") and abs(acc_sop) < D("0.005")
         if qe < date.today():
-            checks.append(_check(settled is not None, f"IVA del {q}.º trimestre liquidado en la contabilidad",
-                                 "Asiento de liquidación hecho." if settled else "Falta el asiento que lleva el IVA a "
-                                 "la 4750 (a pagar) o la 4700 (a compensar): Contabilidad → Cierre → Liquidar IVA.",
-                                 "aviso"))
+            checks.append(_check(settled is not None or nothing, f"IVA del {q}.º trimestre liquidado en la contabilidad",
+                                 "Asiento de liquidación hecho." if settled else (
+                                     "Sin IVA en el trimestre: no hay nada que liquidar." if nothing else
+                                     "Falta el asiento que lleva el IVA a la 4750 (a pagar) o la 4700 (a compensar): "
+                                     "Contabilidad → Cierre → Liquidar IVA."), "aviso"))
     # Modelos presentados sin pago contabilizado
     filed = TaxFiling.query.filter(TaxFiling.user_id == user_id, TaxFiling.status == "presentado",
                                    TaxFiling.model.in_(list(engine.FILING_ACCOUNTS))).all()

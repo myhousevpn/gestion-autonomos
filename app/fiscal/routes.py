@@ -174,7 +174,7 @@ def models_index():
                            year=year, upcoming=upcoming(profile, days=45), filings=filings)
 
 
-@bp.route("/modelos/<code>", methods=["GET", "POST"])
+@bp.route("/modelos/<code>")
 @login_required
 def model_detail(code):
     model = get_model(code) or abort(404)

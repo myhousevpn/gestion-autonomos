@@ -698,6 +698,14 @@ def calc_111(user_id: int, year: int, period: str, inputs: dict | None = None) -
     n_trab = int(_d(inputs, "trabajo_perceptores", ZERO))
     b_trab = _d(inputs, "trabajo_base", ZERO)
     t_trab = _d(inputs, "trabajo_retenciones", ZERO)
+    typed = any(str(inputs.get(k, "")).strip() not in ("", "0", "0.00") for k in
+                ("trabajo_perceptores", "trabajo_base", "trabajo_retenciones"))
+    payroll = None if typed else _payroll_from_books(user_id, start, end)
+    if payroll:
+        b_trab, t_trab, entries = payroll
+        n_trab = n_trab or 1
+        r.warnings.append(f"Nóminas tomadas de tu contabilidad ({entries} asiento(s) con sueldos 640 y retención 4751). "
+                          "Revisa el número de perceptores y corrígelo arriba si hace falta.")
     r.inputs.update({"trabajo_perceptores": n_trab, "trabajo_base": b_trab, "trabajo_retenciones": t_trab})
     r.add("01", "Nº de perceptores (trabajo)", n_trab, S1, kind="int")
     r.add("02", "Importe de las percepciones (trabajo)", b_trab, S1)
@@ -725,6 +733,25 @@ def calc_111(user_id: int, year: int, period: str, inputs: dict | None = None) -
                           "100.000 €; art. 101.2 LIRPF).")
     r.summary = f"{len(rows)} perceptores · retenciones {c28:.2f} €"
     return r
+
+
+def _payroll_from_books(user_id: int, start: date, end: date):
+    """Sueldos (640) y retenciones (4751) de los asientos de nómina o del administrador del periodo.
+
+    Solo cuenta los asientos que tienen a la vez un cargo en la 640 y un abono en la 4751 (las retenciones de
+    facturas y de dividendos van por otro camino). Devuelve ``None`` si no hay ninguno."""
+    from ..models import JournalEntry
+
+    base = ret = ZERO
+    n = 0
+    for e in JournalEntry.query.filter(JournalEntry.user_id == user_id, JournalEntry.date >= start,
+                                       JournalEntry.date <= end, JournalEntry.kind.in_(("manual", "plantilla"))):
+        sal = sum((Decimal(ln.debit or 0) for ln in e.lines if ln.account.startswith("640")), ZERO)
+        wh = sum((Decimal(ln.credit or 0) - Decimal(ln.debit or 0) for ln in e.lines
+                  if ln.account.startswith("4751")), ZERO)
+        if sal > 0 and wh > 0:
+            base, ret, n = base + sal, ret + wh, n + 1
+    return (money(base), money(ret), n) if n else None
 
 
 def calc_190(user_id: int, year: int, period: str = "0A", inputs: dict | None = None) -> CalcResult:
@@ -878,6 +905,8 @@ def calc_347(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
                 continue  # ya declaradas en 349 / aduanas
             if Decimal(inv.irpf_total) != 0:
                 continue  # ya declaradas en 190 / 180
+            if inv.category == "seguridad_social":
+                continue  # las cotizaciones no son entregas ni servicios: no se declaran (consulta DGT 124082)
             k = ((inv.contact_nif or "").upper(), clave)
             g = groups.setdefault(k, {"nif": k[0], "nombre": inv.contact_name, "clave": clave, "total": ZERO,
                                       "t1": ZERO, "t2": ZERO, "t3": ZERO, "t4": ZERO})

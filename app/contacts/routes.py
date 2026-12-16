@@ -17,15 +17,38 @@ EU_COUNTRIES = ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI"
 _NIF_LETTERS = "TRWAGMYFPDXBNJZSQVHLCKE"
 
 
+def _cif_control_ok(nif: str) -> bool:
+    """Dígito o letra de control del NIF de una entidad (antiguo CIF), como lo comprueba la AEAT."""
+    total = 0
+    for i, ch in enumerate(nif[1:8]):
+        d = int(ch)
+        if i % 2 == 0:  # posiciones impares: se duplica y se suman las cifras
+            d *= 2
+            total += d // 10 + d % 10
+        else:
+            total += d
+    digit = (10 - total % 10) % 10
+    letter = "JABCDEFGHI"[digit]
+    if nif[0] in "ABEH":  # sociedades anónimas, limitadas, comunidades de bienes, comunidades de propietarios
+        return nif[8] == str(digit)
+    if nif[0] in "KPQSNW":  # organismos públicos, entidades extranjeras y establecimientos permanentes
+        return nif[8] == letter
+    return nif[8] in (str(digit), letter)
+
+
 def validate_spanish_nif(nif: str) -> bool:
-    """Valida DNI y NIE (letra de control). Los CIF se aceptan si tienen formato correcto."""
+    """Valida DNI, NIE y NIF de entidades (CIF) con su carácter de control."""
     nif = (nif or "").upper().replace("-", "").replace(" ", "")
     if re.fullmatch(r"\d{8}[A-Z]", nif):
         return _NIF_LETTERS[int(nif[:8]) % 23] == nif[8]
     if re.fullmatch(r"[XYZ]\d{7}[A-Z]", nif):
         num = "XYZ".index(nif[0]).__str__() + nif[1:8]
         return _NIF_LETTERS[int(num) % 23] == nif[8]
-    return bool(re.fullmatch(r"[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]", nif))
+    if re.fullmatch(r"[KLM]\d{7}[A-Z]", nif):  # NIF especiales de personas físicas
+        return _NIF_LETTERS[int(nif[1:8]) % 23] == nif[8]
+    if re.fullmatch(r"[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]", nif):
+        return _cif_control_ok(nif)
+    return False
 
 
 def _fill(c: Contact, form) -> list[str]:

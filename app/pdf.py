@@ -227,6 +227,16 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
         qr_block.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
         story = [qr_block, Spacer(1, 2 * mm)] + story  # QR al principio, como recomienda la AEAT
 
+    # TicketBAI (País Vasco): QR de 30-40 mm con el identificador TBAI debajo
+    tbai = next((r for r in getattr(inv, "ticketbai_records", []) if r.record_type == "alta" and r.qr_url), None)
+    if tbai:
+        qr_block = Table([[[_qr_image(tbai.qr_url, 32), _p(tbai.tbai_id, st["s"])],
+                           [_p("TicketBAI", st["b"]),
+                            _p("Factura registrada en el sistema TicketBAI de la Hacienda Foral", st["s"])]]],
+                         colWidths=[60 * mm, 118 * mm])
+        qr_block.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+        story = [qr_block, Spacer(1, 2 * mm)] + story
+
     doc.build(story)
     return buf.getvalue()
 

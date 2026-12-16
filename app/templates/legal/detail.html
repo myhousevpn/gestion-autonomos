@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{ s.titulo }}{% endblock %}
+{% block page_title %}Fuente oficial{% endblock %}
+{% block content %}
+<div class="card"><div class="card-body">
+  <h1 class="h4">{{ s.titulo }}</h1>
+  <dl class="row small mb-0">
+    <dt class="col-sm-3">Organismo</dt><dd class="col-sm-9">{{ s.organismo }}</dd>
+    <dt class="col-sm-3">Territorio</dt><dd class="col-sm-9">{{ s.ambito }}</dd>
+    <dt class="col-sm-3">Tipo</dt><dd class="col-sm-9">{{ s.tipo }}</dd>
+    {% if s.fecha %}<dt class="col-sm-3">Fecha</dt><dd class="col-sm-9">{{ s.fecha }}</dd>{% endif %}
+    <dt class="col-sm-3">Enlace oficial</dt><dd class="col-sm-9"><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></dd>
+    <dt class="col-sm-3">Qué usa la app</dt><dd class="col-sm-9">{{ s.usos }}</dd>
+    <dt class="col-sm-3">Temas</dt><dd class="col-sm-9">{% for a in s.areas %}<a class="badge text-bg-light text-decoration-none" href="{{ url_for('legal.index', area=a) }}">{{ areas[a][0] }}</a> {% endfor %}</dd>
+    {% if s.consultada %}<dt class="col-sm-3">Consultada</dt><dd class="col-sm-9">{{ s.consultada }}</dd>{% endif %}
+    <dt class="col-sm-3">Referencia interna</dt><dd class="col-sm-9"><code>{{ s.id }}</code></dd>
+  </dl>
+  {% if related %}<hr><div class="small"><strong>Relacionadas:</strong> {% for r in related %}<a href="{{ url_for('legal.detail', source_id=r.id) }}">{{ r.titulo }}</a>{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+</div></div>
+<a class="btn btn-link mt-2" href="{{ url_for('legal.index') }}"><i class="bi bi-arrow-left"></i> Todas las fuentes</a>
+{% endblock %}

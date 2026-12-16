@@ -84,6 +84,9 @@ class Config:
     # --- Verifactu --------------------------------------------------------
     VERIFACTU_CERT_PEM = os.environ.get("VERIFACTU_CERT_PEM", "")
     VERIFACTU_KEY_PEM = os.environ.get("VERIFACTU_KEY_PEM", "")
+    # TicketBAI (País Vasco): certificado del servidor para firmar y enviar; si falta, se usa el de Verifactu
+    TICKETBAI_CERT_PEM = os.environ.get("TICKETBAI_CERT_PEM", "")
+    TICKETBAI_KEY_PEM = os.environ.get("TICKETBAI_KEY_PEM", "")
     VERIFACTU_SOFTWARE_NAME = "GestionAutonomosFlask"
     VERIFACTU_SOFTWARE_ID = "GA"
     VERIFACTU_SOFTWARE_VERSION = "1.0.0"

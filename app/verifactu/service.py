@@ -93,8 +93,13 @@ def last_record(user_id: int) -> VerifactuRecord | None:
 
 
 def is_enabled(user_id: int) -> bool:
+    """Verifactu es del territorio común (AEAT): en el País Vasco rige TicketBAI y en Navarra su propio sistema."""
     s = UserSettings.query.filter_by(user_id=user_id).first()
-    return bool(s and s.verifactu_enabled)
+    if not (s and s.verifactu_enabled):
+        return False
+    from ..ticketbai.service import applies
+
+    return applies(user_id) is None
 
 
 def activate(user_id: int, environment: str = "pruebas") -> UserSettings:

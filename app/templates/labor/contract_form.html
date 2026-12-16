@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Contrato{% endblock %}
+{% block page_title %}{{ 'Editar' if c else 'Nuevo' }} contrato · {{ e.full_name }}{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+{% macro val(name, default='') %}{% set cur = (c|attr(name)) if c else none %}{{ form.get(name) if form.get(name) is not none else (cur if cur is not none else default) }}{% endmacro %}
+<form method="post" class="card card-body">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-2">
+    <div class="col-md-5"><label class="form-label">Tipo de contrato</label><select class="form-select" name="tipo">
+      {% for k, t in types.items() %}<option value="{{ k }}" {{ 'selected' if val('tipo', 'indefinido') == k }}>{{ t.nombre }}</option>{% endfor %}</select>
+      <div class="form-text">¿Dudas? Mira la tabla de <a href="{{ url_for('labor.tramites') }}" target="_blank">qué contrato hago</a>.</div></div>
+    <div class="col-md-3"><label class="form-label">Jornada</label><select class="form-select" name="jornada">{% for v in ['completa', 'parcial'] %}<option value="{{ v }}" {{ 'selected' if val('jornada', 'completa') == v }}>{{ v|capitalize }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">Horas/semana</label><input class="form-control" name="horas_semana" value="{{ val('horas_semana', 40) }}"></div>
+    <div class="col-md-2"><label class="form-label">Prueba (días)</label><input class="form-control" name="trial_days" value="{{ val('trial_days') }}"></div>
+    <div class="col-md-3"><label class="form-label">Inicio</label><input type="date" class="form-control" name="start_date" required value="{{ val('start_date') }}"></div>
+    <div class="col-md-3"><label class="form-label">Fin (temporales)</label><input type="date" class="form-control" name="end_date" value="{{ val('end_date') }}"></div>
+    <div class="col-md-6"><label class="form-label">Causa (temporales: obligatoria y concreta)</label><input class="form-control" name="causa" value="{{ val('causa') }}" placeholder="p. ej. pedido extraordinario de la campaña de Navidad"></div>
+    <div class="col-md-4"><label class="form-label">Puesto</label><input class="form-control" name="puesto" value="{{ val('puesto') }}"></div>
+    <div class="col-md-4"><label class="form-label">Categoría profesional (convenio)</label><input class="form-control" name="categoria" value="{{ val('categoria') }}"></div>
+    <div class="col-md-4"><label class="form-label">Grupo de cotización</label><select class="form-select" name="grupo_cotizacion">{% for g, t in groups.items() %}<option value="{{ g }}" {{ 'selected' if val('grupo_cotizacion', 7)|string == g|string }}>{{ g }} · {{ t }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label">Convenio colectivo</label><input class="form-control" name="convenio" value="{{ val('convenio') }}" placeholder="Nombre del convenio (búscalo en REGCON o en el BOE)"></div>
+    <div class="col-md-6"><label class="form-label">Centro de trabajo</label><input class="form-control" name="centro_trabajo" value="{{ val('centro_trabajo') }}"></div>
+    <div class="col-md-6"><label class="form-label">Horario</label><input class="form-control" name="horario" value="{{ val('horario') }}" placeholder="p. ej. lunes a viernes de 9:00 a 17:00 con 1 h de comida"></div>
+    <div class="col-md-3"><label class="form-label">Salario bruto anual (€)</label><input class="form-control" name="salario_bruto_anual" required value="{{ val('salario_bruto_anual') }}">
+      <div class="form-text">SMI {{ p.year }}: {{ p.smi_anual|eur }}/año a jornada completa.</div></div>
+    <div class="col-md-2"><label class="form-label">Nº de pagas</label><input class="form-control" name="num_pagas" value="{{ val('num_pagas', 14) }}"></div>
+    <div class="col-md-3 form-check mt-4 ms-2"><input type="checkbox" class="form-check-input" name="pagas_prorrateadas" id="pp" {{ 'checked' if (form.get('pagas_prorrateadas') or (c and c.pagas_prorrateadas)) }}><label class="form-check-label" for="pp">Pagas extra prorrateadas</label></div>
+    <div class="col-md-3"><label class="form-label">Complementos salariales (€/mes)</label><input class="form-control" name="complementos_mes" value="{{ val('complementos_mes') }}"></div>
+    <div class="col-md-3"><label class="form-label">Dietas/locomoción exentas (€/mes)</label><input class="form-control" name="plus_no_salarial_mes" value="{{ val('plus_no_salarial_mes') }}"></div>
+    <div class="col-md-2"><label class="form-label">Vacaciones (días)</label><input class="form-control" name="vacaciones_dias" value="{{ val('vacaciones_dias', 30) }}"></div>
+    <div class="col-md-2"><label class="form-label">Tipo AT/EP %</label><input class="form-control" name="atep_pct" value="{{ val('atep_pct', p.atep_oficina) }}"><div class="form-text">1,50 % = oficina. Otros: tarifa de la DA 61.ª LGSS.</div></div>
+    <div class="col-md-3"><label class="form-label">Alta en la Seguridad Social</label><input type="date" class="form-control" name="ss_alta_at" value="{{ val('ss_alta_at') }}"></div>
+    <div class="col-md-3"><label class="form-label">Comunicado al SEPE (Contrat@)</label><input type="date" class="form-control" name="communicated_at" value="{{ val('communicated_at') }}"></div>
+  </div>
+  <p class="small text-muted mt-2">{{ trial }}</p>
+  <div><button class="btn btn-primary">Guardar contrato</button> <a class="btn btn-link" href="{{ url_for('labor.employee', eid=e.id) }}">Cancelar</a></div>
+</form>
+{% with area='laboral' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

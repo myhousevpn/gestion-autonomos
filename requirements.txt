@@ -20,8 +20,10 @@ reportlab>=4.0             # PDF de facturas y borradores de modelos
 Markdown>=3.5
 openpyxl>=3.1              # Libros registro en formato Excel de la AEAT
 
-# Verifactu (envío opcional a la AEAT con certificado)
+# Verifactu y TicketBAI (envío opcional con certificado)
 requests>=2.31
+signxml>=4.0               # Firma XAdES-EPES de los ficheros TicketBAI (País Vasco)
+lxml>=5
 
 # MySQL en PythonAnywhere (descomenta si usas MySQL en lugar de SQLite)
 # mysqlclient>=2.2

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Plazos forales{% endblock %}
+{% block page_title %}Plazos de {{ name }} · ejercicio {{ year }}{% endblock %}
+{% block content %}
+<div class="alert alert-warning small">Plazos orientativos: confirma cada año el calendario oficial de tu Hacienda Foral.</div>
+<div class="mb-2"><a href="{{ url_for('ticketbai.plazos', anio=year - 1) }}">← {{ year - 1 }}</a> · <a href="{{ url_for('ticketbai.plazos', anio=year + 1) }}">{{ year + 1 }} →</a></div>
+<div class="card"><table class="table table-sm small mb-0"><thead><tr><th>Modelo</th><th>Periodo</th><th>Desde</th><th>Hasta</th><th>Notas</th></tr></thead><tbody>
+{% for d in rows %}<tr><td><b>{{ d.modelo }}</b> {{ d.nombre }}</td><td>{{ d.periodo }}</td><td>{{ d.inicio|fdate }}</td><td>{{ d.fin|fdate }}</td><td>{{ d.notas|join(' ') }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% with area='ticketbai' if t != 'navarra' else 'navarra' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

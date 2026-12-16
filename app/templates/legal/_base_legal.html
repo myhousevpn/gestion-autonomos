@@ -1,0 +1,10 @@
+{# Uso: {% with area='nominas' %}{% include 'legal/_base_legal.html' %}{% endwith %} #}
+{% set _rows = fuentes_area(area) %}
+{% if _rows %}
+<details class="card mt-3 base-legal"><summary class="card-header small fw-semibold"><i class="bi bi-bank"></i> Base legal y fuentes oficiales ({{ _rows|length }})</summary>
+  <ul class="list-group list-group-flush small">
+    {% for s in _rows %}<li class="list-group-item"><a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.titulo }}</a> <span class="text-muted">· {{ s.usos }}</span></li>{% endfor %}
+    <li class="list-group-item"><a href="{{ url_for('legal.index', area=area) }}">Ver todas en «Fuentes oficiales»</a></li>
+  </ul>
+</details>
+{% endif %}

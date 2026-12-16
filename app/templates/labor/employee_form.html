@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if e else 'Nuevo' }} trabajador{% endblock %}
+{% block page_title %}{{ e.full_name if e else 'Nuevo trabajador' }}{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+{% set m = d.modelo_145 if d else {} %}
+<form method="post" class="card card-body">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h6>Datos personales</h6>
+  <div class="row g-2">
+    <div class="col-md-4"><label class="form-label">Nombre</label><input class="form-control" name="first_name" required value="{{ e.first_name if e else '' }}"></div>
+    <div class="col-md-5"><label class="form-label">Apellidos</label><input class="form-control" name="last_names" required value="{{ e.last_names if e else '' }}"></div>
+    <div class="col-md-3"><label class="form-label">NIF / NIE</label><input class="form-control" name="nif" required value="{{ e.nif if e else '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Nº afiliación Seguridad Social</label><input class="form-control" name="naf" value="{{ e.naf or '' if e else '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Fecha de nacimiento</label><input type="date" class="form-control" name="birth_date" value="{{ e.birth_date.isoformat() if e and e.birth_date else '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Email</label><input type="email" class="form-control" name="email" value="{{ e.email or '' if e else '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Teléfono</label><input class="form-control" name="phone" value="{{ e.phone or '' if e else '' }}"></div>
+    <div class="col-md-6"><label class="form-label">Dirección</label><input class="form-control" name="address" value="{{ e.address or '' if e else '' }}"></div>
+    <div class="col-md-2"><label class="form-label">C.P.</label><input class="form-control" name="postal_code" value="{{ e.postal_code or '' if e else '' }}"></div>
+    <div class="col-md-4"><label class="form-label">Municipio</label><input class="form-control" name="city" value="{{ e.city or '' if e else '' }}"></div>
+    <div class="col-md-6"><label class="form-label">IBAN para la nómina</label><input class="form-control" name="iban" value="{{ e.iban or '' if e else '' }}"></div>
+  </div>
+  <h6 class="mt-4">Modelo 145 (lo rellena el trabajador; sirve para calcular su IRPF)</h6>
+  <p class="small text-muted">Pídele el <a href="https://sede.agenciatributaria.gob.es/Sede/procedimientoini/G603.shtml" target="_blank" rel="noopener">modelo 145</a> firmado y copia aquí sus datos. Si cambian, pídele uno nuevo.</p>
+  <div class="row g-2">
+    <div class="col-md-4"><label class="form-label">Situación familiar</label><select class="form-select" name="situacion_familiar">
+      {% for v, t in [(1, '1 · Monoparental con hijos a cargo'), (2, '2 · Casado/a con cónyuge que gana menos de 1.500 €/año'), (3, '3 · Otras situaciones')] %}<option value="{{ v }}" {{ 'selected' if (m.situacion_familiar or 3) == v }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label">NIF del cónyuge (situación 2)</label><input class="form-control" name="nif_conyuge" value="{{ m.nif_conyuge or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Discapacidad</label><select class="form-select" name="discapacidad">
+      {% for v, t in [('', 'No'), ('33', '33 % a 64 %'), ('33mov', '33-64 % con ayuda de terceros o movilidad reducida'), ('65', '65 % o más')] %}<option value="{{ v }}" {{ 'selected' if (m.discapacidad or '') == v }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">Fecha del 145</label><input type="date" class="form-control" name="modelo145_fecha" value="{{ m.fecha or '' }}"></div>
+    <div class="col-md-4 form-check ms-2"><input class="form-check-input" type="checkbox" name="movilidad_geografica" id="mg" {{ 'checked' if m.movilidad_geografica }}><label class="form-check-label" for="mg">Ha cambiado de municipio por este trabajo (movilidad geográfica)</label></div>
+    <div class="col-md-4 form-check ms-2"><input class="form-check-input" type="checkbox" name="prestamo_vivienda" id="pv" {{ 'checked' if m.prestamo_vivienda }}><label class="form-check-label" for="pv">Paga hipoteca de vivienda habitual comprada antes de 2013</label></div>
+    <div class="col-md-3"><label class="form-label">Pensión compensatoria al cónyuge (€/año)</label><input class="form-control" name="pension_compensatoria" value="{{ m.pension_compensatoria or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">Anualidades por alimentos a hijos (€/año)</label><input class="form-control" name="anualidades_alimentos" value="{{ m.anualidades_alimentos or '' }}"></div>
+  </div>
+  <div class="row g-2 mt-1">
+    <div class="col-md-7"><label class="form-label">Hijos y descendientes menores de 25 años (o con discapacidad) que conviven con él/ella</label>
+      {% set ds = m.descendientes or [] %}
+      {% for i in range(6) %}{% set x = ds[i] if i < ds|length else {} %}
+      <div class="input-group input-group-sm mb-1"><span class="input-group-text">Año de nacimiento</span><input class="form-control" name="desc_anio_{{ i }}" value="{{ x.anio or '' }}" inputmode="numeric">
+        <span class="input-group-text"><input type="checkbox" class="form-check-input mt-0 me-1" name="desc_entero_{{ i }}" {{ 'checked' if x.get('entero', True) }}>Por entero</span>
+        <select class="form-select" name="desc_disc_{{ i }}">{% for v, t in [('', 'Sin discapacidad'), ('33', '33-64 %'), ('33mov', '33-64 % movilidad'), ('65', '≥ 65 %')] %}<option value="{{ v }}" {{ 'selected' if (x.discapacidad or '') == v }}>{{ t }}</option>{% endfor %}</select></div>{% endfor %}
+      <div class="form-text">«Por entero» = no se comparte con el otro progenitor.</div></div>
+    <div class="col-md-5"><label class="form-label">Ascendientes mayores de 65 años que conviven con él/ella</label>
+      {% set as_ = m.ascendientes or [] %}
+      {% for i in range(4) %}{% set x = as_[i] if i < as_|length else {} %}
+      <div class="input-group input-group-sm mb-1"><span class="input-group-text">Año</span><input class="form-control" name="asc_anio_{{ i }}" value="{{ x.anio or '' }}" inputmode="numeric">
+        <span class="input-group-text">Conviven con</span><input class="form-control" name="asc_conv_{{ i }}" value="{{ x.convivencia or 1 }}" style="max-width:3.5rem" title="Nº de descendientes con los que convive">
+        <select class="form-select" name="asc_disc_{{ i }}">{% for v, t in [('', 'Sin disc.'), ('33', '33-64 %'), ('33mov', 'Movilidad'), ('65', '≥ 65 %')] %}<option value="{{ v }}" {{ 'selected' if (x.discapacidad or '') == v }}>{{ t }}</option>{% endfor %}</select></div>{% endfor %}</div>
+  </div>
+  <div class="row g-2 mt-2">
+    <div class="col-md-4"><label class="form-label">Tipo de IRPF fijo (opcional)</label><input class="form-control" name="irpf_manual_pct" value="{{ d.irpf_tipo_fijo if d and d.irpf_tipo_fijo is not none else '' }}" placeholder="vacío = cálculo oficial de la AEAT">
+      <div class="form-text">Úsalo si el trabajador pide por escrito un tipo mayor, o si tu empresa está en el País Vasco o Navarra (tablas forales).</div></div>
+    <div class="col-md-8"><label class="form-label">Notas</label><textarea class="form-control" name="notes" rows="2">{{ e.notes or '' if e else '' }}</textarea></div>
+  </div>
+  <div class="mt-3"><button class="btn btn-primary">Guardar</button> <a href="{{ url_for('labor.employee', eid=e.id) if e else url_for('labor.index') }}" class="btn btn-link">Cancelar</a></div>
+</form>
+{% endblock %}

@@ -210,6 +210,13 @@ class TaxProfile(db.Model):
     reparte_dividendos = db.Column(db.Boolean, nullable=False, default=False)  # o paga intereses a socios: 123/193
     operaciones_vinculadas = db.Column(db.Boolean, nullable=False, default=False)  # modelo 232
 
+    # Territorio fiscal: común (AEAT) o foral (Haciendas Forales del País Vasco y Navarra)
+    territorio = db.Column(db.String(10), nullable=False, default="comun")  # comun | araba | bizkaia | gipuzkoa | navarra
+    rendimiento_penultimo = db.Column(db.Numeric(12, 2))  # País Vasco: pago fraccionado = 5 % del penúltimo año
+    # Empleador: código de cuenta de cotización (CCC) de la Seguridad Social
+    ccc = db.Column(db.String(20))
+    convenio_colectivo = db.Column(db.String(200))
+
     user = db.relationship("User", back_populates="profile")
 
     @property
@@ -254,6 +261,11 @@ class UserSettings(db.Model):
     verifactu_enabled = db.Column(db.Boolean, nullable=False, default=False)
     verifactu_enabled_at = db.Column(db.DateTime)
     verifactu_environment = db.Column(db.String(20), nullable=False, default="pruebas")  # pruebas | produccion
+
+    # TicketBAI (País Vasco): licencia del software inscrito en el registro de la Hacienda Foral
+    ticketbai_license = db.Column(db.String(40))
+    ticketbai_developer_nif = db.Column(db.String(20))
+    ticketbai_environment = db.Column(db.String(20), nullable=False, default="pruebas")
 
     # Avisos
     reminder_days_before = db.Column(db.Integer, nullable=False, default=7)
@@ -1126,3 +1138,240 @@ class AccountingYear(db.Model):
     closed_at = db.Column(db.DateTime)
 
     __table_args__ = (db.UniqueConstraint("user_id", "year", name="uq_accounting_year"),)
+
+
+# ---------------------------------------------------------------------------
+# TicketBAI (Álava, Bizkaia, Gipuzkoa)
+# ---------------------------------------------------------------------------
+class TicketBaiRecord(db.Model):
+    """Fichero TicketBAI de alta o anulación de una factura. Inalterable, como los registros Verifactu."""
+
+    __tablename__ = "ticketbai_records"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    invoice_id = db.Column(db.Integer, db.ForeignKey("invoices.id", ondelete="RESTRICT"), index=True)
+    record_type = db.Column(db.String(10), nullable=False)  # alta | anulacion
+    chain_seq = db.Column(db.Integer, nullable=False)
+    territorio = db.Column(db.String(10), nullable=False)
+    nif_emisor = db.Column(db.String(20), nullable=False)
+    serie = db.Column(db.String(20))
+    numero = db.Column(db.String(40), nullable=False)
+    fecha_expedicion = db.Column(db.String(10), nullable=False)  # dd-mm-aaaa
+    hora_expedicion = db.Column(db.String(8), nullable=False)
+    importe_total = db.Column(db.String(20))
+    prev_signature = db.Column(db.String(100))  # 100 primeros caracteres de la firma del fichero anterior
+    signature_value = db.Column(db.Text)
+    tbai_id = db.Column(db.String(39), unique=True)
+    qr_url = db.Column(db.String(500))
+    xml = db.Column(db.Text, nullable=False)
+    signed = db.Column(db.Boolean, nullable=False, default=False)
+    environment = db.Column(db.String(20), nullable=False, default="pruebas")
+
+    submission_status = db.Column(db.String(20), nullable=False, default="pendiente")
+    submission_response = db.Column(db.Text)
+    submitted_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    invoice = db.relationship("Invoice", backref=db.backref("ticketbai_records", lazy="select"))
+
+    __table_args__ = (db.UniqueConstraint("user_id", "chain_seq", name="uq_ticketbai_chain"),)
+
+    IMMUTABLE_FIELDS = ("user_id", "invoice_id", "record_type", "chain_seq", "territorio", "nif_emisor", "serie",
+                        "numero", "fecha_expedicion", "hora_expedicion", "importe_total", "prev_signature",
+                        "signature_value", "tbai_id", "qr_url", "xml", "signed", "environment")
+
+
+@event.listens_for(Session, "before_flush")
+def _protect_ticketbai_records(session, flush_context, instances):  # pragma: no cover - trivial guard
+    for obj in session.deleted:
+        if isinstance(obj, TicketBaiRecord):
+            raise VerifactuImmutableError("Los ficheros TicketBAI no pueden borrarse.")
+    for obj in session.dirty:
+        if isinstance(obj, TicketBaiRecord):
+            state = db.inspect(obj)
+            for f in TicketBaiRecord.IMMUTABLE_FIELDS:
+                if state.attrs[f].history.has_changes():
+                    raise VerifactuImmutableError(f"El campo '{f}' de un fichero TicketBAI es inalterable.")
+
+
+# ---------------------------------------------------------------------------
+# Personal: trabajadores, contratos, nóminas y registro de jornada
+# ---------------------------------------------------------------------------
+class Employee(db.Model):
+    """Trabajador por cuenta ajena, con los datos del modelo 145 para calcular su retención."""
+
+    __tablename__ = "employees"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    first_name = db.Column(db.String(80), nullable=False)
+    last_names = db.Column(db.String(120), nullable=False)
+    nif = db.Column(db.String(20), nullable=False)
+    naf = db.Column(db.String(20))  # número de afiliación a la Seguridad Social
+    birth_date = db.Column(db.Date)
+    email = db.Column(db.String(255))
+    phone = db.Column(db.String(30))
+    address = db.Column(db.String(255))
+    postal_code = db.Column(db.String(10))
+    city = db.Column(db.String(120))
+    province = db.Column(db.String(120))
+    iban = db.Column(db.String(40))
+    # Modelo 145
+    situacion_familiar = db.Column(db.Integer, nullable=False, default=3)
+    nif_conyuge = db.Column(db.String(20))
+    discapacidad = db.Column(db.String(6))  # "" | 33 | 33mov | 65
+    movilidad_geografica = db.Column(db.Boolean, nullable=False, default=False)
+    prestamo_vivienda = db.Column(db.Boolean, nullable=False, default=False)
+    pension_compensatoria = db.Column(db.Numeric(12, 2))
+    anualidades_alimentos = db.Column(db.Numeric(12, 2))
+    descendientes = db.Column(db.Text)  # JSON: [{"anio": 2020, "entero": true, "discapacidad": ""}]
+    ascendientes = db.Column(db.Text)  # JSON: [{"anio": 1950, "convivencia": 1, "discapacidad": ""}]
+    irpf_manual_pct = db.Column(db.Numeric(5, 2))  # tipo pedido por el trabajador o tabla foral
+    modelo145_fecha = db.Column(db.Date)
+    notes = db.Column(db.Text)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    contracts = db.relationship("EmploymentContract", back_populates="employee", cascade="all, delete-orphan",
+                                order_by="EmploymentContract.start_date.desc()")
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_names}".strip()
+
+    @property
+    def current_contract(self):
+        today = date.today()
+        for c in self.contracts:
+            if c.status == "vigente" and c.start_date <= today and (not c.end_date or c.end_date >= today):
+                return c
+        return next((c for c in self.contracts if c.status == "vigente"), None)
+
+
+class EmploymentContract(db.Model):
+    __tablename__ = "employment_contracts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    tipo = db.Column(db.String(30), nullable=False, default="indefinido")
+    clave = db.Column(db.String(3), nullable=False, default="100")
+    causa = db.Column(db.Text)  # temporales: causa concreta (art. 15 ET); sustitución: persona sustituida
+    start_date = db.Column(db.Date, nullable=False)
+    end_date = db.Column(db.Date)
+    trial_days = db.Column(db.Integer)
+    jornada = db.Column(db.String(10), nullable=False, default="completa")  # completa | parcial
+    horas_semana = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("40"))
+    horario = db.Column(db.String(255))
+    centro_trabajo = db.Column(db.String(255))
+    puesto = db.Column(db.String(120))
+    categoria = db.Column(db.String(120))
+    grupo_cotizacion = db.Column(db.Integer, nullable=False, default=7)
+    convenio = db.Column(db.String(200))
+    salario_bruto_anual = db.Column(db.Numeric(12, 2), nullable=False)
+    num_pagas = db.Column(db.Integer, nullable=False, default=14)
+    pagas_prorrateadas = db.Column(db.Boolean, nullable=False, default=False)
+    complementos_mes = db.Column(db.Numeric(12, 2))
+    plus_no_salarial_mes = db.Column(db.Numeric(12, 2))
+    vacaciones_dias = db.Column(db.Integer, nullable=False, default=30)
+    atep_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("1.50"))
+    status = db.Column(db.String(12), nullable=False, default="vigente")  # vigente | extinguido
+    extinction_date = db.Column(db.Date)
+    extinction_cause = db.Column(db.String(30))
+    finiquito = db.Column(db.Text)  # JSON del cálculo de la liquidación
+    communicated_at = db.Column(db.Date)  # comunicado al SEPE (Contrat@)
+    ss_alta_at = db.Column(db.Date)  # alta en la Seguridad Social
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    employee = db.relationship("Employee", back_populates="contracts")
+    payslips = db.relationship("Payslip", back_populates="contract", cascade="all, delete-orphan")
+
+
+class Payslip(db.Model):
+    __tablename__ = "payslips"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    contract_id = db.Column(db.Integer, db.ForeignKey("employment_contracts.id", ondelete="CASCADE"), nullable=False)
+    year = db.Column(db.Integer, nullable=False)
+    month = db.Column(db.Integer, nullable=False)
+    kind = db.Column(db.String(12), nullable=False, default="mensual")  # mensual | finiquito
+    variables = db.Column(db.Text)
+    result = db.Column(db.Text, nullable=False)
+    gross = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    taxable = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    net = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    irpf_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
+    irpf_amount = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    ss_worker = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    ss_company = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    indemnizacion = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    bccc = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    bccp = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
+    status = db.Column(db.String(12), nullable=False, default="borrador")  # borrador | confirmada | pagada
+    paid_date = db.Column(db.Date)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    contract = db.relationship("EmploymentContract", back_populates="payslips")
+    employee = db.relationship("Employee")
+
+    __table_args__ = (db.UniqueConstraint("contract_id", "year", "month", "kind", name="uq_payslip_month"),)
+
+    @property
+    def period_date(self) -> date:
+        import calendar as _cal
+
+        return date(self.year, self.month, _cal.monthrange(self.year, self.month)[1])
+
+
+class PayrollSSPayment(db.Model):
+    """Pago mensual de los seguros sociales de los trabajadores (liquidación RLC/RNT)."""
+
+    __tablename__ = "payroll_ss_payments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False)
+    month = db.Column(db.Integer, nullable=False)
+    amount = db.Column(db.Numeric(12, 2), nullable=False)
+    paid_date = db.Column(db.Date, nullable=False)
+    reference = db.Column(db.String(60))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "year", "month", name="uq_payroll_ss_month"),)
+
+
+class TimeEntry(db.Model):
+    """Registro diario de jornada (art. 34.9 ET): se conserva 4 años."""
+
+    __tablename__ = "time_entries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    employee_id = db.Column(db.Integer, db.ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    day = db.Column(db.Date, nullable=False)
+    start = db.Column(db.String(5), nullable=False)  # HH:MM
+    end = db.Column(db.String(5))
+    break_minutes = db.Column(db.Integer, nullable=False, default=0)
+    notes = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
+
+    employee = db.relationship("Employee")
+
+    @property
+    def minutes(self) -> int:
+        if not self.end:
+            return 0
+        h1, m1 = map(int, self.start.split(":"))
+        h2, m2 = map(int, self.end.split(":"))
+        total = (h2 * 60 + m2) - (h1 * 60 + m1)
+        if total < 0:
+            total += 24 * 60
+        return max(total - int(self.break_minutes or 0), 0)

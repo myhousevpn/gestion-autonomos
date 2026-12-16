@@ -212,8 +212,8 @@ def run(u, env, P):
                        {"respuestas": len(outs), "initialize": outs[0]["result"]["serverInfo"] if outs else None,
                         "tools_list": len(outs[1]["result"]["tools"]) if len(outs) > 1 else None,
                         "proximos_modelos": (outs[2]["result"]["structuredContent"] if len(outs) > 2 else None)})
-            need(len(outs) == 3 and len(outs[1]["result"]["tools"]) == 111, p.stderr[-300:] or p.stdout[-300:])
-            return "El puente responde a initialize, tools/list (111) y tools/call (la notificación no tiene respuesta)"
+            need(len(outs) == 3 and len(outs[1]["result"]["tools"]) == 139, p.stderr[-300:] or p.stdout[-300:])
+            return "El puente responde a initialize, tools/list (139) y tools/call (la notificación no tiene respuesta)"
         u.step("Conectar por el puente stdio como Claude Desktop", "Responde igual que el servidor HTTP.", bridge,
                u.evidence_page)
 

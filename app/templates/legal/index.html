@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Fuentes oficiales{% endblock %}
+{% block page_title %}Fuentes oficiales{% endblock %}
+{% block content %}
+<div class="explain mb-3">
+  <strong>De aquí sale todo.</strong> Cada importe, tipo, plazo o formato que usa la aplicación viene de una de estas
+  publicaciones oficiales (BOE, boletines forales, Agencia Tributaria, Seguridad Social, SEPE y Haciendas Forales).
+  Al lado de cada una verás qué toma la app de ella. Si una norma cambia, se actualiza aquí y en el cálculo que la usa.
+</div>
+<form method="get" class="row g-2 align-items-end mb-3" role="search">
+  <div class="col-md-5"><label class="form-label small" for="q">Buscar</label>
+    <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Ej.: retención, TicketBAI, SMI, 303"></div>
+  <div class="col-md-3"><label class="form-label small" for="area">Tema</label>
+    <select class="form-select" id="area" name="area"><option value="">Todos</option>
+      {% for k, (label, icon) in areas.items() %}<option value="{{ k }}" {{ 'selected' if k == area }}>{{ label }}</option>{% endfor %}
+    </select></div>
+  <div class="col-md-2"><label class="form-label small" for="ambito">Territorio</label>
+    <select class="form-select" id="ambito" name="ambito"><option value="">Todos</option>
+      {% for a in ambitos %}<option {{ 'selected' if a == ambito }}>{{ a }}</option>{% endfor %}
+    </select></div>
+  <div class="col-md-2"><button class="btn btn-primary w-100"><i class="bi bi-search"></i> Filtrar</button></div>
+</form>
+<p class="small text-muted">{{ total }} de {{ all_total }} fuentes. También están en <code>docs/FUENTES_OFICIALES.md</code> y en el asistente de IA (herramienta <code>fuentes_oficiales</code>).</p>
+{% for key, label, icon, rows in grouped %}
+<div class="card mb-3" id="area-{{ key }}">
+  <div class="card-header fw-semibold"><i class="bi bi-{{ icon }}"></i> {{ label }} <span class="badge text-bg-light">{{ rows|length }}</span></div>
+  <ul class="list-group list-group-flush">
+    {% for s in rows %}
+    <li class="list-group-item">
+      <div class="d-flex flex-wrap justify-content-between gap-2">
+        <a class="fw-semibold" href="{{ s.url }}" target="_blank" rel="noopener">{{ s.titulo }} <i class="bi bi-box-arrow-up-right small"></i></a>
+        <span class="small text-muted">{{ s.organismo }}{% if s.fecha %} · {{ s.fecha }}{% endif %} · <span class="badge text-bg-secondary">{{ s.ambito }}</span></span>
+      </div>
+      <div class="small mt-1"><span class="text-muted">Qué usa la app:</span> {{ s.usos }}</div>
+      <div class="small text-muted mt-1">{{ s.tipo }}{% if s.consultada %} · consultada el {{ s.consultada }}{% endif %} · <a href="{{ url_for('legal.detail', source_id=s.id) }}">ficha</a></div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="alert alert-light border">No hay fuentes que coincidan con la búsqueda.</div>
+{% endfor %}
+{% endblock %}

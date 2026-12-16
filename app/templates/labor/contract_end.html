@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Extinguir contrato{% endblock %}
+{% block page_title %}Extinguir contrato · {{ c.employee.full_name }}{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+<form method="post" class="card card-body mb-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-2">
+    <div class="col-md-3"><label class="form-label">Fecha de baja (último día trabajado)</label><input type="date" class="form-control" name="fecha" required value="{{ form.get('fecha', '') }}"></div>
+    <div class="col-md-5"><label class="form-label">Causa</label><select class="form-select" name="causa">{% for k, v in causes.items() %}<option value="{{ k }}" {{ 'selected' if form.get('causa') == k }}>{{ v[0] }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">Vacaciones ya disfrutadas este año (días)</label><input class="form-control" name="vacaciones_disfrutadas" value="{{ form.get('vacaciones_disfrutadas', 0) }}"></div>
+    <div class="col-md-2"><label class="form-label">Días de preaviso no dados</label><input class="form-control" name="preaviso_no_dado_dias" value="{{ form.get('preaviso_no_dado_dias', '') }}"></div>
+  </div>
+  <div class="mt-3"><button class="btn btn-outline-primary" name="accion" value="calcular">Calcular finiquito</button>
+  {% if preview %}<button class="btn btn-danger" name="accion" value="confirmar" onclick="return confirm('Se extingue el contrato y se generan la nómina del mes y la de liquidación. ¿Seguir?')">Extinguir y generar nóminas</button>{% endif %}</div>
+</form>
+{% if preview %}
+<div class="card mb-3"><div class="card-header fw-semibold">Finiquito: {{ preview.causa_texto }}</div>
+  <table class="table table-sm small mb-0"><tbody>{% for ln in preview.lineas %}<tr><td>{{ ln.concepto }}<div class="text-muted">{{ ln.nota }}</div></td><td class="num">{{ ln.importe|eur }}</td></tr>{% endfor %}</tbody></table>
+  <div class="card-body small">Salario diario {{ preview.salario_diario|eur }} · {{ preview.meses_servicio }} meses de servicio · Preaviso obligatorio: {{ preview.preaviso_obligatorio_dias }} días
+  {% for a in preview.avisos %}<div class="alert alert-warning py-1 my-1">{{ a }}</div>{% endfor %}</div></div>
+{% endif %}
+<div class="alert alert-info small">Después: da de baja al trabajador en la Seguridad Social en los 3 días naturales siguientes y envía el certificado de empresa con Certific@2. Lo tienes en <a href="{{ url_for('labor.tramites') }}">Trámites laborales</a>.</div>
+{% endblock %}

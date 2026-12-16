@@ -369,7 +369,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "ceuta"
     },
     "sg": false
    },
@@ -378,7 +379,8 @@
     "t": "int",
     "s": 4,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_anio"
     },
     "sg": false
    },
@@ -387,7 +389,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_situacion"
     },
     "sg": false
    },
@@ -396,7 +399,8 @@
     "t": "str",
     "s": 9,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_nif_conyuge"
     }
    },
    {
@@ -404,7 +408,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_discapacidad"
     },
     "sg": false
    },
@@ -413,7 +418,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_contrato"
     },
     "sg": false
    },
@@ -432,7 +438,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_movilidad"
     },
     "sg": false
    },
@@ -441,7 +448,8 @@
     "t": "num",
     "s": 13,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_reducciones"
     },
     "d": 2,
     "sg": false
@@ -451,7 +459,8 @@
     "t": "num",
     "s": 13,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_gastos"
     },
     "d": 2,
     "sg": false
@@ -461,7 +470,8 @@
     "t": "num",
     "s": 13,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_pension"
     },
     "d": 2,
     "sg": false
@@ -471,7 +481,8 @@
     "t": "num",
     "s": 13,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_anualidades"
     },
     "d": 2,
     "sg": false
@@ -481,7 +492,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_d3_t"
     },
     "sg": false
    },
@@ -490,7 +502,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_d3_e"
     },
     "sg": false
    },
@@ -499,7 +512,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_dr_t"
     },
     "sg": false
    },
@@ -508,7 +522,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_dr_e"
     },
     "sg": false
    },
@@ -517,7 +532,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_dd33_t"
     },
     "sg": false
    },
@@ -526,7 +542,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_dd33_e"
     },
     "sg": false
    },
@@ -535,7 +552,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_ddmr_t"
     },
     "sg": false
    },
@@ -544,7 +562,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_ddmr_e"
     },
     "sg": false
    },
@@ -553,7 +572,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_dd65_t"
     },
     "sg": false
    },
@@ -562,7 +582,8 @@
     "t": "int",
     "s": 2,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_dd65_e"
     },
     "sg": false
    },
@@ -571,7 +592,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_a_t"
     },
     "sg": false
    },
@@ -580,7 +602,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_a_e"
     },
     "sg": false
    },
@@ -589,7 +612,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_a75_t"
     },
     "sg": false
    },
@@ -598,7 +622,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_a75_e"
     },
     "sg": false
    },
@@ -607,7 +632,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_ad33_t"
     },
     "sg": false
    },
@@ -616,7 +642,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_ad33_e"
     },
     "sg": false
    },
@@ -625,7 +652,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_admr_t"
     },
     "sg": false
    },
@@ -634,7 +662,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_admr_e"
     },
     "sg": false
    },
@@ -643,7 +672,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_ad65_t"
     },
     "sg": false
    },
@@ -652,7 +682,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_ad65_e"
     },
     "sg": false
    },
@@ -661,7 +692,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_h1"
     },
     "sg": false
    },
@@ -670,7 +702,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_h2"
     },
     "sg": false
    },
@@ -679,7 +712,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_h3"
     },
     "sg": false
    },
@@ -688,7 +722,8 @@
     "t": "int",
     "s": 1,
     "src": {
-     "k": "blank"
+     "k": "rec",
+     "v": "da_prestamo"
     },
     "sg": false
    },

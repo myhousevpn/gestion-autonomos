@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import empty %}
+{% block title %}Personal{% endblock %}
+{% block page_title %}Personal: trabajadores y nóminas{% endblock %}
+{% block page_actions %}<a href="{{ url_for('labor.employee_form') }}" class="btn btn-primary btn-sm"><i class="bi bi-person-plus"></i> Nuevo trabajador</a>{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+{% if summary.territorio_foral %}<div class="alert alert-warning small"><i class="bi bi-geo-alt"></i> Tu empresa está en territorio foral: las cotizaciones son las mismas, pero el IRPF de las nóminas usa las tablas de tu Hacienda Foral. Escribe el tipo de cada trabajador en su ficha («tipo de IRPF fijo»).</div>{% endif %}
+{% for a in summary.avisos %}<div class="alert alert-info small py-2 mb-2"><i class="bi bi-info-circle"></i> {{ a.trabajador }}: {{ a.aviso or ('su contrato termina el ' ~ a.fin) }} <a href="{{ url_for('labor.contract_form', cid=a.contrato_id) }}">Abrir contrato</a></div>{% endfor %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="card card-body"><div class="text-muted small">Trabajadores</div><div class="fs-4 fw-semibold">{{ summary.activos }} <span class="fs-6 text-muted">/ {{ summary.trabajadores }}</span></div></div></div>
+  <div class="col-6 col-md-3"><div class="card card-body"><div class="text-muted small">Seguros sociales {{ MONTHS_ES[month] }}</div><div class="fs-4 fw-semibold">{{ ss.total|eur }}</div><div class="small text-muted">vence {{ ss.vence }}</div></div></div>
+  <div class="col-12 col-md-6"><div class="card card-body small"><b>¿Primera contratación?</b> Mira <a href="{{ url_for('labor.tramites') }}">los trámites laborales paso a paso</a>: alta de la empresa en la Seguridad Social, alta del trabajador, Contrat@, nóminas y seguros sociales, con el enlace oficial de cada uno.</div></div>
+</div>
+<div class="card">
+{% if employees %}
+  <div class="table-responsive"><table class="table table-hover align-middle table-stack">
+    <thead><tr><th>Trabajador</th><th>NIF</th><th>Contrato</th><th>Inicio</th><th class="num">Salario anual</th><th>Estado</th></tr></thead>
+    <tbody>{% for e in employees %}{% set c = e.current_contract %}
+      <tr data-href="{{ url_for('labor.employee', eid=e.id) }}">
+        <td data-label="Trabajador" class="fw-semibold">{{ e.full_name }}</td><td data-label="NIF">{{ e.nif }}</td>
+        <td data-label="Contrato">{% if c %}{{ c.clave }} · {{ c.tipo|replace('_', ' ')|capitalize }}{% else %}<span class="text-muted">Sin contrato vigente</span>{% endif %}</td>
+        <td data-label="Inicio">{{ c.start_date|fdate if c else '—' }}</td>
+        <td data-label="Salario" class="num">{{ c.salario_bruto_anual|eur if c else '—' }}</td>
+        <td data-label="Estado">{% if c %}<span class="badge text-bg-success">Vigente</span>{% else %}<span class="badge text-bg-secondary">Sin contrato</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody></table></div>
+{% else %}
+  {{ empty('people', 'Aún no tienes trabajadores', 'Da de alta a tu primer trabajador con sus datos del modelo 145; después crea su contrato y la app calculará sus nóminas, los seguros sociales, el 111 y el 190.', url_for('labor.employee_form'), 'Añadir trabajador') }}
+{% endif %}
+</div>
+{% with area='laboral' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

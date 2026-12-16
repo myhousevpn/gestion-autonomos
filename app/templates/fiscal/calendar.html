@@ -6,6 +6,7 @@
   <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('fiscal.calendar_ics') }}" title="Importa los plazos en Google Calendar, Outlook o Apple Calendar"><i class="bi bi-calendar-plus"></i> <span class="d-none d-sm-inline">Añadir a mi calendario (.ics)</span></a>
 {% endblock %}
 {% block content %}
+{% if territorio and territorio != 'comun' %}<div class="alert alert-warning small"><i class="bi bi-geo-alt"></i> Tributas en territorio foral: tus modelos y plazos son los de tu Hacienda Foral. <a href="{{ url_for('ticketbai.plazos') }}">Ver el calendario foral</a>. Este calendario de la AEAT solo te sirve como orientación.</div>{% endif %}
 <div class="explain small mb-3">
   <strong>Plazos oficiales de la AEAT</strong> y <strong>cargos y plazos de la Seguridad Social</strong> para los modelos que te corresponden según tu perfil. Si el último día cae en sábado, domingo o festivo nacional, el plazo pasa al siguiente día hábil.
   Si <strong>domicilias</strong> el pago, el plazo de presentación termina 5 días antes.

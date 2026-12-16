@@ -378,7 +378,8 @@ def calendar_view():
     return render_template("fiscal/calendar.html", weeks=weeks, by_day=by_day, items=items, month_items=month_items,
                            ss_events=ss_events, ss_by_day=ss_by_day, rm_events=rm_events, rm_by_day=rm_by_day,
                            year=year, month=month, today=today, prev_m=prev_m, next_m=next_m,
-                           models=MODELS, applicable=applicable_models(profile), only=only)
+                           models=MODELS, applicable=applicable_models(profile), only=only,
+                           territorio=__import__("app.ticketbai.service", fromlist=["x"]).territory_of(profile))
 
 
 @bp.route("/calendario.ics")

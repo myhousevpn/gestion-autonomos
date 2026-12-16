@@ -374,7 +374,7 @@ def _informative_records(model: str, result, profile: TaxProfile, warnings: list
             records.append({"nif": vat_with_prefix(nif, r.get("pais")), "name": r.get("nombre"),
                             "clave": r.get("clave"), "base": r.get("base")})
             continue
-        prov = province_code(contact.postal_code if contact else "", contact.country if contact else "ES")
+        prov = province_code(contact.postal_code if contact else (r.get("cp") or ""), contact.country if contact else "ES")
         if not prov:
             warnings.append(f"{r.get('nombre')}: falta el código postal; no se puede deducir la provincia.")
         if model == "347":
@@ -382,6 +382,12 @@ def _informative_records(model: str, result, profile: TaxProfile, warnings: list
                             "country_code": "", "clave": r.get("clave"), "total": r.get("total"),
                             "t1": r.get("t1"), "t2": r.get("t2"), "t3": r.get("t3"), "t4": r.get("t4"),
                             "isp": False, "community_vat": ""})
+        elif model == "190" and r.get("clave") in ("A", "L"):
+            records.append({"nif": spanish_nif(nif), "name": r.get("nombre"), "province_code": prov or "00",
+                            "clave": r["clave"], "subclave": r.get("subclave") or "01",
+                            "signo_dinerarias": "N" if Decimal(r["base"]) < 0 else " ",
+                            "base": abs(Decimal(r["base"])), "retencion": abs(Decimal(r["retencion"])),
+                            **(r.get("adicionales") or {})})
         elif model == "190":
             rate = (Decimal(r["retencion"]) / Decimal(r["base"]) * 100) if Decimal(r.get("base") or 0) else Decimal(15)
             records.append({"nif": spanish_nif(nif), "name": r.get("nombre"), "province_code": prov or "00",

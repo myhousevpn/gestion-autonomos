@@ -76,10 +76,13 @@ def create_app(config_name: str | None = None) -> Flask:
     from .verifactu.routes import bp as verifactu_bp
     from .accounting.routes import bp as accounting_bp
     from .fiscal.presentacion_routes import bp as presentacion_bp
+    from .legal.routes import bp as legal_bp
+    from .labor.routes import bp as labor_bp
+    from .ticketbai.routes import bp as ticketbai_bp
 
     for bp in (auth_bp, admin_bp, main_bp, contacts_bp, invoices_bp, documents_bp, verifactu_bp,
                fiscal_bp, rentals_bp, finance_bp, bio_bp, quotes_bp, social_bp, dashboard_bp, settings_bp, mcp_bp,
-               accounting_bp, presentacion_bp):
+               accounting_bp, presentacion_bp, legal_bp, labor_bp, ticketbai_bp):
         app.register_blueprint(bp)
 
     # The MCP endpoint is authenticated with bearer tokens, not cookies: no CSRF.
@@ -91,6 +94,9 @@ def create_app(config_name: str | None = None) -> Flask:
     from .utils import register_template_filters
 
     register_template_filters(app)
+    from .legal.sources import for_area as _fuentes_area
+
+    app.jinja_env.globals["fuentes_area"] = _fuentes_area
     register_security_headers(app)
     register_cli(app)
     _register_context(app)

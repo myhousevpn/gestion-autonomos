@@ -236,10 +236,10 @@ def delete_entry(entry: JournalEntry, force: bool = False) -> None:
     db.session.delete(entry)
 
 
-AUTO_KINDS = {"factura", "cobro", "pago", "impuesto", "iva", "amortizacion", "impuesto_sociedades", "regularizacion",
+AUTO_KINDS = {"factura", "cobro", "pago", "impuesto", "nomina", "iva", "amortizacion", "impuesto_sociedades", "regularizacion",
               "cierre", "apertura"}
 KIND_LABELS = {"manual": "Manual", "plantilla": "Plantilla", "factura": "Factura", "cobro": "Cobro / pago",
-               "pago": "Cobro / pago", "impuesto": "Pago de impuesto", "iva": "Liquidación de IVA",
+               "pago": "Cobro / pago", "impuesto": "Pago de impuesto", "nomina": "Nómina", "iva": "Liquidación de IVA",
                "amortizacion": "Amortización", "impuesto_sociedades": "Impuesto sobre Sociedades",
                "regularizacion": "Regularización", "cierre": "Cierre", "apertura": "Apertura"}
 KIND_ORDER = {"apertura": 0, "regularizacion": 8, "cierre": 9}
@@ -447,7 +447,7 @@ def sync(user_id: int, year: int | None = None) -> SyncReport:
     rep = SyncReport()
     profile = _profile(user_id)
     q = JournalEntry.query.filter(JournalEntry.user_id == user_id, JournalEntry.source.isnot(None),
-                                  JournalEntry.kind.in_(["factura", "cobro", "impuesto"]))
+                                  JournalEntry.kind.in_(["factura", "cobro", "impuesto", "nomina"]))
     if year:
         q = q.filter(JournalEntry.year == year)
     existing = {e.source: e for e in q.all()}
@@ -499,6 +499,8 @@ def sync(user_id: int, year: int | None = None) -> SyncReport:
         _upsert(user_id, existing, f"filing:{f.id}", when, f"Pago del modelo {f.model} ({f.period} {f.year})",
                 plines, "impuesto", f"M{f.model}", rep)
 
+    _sync_payroll(user_id, year, existing, rep)
+
     for source, entry in existing.items():  # orígenes que ya no existen
         if is_closed(user_id, entry.year):
             rep.skipped_closed.append(entry.concept)
@@ -507,6 +509,72 @@ def sync(user_id: int, year: int | None = None) -> SyncReport:
         rep.deleted += 1
     db.session.flush()
     return rep
+
+
+def payslip_lines(s) -> list[Line]:
+    """Asiento de devengo de una nómina (PGC): 640/641/642 a 4751, 476, 460 y 465."""
+    import json as _json
+
+    det = _json.loads(s.result)
+    gross, indem = D(s.gross), D(s.indemnizacion)
+    anticipo = sum((D(str(ln["importe"])) for ln in det["lineas"] if ln["tipo"] == "deduccion"
+                    and ln["concepto"] == "Anticipos"), ZERO)
+    otras = D(str(det["totales"]["deducciones"])) - D(s.irpf_amount) - D(s.ss_worker) - anticipo
+    name = s.employee.full_name if s.employee else ""
+    delegated = D(str(det["totales"].get("pago_delegado", 0)))
+    lines = [Line("640", debit=gross - indem - delegated, description=f"Sueldo {name}")]
+    if delegated:
+        lines.append(Line("471", debit=delegated, description="IT en pago delegado (se compensa en los seguros sociales)"))
+    if indem:
+        lines.append(Line("641", debit=indem, description="Indemnización"))
+    if D(s.ss_company):
+        lines.append(Line("642", debit=D(s.ss_company), description="Seguridad Social empresa"))
+    if D(s.irpf_amount):
+        lines.append(Line("4751", credit=D(s.irpf_amount), description="Retención IRPF"))
+    ss_total = D(s.ss_worker) + D(s.ss_company)
+    if ss_total:
+        lines.append(Line("476", credit=ss_total, description="Seguridad Social trabajador + empresa"))
+    if anticipo:
+        lines.append(Line("460", credit=anticipo, description="Anticipo descontado"))
+    lines.append(Line("465", credit=D(s.net) + otras, description="Líquido a pagar"))
+    return lines
+
+
+def _sync_payroll(user_id: int, year: int | None, existing: dict, rep: SyncReport) -> None:
+    from ..models import Payslip, PayrollSSPayment
+
+    q = Payslip.query.filter(Payslip.user_id == user_id, Payslip.status != "borrador")
+    if year:
+        q = q.filter(Payslip.year.in_([year - 1, year]))
+    for s in q.all():
+        when = s.period_date
+        tag = "Finiquito" if s.kind == "finiquito" else "Nómina"
+        name = s.employee.full_name if s.employee else ""
+        if not year or when.year == year:
+            _upsert(user_id, existing, f"nom:{s.id}", when, f"{tag} {s.month:02d}/{s.year} · {name}"[:255],
+                    payslip_lines(s), "nomina", f"NOM{s.year}{s.month:02d}", rep)
+        if s.status == "pagada" and s.paid_date and (not year or s.paid_date.year == year):
+            amount = D(s.net)
+            if amount:
+                _upsert(user_id, existing, f"nompay:{s.id}", s.paid_date, f"Pago {tag.lower()} {s.month:02d}/{s.year} · {name}"[:255],
+                        [Line("465", debit=amount), Line("572", credit=amount, description="Pago de la nómina")],
+                        "nomina", f"NOM{s.year}{s.month:02d}", rep)
+    from ..labor.service import pago_delegado
+
+    pq = PayrollSSPayment.query.filter_by(user_id=user_id)
+    for p in pq.all():
+        if year and p.paid_date.year != year:
+            continue
+        amount = D(p.amount)
+        delegated = pago_delegado(Payslip.query.filter(Payslip.user_id == user_id, Payslip.year == p.year,
+                                                       Payslip.month == p.month, Payslip.status != "borrador").all())
+        lines = [Line("476", debit=amount + delegated)]
+        if delegated:
+            lines.append(Line("471", credit=delegated, description="Compensación del pago delegado de IT"))
+        lines.append(Line("572", credit=amount, description="Recibo de la Seguridad Social"))
+        _upsert(user_id, existing, f"ss:{p.year}{p.month:02d}", p.paid_date,
+                f"Pago de seguros sociales {p.month:02d}/{p.year}", lines,
+                "nomina", p.reference or f"SS{p.year}{p.month:02d}", rep)
 
 
 # ---------------------------------------------------------------------------

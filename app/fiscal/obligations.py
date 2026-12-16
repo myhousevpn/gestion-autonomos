@@ -226,6 +226,12 @@ def obligations(p) -> Summary:
                    if reasons else "No tienes empleados ni pagas a profesionales con retención."))
     add(Obligation("190", "Resumen anual de retenciones", "Enero", p.obligado_111,
                    "Resumen del 111 con el detalle de cada perceptor." if p.obligado_111 else "Sin 111 no hay 190."))
+    add(Obligation("NOM", "Nóminas, seguros sociales y registro de jornada", "Mensual", bool(p.tiene_empleados),
+                   "Tienes trabajadores: nómina y recibo de salarios cada mes, seguros sociales (Sistema RED) hasta el "
+                   "último día del mes siguiente y registro diario de jornada." if p.tiene_empleados else
+                   "Sin trabajadores por cuenta ajena.", org="Seguridad Social / ITSS",
+                   note="Todo esto se hace en «Personal y nóminas»: contratos, nóminas, seguros sociales, jornada y "
+                        "finiquitos, con el 111 y el 190 automáticos."))
     add(Obligation("115", "Retenciones por alquiler de local", "Trimestral (1-20 del mes siguiente)",
                    p.obligado_115, "Alquilas un local u oficina para tu actividad: retienes el 19 % de la renta e "
                    "ingresas la retención." if p.alquila_local else "No alquilas un local para tu actividad.",

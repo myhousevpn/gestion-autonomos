@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Registro de jornada{% endblock %}
+{% block page_title %}Registro de jornada · {{ MONTHS_ES[month] }} {{ year }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_with(formato='csv') }}"><i class="bi bi-filetype-csv"></i> Exportar CSV</a>{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+{% include 'labor/_month.html' %}
+{% if employees %}
+<form method="post" class="card card-body mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label">Trabajador</label><select name="trabajador" class="form-select form-select-sm">{% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if eid == e.id }}>{{ e.full_name }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">Día</label><input type="date" name="dia" class="form-control form-control-sm" value="{{ today.isoformat() }}"></div>
+    <div class="col-md-2"><label class="form-label">Entrada</label><input type="time" name="entrada" class="form-control form-control-sm" required></div>
+    <div class="col-md-2"><label class="form-label">Salida</label><input type="time" name="salida" class="form-control form-control-sm"></div>
+    <div class="col-md-1"><label class="form-label">Pausa (min)</label><input name="pausa" class="form-control form-control-sm" value="0"></div>
+    <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Fichar</button></div>
+  </div></form>
+{% endif %}
+{% if data.resumen %}<div class="card mb-3"><table class="table table-sm small mb-0"><thead><tr><th>Trabajador</th><th class="num">Horas registradas</th><th class="num">Horas de contrato</th><th class="num">Exceso</th></tr></thead>
+  <tbody>{% for r in data.resumen %}<tr><td>{{ r.trabajador }}</td><td class="num">{{ r.horas|num }}</td><td class="num">{{ r.horas_teoricas|num }}</td><td class="num {{ 'text-danger' if r.exceso }}">{{ r.exceso|num }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<div class="card"><table class="table table-sm small mb-0"><thead><tr><th>Día</th><th>Trabajador</th><th>Entrada</th><th>Salida</th><th>Pausa</th><th class="num">Horas</th><th></th></tr></thead>
+  <tbody>{% for r in data.registros %}<tr><td>{{ r.dia }}</td><td>{{ r.trabajador }}</td><td>{{ r.entrada }}</td><td>{{ r.salida or '—' }}</td><td>{{ r.pausa_min }}</td><td class="num">{{ r.horas|num }}</td>
+    <td><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="borrar"><input type="hidden" name="id" value="{{ r.id }}"><button class="btn btn-sm btn-link text-danger p-0" title="Borrar"><i class="bi bi-trash"></i></button></form></td></tr>{% else %}<tr><td colspan="7" class="text-muted">Sin registros este mes.</td></tr>{% endfor %}</tbody></table></div>
+<p class="small text-muted mt-2">{{ data.nota }}</p>
+{% endblock %}

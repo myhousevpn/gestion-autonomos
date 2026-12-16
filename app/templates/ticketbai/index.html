@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Hacienda Foral y TicketBAI{% endblock %}
+{% block page_title %}Hacienda Foral y TicketBAI{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <form method="post" class="card card-body mb-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h6>¿Dónde tributas?</h6>
+      <p class="small text-muted">Si tu domicilio fiscal está en Álava, Bizkaia, Gipuzkoa o Navarra, tus impuestos van a la Hacienda Foral, no a la AEAT.</p>
+      <select name="territorio" class="form-select mb-2">{% for k, v in territorios.items() %}<option value="{{ k }}" {{ 'selected' if st.territorio == k }}>{{ v }}</option>{% endfor %}</select>
+      {% if st.aplica_ticketbai %}
+      <label class="form-label small">Rendimiento neto de tu actividad del penúltimo año (para el pago fraccionado)</label>
+      <input name="rendimiento_penultimo" class="form-control form-control-sm mb-2" value="{{ profile.rendimiento_penultimo or '' }}">
+      <label class="form-label small">Licencia TicketBAI del software</label>
+      <input name="licencia" class="form-control form-control-sm mb-2" value="{{ settings.ticketbai_license or '' }}" placeholder="La da la Hacienda Foral al inscribir el software">
+      <label class="form-label small">NIF de la entidad desarrolladora</label>
+      <input name="nif_desarrollador" class="form-control form-control-sm mb-2" value="{{ settings.ticketbai_developer_nif or '' }}">
+      <label class="form-label small">Entorno de envío</label>
+      <select name="entorno" class="form-select form-select-sm mb-2">{% for e in ['pruebas', 'produccion'] %}<option value="{{ e }}" {{ 'selected' if st.entorno == e }}>{{ e|capitalize }}</option>{% endfor %}</select>
+      {% endif %}
+      <button class="btn btn-primary btn-sm">Guardar</button>
+    </form>
+    {% if ov %}
+    <div class="card card-body small mb-3"><h6>{{ ov.hacienda }}</h6>
+      <p>{{ ov.facturacion }}</p><p>{{ ov.retenciones_nomina }}</p>
+      <a href="{{ ov.web }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Sede de {{ ov.hacienda }}</a>
+      <ul class="mt-2 mb-0">{% for f in ov.fuentes %}<li><a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.titulo }}</a></li>{% endfor %}</ul></div>
+    {% endif %}
+    {% if pf %}<div class="card card-body small mb-3"><h6>Pago fraccionado (modelo 130 foral)</h6>
+      5 % de {{ pf.rendimiento_penultimo|eur }} = <b>{{ pf.cuota|eur }}</b> por trimestre, menos las retenciones que te hayan hecho en el trimestre.<div class="text-muted">{{ pf.nota }}</div></div>{% endif %}
+  </div>
+  <div class="col-lg-7">
+    {% for a in st.avisos %}<div class="alert alert-warning small">{{ a }}</div>{% endfor %}
+    {% if st.territorio == 'comun' %}<div class="alert alert-info small">Tributas en territorio común: tus modelos son los de la AEAT y la facturación sigue Verifactu. Esta página solo aplica si cambias a un territorio foral.</div>{% endif %}
+    {% if ov %}
+    <div class="card mb-3"><div class="card-header d-flex"><span class="fw-semibold">Próximos plazos forales</span><a class="ms-auto small" href="{{ url_for('ticketbai.plazos') }}">Ver el año completo</a></div>
+      <table class="table table-sm small mb-0"><thead><tr><th>Modelo</th><th>Periodo</th><th>Plazo</th></tr></thead><tbody>
+      {% for d in ov.proximos_plazos %}<tr><td><b>{{ d.modelo }}</b> {{ d.nombre }}</td><td>{{ d.periodo }}</td><td>{{ d.inicio }} → {{ d.fin }}</td></tr>{% endfor %}</tbody></table>
+      <div class="card-footer small text-muted">{{ ov.aviso }}</div></div>
+    {% endif %}
+    {% if st.aplica_ticketbai or st.navarra %}
+    <div class="card"><div class="card-header d-flex align-items-center"><span class="fw-semibold">{{ 'Ficheros TicketBAI' if st.aplica_ticketbai else 'Registro encadenado de facturas' }}</span>
+      <span class="ms-2 badge text-bg-{{ 'success' if st.cadena.ok else 'danger' }}">{{ 'Cadena íntegra' if st.cadena.ok else 'Cadena con errores' }}</span>
+      {% if st.aplica_ticketbai %}<form method="post" action="{{ url_for('ticketbai.send') }}" class="ms-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary" {{ 'disabled' if not st.pendientes }}>Enviar pendientes ({{ st.pendientes }})</button></form>{% endif %}</div>
+      {% for e in st.cadena.errores %}<div class="alert alert-danger small m-2">{{ e }}</div>{% endfor %}
+      <div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr><th>#</th><th>Tipo</th><th>Factura</th><th>Fecha</th><th class="num">Importe</th><th>TBAI</th><th>Estado</th><th></th></tr></thead><tbody>
+      {% for r in recs %}<tr><td>{{ r.chain_seq }}</td><td>{{ r.record_type }}</td><td>{{ r.serie }}{{ r.numero }}</td><td>{{ r.fecha_expedicion }}</td><td class="num">{{ r.importe_total }}</td>
+        <td class="text-break" style="max-width:14rem">{{ r.tbai_id or ('—' if r.territorio != 'navarra' else 'huella ' ~ r.signature_value[:10] ~ '…') }}</td><td>{{ r.submission_status }}</td>
+        <td><a href="{{ url_for('ticketbai.record_xml', rid=r.id) }}" title="Descargar"><i class="bi bi-download"></i></a></td></tr>
+      {% else %}<tr><td colspan="8" class="text-muted">Aún no hay facturas emitidas con este sistema.</td></tr>{% endfor %}</tbody></table></div></div>
+    {% endif %}
+  </div>
+</div>
+{% with area='ticketbai' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

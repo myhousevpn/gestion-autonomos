@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Trámites laborales{% endblock %}
+{% block page_title %}Trámites laborales paso a paso{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+<div class="row g-3">
+{% for g in steps %}
+  <div class="col-md-6"><div class="card h-100"><div class="card-header fw-semibold">{{ loop.index }}. {{ g.cuando }}</div>
+    <ol class="list-group list-group-flush list-group-numbered small">{% for s in g.pasos %}
+      <li class="list-group-item">{{ s.paso }}{% if s.fuente.url %}<br><a href="{{ s.fuente.url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> {{ s.fuente.titulo }}</a>{% endif %}</li>{% endfor %}
+    </ol></div></div>
+{% endfor %}
+</div>
+<h5 class="mt-4">¿Qué contrato hago?</h5>
+<div class="table-responsive card"><table class="table table-sm small mb-0">
+  <thead><tr><th>Contrato</th><th>Código SEPE</th><th>Cuándo usarlo</th><th>Duración</th></tr></thead>
+  <tbody>{% for k, t in types.items() %}<tr><td class="fw-semibold">{{ t.nombre }}</td><td>{{ t.claves.completa }}{% if t.claves.parcial != t.claves.completa %} / {{ t.claves.parcial }} (parcial){% endif %}</td><td>{{ t.descripcion }}</td><td>{{ t.duracion }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="small text-muted mt-2">{{ trial }}</p>
+{% with area='laboral' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

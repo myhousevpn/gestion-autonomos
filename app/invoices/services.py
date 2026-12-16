@@ -16,6 +16,7 @@ from ..extensions import db
 from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, OPERATION_KINDS, VERIFACTU_INVOICE_TYPES, Contact,
                       Invoice, InvoiceLine, InvoiceSeries, TaxProfile, utcnow)
 from ..utils import parse_date, parse_decimal
+from ..ticketbai import service as ticketbai
 from ..verifactu import service as verifactu
 
 VALID_VAT_RATES = {Decimal(x) for x in ("0", "2", "4", "5", "7.5", "10", "21")}
@@ -275,6 +276,7 @@ def issue(inv: Invoice) -> Invoice:
     inv.issued_at = utcnow()
     db.session.flush()
     verifactu.register_alta(inv)
+    ticketbai.register_alta(inv)
     return inv
 
 
@@ -287,6 +289,7 @@ def cancel(inv: Invoice) -> Invoice:
         raise InvoiceError("Solo se pueden anular facturas emitidas.")
     inv.status = "anulada"
     verifactu.register_anulacion(inv)
+    ticketbai.register_anulacion(inv)
     return inv
 
 

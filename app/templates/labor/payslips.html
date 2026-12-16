@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import empty %}
+{% block title %}Nóminas{% endblock %}
+{% block page_title %}Nóminas de {{ MONTHS_ES[month] }} {{ year }}{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+<div class="d-flex flex-wrap gap-2 align-items-start">{% include 'labor/_month.html' %}
+  <form method="post" action="{{ url_for('labor.payslips_generate') }}" class="ms-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anio" value="{{ year }}"><input type="hidden" name="mes" value="{{ month }}">
+    <button class="btn btn-primary btn-sm" {{ 'disabled' if not has_contracts }}><i class="bi bi-calculator"></i> Calcular nóminas del mes</button></form></div>
+{% if provisional %}<div class="alert alert-warning small">Parámetros de cotización de {{ year }} provisionales: la orden de cotización aún no se ha publicado. Se aplican los últimos oficiales y se avisa en cada nómina.</div>{% endif %}
+{% if foral %}<div class="alert alert-warning small">Territorio foral: el IRPF usa el tipo fijo de la ficha de cada trabajador (tablas de tu Hacienda Foral).</div>{% endif %}
+<div class="card">{% if rows %}<div class="table-responsive"><table class="table table-hover align-middle table-stack mb-0">
+  <thead><tr><th>Trabajador</th><th>Tipo</th><th class="num">Bruto</th><th class="num">SS trab.</th><th class="num">IRPF</th><th class="num">Líquido</th><th class="num">Coste empresa</th><th>Estado</th></tr></thead>
+  <tbody>{% for s in rows %}<tr data-href="{{ url_for('labor.payslip', sid=s.id) }}"><td data-label="Trabajador" class="fw-semibold">{{ s.employee.full_name }}</td><td data-label="Tipo">{{ s.kind }}</td>
+    <td data-label="Bruto" class="num">{{ s.gross|eur }}</td><td data-label="SS" class="num">{{ s.ss_worker|eur }}</td><td data-label="IRPF" class="num">{{ s.irpf_amount|eur }} <span class="text-muted small">({{ s.irpf_pct|num }} %)</span></td>
+    <td data-label="Líquido" class="num fw-semibold">{{ s.net|eur }}</td><td data-label="Coste" class="num">{{ (s.gross + s.ss_company)|eur }}</td>
+    <td data-label="Estado"><span class="badge text-bg-{{ {'borrador': 'secondary', 'confirmada': 'primary', 'pagada': 'success'}[s.status] }}">{{ s.status }}</span></td></tr>{% endfor %}</tbody>
+  <tfoot><tr class="fw-semibold"><td colspan="2">Total</td><td class="num">{{ rows|sum(attribute='gross')|eur }}</td><td class="num">{{ rows|sum(attribute='ss_worker')|eur }}</td><td class="num">{{ rows|sum(attribute='irpf_amount')|eur }}</td><td class="num">{{ rows|sum(attribute='net')|eur }}</td><td class="num">{{ (rows|sum(attribute='gross') + rows|sum(attribute='ss_company'))|eur }}</td><td></td></tr></tfoot></table></div>
+{% elif has_contracts %}{{ empty('cash-stack', 'Sin nóminas este mes', 'Pulsa «Calcular nóminas del mes»: la app las calcula con las bases y tipos oficiales y el algoritmo de retenciones de la AEAT.') }}
+{% else %}{{ empty('cash-stack', 'Primero, un trabajador con contrato', 'Las nóminas salen de los contratos.', url_for('labor.employee_form'), 'Añadir trabajador') }}{% endif %}</div>
+<p class="small text-muted mt-2">Las nóminas confirmadas pasan solas a la contabilidad (640, 642, 4751, 476 y 465), al modelo 111 del trimestre, al 190 anual y a los seguros sociales del mes.</p>
+{% with area='nominas' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

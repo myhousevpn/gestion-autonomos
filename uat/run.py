@@ -18,6 +18,15 @@ def main():
     only = sys.argv[2:] or MODULES
     out.mkdir(parents=True, exist_ok=True)
     env = Env(out)
+    # Certificado de firma de pruebas para TicketBAI (el servidor lo lee de TICKETBAI_CERT_PEM / TICKETBAI_KEY_PEM)
+    import subprocess
+
+    key, crt = out / "tbai_key.pem", out / "tbai_cert.pem"
+    if not crt.exists():
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out",
+                        str(crt), "-days", "30", "-subj", "/CN=Certificado de pruebas TicketBAI"], check=True,
+                       capture_output=True)
+    os.environ["TICKETBAI_CERT_PEM"], os.environ["TICKETBAI_KEY_PEM"] = str(crt), str(key)
     resume = os.environ.get("UAT_RESUME")
     env.start_server(resume)
     u = UAT(env.base, out, env.app)

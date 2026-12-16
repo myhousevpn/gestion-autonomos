@@ -443,3 +443,6 @@ from . import billing_tools  # noqa: E402,F401
 from . import office_tools  # noqa: E402,F401
 from . import accounting_tools  # noqa: E402,F401
 from . import aeat_tools  # noqa: E402,F401
+from . import legal_tools  # noqa: E402,F401
+from . import labor_tools  # noqa: E402,F401
+from . import foral_tools  # noqa: E402,F401

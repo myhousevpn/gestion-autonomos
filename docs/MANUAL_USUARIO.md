@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 1.8 · diciembre de 2026
+Versión 1.9 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -21,6 +21,9 @@ Gestión Autónomos es una aplicación web para que un trabajador autónomo en E
 - Ver un calendario con tus plazos y recibir avisos por e-mail.
 - Analizar ingresos y gastos con paneles y llegar con un clic hasta la factura original.
 - Activar **Verifactu** (registros encadenados con huella SHA-256 y código QR) con un solo botón.
+- Si tienes **trabajadores**: contratos, nóminas con las bases y tipos oficiales y el algoritmo de retenciones de la AEAT, recibo de salarios en PDF, seguros sociales, registro de jornada, finiquitos y certificado de retenciones; el 111, el 190 y la contabilidad salen solos.
+- Si tributas en el **País Vasco** o **Navarra**: TicketBAI (fichero firmado, encadenado y con QR en cada factura), modelos y plazos de tu Hacienda Foral y pago fraccionado foral.
+- Consultar en **Fuentes oficiales** la norma o el documento oficial de donde sale cada regla, importe o formato que usa la app.
 - Llevar **toda la aplicación desde un asistente de IA** (Claude, Grok, ChatGPT u otro cliente compatible) mediante el servidor **MCP** integrado, sin abrir la web si no quieres.
 
 **Cómo leer este manual**
@@ -41,11 +44,14 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Mi perfil y obligaciones | Tu bio fiscal y los modelos que debes presentar, con el motivo |
 | Mis gastos | Todos tus gastos con su etiqueta fiscal, gráficos y guía de deducibilidad |
 | Seguridad Social | Cuotas de autónomo, pagos, regularización estimada y tabla de cotización |
+| Personal y nóminas | Trabajadores, contratos, nóminas, seguros sociales, registro de jornada, finiquitos y trámites laborales |
+| Hacienda Foral y TicketBAI | Territorio fiscal, TicketBAI (País Vasco), registro encadenado (Navarra), modelos y plazos forales |
 | Trámites | Lo que te toca hacer, explicado fácil, con el botón a la web oficial donde se hace |
 | Inmuebles en alquiler | Pisos, locales y garajes que alquilas: contratos, ingresos, gastos y ficha para la Renta |
 | Contabilidad | Libro diario, mayor, sumas y saldos, balance y pérdidas y ganancias con el PGC de pymes; IVA, amortización, impuesto y cierre |
 | Calendario | Plazos de presentación |
 | Ayuda | Guía de obligaciones fiscales por comunidad autónoma |
+| Fuentes oficiales | Repositorio de normas y documentos oficiales (BOE, AEAT, Seguridad Social, SEPE, Haciendas Forales) con su enlace y qué toma la app de cada uno |
 | Manual de usuario | Este manual, siempre a mano dentro de la aplicación |
 | Dashboards | Gráficos de ingresos y gastos |
 | Ajustes | Perfil fiscal, apariencia, series, Verifactu, seguridad e integración IA |
@@ -53,7 +59,7 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 
 En el móvil, el menú se abre con el botón ☰ de la esquina superior izquierda.
 
-> **Importante.** La aplicación calcula y prepara; la responsabilidad de lo que se presenta ante la AEAT y la Seguridad Social es tuya. Revisa siempre las casillas antes de presentar y consulta con un asesor fiscal en caso de duda.
+> **Importante.** La aplicación calcula y prepara; la responsabilidad de lo que se presenta ante la AEAT, las Haciendas Forales y la Seguridad Social es tuya. Está pensada para que puedas llevarlo todo tú: cada cálculo enseña sus pasos y su fuente oficial. Revisa siempre las casillas antes de presentar y, en los casos que la app marca como «revisa» (convenios colectivos, despidos de contratos anteriores a 2012, tablas forales…), comprueba la norma enlazada.
 
 <!-- s1 -->
 ## 2. Primeros pasos: acceso y seguridad
@@ -305,6 +311,7 @@ Cuando el cliente responde:
 
 Arriba del listado verás cuántos presupuestos esperan respuesta, el importe pendiente, el importe aceptado y tu **tasa de aceptación**. Un presupuesto facturado no se puede modificar ni eliminar (queda como respaldo de su factura); usa **Duplicar** para hacer uno parecido. Si eliminas el borrador de la factura, el presupuesto vuelve a **Aceptado**.
 
+
 <!-- s4 -->
 ## 5. Flujo de gastos, documentos y Seguridad Social
 
@@ -386,6 +393,36 @@ Arriba ves lo gastado en el periodo, lo deducible, lo no deducible y lo pendient
 - **Seguridad Social**: alta en el RETA (hasta 60 días antes de empezar), tarifa plana, pago mensual domiciliado (recargo del 10 % o 20 % si se paga tarde), cambios de base (hasta 6 al año), regularización anual, variaciones de datos y baja (3 días), incapacidad temporal, cese de actividad y qué hacer si contratas trabajadores.
 - **Hacienda**: alta censal (036/037), declaraciones periódicas, facturación y libros.
 - **Otros**: licencia o declaración responsable del ayuntamiento, colegio profesional y protección de datos.
+
+### 5.6 Personal: trabajadores, contratos y nóminas
+
+Todo lo de tus trabajadores por cuenta ajena está en **Personal y nóminas**. Primero hay unos trámites de una sola vez (inscribir la empresa en la Seguridad Social, autorizarte en el Sistema RED, organizar la prevención de riesgos): los tienes en **Personal y nóminas → Trámites laborales**, cada uno con su enlace oficial y una tabla de **qué contrato hacer**.
+
+**Dar de alta a un trabajador y su contrato**
+
+1. **Nuevo trabajador**: nombre, NIF/NIE, número de afiliación, fecha de nacimiento, dirección e IBAN.
+2. Copia los datos de su **modelo 145** (situación familiar, hijos y ascendientes que conviven con él, discapacidad, movilidad geográfica, hipoteca anterior a 2013). Con ellos se calcula su IRPF. Si te pide por escrito un tipo mayor, o si tu empresa está en el País Vasco o Navarra, escribe el **tipo de IRPF fijo**.
+3. **Nuevo contrato**: modalidad (indefinido, fijo discontinuo, temporal por circunstancias de la producción, sustitución, formación en alternancia o práctica profesional), fechas, jornada y horas, grupo de cotización, convenio, salario bruto anual, número de pagas y si se prorratean. La app comprueba el SMI, la jornada máxima, la causa y duración de los temporales, el periodo de prueba y las vacaciones mínimas, y te da el **código de contrato del SEPE**.
+4. Antes de que empiece: **alta en la Seguridad Social** (Sistema RED) y, en los 10 días siguientes, **comunicación del contrato al SEPE** con Contrat@. Guarda las dos fechas en el contrato; mientras falten, la app te lo recuerda.
+5. **Contrato (PDF)** genera el documento para firmar con el contenido del art. 8.5 del Estatuto de los Trabajadores.
+
+**Las nóminas de cada mes**
+
+1. **Nóminas → Calcular nóminas del mes**. Cada nómina se calcula con las bases y tipos de la orden de cotización del año (contingencias comunes, desempleo, FOGASA, formación, MEI, accidentes de trabajo y la cotización de solidaridad si se supera la base máxima), las bases mínima y máxima del grupo, las pagas extra (en junio y diciembre o prorrateadas) y el **algoritmo oficial de retenciones de la AEAT** con la regularización del tipo.
+2. Abre una nómina para añadir horas extra, incentivos, días trabajados, anticipos u otros conceptos y pulsa **Recalcular**. Verás también **cómo se ha calculado el IRPF**, paso a paso.
+   Si el trabajador está de **baja médica**, indica el inicio, el alta (si la hay), si es enfermedad común o accidente de trabajo y, si tu convenio la complementa, hasta qué porcentaje. La app separa los días sin prestación (1 a 3 en enfermedad común), los que paga la empresa al 60 % (4 a 15) y los de **pago delegado** (60 % hasta el día 20 y 75 % después; 75 % desde el día siguiente al accidente de trabajo), que adelantas y se descuentan de los seguros sociales del mes. La cotización sigue con la base ordinaria.
+3. **Confirmar**: desde ese momento la nómina ya no cambia y pasa sola a la contabilidad (640, 642, 4751, 476 y 465), al **modelo 111** del trimestre, al **modelo 190** anual (clave A con los datos del 145) y a los **seguros sociales** del mes.
+4. **Marcar pagada** con la fecha (asiento 465 a 572). **Recibo de salarios** genera el PDF con el formato oficial (Orden ESS/2098/2014) para que lo firme el trabajador.
+
+> **Importante.** Si la orden de cotización del año aún no se ha publicado (como la de 2027 a fecha de este manual), la app usa las bases del año anterior y lo avisa en cada nómina como **provisional**. El convenio colectivo puede fijar salarios, pluses y pagas mayores: compruébalo en su texto.
+
+**Seguros sociales, jornada, finiquito y certificados**
+
+- **Seguros sociales**: cuota de trabajadores y empresa del mes, desglosada, y vencimiento (último día del mes siguiente). La liquidación se hace en el Sistema RED; compara su recibo con este resumen y **Registra el pago**.
+- **Registro de jornada**: entrada, salida y pausas de cada día (obligatorio, art. 34.9 ET), resumen de horas frente a las del contrato y exportación a CSV. Consérvalo 4 años.
+- **Extinguir** un contrato: elige la causa (fin de contrato, despido objetivo o improcedente, dimisión, periodo de prueba…), la fecha y las vacaciones disfrutadas. **Calcular finiquito** muestra vacaciones pendientes, partes de pagas extra, preaviso e indemnización (12, 20 o 33 días por año con sus topes; exenta de IRPF y de cotización en la cuantía legal). Al confirmar se generan la nómina del mes y la de liquidación y el **documento de finiquito** en PDF. Después: baja en la Seguridad Social en 3 días y certificado de empresa con Certific@2.
+- **Certificado de retenciones** del año para cada trabajador (desde su ficha), con los mismos datos que el 190.
+
 
 <!-- s5 -->
 ## 6. Flujo de modelos AEAT: calcular, descargar el fichero oficial y presentar
@@ -657,6 +694,26 @@ Desde ese momento:
 - **Enviar registros pendientes** los remite a la AEAT. Para ello el administrador debe haber instalado el certificado electrónico en el servidor y configurado la tarea programada de envío.
 - La **Declaración responsable** del sistema (art. 13 RD 1007/2023) está en **Verifactu → Declaración responsable** y enlazada al pie del menú lateral.
 
+### 9.4 País Vasco y Navarra: TicketBAI y Hacienda Foral
+
+Si tu domicilio fiscal está en Álava, Bizkaia, Gipuzkoa o Navarra, tus impuestos se presentan ante la **Hacienda Foral** y no ante la AEAT, y Verifactu no te aplica. Ve a **Hacienda Foral y TicketBAI** y elige tu territorio (la app lo propone a partir de tu comunidad y tu código postal).
+
+**País Vasco: TicketBAI.** Desde ese momento, cada factura que emitas genera un **fichero TicketBAI**: XML con la versión 1.2 de la especificación, **firmado** con firma XAdES y la política de tu Diputación, **encadenado** con la firma de la factura anterior, con su **identificador TBAI** (39 caracteres con su código de control CRC-8) y el **código QR** que se imprime en la factura. Las anulaciones generan su fichero de anulación. Los ficheros no se pueden modificar ni borrar, y la página comprueba que la cadena está íntegra.
+
+1. El administrador del servidor configura el certificado de firma (`TICKETBAI_CERT_PEM` y `TICKETBAI_KEY_PEM`). Sin él, las facturas se registran **sin firma ni QR** y la app avisa de que no cumplen TicketBAI.
+2. El software debe estar **inscrito en el registro de software TicketBAI** de tu Diputación, que da la **licencia TicketBAI**; escríbela en la página. Usa primero el entorno de **pruebas**.
+3. **Enviar pendientes** remite los ficheros: en Álava y Gipuzkoa uno a uno al servicio de la Diputación; en Bizkaia dentro del **LROE** (modelo 140 si eres persona física, 240 si eres sociedad). Tu asistente de IA solo puede enviarlos con tu permiso expreso.
+
+> **Importante.** El envío no se ha probado contra los servidores reales de las Diputaciones: hasta completar la inscripción y las pruebas de homologación, descarga los ficheros desde la tabla y consérvalos.
+
+**Navarra.** La Hacienda Foral de Navarra ha anunciado NaTicket, pero a fecha de este manual no ha publicado ni la norma ni el formato. Mientras tanto la app guarda una **huella encadenada** de cada factura que permite demostrar que no se ha alterado, y se adaptará cuando se publique.
+
+**Modelos, plazos y pago fraccionado foral.** La página muestra los modelos de tu Hacienda (IVA 303 —300 en Gipuzkoa hasta 2026—, 110 y 115 de retenciones, 130 de pago fraccionado, 190, 180, 347, LROE en Bizkaia; en Navarra F69, 130, 111, 115…), los próximos plazos y el **calendario del año** (orientativo, con enlace al oficial), y en el País Vasco calcula el **pago fraccionado** (5 % del rendimiento neto del penúltimo año menos las retenciones del trimestre). Los importes de IVA y retenciones que calcula la app sirven igual; el fichero se presenta en la sede de tu Hacienda Foral. Las retenciones de las nóminas usan las **tablas forales**: escribe el tipo en la ficha de cada trabajador.
+
+### 9.5 Fuentes oficiales
+
+En **Fuentes oficiales** tienes el repositorio de todas las normas y documentos oficiales que usa la app (BOE, AEAT, Seguridad Social, SEPE, boletines y Haciendas Forales), con su enlace, su fecha, su ámbito territorial y **qué toma la app de cada uno** (un tipo, un plazo, un formato…). Puedes buscar por palabra, tema o territorio. Al pie de las pantallas de nóminas, seguros sociales y TicketBAI hay una **Base legal** desplegable con las fuentes de esa pantalla. El repositorio completo está también en `docs/FUENTES_OFICIALES.md` y tu asistente lo consulta con la herramienta `fuentes_oficiales`.
+
 <!-- s9 -->
 ## 10. Integración con IA (MCP)
 
@@ -687,6 +744,9 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
 | Contabilidad | contabilidad_resumen, plan_de_cuentas, guardar_subcuenta, eliminar_subcuenta, listar_asientos, obtener_asiento, crear_asiento, editar_asiento, eliminar_asiento, plantillas_asiento, usar_plantilla, actualizar_asientos_automaticos, libro_mayor, balance_sumas_y_saldos, balance_de_situacion, cuenta_perdidas_ganancias, cuadre_contable, liquidar_iva_trimestre, amortizaciones, contabilizar_impuesto_sociedades, cerrar_ejercicio, reabrir_ejercicio, descargar_libro_contable |
 | Trámites | tramites (qué hacer, pasos y enlace oficial de cada uno) |
+| Personal y nóminas | personal_resumen, trabajador_ver, trabajador_guardar, trabajador_eliminar, contrato_tipos, contrato_guardar, contrato_extinguir (simula el finiquito antes de extinguir), nominas_calcular, nominas_listar, nomina_ver, nomina_variables, nomina_estado, nomina_eliminar, nomina_simular, retencion_irpf_calcular, seguros_sociales_mes, seguros_sociales_pagado, jornada_fichar, jornada_resumen, jornada_borrar, certificado_retenciones, tramites_laborales |
+| Hacienda Foral y TicketBAI | foral_resumen, foral_plazos, foral_configurar, ticketbai_registros, ticketbai_enviar (solo con tu permiso) |
+| Fuentes oficiales | fuentes_oficiales (de qué norma sale cada regla, con su enlace) |
 | Presentar en la AEAT | guia_presentacion_aeat (fichero, pasos, casillas a comprobar, pago y justificante), autorizar_envio_aeat (registra tu OK antes de enviar), marcar_modelo_presentado |
 
 Ejemplos de lo que puedes pedir:
@@ -697,7 +757,9 @@ Ejemplos de lo que puedes pedir:
 - «Genera el fichero del 303 del cuarto trimestre para importarlo en la Sede.»
 - «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo» (con el PDF adjunto).
 - «¿Es deducible la derrama del ascensor de mi piso alquilado?»
-- «Apunta la nómina de enero: 2.000 brutos, 300 de IRPF, 130 de Seguridad Social del trabajador y 640 de la empresa.»
+- «Da de alta a Marta con un indefinido de 24.000 € en 14 pagas y hazme las nóminas de enero.» · «¿Cuánto me cuesta contratar a alguien por 22.000 €?»
+- «Calcula el finiquito de Luis si lo despido el 31 de marzo por causas objetivas; no lo extingas todavía.»
+- «Estoy en Gipuzkoa: ¿qué modelos tengo este trimestre y está bien la cadena TicketBAI?»
 - «¿Cuadra la contabilidad con el 303 del segundo trimestre?» · «Cierra el ejercicio 2026.»
 - «¿Qué trámites tengo este mes y dónde se hacen?»
 - «Presenta el 303 del cuarto trimestre en la AEAT con mi navegador; pregúntame antes de enviar.»
@@ -751,6 +813,12 @@ Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 | Ley 27/2014 del Impuesto sobre Sociedades (arts. 26, 29, 40, 105; DT 44.ª) | Tipos por tamaño y año, compensación de bases negativas, pagos fraccionados en sus dos modalidades, reserva de nivelación |
 | Real Decreto Legislativo 1/2010 (Ley de Sociedades de Capital) y Ley 14/2013 | Plazos de formulación, junta, depósito de cuentas y legalización de libros en el calendario |
 | Real Decreto-ley 43/2026 | Gastos de difícil justificación de 2026, porcentaje del 130 desde 2027 y exención del 130 para rendimientos bajos |
+| Estatuto de los Trabajadores (RDLeg 2/2015) y RDL 32/2021 | Modalidades de contrato y sus límites, periodo de prueba, jornada, vacaciones, registro de jornada, pagas extra, finiquito e indemnizaciones |
+| LGSS (RDLeg 8/2015), Orden PJC/297/2026 y RDL 3/2026 | Bases mínimas y máximas, tipos de cotización, MEI, cotización de solidaridad y contratos de corta duración |
+| RD 126/2026 y RD 1013/2026 (SMI 2026 y 2027) | Control del salario mínimo en cada contrato |
+| Art. 80-89 RIRPF y algoritmo de retenciones de la AEAT 2026/2027 | Tipo de retención de cada nómina con regularización; modelos 111 y 190 (clave A) y certificado de retenciones |
+| Orden ESS/2098/2014 | Recibo individual de salarios |
+| Normativa TicketBAI de Álava, Bizkaia y Gipuzkoa | Fichero XML 1.2, firma XAdES con la política de cada Diputación, encadenamiento, identificador TBAI con CRC-8, QR y envío (REST o LROE) |
 
 **Lo que sigue siendo responsabilidad tuya**
 

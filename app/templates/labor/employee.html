@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import empty %}
+{% block title %}{{ e.full_name }}{% endblock %}
+{% block page_title %}{{ e.full_name }}{% endblock %}
+{% block page_actions %}<a href="{{ url_for('labor.employee_form', eid=e.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar datos y 145</a> <a href="{{ url_for('labor.contract_form', eid=e.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-file-earmark-plus"></i> Nuevo contrato</a>{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+<div class="card card-body small mb-3">NIF {{ e.nif }} · NAF {{ e.naf or '—' }} · Situación familiar {{ e.situacion_familiar }}{% if e.irpf_manual_pct is not none %} · IRPF fijo {{ e.irpf_manual_pct }} %{% endif %}</div>
+<h5>Contratos</h5>
+<div class="card mb-3">{% if e.contracts %}<div class="table-responsive"><table class="table align-middle mb-0 small">
+  <thead><tr><th>Contrato</th><th>Inicio</th><th>Fin</th><th>Jornada</th><th class="num">Salario anual</th><th>Estado</th><th></th></tr></thead>
+  <tbody>{% for c in e.contracts %}<tr>
+    <td>{{ c.clave }} · {{ types[c.tipo].nombre if c.tipo in types else c.tipo }}</td><td>{{ c.start_date|fdate }}</td><td>{{ (c.extinction_date or c.end_date)|fdate if (c.extinction_date or c.end_date) else '—' }}</td>
+    <td>{{ c.jornada }} ({{ c.horas_semana|num }} h)</td><td class="num">{{ c.salario_bruto_anual|eur }}</td>
+    <td>{% if c.status == 'vigente' %}<span class="badge text-bg-success">Vigente</span>{% else %}<span class="badge text-bg-secondary">Extinguido</span>{% endif %}</td>
+    <td class="text-end text-nowrap"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('labor.contract_pdf', cid=c.id) }}" target="_blank"><i class="bi bi-file-pdf"></i> Contrato</a>
+      {% if c.status == 'vigente' %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('labor.contract_form', cid=c.id) }}"><i class="bi bi-pencil"></i></a> <a class="btn btn-sm btn-outline-danger" href="{{ url_for('labor.contract_end', cid=c.id) }}">Extinguir</a>
+      {% elif c.finiquito %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('labor.finiquito_pdf', cid=c.id) }}" target="_blank">Finiquito</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}{{ empty('file-earmark-text', 'Sin contratos', 'Crea su contrato: la app comprueba el SMI, la causa de los temporales y te da el código para Contrat@.', url_for('labor.contract_form', eid=e.id), 'Crear contrato') }}{% endif %}</div>
+<h5>Nóminas</h5>
+<div class="card mb-3">{% if slips %}<div class="table-responsive"><table class="table table-hover align-middle mb-0 small">
+  <thead><tr><th>Periodo</th><th>Tipo</th><th class="num">Bruto</th><th class="num">IRPF</th><th class="num">SS trabajador</th><th class="num">Líquido</th><th>Estado</th></tr></thead>
+  <tbody>{% for s in slips %}<tr data-href="{{ url_for('labor.payslip', sid=s.id) }}"><td>{{ MONTHS_ES[s.month]|capitalize }} {{ s.year }}</td><td>{{ s.kind }}</td><td class="num">{{ s.gross|eur }}</td><td class="num">{{ s.irpf_amount|eur }}</td><td class="num">{{ s.ss_worker|eur }}</td><td class="num fw-semibold">{{ s.net|eur }}</td><td>{{ s.status }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="card-body small text-muted">Aún no hay nóminas. Ve a <a href="{{ url_for('labor.payslips') }}">Nóminas</a> y pulsa «Calcular nóminas del mes».</div>{% endif %}</div>
+{% if years %}<p class="small">Certificado de retenciones: {% for y in years %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('labor.certificate_pdf', eid=e.id, year=y) }}" target="_blank">{{ y }}</a> {% endfor %}</p>{% endif %}
+<form method="post" action="{{ url_for('labor.employee_delete', eid=e.id) }}" onsubmit="return confirm('¿Eliminar este trabajador?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger">Eliminar trabajador</button></form>
+{% endblock %}

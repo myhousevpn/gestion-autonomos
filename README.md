@@ -77,6 +77,12 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **Presentar en la AEAT (en directo)**: cada modelo tiene una guía para presentarlo uno mismo o con el asistente de IA en el navegador del usuario: enlace temporal al fichero oficial, página de la Sede, pasos con los botones de la AEAT («Importar», «Validar declaración», «Firmar y enviar», «Conforme»), casillas que hay que comprobar, forma de pago y enlace para subir el justificante. El usuario se identifica él mismo y da el OK antes de enviar (queda registrado). La app no guarda certificados ni claves.
 
+**Personal y nóminas**: trabajadores con los datos del modelo 145, contratos (indefinido, fijo discontinuo, temporal por producción, sustitución, formación en alternancia y práctica profesional, con su código SEPE y las validaciones del Estatuto: SMI, jornada, causa y duración, prueba, vacaciones) y su PDF; **nóminas** con las bases y tipos oficiales (Orden PJC/297/2026: grupos, bases mínimas/máximas, MEI, solidaridad, horas extra, contratos cortos; 2027 provisional con el SMI de 1.286 €) y el **algoritmo oficial de retenciones de la AEAT** 2026 y 2027 (con la reducción REDUSMI del RDL 38/2026 y regularización); bajas médicas (incapacidad temporal común o profesional, días a cargo de la empresa, pago delegado compensado en los seguros sociales y complemento del convenio); recibo de salarios en PDF (Orden ESS/2098/2014); seguros sociales del mes; registro de jornada con CSV; **finiquito** e indemnización (12/20/33 días con topes, exención) con su documento; certificado de retenciones. Las nóminas confirmadas alimentan solas la contabilidad, el **111** y el **190** (clave A con los datos adicionales del 145 y L.05 para indemnizaciones exentas).
+
+**País Vasco y Navarra**: territorio fiscal en el perfil; **TicketBAI** completo en Álava, Bizkaia y Gipuzkoa (XML 1.2, firma XAdES-EPES con la política de cada Diputación, encadenamiento, identificador TBAI con CRC-8, QR en la factura, anulaciones, ficheros inalterables, envío REST o por LROE 140/240); en Navarra, registro encadenado interno hasta que se publique NaTicket; modelos, calendario orientativo y pago fraccionado forales. En territorio foral no se generan registros Verifactu.
+
+**Fuentes oficiales**: repositorio de ~85 normas y documentos oficiales (BOE, AEAT, Seguridad Social, SEPE, Haciendas Forales) con su enlace, fecha, ámbito y qué toma la app de cada uno; página `/fuentes`, «Base legal» al pie de las pantallas, herramienta MCP `fuentes_oficiales` y [`docs/FUENTES_OFICIALES.md`](docs/FUENTES_OFICIALES.md) (se regenera con `flask --app app fuentes-md`).
+
 **MCP**: servidor integrado (Streamable HTTP) con **paridad completa con la web**: presupuestos, facturas, cobros, contactos, documentos, modelos y ficheros AEAT, libros registro, calendario, gastos, inmuebles, Seguridad Social, ajustes y Verifactu. El usuario puede llevar su fiscalidad entera hablando con Claude, Grok o ChatGPT sin abrir la app.
 
 ---
@@ -185,6 +191,7 @@ PUBLIC_BASE_URL=https://TU_USUARIO.pythonanywhere.com
 PRIVACY_CONTROLLER=Tu nombre o empresa, NIF y domicilio
 PRIVACY_CONTACT=email de contacto para protección de datos
 ```
+Para **TicketBAI** (solo si hay usuarios en el País Vasco): `TICKETBAI_CERT_PEM` y `TICKETBAI_KEY_PEM` con la ruta del certificado de firma en PEM (si faltan se usan los de Verifactu). Si una Diputación cambia el hash de su política de firma, se puede sobrescribir con `TICKETBAI_POLICY_HASH_ARABA`, `..._BIZKAIA` o `..._GIPUZKOA`.
 Si distribuyes la app a terceros, rellena también `VERIFACTU_PRODUCER_NAME`, `VERIFACTU_PRODUCER_NIF` y `VERIFACTU_PRODUCER_ADDRESS` (declaración responsable del productor del software).
 Con MySQL (pestaña *Databases*): `DATABASE_URL=mysql+mysqldb://TU_USUARIO:PASS@TU_USUARIO.mysql.pythonanywhere-services.com/TU_USUARIO$gestion` y descomenta `mysqlclient` en `requirements.txt`.
 
@@ -273,7 +280,7 @@ Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
 Endpoint: `POST https://TU_USUARIO.pythonanywhere.com/mcp` (JSON-RPC 2.0, *Streamable HTTP* sin estado, protocolo `2025-06-18`).
 Autenticación: `Authorization: Bearer <token>` — créalo en **Ajustes → Integración IA (MCP)** (lectura o lectura+escritura; revocable).
 
-El MCP tiene **paridad completa con la web** (85 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
+El MCP tiene **paridad completa con la web** (139 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
 
 | Área | Herramientas |
 |---|---|
@@ -288,6 +295,9 @@ El MCP tiene **paridad completa con la web** (85 herramientas): todo lo que se h
 | Inmuebles | `listar_inmuebles`, `obtener_inmueble`, `calcular_rendimiento_alquiler`, `guia_gastos_alquiler`, `guardar_inmueble`✔, `guardar_contrato`✔, `generar_rentas_contrato`✔, `registrar_ingreso_inmueble`✔, `editar_ingreso_inmueble`✔, `registrar_gasto_inmueble`✔, `editar_gasto_inmueble`✔, `guardar_pendiente_inmueble`✔, `eliminar_elemento_inmueble`✔ |
 | Seguridad Social | `seguridad_social` (cuotas, regularización y trámites), `guardar_datos_reta`✔, `generar_cuotas_ss`✔, `registrar_pago_seguridad_social`✔, `pagar_cuotas_vencidas_ss`✔, `editar_pago_ss`✔, `deshacer_pago_ss`✔, `eliminar_pago_ss`✔ |
 | Ajustes | `obtener_ajustes`, `guardar_datos_fiscales`✔, `guardar_serie`✔, `guardar_apariencia`✔ (colores, pie y logo) |
+| Personal y nóminas | `personal_resumen`, `trabajador_ver`, `trabajador_guardar`✔, `trabajador_eliminar`✔, `contrato_tipos`, `contrato_guardar`✔, `contrato_extinguir`✔ (simula el finiquito por defecto), `nominas_calcular`✔, `nominas_listar`, `nomina_ver`, `nomina_variables`✔, `nomina_estado`✔, `nomina_eliminar`✔, `nomina_simular`, `retencion_irpf_calcular`, `seguros_sociales_mes`, `seguros_sociales_pagado`✔, `jornada_fichar`✔, `jornada_resumen`, `jornada_borrar`✔, `certificado_retenciones`, `tramites_laborales` |
+| Hacienda Foral | `foral_resumen`, `foral_plazos`, `foral_configurar`✔, `ticketbai_registros`, `ticketbai_enviar`✔ (exige `usuario_ha_confirmado`) |
+| Fuentes oficiales | `fuentes_oficiales` |
 | Verifactu | `estado_verifactu`, `obtener_registro_verifactu` (con XML), `activar_verifactu`✔ (exige `confirmacion="ACTIVAR"`), `enviar_verifactu`✔ |
 
 ✔ = escritura. **Quedan fuera a propósito** (solo en la web): inicio de sesión, 2FA, contraseña, creación y revocación de tokens MCP, gestión de usuarios (admin) y la exportación completa de datos. Así, un token MCP robado no puede crear otros tokens, desactivar el 2FA ni sacar toda la base de datos de golpe.

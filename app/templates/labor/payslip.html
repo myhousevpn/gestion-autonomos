@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}Nómina{% endblock %}
+{% block page_title %}{{ 'Liquidación' if s.kind == 'finiquito' else 'Nómina' }} {{ MONTHS_ES[s.month] }} {{ s.year }} · {{ s.employee.full_name }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('labor.payslip_pdf', sid=s.id) }}" target="_blank"><i class="bi bi-file-pdf"></i> Recibo de salarios</a>{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+{% for a in det.avisos %}<div class="alert alert-warning small py-2">{{ a }}</div>{% endfor %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3"><table class="table table-sm mb-0 small">
+      <thead><tr><th>Concepto</th><th class="num">Importe</th></tr></thead>
+      <tbody>
+        <tr class="table-light"><td colspan="2" class="fw-semibold">Devengos</td></tr>
+        {% for ln in det.lineas if ln.tipo == 'devengo' %}<tr><td>{{ ln.concepto }}{% if ln.nota %}<div class="text-muted">{{ ln.nota }}</div>{% endif %}</td><td class="num">{{ ln.importe|eur }}</td></tr>{% endfor %}
+        <tr class="fw-semibold"><td>Total devengado</td><td class="num">{{ det.totales.devengado|eur }}</td></tr>
+        <tr class="table-light"><td colspan="2" class="fw-semibold">Deducciones</td></tr>
+        {% for ln in det.lineas if ln.tipo == 'deduccion' %}<tr><td>{{ ln.concepto }}{% if ln.nota %}<div class="text-muted">{{ ln.nota }}</div>{% endif %}</td><td class="num">{{ ln.importe|eur }}</td></tr>{% endfor %}
+        <tr class="fw-semibold"><td>Total deducciones</td><td class="num">{{ det.totales.deducciones|eur }}</td></tr>
+        <tr class="fw-bold fs-6"><td>Líquido a percibir</td><td class="num">{{ det.totales.liquido|eur }}</td></tr>
+        <tr class="table-light"><td colspan="2" class="fw-semibold">Bases y cuotas de la empresa</td></tr>
+        {% for ln in det.lineas if ln.tipo in ('base', 'empresa') %}<tr><td>{{ ln.concepto }}{% if ln.nota %}<div class="text-muted">{{ ln.nota }}</div>{% endif %}</td><td class="num">{{ ln.importe|eur }}</td></tr>{% endfor %}
+        <tr class="fw-semibold"><td>Coste total para la empresa</td><td class="num">{{ det.totales.coste_empresa|eur }}</td></tr>
+      </tbody></table></div>
+    {% if det.retencion.pasos %}<details class="card mb-3"><summary class="card-header small fw-semibold">Cómo se ha calculado el IRPF ({{ det.totales.irpf_pct }} %)</summary>
+      <table class="table table-sm small mb-0">{% for p in det.retencion.pasos %}<tr><td>{{ p.paso }}</td><td class="num">{{ p.valor }}</td></tr>{% endfor %}</table></details>{% endif %}
+  </div>
+  <div class="col-lg-5">
+    <div class="card card-body mb-3"><div class="mb-2">Estado: <span class="badge text-bg-{{ {'borrador': 'secondary', 'confirmada': 'primary', 'pagada': 'success'}[s.status] }}">{{ s.status }}</span>{% if s.paid_date %} · pagada el {{ s.paid_date|fdate }}{% endif %}</div>
+      <form method="post" class="d-flex flex-wrap gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if s.status == 'borrador' %}<button class="btn btn-primary btn-sm" name="accion" value="confirmada">Confirmar</button><button class="btn btn-outline-danger btn-sm" name="accion" value="eliminar">Eliminar</button>{% endif %}
+        {% if s.status == 'confirmada' %}<input type="date" name="fecha_pago" class="form-control form-control-sm w-auto"><button class="btn btn-success btn-sm" name="accion" value="pagada">Marcar pagada</button><button class="btn btn-outline-secondary btn-sm" name="accion" value="borrador">Volver a borrador</button>{% endif %}
+        {% if s.status == 'pagada' %}<button class="btn btn-outline-secondary btn-sm" name="accion" value="confirmada">Anular el pago</button>{% endif %}
+      </form></div>
+    {% if s.status == 'borrador' %}
+    <form method="post" class="card card-body small"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h6>Variables del mes</h6>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label">Días trabajados (vacío = automático)</label><input class="form-control form-control-sm" name="dias" value="{{ v.dias or '' }}"></div>
+        <div class="col-6"><label class="form-label">Incentivos / comisiones (€)</label><input class="form-control form-control-sm" name="incentivos" value="{{ v.incentivos or '' }}"></div>
+        <div class="col-6"><label class="form-label">Horas extra (€)</label><input class="form-control form-control-sm" name="horas_extra" value="{{ v.horas_extra or '' }}"></div>
+        <div class="col-6"><label class="form-label">Horas extra fuerza mayor (€)</label><input class="form-control form-control-sm" name="horas_extra_fm" value="{{ v.horas_extra_fm or '' }}"></div>
+        <div class="col-7"><label class="form-label">Otro devengo</label><input class="form-control form-control-sm" name="otro_concepto" placeholder="Concepto"></div>
+        <div class="col-5"><label class="form-label">Importe</label><input class="form-control form-control-sm" name="otro_importe"></div>
+        <div class="col-7"><label class="form-label">Otra deducción</label><input class="form-control form-control-sm" name="ded_concepto" placeholder="p. ej. embargo judicial"></div>
+        <div class="col-5"><label class="form-label">Importe</label><input class="form-control form-control-sm" name="ded_importe"></div>
+        <div class="col-6"><label class="form-label">Anticipo ya pagado (€)</label><input class="form-control form-control-sm" name="anticipo" value="{{ v.anticipo or '' }}"></div>
+      </div>
+      <h6 class="mt-3">Baja médica (incapacidad temporal)</h6>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label">Inicio de la baja</label><input type="date" class="form-control form-control-sm" name="it_inicio" value="{{ v.it_inicio or '' }}"></div>
+        <div class="col-6"><label class="form-label">Alta (vacío = sigue de baja)</label><input type="date" class="form-control form-control-sm" name="it_fin" value="{{ v.it_fin or '' }}"></div>
+        <div class="col-6"><label class="form-label">Tipo</label><select class="form-select form-select-sm" name="it_tipo"><option value="comun" {{ 'selected' if v.it_tipo != 'profesional' }}>Enfermedad común / accidente no laboral</option><option value="profesional" {{ 'selected' if v.it_tipo == 'profesional' }}>Accidente de trabajo / enfermedad profesional</option></select></div>
+        <div class="col-6"><label class="form-label">Complemento del convenio (% hasta el que se completa)</label><input class="form-control form-control-sm" name="it_complemento_pct" value="{{ v.it_complemento_pct or '' }}" placeholder="p. ej. 100"></div>
+      </div>
+      <button class="btn btn-outline-primary btn-sm mt-2" name="accion" value="recalcular">Recalcular</button></form>{% endif %}
+  </div>
+</div>
+{% with area='nominas' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

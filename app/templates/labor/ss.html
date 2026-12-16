@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Seguros sociales{% endblock %}
+{% block page_title %}Seguros sociales de {{ MONTHS_ES[month] }} {{ year }}{% endblock %}
+{% block content %}
+{% include 'labor/_nav.html' %}
+{% include 'labor/_month.html' %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card card-body"><div class="small text-muted">Cuota de los trabajadores</div><div class="fs-5">{{ ss.cuota_trabajadores|eur }}</div></div></div>
+  <div class="col-md-3"><div class="card card-body"><div class="small text-muted">Cuota de la empresa</div><div class="fs-5">{{ ss.cuota_empresa|eur }}</div></div></div>
+  <div class="col-md-3"><div class="card card-body"><div class="small text-muted">Total a pagar</div><div class="fs-4 fw-semibold">{{ ss.total|eur }}</div>{% if ss.pago_delegado %}<div class="small">cuotas {{ ss.cuotas|eur }} − IT en pago delegado {{ ss.pago_delegado|eur }}</div>{% endif %}<div class="small">vence {{ ss.vence }}</div></div></div>
+  <div class="col-md-3"><div class="card card-body">{% if ss.pagado %}<span class="badge text-bg-success">Pagado {{ ss.pagado.fecha }}</span><div class="small">{{ ss.pagado.importe|eur }}</div>{% else %}
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="date" name="fecha" class="form-control form-control-sm mb-1"><input name="importe" class="form-control form-control-sm mb-1" placeholder="Importe del recibo (vacío = {{ ss.total }})"><input name="referencia" class="form-control form-control-sm mb-1" placeholder="Referencia"><button class="btn btn-success btn-sm w-100" {{ 'disabled' if not ss.total }}>Registrar pago</button></form>{% endif %}</div></div>
+</div>
+{% if ss.borradores %}<div class="alert alert-warning small">Hay {{ ss.borradores }} nómina(s) en borrador que no cuentan: confírmalas.</div>{% endif %}
+<div class="card mb-3"><table class="table table-sm small mb-0"><thead><tr><th>Trabajador</th><th class="num">Base CC</th><th class="num">Base CP</th><th class="num">Trabajador</th><th class="num">Empresa</th></tr></thead>
+  <tbody>{% for d in ss.detalle %}<tr><td>{{ d.trabajador }}{% if d.tipo == 'finiquito' %} (liquidación){% endif %}</td><td class="num">{{ d.base_cc|eur }}</td><td class="num">{{ d.base_cp|eur }}</td><td class="num">{{ d.trabajador_cuota|eur }}</td><td class="num">{{ d.empresa_cuota|eur }}</td></tr>{% else %}<tr><td colspan="5" class="text-muted">Sin nóminas confirmadas.</td></tr>{% endfor %}</tbody></table></div>
+<div class="alert alert-info small"><i class="bi bi-info-circle"></i> {{ ss.como_pagar }} <a href="https://sede.seg-social.gob.es/wps/portal/sede/sede/EmpresasyProfesionales/red" target="_blank" rel="noopener">Sistema RED</a>{% if ss.ccc %} · CCC {{ ss.ccc }}{% endif %}</div>
+{% with area='seguridad_social' %}{% include 'legal/_base_legal.html' %}{% endwith %}
+{% endblock %}

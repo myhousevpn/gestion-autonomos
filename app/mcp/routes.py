@@ -38,6 +38,10 @@ INSTRUCTIONS = (
     "casillas, pregunta la forma de pago, enseña el resumen y, con su «sí», llama a 'autorizar_envio_aeat' antes de "
     "«Firmar y enviar»; después guarda el justificante con 'marcar_modelo_presentado'. También hay contabilidad "
     "(PGC de pymes) y 'tramites' con los enlaces oficiales. "
+    "Personal: trabajadores, contratos, nóminas (algoritmo oficial de retenciones), seguros sociales, jornada y "
+    "finiquitos ('personal_resumen' para empezar; 'contrato_extinguir' simula por defecto). Territorio foral "
+    "(País Vasco con TicketBAI, Navarra): 'foral_resumen'; 'ticketbai_enviar' solo con el «sí» del usuario. "
+    "Cita la norma de cada regla con 'fuentes_oficiales'. "
     "Por seguridad, la cuenta (contraseña, 2FA, tokens, usuarios, exportación completa) solo se gestiona en la web."
 )
 

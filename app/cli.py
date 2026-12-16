@@ -22,6 +22,17 @@ from .models import Contact, Invoice, InvoiceLine, InvoiceSeries, TaxProfile, Us
 
 
 def register_cli(app):
+    @app.cli.command("fuentes-md")
+    @click.option("--out", default="docs/FUENTES_OFICIALES.md", show_default=True)
+    def fuentes_md(out):
+        """Regenera el documento de fuentes oficiales a partir del catálogo de la app."""
+        from pathlib import Path
+
+        from .legal.sources import all_sources, markdown
+
+        Path(out).write_text(markdown(), encoding="utf-8")
+        click.echo(f"{len(all_sources())} fuentes escritas en {out}")
+
     @app.cli.command("init-db")
     def init_db():
         """Create all tables."""

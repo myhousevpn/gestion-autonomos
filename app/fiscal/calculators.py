@@ -700,8 +700,15 @@ def calc_111(user_id: int, year: int, period: str, inputs: dict | None = None) -
     t_trab = _d(inputs, "trabajo_retenciones", ZERO)
     typed = any(str(inputs.get(k, "")).strip() not in ("", "0", "0.00") for k in
                 ("trabajo_perceptores", "trabajo_base", "trabajo_retenciones"))
-    payroll = None if typed else _payroll_from_books(user_id, start, end)
-    if payroll:
+    from ..labor.service import withholdings as _payslip_withholdings
+
+    slips = None if typed else _payslip_withholdings(user_id, start, end)
+    payroll = None if typed or slips else _payroll_from_books(user_id, start, end)
+    if slips:
+        n_trab, b_trab, t_trab, count = slips
+        r.warnings.append(f"Rendimientos del trabajo tomados de tus nóminas confirmadas ({count} nómina(s) de "
+                          f"{n_trab} trabajador(es)). Si hay nóminas en borrador, confírmalas antes de presentar.")
+    elif payroll:
         b_trab, t_trab, entries = payroll
         n_trab = n_trab or 1
         r.warnings.append(f"Nóminas tomadas de tu contabilidad ({entries} asiento(s) con sueldos 640 y retención 4751). "
@@ -756,16 +763,29 @@ def _payroll_from_books(user_id: int, start: date, end: date):
 
 def calc_190(user_id: int, year: int, period: str = "0A", inputs: dict | None = None) -> CalcResult:
     r = CalcResult("190", year, "0A", inputs=dict(inputs or {}))
+    from ..labor.service import annual_by_employee
+
     rows = _withholding_rows(user_id, date(year, 1, 1), date(year, 12, 31), rental=False)
     for x in rows:
         x["clave"] = "G"
+    employees = annual_by_employee(user_id, year)
+    for x in employees:
+        rows.append({k: x[k] for k in ("nif", "nombre", "clave", "subclave", "base", "retencion", "adicionales", "cp")})
+        if x["indemnizacion_exenta"]:
+            rows.append({"nif": x["nif"], "nombre": x["nombre"], "clave": "L", "subclave": "05",
+                         "base": x["indemnizacion_exenta"], "retencion": ZERO, "cp": x["cp"]})
+    if employees:
+        r.warnings.append(f"Incluye {len(employees)} trabajador(es) con clave A tomados de las nóminas confirmadas, con "
+                          "los datos del modelo 145 que tienes en su ficha. Las indemnizaciones exentas van con clave "
+                          "L.05.")
     r.add("01", "Número total de perceptores", len(rows), "Resumen", kind="int")
     r.add("02", "Importe total de las percepciones", sum((x["base"] for x in rows), ZERO), "Resumen")
     r.add("03", "Importe total de las retenciones", sum((x["retencion"] for x in rows), ZERO), "Resumen")
     r.tables.append({"title": "Registro de perceptores", "columns": ["NIF", "Nombre", "Clave", "Base", "Retención"],
                      "keys": ["nif", "nombre", "clave", "base", "retencion"], "rows": rows})
-    r.warnings.append("Clave G = actividades profesionales. Si tienes empleados, añade sus nóminas (clave A) "
-                      "en el formulario de la AEAT.")
+    if not employees:
+        r.warnings.append("Clave G = actividades profesionales. Si tienes empleados, haz sus nóminas en «Personal» y "
+                          "aparecerán aquí con clave A.")
     r.summary = f"{len(rows)} perceptores en el año"
     return r
 

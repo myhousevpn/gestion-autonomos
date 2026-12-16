@@ -65,9 +65,19 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 - «¿Cuánto me queda por pagar de autónomos y me tocará regularizar?»: `seguridad_social`.
 - «Ya me han cobrado la cuota de noviembre»: `registrar_pago_seguridad_social`.
 
+## Personal, nóminas y territorio foral
+
+- «Contrata a Marta como auxiliar con un indefinido de 20.000 € en 14 pagas desde el lunes»: `trabajador_guardar` (con su modelo 145) y `contrato_guardar`. La respuesta trae el código de contrato del SEPE, el PDF y lo que hay que hacer (alta en la Seguridad Social y Contrat@).
+- «Hazme las nóminas de enero; a Luis súmale 150 € de incentivos»: `nominas_calcular` con `variables_por_contrato`, o `nomina_variables` sobre una nómina; luego `nomina_estado` con `confirmada` y `pagada`. `nomina_ver` explica el cálculo del IRPF paso a paso.
+- «¿Cuánto me cuesta contratar a alguien por 22.000 €?»: `nomina_simular` (no guarda nada). «¿Qué retención le corresponde?»: `retencion_irpf_calcular` con el algoritmo oficial de la AEAT.
+- «¿Cuánto pago de seguros sociales este mes?»: `seguros_sociales_mes`; con el recibo, `seguros_sociales_pagado`.
+- «Calcula el finiquito de Luis si lo despido el 31 de marzo»: `contrato_extinguir` con `simular=true` (por defecto). Solo con el sí del usuario, `simular=false`.
+- «Estoy en Bizkaia: ¿qué presento y cuándo? ¿Está bien TicketBAI?»: `foral_resumen`, `foral_plazos` y `ticketbai_registros`. `ticketbai_enviar` exige `usuario_ha_confirmado=true` tras el «sí» del usuario.
+- «¿De dónde sale este cálculo?»: `fuentes_oficiales` devuelve la norma oficial con su enlace.
+
 ## Herramientas
 
-Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
+Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`, `accounting_tools.py`, `aeat_tools.py`, `labor_tools.py`, `foral_tools.py`, `legal_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
 
 ## Añadir una herramienta
 

@@ -169,12 +169,12 @@ def run(u, env, P):
                 u.evidence(f"MCP · tools/list ({'escritura' if expect_all else 'solo lectura'})", {"method": "tools/list"},
                            {"total": len(tools), "solo_lectura": ro, "herramientas": names})
                 if expect_all:
-                    need(len(tools) == 111, f"Se esperaban 111 herramientas y hay {len(tools)}")
+                    need(len(tools) == 139, f"Se esperaban 139 herramientas y hay {len(tools)}")
                 else:
                     need(len(tools) == ro, "El token de lectura ve herramientas de escritura")
                 return f"{len(tools)} herramientas ({ro} de lectura)"
             return f
-        u.step("Listar herramientas con el token de escritura", "111 herramientas con su descripción y permisos.",
+        u.step("Listar herramientas con el token de escritura", "139 herramientas con su descripción y permisos.",
                tl("rw", True), u.evidence_page)
         u.step("Listar herramientas con el token de solo lectura", "Solo las de lectura.", tl("ro", False),
                u.evidence_page)
@@ -612,10 +612,15 @@ def run(u, env, P):
             return see(A, "aeat_envio_autorizado")
         u.step("La autorización consta en la auditoría", "Evento aeat_envio_autorizado.", audit, A)
 
+    # ------------------------------------------------------------------ personal, foral y fuentes (UAT-51 a UAT-56)
+    from . import sc_labor
+
+    sc_labor.run(u, env, P, S["rw"])
+
     # ------------------------------------------------------------------ cobertura total
     with u.scenario("UAT-47", "Cobertura total de herramientas MCP", "Asistente IA (MCP)",
                     "Comprobar que cada una de las herramientas que ofrece el servidor MCP se ha probado al menos una "
-                    "vez en la UAT.", "Equipo de pruebas", ["UAT-38 a UAT-46 ejecutados."], ["Lista de tools/list"],
+                    "vez en la UAT.", "Equipo de pruebas", ["UAT-38 a UAT-46 y UAT-51 a UAT-56 ejecutados."], ["Lista de tools/list"],
                     [("Inicio", "tools/list"), ("tools/list", "Comparar con las llamadas hechas"),
                      ("Comparar con las llamadas hechas", "¿Falta alguna?"), ("¿Falta alguna?", "Error", "Sí"),
                      ("¿Falta alguna?", "Fin", "No")], kind="Cobertura"):

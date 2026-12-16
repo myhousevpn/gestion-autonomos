@@ -1,0 +1,8 @@
+<ul class="nav nav-pills small mb-3 flex-wrap">
+  {% set ep = request.endpoint %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'labor.index' }}" href="{{ url_for('labor.index') }}"><i class="bi bi-people"></i> Trabajadores</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if ep in ('labor.payslips', 'labor.payslip') }}" href="{{ url_for('labor.payslips') }}"><i class="bi bi-cash-stack"></i> Nóminas</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'labor.social_security' }}" href="{{ url_for('labor.social_security') }}"><i class="bi bi-shield-check"></i> Seguros sociales</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'labor.timesheet' }}" href="{{ url_for('labor.timesheet') }}"><i class="bi bi-clock-history"></i> Registro de jornada</a></li>
+  <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'labor.tramites' }}" href="{{ url_for('labor.tramites') }}"><i class="bi bi-signpost-2"></i> Trámites laborales</a></li>
+</ul>

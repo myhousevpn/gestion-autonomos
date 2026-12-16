@@ -32,7 +32,7 @@ def _node(name: str) -> str:
     if name.rstrip().endswith("?"):
         return (f'"{_q(name)}" [label="{label}", shape=diamond, style="filled", fillcolor="#fff7e6", '
                 f'color="{AMBER}", fontcolor="#7c2d12", margin="0.02,0.02"];')
-    if any(w in low for w in ("error", "aviso", "rechaz", "404", "400", "403", "bloque", "no se envía", "defecto")):
+    if any(w in low for w in ("error", "aviso", "rechaz", "404", "400", "403", "bloqueo", "bloquea", "bloqueado", "no se envía", "defecto")):
         return (f'"{_q(name)}" [label="{label}", shape=box, style="rounded,filled", fillcolor="#fdecec", '
                 f'color="#b91c1c", fontcolor="#7f1d1d"];')
     return (f'"{_q(name)}" [label="{label}", shape=box, style="rounded,filled", fillcolor="{LIGHT}", '

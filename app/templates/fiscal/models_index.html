@@ -31,7 +31,10 @@
   </div></div>
 {% endif %}
 
-{% for group, title in [('IVA', 'IVA'), ('IRPF', 'IRPF y retenciones'), ('IS', 'Impuesto sobre Sociedades'), ('Informativa', 'Declaraciones informativas'), ('Censal', 'Censal')] %}
+{% if impuesto_indirecto != 'IVA' %}<div class="alert alert-info"><i class="bi bi-geo-alt"></i> En {{ 'Canarias' if impuesto_indirecto == 'IGIC' else 'Ceuta y Melilla' }} no hay IVA: tus facturas llevan <strong>{{ impuesto_indirecto }}</strong>, que se declara ante {{ 'la Agencia Tributaria Canaria (420 y 425)' if impuesto_indirecto == 'IGIC' else 'tu Ciudad Autónoma' }}. El IRPF y las retenciones siguen en la AEAT.</div>{% endif %}
+<div class="small mb-3"><i class="bi bi-globe2"></i> ¿Cuentas, valores, inmuebles o criptomonedas fuera de España? <a href="{{ url_for('fiscal.foreign_assets') }}">Bienes en el extranjero</a> (modelos 720 y 721).</div>
+{% set groups = [('IVA', 'IVA')] + ([('IGIC', 'IGIC · Agencia Tributaria Canaria')] if impuesto_indirecto == 'IGIC' or applicable|select('in', ['420', '425'])|list else []) + ([('IPSI', 'IPSI · Ceuta y Melilla')] if impuesto_indirecto == 'IPSI' else []) + [('IRPF', 'IRPF y retenciones'), ('IS', 'Impuesto sobre Sociedades'), ('Informativa', 'Declaraciones informativas'), ('Censal', 'Censal')] %}
+{% for group, title in groups %}
 <h2 class="section-title mt-2">{{ title }}</h2>
 <div class="row g-3 mb-4">
   {% for code, m in models.items() if m.tax == group %}
@@ -57,7 +60,7 @@
         {% endif %}
         <div class="d-flex gap-2">
           <a href="{{ url_for('fiscal.model_detail', code=code) }}" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-calculator"></i> Preparar</a>
-          <a href="{{ m.url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" title="Abrir en la Sede de la AEAT"><i class="bi bi-box-arrow-up-right"></i> AEAT</a>
+          <a href="{{ m.url }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" title="{{ m.org_button }}"><i class="bi bi-box-arrow-up-right"></i> {{ {'AEAT': 'AEAT', 'ATC': 'ATC', 'CIUDAD': 'Web'}[m.org] }}</a>
         </div>
       </div>
     </div>

@@ -120,8 +120,16 @@ def _register_context(app: Flask) -> None:
             settings = UserSettings.query.filter_by(user_id=current_user.id).first()
             profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
         from .ticketbai.service import territory_of
+        from .fiscal.indirectos import tax_for_profile
 
+        has_foreign = False
+        if current_user.is_authenticated:
+            from .models import ForeignAsset
+
+            has_foreign = ForeignAsset.query.filter_by(user_id=current_user.id).first() is not None
         return {
+            "impuesto_indirecto": tax_for_profile(profile),
+            "tiene_bienes_extranjero": has_foreign,
             "brand": settings,
             "profile": profile,
             "territorio_fiscal": territory_of(profile) if profile else "comun",

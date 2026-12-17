@@ -29,6 +29,17 @@ class TaxModel:
     tips: list[str] = field(default_factory=list)
     autoliquidacion: bool = True  # False → declaración informativa
     icon: str = "file-earmark-text"
+    org: str = "AEAT"  # AEAT | ATC (Agencia Tributaria Canaria) | CIUDAD (Ceuta o Melilla)
+    steps: tuple[str, ...] = ()  # pasos de presentación propios (fuera de la AEAT o por formulario web)
+
+    @property
+    def org_name(self) -> str:
+        return {"AEAT": "la Agencia Tributaria (AEAT)", "ATC": "la Agencia Tributaria Canaria",
+                "CIUDAD": "tu Ciudad Autónoma (Ceuta o Melilla)"}[self.org]
+
+    @property
+    def org_button(self) -> str:
+        return {"AEAT": "Abrir en la AEAT", "ATC": "Abrir en la ATC", "CIUDAD": "Abrir la web de mi ciudad"}[self.org]
 
 
 MODELS: dict[str, TaxModel] = {
@@ -308,6 +319,145 @@ MODELS: dict[str, TaxModel] = {
         tips=["Las operaciones vinculadas deben hacerse a valor de mercado y conviene documentarlo (contrato, "
               "cálculo del precio).",
               "Un préstamo de la sociedad al socio (o al revés) es operación vinculada: fija un interés de mercado."],
+    ),
+    # ------------------------------------------------------------------ IGIC (Agencia Tributaria Canaria)
+    "420": TaxModel(
+        code="420", name="Modelo 420 — IGIC. Régimen general. Autoliquidación trimestral", short="IGIC trimestral",
+        tax="IGIC", periodicity="trimestral", org="ATC", icon="percent",
+        url="https://www3.gobiernodecanarias.org/tributos/atc/w/modelo-420",
+        what=("Es el «303» de Canarias: cada trimestre declaras el IGIC que has cobrado en tus facturas (devengado) y "
+              "le restas el IGIC deducible de tus gastos. La diferencia se ingresa o, si es negativa, se compensa en "
+              "los trimestres siguientes (o se pide la devolución en el último)."),
+        who=("Empresarios y profesionales con domicilio en Canarias en el régimen general del IGIC. No lo presentan "
+             "quienes están en el régimen especial del pequeño empresario o profesional (REPEP) ni los inscritos en el "
+             "SII del IGIC."),
+        when=("1T: del 1 al 20 de abril · 2T: del 1 al 20 de julio · 3T: del 1 al 20 de octubre · 4T: del 1 al 31 de "
+              "enero. Con domiciliación, los 15 primeros días del mes (20 en enero)."),
+        how=("IGIC devengado por tipo (7 % general, 3 % superreducido, 5 % reducido, 9,5 % y 15 % incrementados, "
+             "20 % especial y tipo cero) menos el IGIC deducible de operaciones interiores e importaciones. Se rellena "
+             "en el programa de ayuda de la Agencia Tributaria Canaria y se presenta en su sede."),
+        tips=["El IGIC de tus compras a proveedores de la península no existe: esas compras llegan sin IVA y, si son "
+              "bienes, se liquida el IGIC de importación en la aduana (deducible con el DUA).",
+              "Si un trimestre sale negativo, se compensa en los siguientes; en el 4.º puedes pedir la devolución.",
+              "El IRPF (130, 111, 115, Renta) sigue presentándose en la AEAT."],
+        steps=("Descarga el programa de ayuda del modelo 420 desde la página de la ATC (botón «Abrir en la ATC»).",
+               "Crea la autoliquidación del ejercicio y del trimestre con tu NIF y copia los importes de esta página "
+               "en los apartados del mismo nombre (devengado por tipo, deducible, compensación).",
+               "Valida la declaración en el programa y genera el fichero o el PDF.",
+               "Preséntalo en la sede electrónica del Gobierno de Canarias con tu certificado, DNIe o Cl@ve (es "
+               "obligatorio por internet) y paga por domiciliación o con el documento de ingreso.",
+               "Guarda el justificante y márcalo aquí como presentado."),
+    ),
+    "425": TaxModel(
+        code="425", name="Modelo 425 — IGIC. Declaración-resumen anual", short="Resumen anual IGIC",
+        tax="IGIC", periodicity="anual", org="ATC", autoliquidacion=False, icon="calendar3",
+        url="https://www3.gobiernodecanarias.org/tributos/atc/w/modelo-425",
+        what=("Resumen informativo del IGIC del año: operaciones por tipo, cuotas deducibles y volumen de operaciones. "
+              "No se paga nada."),
+        who=("Sujetos pasivos del IGIC en régimen general y los incluidos en el régimen especial del pequeño "
+             "empresario o profesional (que así informan de su volumen de operaciones)."),
+        when="Durante el mes de enero del año siguiente, junto con el último 420 del año.",
+        how=("Se suman los cuatro trimestres. En el pequeño empresario se informa el volumen de operaciones, que "
+             "decide si sigue en el régimen (límite de 50.000 € desde 2026)."),
+        tips=["Las cifras deben cuadrar con tus cuatro 420.",
+              "Si eres pequeño empresario y superas 50.000 €, quedas fuera del régimen al año siguiente: actualiza tu "
+              "censo con el modelo 400."],
+        steps=("Descarga el programa de ayuda del modelo 425 desde la página de la ATC.",
+               "Copia los totales del año de esta página en el programa y valida.",
+               "Preséntalo en la sede del Gobierno de Canarias con tu certificado, DNIe o Cl@ve.",
+               "Guarda el justificante y márcalo aquí como presentado."),
+    ),
+    # ------------------------------------------------------------------ IPSI (Ceuta y Melilla)
+    "IPSI": TaxModel(
+        code="IPSI", name="IPSI — Autoliquidación trimestral de operaciones interiores (Ceuta y Melilla)",
+        short="IPSI trimestral", tax="IPSI", periodicity="trimestral", org="CIUDAD", icon="percent",
+        url="https://oac.tributosceuta.org/3webc/fichaAsunto.do?simular=1&op=26&asunto_ide=1043",
+        what=("En Ceuta y Melilla no hay IVA: los servicios que prestas llevan el IPSI, un impuesto de cada Ciudad "
+              "Autónoma. Cada trimestre ingresas el IPSI que has repercutido en tus facturas."),
+        who=("Empresarios y profesionales que prestan servicios, producen bienes o entregan inmuebles en Ceuta o "
+             "Melilla."),
+        when=("1T, 2T y 3T: los 20 primeros días de abril, julio y octubre. 4T: hasta el 30 de enero en Ceuta y el 31 "
+              "de enero en Melilla."),
+        how=("Base imponible por tipo × tipo de la ordenanza de tu ciudad (servicios: 4 % general). El IPSI que te "
+             "cobran tus proveedores por servicios, inmuebles o electricidad no se deduce (art. 20.3 Ley 8/1991): "
+             "es más gasto de tu actividad."),
+        tips=["Ceuta: autoliquidación con el modelo 001 ante los Servicios Tributarios de Ceuta.",
+              "Melilla: autoliquidación trimestral ante la Ciudad Autónoma (Servicio del IPSI Operaciones interiores).",
+              "En el IRPF, si tus rendimientos tienen derecho a la deducción de Ceuta y Melilla, el pago fraccionado "
+              "(130) y la retención de tus facturas se reducen un 60 %."],
+        steps=("Abre la web de los Servicios Tributarios de tu ciudad (Ceuta) o la sede de la Ciudad Autónoma de "
+               "Melilla.",
+               "Rellena la autoliquidación trimestral del IPSI con la base y la cuota de cada tipo de esta página.",
+               "Preséntala y paga (positivas: en la caja de servicios tributarios o en una entidad colaboradora).",
+               "Guarda el justificante y márcalo aquí como presentado."),
+    ),
+    # ------------------------------------------------------------------ ventanilla única
+    "369": TaxModel(
+        code="369", name="Modelo 369 — IVA. Ventanilla única (régimen de la Unión)", short="IVA ventanilla única",
+        tax="IVA", periodicity="trimestral", icon="globe-europe-africa",
+        url="https://sede.agenciatributaria.gob.es/Sede/iva/iva-comercio-electronico/presentacion-autoliquidaciones-"
+            "periodicas-modelo-369.html",
+        what=("Declaras en España el IVA de otros países de la UE que has cobrado a particulares de esos países: "
+              "ventas a distancia de bienes y servicios de telecomunicaciones, radiodifusión o electrónicos (y otros "
+              "servicios que tributan en el país del cliente). La AEAT reparte lo ingresado a cada país."),
+        who=("Quien se ha dado de alta en la ventanilla única (formulario 035). El alta es obligatoria cuando las "
+             "ventas a particulares de otros países de la UE superan 10.000 € al año (o el año anterior), salvo que "
+             "prefieras registrarte en cada país; también puedes optar por ella sin llegar al umbral."),
+        when=("Trimestral: hasta el último día del mes siguiente (30 de abril, 31 de julio, 31 de octubre y 31 de "
+              "enero). Si un trimestre no hay operaciones, se presenta a cero."),
+        how=("Por cada Estado miembro de consumo: base imponible y cuota a cada tipo (general o reducido) de ese "
+             "país. No se deduce IVA soportado (eso va en el 303) y las correcciones de periodos anteriores se "
+             "declaran aparte."),
+        tips=["Mientras no superes 10.000 € (sumando todos los países), esas ventas llevan IVA español y van al 303.",
+              "La opción por la ventanilla única sin llegar al umbral te vincula al menos dos años.",
+              "Las ventas a empresas de la UE con NIF-IVA no van aquí: son intracomunitarias (349)."],
+        steps=("Abre la página del modelo 369 en la Sede de la AEAT y entra en la presentación del periodo.",
+               "Identifícate con Cl@ve, certificado o DNIe.",
+               "En «Régimen de la Unión», añade cada Estado miembro de consumo con su tipo, base y cuota (los de esta "
+               "página). Si hay rectificativas de periodos anteriores, decláralas en el apartado de correcciones.",
+               "Valida, firma y envía. Paga con una de las formas que ofrece la Sede (pregunta antes de elegir).",
+               "Guarda el justificante y márcalo aquí como presentado."),
+    ),
+    # ------------------------------------------------------------------ bienes en el extranjero
+    "720": TaxModel(
+        code="720", name="Modelo 720 — Declaración informativa de bienes y derechos en el extranjero",
+        short="Bienes en el extranjero", tax="Informativa", periodicity="anual", autoliquidacion=False,
+        icon="globe2", url="https://sede.agenciatributaria.gob.es/Sede/procedimientoini/GI34.shtml",
+        what=("Informas a Hacienda de tus cuentas, valores, fondos, seguros e inmuebles fuera de España cuando "
+              "alguno de los tres bloques supera 50.000 €. No se paga nada."),
+        who=("Residentes fiscales en España titulares, autorizados, beneficiarios o titulares reales de bienes en el "
+             "extranjero: cuentas (saldo a 31 de diciembre o medio del último trimestre), valores-fondos-seguros-rentas "
+             "o inmuebles, por encima de 50.000 € en cada bloque."),
+        when="Del 1 de enero al 31 de marzo del año siguiente.",
+        how=("Cada bloque se mira por separado. Después del primer año solo vuelves a presentarlo si el bloque crece "
+             "más de 20.000 € respecto de la última declaración, y siempre por los bienes que dejas de tener."),
+        tips=["Las criptomonedas no van aquí: van en el modelo 721.",
+              "Si presentas tarde sin requerimiento, la sanción se reduce a la mitad (art. 198 LGT)."],
+        steps=("Abre la página del modelo 720 en la Sede de la AEAT y entra en «Presentación mediante formulario».",
+               "Identifícate con Cl@ve, certificado o DNIe.",
+               "Añade un registro por cada bien de la tabla «Se declara: Sí», con su clave, subclave, condición, país, "
+               "entidad, identificación, fechas, origen (A, M o C) y valoraciones.",
+               "Valida, firma y envía. Guarda el justificante y márcalo aquí como presentado."),
+    ),
+    "721": TaxModel(
+        code="721", name="Modelo 721 — Declaración informativa de monedas virtuales en el extranjero",
+        short="Criptomonedas en el extranjero", tax="Informativa", periodicity="anual", autoliquidacion=False,
+        icon="currency-bitcoin", url="https://sede.agenciatributaria.gob.es/Sede/procedimientoini/GI55.shtml",
+        what=("Informas del saldo de tus criptomonedas guardadas por exchanges o custodios extranjeros cuando, todas "
+              "juntas, valen más de 50.000 € a 31 de diciembre. No se paga nada."),
+        who=("Residentes en España titulares, autorizados, beneficiarios, con poder de disposición o titulares reales "
+             "de monedas virtuales custodiadas por entidades extranjeras. La autocustodia no se declara."),
+        when="Del 1 de enero al 31 de marzo del año siguiente.",
+        how=("Por cada moneda: custodio (nombre, país, NIF si lo tiene), denominación y siglas, número de unidades a 31 "
+             "de diciembre, valor unitario en euros y fuente de la cotización. Los años siguientes, solo si el saldo "
+             "crece más de 20.000 € o si dejas de tener alguna."),
+        tips=["Los saldos en exchanges españoles no van al 721 (los declara el propio exchange en el modelo 172).",
+              "Guarda la captura de la cotización del 31 de diciembre que uses."],
+        steps=("Abre la página del modelo 721 en la Sede de la AEAT (formulario web).",
+               "Identifícate con Cl@ve, certificado o DNIe.",
+               "Añade un registro por cada moneda de la tabla con «Se declara: Sí»: custodio, moneda, unidades, valor "
+               "unitario, fuente de la cotización y origen (A, M o C).",
+               "Valida, firma y envía. Guarda el justificante y márcalo aquí como presentado."),
     ),
 }
 

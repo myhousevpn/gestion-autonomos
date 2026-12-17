@@ -20,11 +20,11 @@ bp = Blueprint("bio", __name__, url_prefix="/mi-perfil")
 
 BOOL_FIELDS = ("retenciones_70", "tiene_empleados", "paga_profesionales", "alquila_local", "operaciones_ue",
                "operaciones_fuera_ue", "operaciones_347", "actividad_exenta", "trabaja_por_cuenta_ajena",
-               "nuevo_autonomo", "renta_anterior_a_devolver",
+               "nuevo_autonomo", "renta_anterior_a_devolver", "oss_registrado",
                # empresa
                "paga_administrador", "reparte_dividendos", "operaciones_vinculadas", "cuota_200_positiva",
                "entidad_patrimonial", "ejercicio_no_natural")
-MONEY_FIELDS = ("cifra_negocios_anterior", "activo_total", "plantilla_media")
+MONEY_FIELDS = ("cifra_negocios_anterior", "activo_total", "plantilla_media", "ventas_ue_particulares_anterior")
 
 
 def _parse_amount(raw):
@@ -83,6 +83,15 @@ def apply_bio(p: TaxProfile, data: dict, *, bools_present: bool = True) -> list[
                 errors.append("Las cifras de negocios, activo y plantilla no pueden ser negativas.")
             else:
                 setattr(p, f, value)
+    if "igic_regimen" in data:
+        if data["igic_regimen"] not in {"general", "repep"}:
+            errors.append("Régimen del IGIC no válido.")
+        elif data["igic_regimen"] == "repep" and (data.get("situacion") or p.situacion) == "empresa":
+            errors.append("El régimen del pequeño empresario del IGIC es solo para personas físicas.")
+        else:
+            p.igic_regimen = data["igic_regimen"]
+    if "oss_desde" in data:
+        p.oss_desde = parse_date(data.get("oss_desde")) if data.get("oss_desde") else None
     if "forma_juridica" in data:
         p.forma_juridica = data["forma_juridica"] if data["forma_juridica"] in soc.FORMAS_JURIDICAS else None
     if data.get("modalidad_202") in soc.MODALIDADES_202:

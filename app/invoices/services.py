@@ -13,8 +13,8 @@ from decimal import Decimal
 from sqlalchemy import func
 
 from ..extensions import db
-from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, OPERATION_KINDS, VERIFACTU_INVOICE_TYPES, Contact,
-                      Invoice, InvoiceLine, InvoiceSeries, TaxProfile, utcnow)
+from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, OPERATION_KINDS, TAX_KINDS, VERIFACTU_INVOICE_TYPES,
+                      Contact, Invoice, InvoiceLine, InvoiceSeries, TaxProfile, utcnow)
 from ..utils import parse_date, parse_decimal
 from ..ticketbai import service as ticketbai
 from ..verifactu import service as verifactu
@@ -57,8 +57,10 @@ def contact_snapshot(inv: Invoice, contact: Contact | None) -> None:
                                                   contact.province, None if contact.country == "ES" else contact.country]))
 
 
-def parse_lines(form) -> list[InvoiceLine]:
+def parse_lines(form, tax: str = "IVA", default_rate: Decimal = Decimal("21"), oss: bool = False) -> list[InvoiceLine]:
     """Lines arrive as parallel arrays: line_desc[], line_qty[], line_price[]…"""
+    from ..fiscal import indirectos
+
     descs = form.getlist("line_desc")
     qtys = form.getlist("line_qty")
     prices = form.getlist("line_price")
@@ -71,16 +73,24 @@ def parse_lines(form) -> list[InvoiceLine]:
         price = parse_decimal(prices[i] if i < len(prices) else "0")
         if not desc and not price:
             continue
-        vat = parse_decimal(vats[i] if i < len(vats) else "21")
-        if vat not in VALID_VAT_RATES:
-            raise InvoiceError(f"Tipo de IVA no válido en la línea {i + 1}: {vat} %")
+        raw = vats[i] if i < len(vats) and str(vats[i]).strip() != "" else None
+        vat = parse_decimal(raw, default_rate) if raw is not None else default_rate
+        if oss:
+            if vat < 0 or vat > Decimal("27"):
+                raise InvoiceError(f"Tipo de IVA del país del cliente no válido en la línea {i + 1}: {vat} %")
+        elif vat not in (VALID_VAT_RATES if tax == "IVA" else indirectos.valid_rates(tax)):
+            raise InvoiceError(f"Tipo de {tax} no válido en la línea {i + 1}: {vat} %"
+                               + (" (tipos del IGIC: 0, 1, 3, 5, 7, 9,5, 15 y 20 %)" if tax == "IGIC" else
+                                  " (el IPSI va del 0,5 % al 10 % según la ordenanza de tu ciudad)" if tax == "IPSI"
+                                  else ""))
         lines.append(InvoiceLine(
             position=i, description=desc or "Concepto",
             quantity=parse_decimal(qtys[i] if i < len(qtys) else "1", Decimal("1")),
             unit_price=price,
             discount_pct=parse_decimal(discounts[i] if i < len(discounts) else "0"),
             vat_rate=vat,
-            surcharge_rate=parse_decimal(surcharges[i] if i < len(surcharges) else "0"),
+            surcharge_rate=Decimal("0") if tax != "IVA" or oss else
+            parse_decimal(surcharges[i] if i < len(surcharges) else "0"),
         ))
     if not lines:
         raise InvoiceError("Añade al menos una línea con concepto e importe.")
@@ -143,6 +153,19 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
     inv.due_date = parse_date(form.get("due_date"))
     kind = form.get("operation_kind", "nacional")
     inv.operation_kind = kind if kind in OPERATION_KINDS else "nacional"
+    from ..fiscal import indirectos
+
+    profile = TaxProfile.query.filter_by(user_id=user_id).first()
+    tax = (form.get("tax_kind") or inv.tax_kind or "").upper()
+    if not inv.id and not form.get("tax_kind"):
+        tax = indirectos.tax_for_profile(profile)
+    inv.tax_kind = tax if tax in TAX_KINDS else indirectos.tax_for_profile(profile)
+    if inv.tax_kind != "IVA" and inv.operation_kind in {"intracomunitaria", "oss"}:
+        raise InvoiceError(f"Con {inv.tax_kind} no hay operaciones intracomunitarias ni ventanilla única: las ventas "
+                           "a otros países son exportaciones (elige «Exportación»).")
+    inv.oss_country = None
+    if inv.operation_kind == "oss":
+        inv.oss_country = indirectos.eu_code((form.get("oss_country") or inv.contact_country or "").upper()[:2])
     ik = (form.get("intracom_key") or "").strip().upper()[:1]
     inv.intracom_key = ik if ik in {"E", "A", "S", "I", "T", "M", "H", "R", "D", "C"} else None
     inv.irpf_rate = parse_decimal(form.get("irpf_rate"), Decimal("0"))
@@ -153,13 +176,33 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
     inv.legal_mention = (form.get("legal_mention") or "").strip()[:255]
     inv.payment_method = (form.get("payment_method") or "").strip()[:60]
 
+    oss = inv.operation_kind == "oss"
+    default = indirectos.EU_STANDARD_RATES.get(inv.oss_country or "", Decimal("21")) if oss else \
+        indirectos.default_rate(inv.tax_kind, profile)
     inv.lines.clear()
-    for line in parse_lines(form):
+    for line in parse_lines(form, inv.tax_kind, default, oss):
         inv.lines.append(line)
+    if oss:
+        inv.irpf_rate = Decimal("0")  # un particular de otro país no practica retención
+        std = indirectos.EU_STANDARD_RATES.get(inv.oss_country or "")
+        odd = [ln for ln in inv.lines if std is not None and Decimal(ln.vat_rate) != std]
+        if odd and form.get("oss_reduced_ok") not in ("on", "1", "true", "True"):
+            raise InvoiceError(
+                f"El tipo general del IVA de {indirectos.country_name(inv.oss_country)} es el {std.normalize():f} %. "
+                f"Si tu producto lleva allí un tipo reducido ({Decimal(odd[0].vat_rate).normalize():f} %), compruébalo "
+                f"en la base de datos TEDB de la Comisión Europea ({indirectos.TEDB_URL}) y marca «He comprobado el "
+                "tipo reducido».")
+    repep = inv.direction == "emitida" and inv.tax_kind == "IGIC" and indirectos.is_repep(profile)
+    if repep and inv.operation_kind == "nacional":
+        inv.operation_kind = "exenta"  # REPEP: operaciones exentas, sin repercutir IGIC (art. 90 DL 1/2025)
     if inv.operation_kind in {"intracomunitaria", "exportacion", "exenta", "no_sujeta"} and inv.direction == "emitida":
         for line in inv.lines:
             line.vat_rate = Decimal("0")
             line.surcharge_rate = Decimal("0")
+    for mention in indirectos.invoice_mentions(inv, profile):
+        if mention not in (inv.legal_mention or ""):
+            inv.legal_mention = ((inv.legal_mention + " · ") if inv.legal_mention else "") + mention
+            inv.legal_mention = inv.legal_mention[:255]
     inv.recompute_totals()
     return inv
 
@@ -199,7 +242,7 @@ HISTORIC_RATES = {Decimal(x) for x in ("0", "2", "4", "5", "7.5", "10", "21")}
 
 def vat_rate_errors(inv: Invoice) -> list[str]:
     """Comprueba que el tipo de IVA de cada línea estaba vigente en la fecha de la operación."""
-    if inv.direction != "emitida" or inv.operation_kind != "nacional":
+    if inv.direction != "emitida" or inv.operation_kind != "nacional" or (inv.tax_kind or "IVA") != "IVA":
         return []
     when = inv.operation_date or inv.issue_date
     if when is None or when < date(2025, 1, 1):
@@ -230,7 +273,9 @@ def legal_checks(inv: Invoice) -> list[str]:
     if complete:
         if not inv.contact_name:
             errors.append("Una factura completa debe identificar al destinatario (nombre o razón social).")
-        if not inv.contact_nif:
+        # Un particular de otro Estado miembro (ventanilla única) no tiene NIF español: art. 6.1.d solo lo exige
+        # en los casos que enumera (destinatario empresario, entregas intracomunitarias exentas…).
+        if not inv.contact_nif and inv.operation_kind != "oss":
             errors.append("Una factura completa debe incluir el NIF del destinatario (art. 6.1.d RD 1619/2012).")
         if not inv.contact_address:
             errors.append("Una factura completa debe incluir el domicilio del destinatario (art. 6.1.e). "
@@ -251,6 +296,12 @@ def legal_checks(inv: Invoice) -> list[str]:
         if not inv.contact_nif:
             errors.append("Una operación intracomunitaria exige el NIF-IVA del cliente (compruébalo en VIES).")
     errors += vat_rate_errors(inv)
+    if inv.invoice_type in {"F2", "R5"} and inv.operation_kind == "oss":
+        errors.append("Las ventas a distancia a particulares de otros países de la UE exigen factura completa "
+                      "(art. 4.3 RD 1619/2012).")
+    from ..fiscal import indirectos
+
+    errors += indirectos.oss_problems(inv, TaxProfile.query.filter_by(user_id=inv.user_id).first())
     if inv.operation_kind == "exenta" and not inv.legal_mention:
         errors.append("En una operación exenta debes indicar en «Mención legal» el precepto que la ampara "
                       "(p. ej. «Exenta según art. 20.Uno.9º LIVA») (art. 6.1.j).")
@@ -325,7 +376,12 @@ def default_irpf_rate(profile: TaxProfile | None) -> Decimal:
     if profile.situacion == "empresa":
         # Las sociedades no soportan retención en sus facturas (salvo casos como el alquiler de inmuebles urbanos)
         return Decimal(profile.irpf_default_rate or 0)
-    return Decimal("7") if profile.nuevo_autonomo else Decimal(profile.irpf_default_rate or 15)
+    rate = Decimal("7") if profile.nuevo_autonomo else Decimal(profile.irpf_default_rate or 15)
+    if profile.comunidad_autonoma in {"CE", "ML"} and rate in {Decimal("15"), Decimal("7")}:
+        # Rendimientos con derecho a la deducción por rentas obtenidas en Ceuta o Melilla (art. 68.4 LIRPF): la
+        # retención se reduce un 60 % (art. 95 RIRPF): 6 % (o 2,8 % los años de inicio).
+        rate = (rate * Decimal("0.4")).quantize(Decimal("0.01"))
+    return rate
 
 
 def set_paid(inv: Invoice, paid: bool, when: date | None = None) -> None:

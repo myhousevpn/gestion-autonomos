@@ -67,5 +67,12 @@ _reg(Tool("guardar_perfil_fiscal", "Completar o actualizar mi perfil fiscal",
                                             "description": "Empresa de nueva creación: primer año con base imponible "
                                                            "positiva (tipo del 15 % ese año y el siguiente)"},
               "modalidad_202": {"type": "string", "enum": list(soc.MODALIDADES_202)},
+              "igic_regimen": {"type": "string", "enum": ["general", "repep"],
+                               "description": "Canarias: general (repercute IGIC, 420) o pequeño empresario (sin IGIC)"},
+              "oss_desde": _DATE,
+              "ventas_ue_particulares_anterior": {"type": "number", "minimum": 0,
+                                                  "description": "Ventas a distancia y servicios electrónicos a "
+                                                                 "particulares de la UE del año pasado que no están en "
+                                                                 "la app (umbral de 10.000 €)"},
               **{f: {"type": "boolean"} for f in BOOL_FIELDS}},
            "additionalProperties": False}, guardar_perfil_fiscal, write=True))

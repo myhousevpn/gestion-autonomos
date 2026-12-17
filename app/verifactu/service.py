@@ -162,23 +162,32 @@ CALIFICACION = {"nacional": "S1", "isp": "S2", "intracomunitaria": "N2", "export
 
 
 def _desglose_xml(inv: Invoice) -> str:
+    """Desglose por tipo. Impuesto (lista L1): 01 IVA, 02 IPSI, 03 IGIC. La clave de régimen solo se informa en IVA
+    e IGIC (listas L8A y L8B); con IPSI se omite. Ventanilla única: clave 17 y operación no sujeta en España por
+    reglas de localización (N2). Exenciones del IGIC sin equivalente en la LIVA (REPEP): E6 «Exenta por otros»
+    (FAQ para desarrolladores de Verifactu de la AEAT)."""
+    from ..fiscal.indirectos import VERIFACTU_TAX
+
+    tax = inv.tax_kind or "IVA"
+    impuesto = f"<sum1:Impuesto>{VERIFACTU_TAX.get(tax, '01')}</sum1:Impuesto>"
     parts = []
     for g in inv.vat_breakdown():
+        clave = "" if tax == "IPSI" else "<sum1:ClaveRegimen>{}</sum1:ClaveRegimen>"
         if inv.operation_kind in {"exenta"}:
             parts.append(
-                "<sum1:DetalleDesglose><sum1:Impuesto>01</sum1:Impuesto><sum1:ClaveRegimen>01</sum1:ClaveRegimen>"
-                "<sum1:OperacionExenta>E1</sum1:OperacionExenta>"
+                "<sum1:DetalleDesglose>" + impuesto + clave.format("01") +
+                f"<sum1:OperacionExenta>{'E1' if tax == 'IVA' else 'E6'}</sum1:OperacionExenta>"
                 f"<sum1:BaseImponibleOimporteNoSujeto>{fmt_amount(g['base'])}</sum1:BaseImponibleOimporteNoSujeto>"
                 "</sum1:DetalleDesglose>")
             continue
-        clave_regimen = "02" if inv.operation_kind == "exportacion" else "01"
-        calif = CALIFICACION.get(inv.operation_kind, "S1")
-        body = ("<sum1:DetalleDesglose><sum1:Impuesto>01</sum1:Impuesto>"
-                f"<sum1:ClaveRegimen>{clave_regimen}</sum1:ClaveRegimen>"
+        clave_regimen = "02" if inv.operation_kind == "exportacion" else "17" if inv.operation_kind == "oss" else "01"
+        calif = "N2" if inv.operation_kind == "oss" else CALIFICACION.get(inv.operation_kind, "S1")
+        body = ("<sum1:DetalleDesglose>" + impuesto + clave.format(clave_regimen) +
                 f"<sum1:CalificacionOperacion>{calif}</sum1:CalificacionOperacion>")
         if calif == "S1":
             body += f"<sum1:TipoImpositivo>{fmt_amount(g['rate'])}</sum1:TipoImpositivo>"
-        body += f"<sum1:BaseImponibleOimporteNoSujeto>{fmt_amount(g['base'])}</sum1:BaseImponibleOimporteNoSujeto>"
+        amount = Decimal(g["base"]) + (Decimal(g["vat"]) if inv.operation_kind == "oss" else Decimal("0"))
+        body += f"<sum1:BaseImponibleOimporteNoSujeto>{fmt_amount(amount)}</sum1:BaseImponibleOimporteNoSujeto>"
         if calif == "S1":
             body += f"<sum1:CuotaRepercutida>{fmt_amount(g['vat'])}</sum1:CuotaRepercutida>"
             if g["surcharge"]:
@@ -250,6 +259,10 @@ def register_alta(inv: Invoice) -> VerifactuRecord | None:
     cuota = Decimal(inv.vat_total) + Decimal(inv.surcharge_total)
     # ImporteTotal = base + cuotas (sin restar la retención de IRPF)
     importe = Decimal(inv.base_total) + cuota
+    if inv.operation_kind == "oss":
+        # Ventanilla única: en España la operación no está sujeta (N2); el IVA del otro Estado miembro forma parte del
+        # importe no sujeto y no es cuota repercutida española.
+        cuota = Decimal("0")
     fields = {
         "nif": profile.nif.strip().upper(), "num_serie": inv.number, "fecha": fmt_date(inv.issue_date),
         "tipo": inv.invoice_type, "cuota": fmt_amount(cuota), "importe": fmt_amount(importe),

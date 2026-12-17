@@ -38,17 +38,17 @@
       </div>
       <div class="table-responsive">
       <table class="table align-middle table-stack">
-        <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Dto.</th><th class="num">IVA</th><th class="num">Importe</th></tr></thead>
+        <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Dto.</th><th class="num">{{ inv.tax_kind or 'IVA' }}</th><th class="num">Importe</th></tr></thead>
         <tbody>{% for l in inv.lines %}<tr>
           <td data-label="Descripción">{{ l.description }}</td><td data-label="Cantidad" class="num">{{ l.quantity|num }}</td>
           <td data-label="Precio" class="num">{{ l.unit_price|eur }}</td><td data-label="Dto." class="num">{{ l.discount_pct|pct if l.discount_pct else '' }}</td>
-          <td data-label="IVA" class="num">{{ l.vat_rate|pct }}</td><td data-label="Importe" class="num fw-semibold">{{ l.base|eur }}</td></tr>{% endfor %}</tbody>
+          <td data-label="{{ inv.tax_kind or 'IVA' }}" class="num">{{ l.vat_rate|pct }}</td><td data-label="Importe" class="num fw-semibold">{{ l.base|eur }}</td></tr>{% endfor %}</tbody>
       </table>
       </div>
       <div class="card-body">
         <div class="totals-box ms-auto" style="max-width:340px">
           <div class="row-t"><span>Base imponible</span><span class="num">{{ inv.base_total|eur }}</span></div>
-          {% for g in inv.vat_breakdown() %}<div class="row-t"><span>IVA {{ g.rate|pct }} s/ {{ g.base|eur }}</span><span class="num">{{ g.vat|eur }}</span></div>{% endfor %}
+          {% for g in inv.vat_breakdown() %}<div class="row-t"><span>{{ inv.tax_label }} {{ g.rate|pct }} s/ {{ g.base|eur }}</span><span class="num">{{ g.vat|eur }}</span></div>{% endfor %}
           {% if inv.surcharge_total|float %}<div class="row-t"><span>Recargo equivalencia</span><span class="num">{{ inv.surcharge_total|eur }}</span></div>{% endif %}
           {% if inv.irpf_total|float %}<div class="row-t"><span>Retención IRPF {{ inv.irpf_rate|pct }}</span><span class="num">-{{ inv.irpf_total|eur }}</span></div>{% endif %}
           <div class="row-t grand"><span>Total</span><span>{{ inv.total|eur }}</span></div>

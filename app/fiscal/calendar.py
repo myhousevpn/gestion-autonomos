@@ -93,10 +93,40 @@ def _mk(model: str, fy: int, period: str, start: date, end: date, domic: bool = 
                     approximate=approximate)
 
 
+def _territorial_models(profile) -> list[str]:
+    """IGIC (Canarias), IPSI (Ceuta y Melilla), ventanilla única y bienes en el extranjero."""
+    from .indirectos import is_repep, tax_for_profile
+
+    out: list[str] = []
+    tax = tax_for_profile(profile)
+    if tax == "IGIC":
+        out += ["425"] if is_repep(profile) else ["420", "425"]
+    elif tax == "IPSI":
+        out.append("IPSI")
+    if getattr(profile, "oss_registrado", False):
+        out.append("369")
+    uid = getattr(profile, "user_id", None)
+    if uid:
+        from ..models import ForeignAsset
+
+        kinds = {k for (k,) in ForeignAsset.query.with_entities(ForeignAsset.kind).filter_by(user_id=uid).all()}
+        if kinds - {"M"}:
+            out.append("720")
+        if "M" in kinds:
+            out.append("721")
+    return out
+
+
 def applicable_models(profile) -> list[str]:
     """Modelos periódicos que aplican según el perfil fiscal del usuario."""
     if profile is None:
         return ["303", "390", "130", "100", "347"]
+    return _applicable_models(profile) + [m for m in _territorial_models(profile)
+                                          if getattr(profile, "situacion", "autonomo") in {"autonomo", "empresa"}
+                                          or m in {"720", "721"}]
+
+
+def _applicable_models(profile) -> list[str]:
     situacion = getattr(profile, "situacion", "autonomo")
     if situacion in {"no_autonomo", "societario"}:
         return ["100"]  # la sociedad presenta sus propios modelos; el no autónomo, solo la Renta
@@ -171,8 +201,32 @@ def deadlines_for_fiscal_year(fy: int, models: list[str] | None = None) -> list[
             d = _mk(model, fy, "0A", date(fy + 1, 4, 1), date(fy + 1, 6, 30), approximate=True)
             d.notes.append("La AEAT publica cada año la fecha exacta de inicio de la campaña de Renta.")
             out.append(d)
+        elif model == "420":
+            # ATC: 1-20 de abril, julio y octubre; enero completo. Domiciliación: 15 primeros días (20 en enero).
+            for q, m in ((1, 4), (2, 7), (3, 10)):
+                d = _mk(model, fy, f"{q}T", date(fy, m, 1), date(fy, m, 20), domic=False)
+                d.domiciliation_end = next_business_day(date(fy, m, 15))
+                out.append(d)
+            d = _mk(model, fy, "4T", date(fy + 1, 1, 1), date(fy + 1, 1, 31), domic=False)
+            d.domiciliation_end = next_business_day(date(fy + 1, 1, 20))
+            out.append(d)
+        elif model == "425":
+            out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 1, 31), domic=False))
+        elif model == "IPSI":
+            for q, m in ((1, 4), (2, 7), (3, 10)):
+                out.append(_mk(model, fy, f"{q}T", date(fy, m, 1), date(fy, m, 20), domic=False))
+            d = _mk(model, fy, "4T", date(fy + 1, 1, 1), date(fy + 1, 1, 30), domic=False)
+            d.notes.append("4.º trimestre: hasta el 30 de enero en Ceuta y el 31 en Melilla (la app avisa con el "
+                           "más temprano).")
+            out.append(d)
+        elif model == "369":
+            for q, (m, last) in enumerate([(4, 30), (7, 31), (10, 31)], start=1):
+                out.append(_mk(model, fy, f"{q}T", date(fy, m, 1), date(fy, m, last), domic=False))
+            out.append(_mk(model, fy, "4T", date(fy + 1, 1, 1), date(fy + 1, 1, 31), domic=False))
+        elif model in {"720", "721"}:
+            out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 3, 31), domic=False))
     for d in out:
-        if d.model in {"130", "131", "303", "111", "115", "123", "200", "202"} and d.domiciliation_end:
+        if d.model in {"130", "131", "303", "111", "115", "123", "200", "202", "420"} and d.domiciliation_end:
             d.notes.append(f"Si domicilias el pago, presenta antes del {d.domiciliation_end:%d/%m/%Y}.")
     return sorted(out, key=lambda d: (d.end, d.model))
 
@@ -183,7 +237,8 @@ def deadlines_between(start: date, end: date, profile=None) -> list[Deadline]:
     for fy in range(start.year - 1, end.year + 1):
         for d in deadlines_for_fiscal_year(fy, models):
             if d.end >= start and d.start <= end:
-                if profile is not None and is_foral(profile.comunidad_autonoma) and d.model != "100":
+                if profile is not None and is_foral(profile.comunidad_autonoma) and d.model not in {
+                        "100", "720", "721", "369"}:
                     d.notes.append("Territorio foral: confirma el plazo en tu Hacienda Foral.")
                 result.append(d)
     return sorted(result, key=lambda d: (d.end, d.model))

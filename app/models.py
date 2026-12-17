@@ -213,6 +213,13 @@ class TaxProfile(db.Model):
     # Territorio fiscal: común (AEAT) o foral (Haciendas Forales del País Vasco y Navarra)
     territorio = db.Column(db.String(10), nullable=False, default="comun")  # comun | araba | bizkaia | gipuzkoa | navarra
     rendimiento_penultimo = db.Column(db.Numeric(12, 2))  # País Vasco: pago fraccionado = 5 % del penúltimo año
+    # Canarias: régimen del IGIC (general | repep = pequeño empresario o profesional, arts. 89-91 DL 1/2025)
+    igic_regimen = db.Column(db.String(10), nullable=False, default="general")
+    # Ventanilla única de la UE (régimen de la Unión, modelo 369): alta con el formulario 035
+    oss_registrado = db.Column(db.Boolean, nullable=False, default=False)
+    oss_desde = db.Column(db.Date)
+    # Ventas a particulares de otros países de la UE del año anterior que no están en la app (umbral de 10.000 €)
+    ventas_ue_particulares_anterior = db.Column(db.Numeric(12, 2))
     # Empleador: código de cuenta de cotización (CCC) de la Seguridad Social
     ccc = db.Column(db.String(20))
     convenio_colectivo = db.Column(db.String(200))
@@ -351,6 +358,8 @@ EXPENSE_CATEGORIES = {
 INCOME_CATEGORIES = {
     "ventas": "Ventas de bienes",
     "servicios": "Prestación de servicios",
+    "servicios_electronicos": "Servicios electrónicos, de telecomunicaciones o de radiodifusión (descargas, SaaS, "
+                              "streaming…)",
     "subvenciones": "Subvenciones",
     "otros_ingresos": "Otros ingresos",
 }
@@ -359,11 +368,24 @@ INCOME_CATEGORIES = {
 OPERATION_KINDS = {
     "nacional": "Operación interior (IVA español)",
     "intracomunitaria": "Intracomunitaria (UE, con NIF-IVA)",
+    "oss": "Venta a un particular de otro país de la UE con el IVA de ese país (ventanilla única, OSS)",
     "exportacion": "Exportación / importación (fuera de la UE)",
     "isp": "Inversión del sujeto pasivo (ISP)",
     "exenta": "Exenta de IVA (art. 20 LIVA)",
     "no_sujeta": "No sujeta a IVA",
 }
+
+# Impuesto indirecto de la factura: IVA (península y Baleares), IGIC (Canarias) o IPSI (Ceuta y Melilla)
+TAX_KINDS = {"IVA": "IVA", "IGIC": "IGIC (Canarias)", "IPSI": "IPSI (Ceuta y Melilla)"}
+
+
+def operation_kinds_for(tax: str) -> dict:
+    """Tipos de operación con el nombre del impuesto que corresponde (IGIC o IPSI fuera del territorio del IVA)."""
+    if tax == "IVA":
+        return dict(OPERATION_KINDS)
+    return {"nacional": f"Operación interior ({tax})", "exportacion": "Exportación / importación (fuera de "
+            + ("Canarias)" if tax == "IGIC" else "Ceuta y Melilla)"), "isp": f"Inversión del sujeto pasivo ({tax})",
+            "exenta": f"Exenta de {tax}", "no_sujeta": f"No sujeta a {tax}"}
 
 # Claves Verifactu de tipo de factura (TipoFactura).
 VERIFACTU_INVOICE_TYPES = {
@@ -415,6 +437,8 @@ class Invoice(db.Model):
 
     category = db.Column(db.String(40))
     operation_kind = db.Column(db.String(20), nullable=False, default="nacional")
+    tax_kind = db.Column(db.String(5), nullable=False, default="IVA")  # IVA | IGIC (Canarias) | IPSI (Ceuta, Melilla)
+    oss_country = db.Column(db.String(2))  # ventanilla única: Estado miembro de consumo
     intracom_key = db.Column(db.String(1))  # 349: E, A, S, I…
     aeat_concept = db.Column(db.String(3))  # libros registro: concepto de ingreso (I01…) o gasto (G01…); vacío = por categoría
     accounting_account = db.Column(db.String(12))  # cuenta del PGC (p. ej. 629 o 217); vacía = según la categoría
@@ -463,6 +487,15 @@ class Invoice(db.Model):
     @property
     def quarter(self) -> int:
         return (self.issue_date.month - 1) // 3 + 1
+
+    @property
+    def tax_label(self) -> str:
+        """Nombre del impuesto en la factura: IVA, IGIC, IPSI o «IVA de Alemania» (ventanilla única)."""
+        if self.operation_kind == "oss":
+            from .fiscal.indirectos import country_name
+
+            return f"IVA de {country_name(self.oss_country or self.contact_country)}"
+        return self.tax_kind or "IVA"
 
     @property
     def deductible_vat(self) -> Decimal:
@@ -974,6 +1007,8 @@ class Quote(db.Model):
 
     category = db.Column(db.String(40), default="servicios")
     operation_kind = db.Column(db.String(20), nullable=False, default="nacional")
+    tax_kind = db.Column(db.String(5), nullable=False, default="IVA")  # IVA | IGIC | IPSI
+    oss_country = db.Column(db.String(2))
     irpf_rate = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("0"))
     base_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
     vat_total = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
@@ -1378,3 +1413,56 @@ class TimeEntry(db.Model):
         if total < 0:
             total += 24 * 60
         return max(total - int(self.break_minutes or 0), 0)
+
+
+# ---------------------------------------------------------------------------
+# Bienes, derechos y monedas virtuales en el extranjero (modelos 720 y 721)
+# ---------------------------------------------------------------------------
+class ForeignAsset(db.Model):
+    """Un bien o derecho situado en el extranjero (Orden HAP/72/2013, modelo 720) o una moneda virtual custodiada
+    por una entidad extranjera (Orden HFP/886/2023, modelo 721). Las valoraciones de cada año van aparte."""
+
+    __tablename__ = "foreign_assets"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = db.Column(db.String(1), nullable=False)  # C cuenta · V valores · I IIC · S seguros y rentas · B inmueble · M moneda virtual
+    subkind = db.Column(db.String(1), nullable=False, default="1")  # subclave oficial (720); M: sin subclave
+    condition = db.Column(db.String(1), nullable=False, default="1")  # 720: 1-8 · 721: T, A, B, P, R
+    description = db.Column(db.String(255), nullable=False)
+    country = db.Column(db.String(2), nullable=False)  # país donde está el bien o la entidad (ISO 3166-1)
+    entity_name = db.Column(db.String(120))  # banco, gestora, aseguradora o custodio (721)
+    entity_id = db.Column(db.String(40))  # NIF/NIF-IVA, BIC o identificación del custodio
+    entity_address = db.Column(db.String(255))
+    identifier = db.Column(db.String(64))  # IBAN o nº de cuenta, ISIN, referencia del inmueble, siglas de la moneda
+    acquired_on = db.Column(db.Date)  # fecha de apertura, adquisición o incorporación
+    extinguished_on = db.Column(db.Date)  # fecha de cancelación, venta o fin de la condición
+    ownership_pct = db.Column(db.Numeric(5, 2), nullable=False, default=Decimal("100"))
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    values = db.relationship("ForeignAssetValue", back_populates="asset", cascade="all, delete-orphan",
+                             order_by="ForeignAssetValue.year")
+
+    def value_for(self, year: int) -> "ForeignAssetValue | None":
+        return next((v for v in self.values if v.year == year), None)
+
+
+class ForeignAssetValue(db.Model):
+    """Valoración de un bien en el extranjero a 31 de diciembre (o a la fecha de extinción) de un ejercicio."""
+
+    __tablename__ = "foreign_asset_values"
+
+    id = db.Column(db.Integer, primary_key=True)
+    asset_id = db.Column(db.Integer, db.ForeignKey("foreign_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False)
+    value = db.Column(db.Numeric(14, 2), nullable=False, default=Decimal("0"))  # 720 valoración 1 · 721 saldo en euros
+    average_q4 = db.Column(db.Numeric(14, 2))  # cuentas: saldo medio del último trimestre (720 valoración 2)
+    units = db.Column(db.Numeric(26, 8))  # 721: número de monedas
+    unit_price = db.Column(db.Numeric(24, 10))  # 721: valor de una unidad en euros
+    price_source = db.Column(db.String(50))  # 721: plataforma o web de la cotización
+    sale_amount = db.Column(db.Numeric(14, 2))  # inmuebles transmitidos: importe de la transmisión
+
+    asset = db.relationship("ForeignAsset", back_populates="values")
+
+    __table_args__ = (db.UniqueConstraint("asset_id", "year", name="uq_foreign_asset_year"),)

@@ -137,6 +137,9 @@ def _sujeta_no_exenta(groups, tipo="S1") -> str:
 
 def _desglose_bloque(kind: str, groups, is_service: bool) -> str:
     total = sum((Decimal(g["base"]) for g in groups), Decimal("0"))
+    if kind == "oss":  # ventanilla única: no sujeta por reglas de localización (el IVA del otro país forma parte)
+        total += sum((Decimal(g.get("vat", g.get("cuota", 0)) or 0) for g in groups), Decimal("0"))
+        return f"<NoSujeta><DetalleNoSujeta><Causa>RL</Causa><Importe>{amt(total)}</Importe></DetalleNoSujeta></NoSujeta>"
     if kind == "nacional":
         return _sujeta_no_exenta(groups, "S1")
     if kind == "isp":

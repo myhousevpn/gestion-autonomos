@@ -619,11 +619,14 @@ def run(u, env, P):
     from . import sc_labor
 
     sc_labor.run(u, env, P, S["rw"])
+    from . import sc_territorial
+
+    sc_territorial.run(u, env, P, S["rw"])
 
     # ------------------------------------------------------------------ cobertura total
     with u.scenario("UAT-47", "Cobertura total de herramientas MCP", "Asistente IA (MCP)",
                     "Comprobar que cada una de las herramientas que ofrece el servidor MCP se ha probado al menos una "
-                    "vez en la UAT.", "Equipo de pruebas", ["UAT-38 a UAT-46 y UAT-51 a UAT-56 ejecutados."], ["Lista de tools/list"],
+                    "vez en la UAT.", "Equipo de pruebas", ["UAT-38 a UAT-46 y UAT-51 a UAT-60 ejecutados."], ["Lista de tools/list"],
                     [("Inicio", "tools/list"), ("tools/list", "Comparar con las llamadas hechas"),
                      ("Comparar con las llamadas hechas", "¿Falta alguna?"), ("¿Falta alguna?", "Error", "Sí"),
                      ("¿Falta alguna?", "Fin", "No")], kind="Cobertura"):

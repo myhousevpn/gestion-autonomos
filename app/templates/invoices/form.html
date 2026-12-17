@@ -40,7 +40,7 @@
             <div class="input-group">
               <select class="form-select" name="contact_id" id="contactSelect">
                 <option value="">— Selecciona —</option>
-                {% for c in contacts %}<option value="{{ c.id }}" data-country="{{ c.country }}" {{ 'selected' if (vals.contact_id|string) == (c.id|string) }}>{{ c.name }}{% if c.nif %} · {{ c.nif }}{% endif %}</option>{% endfor %}
+                {% for c in contacts %}<option value="{{ c.id }}" data-country="{{ c.country }}" data-eu-operator="{{ 1 if c.is_eu_operator else 0 }}" {{ 'selected' if (vals.contact_id|string) == (c.id|string) }}>{{ c.name }}{% if c.nif %} · {{ c.nif }}{% endif %}</option>{% endfor %}
               </select>
               <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#quickContact"><i class="bi bi-person-plus"></i> <span class="d-none d-sm-inline">Nuevo</span></button>
             </div>
@@ -68,6 +68,23 @@
             <label class="form-label">Tipo de operación {{ help_tip('Determina dónde se declara en el 303 y si va al 349. Las ventas a empresas de la UE con NIF-IVA van sin IVA (intracomunitaria).') }}</label>
             <select class="form-select" name="operation_kind" id="operationKind">
               {% for k, label in operation_kinds.items() %}<option value="{{ k }}" {{ 'selected' if vals.operation_kind == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          {% if tax_info.home != 'IVA' or tax != 'IVA' %}
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Impuesto {{ help_tip('En Canarias se factura con IGIC, en Ceuta y Melilla con IPSI y en la península y Baleares con IVA. Si un proveedor de la península te factura con IVA, elige IVA.') }}</label>
+            <select class="form-select" name="tax_kind" id="taxKind">
+              {% for k, label in tax_kinds.items() %}<option value="{{ k }}" {{ 'selected' if tax == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          {% else %}
+          <input type="hidden" name="tax_kind" id="taxKind" value="IVA">
+          {% endif %}
+          <div class="col-sm-6 col-lg-4 oss-only" style="display:none">
+            <label class="form-label">País del cliente (IVA que se aplica) {{ help_tip('Ventanilla única: la venta lleva el IVA del país del particular. El tipo general se pone solo; si tu producto tiene un tipo reducido allí, cámbialo en la línea (consúltalo en la base de datos TEDB de la Comisión Europea).') }}</label>
+            <select class="form-select" name="oss_country" id="ossCountry">
+              <option value="">Igual que el cliente</option>
+              {% for c, n in tax_info.eu_names|dictsort(by='value') %}<option value="{{ c }}" {{ 'selected' if vals.oss_country == c }}>{{ n }} ({{ tax_info.eu[c] }} %)</option>{% endfor %}
             </select>
           </div>
           <div class="col-sm-6 col-lg-4 intracom-only">
@@ -106,7 +123,7 @@
       <div class="card-body">
         <div class="table-responsive">
         <table class="table lines-table align-middle" id="linesTable">
-          <thead><tr><th style="width:38%">Descripción</th><th>Cant.</th><th>Precio (€)</th><th>Dto. %</th><th>IVA</th>
+          <thead><tr><th style="width:38%">Descripción</th><th>Cant.</th><th>Precio (€)</th><th>Dto. %</th><th id="vatHead">{{ tax }}</th>
             <th class="re-col">R.E. %</th><th class="num">Importe</th><th></th></tr></thead>
           <tbody>
           {% for l in lines %}
@@ -115,8 +132,10 @@
               <td data-label="Cantidad"><input class="form-control calc" name="line_qty" inputmode="decimal" value="{{ l.quantity }}"></td>
               <td data-label="Precio"><input class="form-control calc" name="line_price" inputmode="decimal" value="{{ l.unit_price }}"></td>
               <td data-label="Dto. %"><input class="form-control calc" name="line_discount" inputmode="decimal" value="{{ l.discount_pct }}"></td>
-              <td data-label="IVA"><select class="form-select calc vat-select" name="line_vat">
-                {% for r in ['21','10','4','5','2','0'] %}<option value="{{ r }}" {{ 'selected' if l.vat_rate == r }}>{{ r }} %</option>{% endfor %}
+              <td data-label="{{ tax }}"><select class="form-select calc vat-select" name="line_vat" data-current="{{ l.vat_rate }}">
+                {% set opts = tax_info.rates[tax] if vals.operation_kind != 'oss' else [] %}
+                {% for r in opts %}<option value="{{ r }}" {{ 'selected' if l.vat_rate|string == r }}>{{ r|replace('.', ',') }} %</option>{% endfor %}
+                {% if (l.vat_rate|string) not in opts %}<option value="{{ l.vat_rate }}" selected>{{ (l.vat_rate|string)|replace('.', ',') }} %</option>{% endif %}
               </select></td>
               <td data-label="R.E. %" class="re-col"><input class="form-control calc" name="line_surcharge" inputmode="decimal" value="{{ l.surcharge_rate }}"></td>
               <td data-label="Importe" class="num line-total fw-semibold">0,00 €</td>
@@ -126,7 +145,7 @@
           </tbody>
         </table>
         </div>
-        <div class="form-check form-switch small">
+        <div class="form-check form-switch small re-only-iva">
           <input class="form-check-input" type="checkbox" id="toggleRE"><label class="form-check-label" for="toggleRE">Mostrar recargo de equivalencia (solo si vendes a comerciantes minoristas en ese régimen)</label>
         </div>
       </div>
@@ -181,6 +200,21 @@
           <div class="row-t"><span>Retención IRPF</span><span id="tIrpf" class="num">0,00 €</span></div>
           <div class="row-t grand"><span>Total</span><span id="tTotal">0,00 €</span></div>
         </div>
+        {% if emitida and tax_info.repep %}
+        <div class="explain small mb-3"><strong>Pequeño empresario (REPEP) del IGIC:</strong> tus facturas van <strong>sin IGIC</strong> y la app añade la mención «Exención franquicia fiscal». No presentas el 420; sí el resumen anual 425 en enero.</div>
+        {% endif %}
+        <div id="ossReduced" class="form-check small mb-3" style="display:none">
+          <input class="form-check-input" type="checkbox" name="oss_reduced_ok" id="ossReducedOk">
+          <label class="form-check-label" for="ossReducedOk">He comprobado en la <a href="https://ec.europa.eu/taxation_customs/tedb/" target="_blank" rel="noopener">base de datos TEDB</a> que mi producto lleva un tipo reducido en ese país.</label>
+        </div>
+        <div id="ossHint" class="explain small mb-3" style="display:none">
+          <strong>Ventanilla única (OSS):</strong> la factura lleva el IVA del país del cliente y se declara en el <strong>modelo 369</strong> (no en el 303).{% if oss and not oss.registrado_en_oss %} Necesitas estar dado de alta en la ventanilla única (formulario 035) y marcarlo en Mi perfil.{% endif %}
+        </div>
+        {% if emitida and oss %}
+        <div id="ossStatus" class="small text-muted mb-3" style="display:none" data-required="{{ 1 if oss.iva_del_pais_del_cliente else 0 }}">
+          <i class="bi bi-globe-europe-africa"></i> Ventas a particulares de la UE que cuentan para el umbral de 10.000 €: {{ oss.ventas_anio_en_curso|eur }} este año · {{ oss.ventas_anio_anterior|eur }} el anterior. {{ oss.explicacion }}
+        </div>
+        {% endif %}
         <div id="intracomHint" class="explain small mb-3" style="display:none">
           {% if emitida %}
           <strong>Operación intracomunitaria:</strong> la factura va <strong>sin IVA</strong> (el cliente lo autoliquida). Comprueba su NIF-IVA en VIES y recuerda declararla en el modelo 349.
@@ -234,9 +268,44 @@
     const n = parseFloat(v); return isNaN(n) ? 0 : n; };
   const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
   const selfAssessed = {{ 'false' if emitida else 'true' }};
+  const TAX = {{ tax_info|tojson }};
+  const EU_RATES_ALL = ['0','3','4','5','5.5','6','7','8','9','9.5','10','11','12','13','13.5','14','15','17','18','19','20','21','22','23','24','25','25.5','27'];
+  const taxSel = document.getElementById('taxKind'), kindSel = document.getElementById('operationKind');
+  const ossSel = document.getElementById('ossCountry'), contactSel = document.getElementById('contactSelect');
+  const curTax = () => taxSel ? taxSel.value : 'IVA';
+  const contactCountry = () => contactSel?.selectedOptions[0]?.dataset.country || 'ES';
+  const ossCountry = () => (ossSel && ossSel.value) || contactCountry();
+  function rateList() {
+    if (kindSel.value === 'oss') { const std = TAX.eu[ossCountry() === 'EL' ? 'GR' : ossCountry()];
+      return { list: std ? [std].concat(EU_RATES_ALL.filter(r => r !== std)) : EU_RATES_ALL, def: std || '21' }; }
+    return { list: TAX.rates[curTax()], def: TAX.defaults[curTax()] };
+  }
+  function fillRates(sel, keep) {
+    const { list, def } = rateList(); const prev = keep ? sel.value : def;
+    sel.innerHTML = list.map(r => `<option value="${r}">${r.replace('.', ',')} %</option>`).join('');
+    sel.value = list.includes(prev) ? prev : def;
+  }
+  function refreshTax(keep) {
+    const t = kindSel.value === 'oss' ? 'IVA' : curTax();
+    document.getElementById('vatHead').textContent = t;
+    document.querySelectorAll('.vat-select').forEach(sel => fillRates(sel, keep));
+    const labels = TAX.kind_labels[curTax()]; const current = kindSel.value;
+    kindSel.innerHTML = Object.entries(labels).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+    kindSel.value = labels[current] ? current : 'nacional';
+    document.querySelectorAll('.oss-only').forEach(el => el.style.display = kindSel.value === 'oss' ? '' : 'none');
+    document.getElementById('ossHint').style.display = kindSel.value === 'oss' ? '' : 'none';
+    const st = document.getElementById('ossStatus');
+    if (st) { const c = contactCountry(); st.style.display = (c !== 'ES' && TAX.eu[c === 'EL' ? 'GR' : c]) ? '' : 'none'; }
+    document.querySelectorAll('.re-only-iva').forEach(el => el.style.display = curTax() === 'IVA' ? '' : 'none');
+  }
 
   function recalc() {
     let base = 0, re = 0; const vat = {};
+    if (kindSel.value === 'oss') {
+      const std = TAX.eu[ossCountry() === 'EL' ? 'GR' : ossCountry()];
+      const odd = [...document.querySelectorAll('.vat-select')].some(s => std && s.value !== std);
+      document.getElementById('ossReduced').style.display = odd ? '' : 'none';
+    } else { document.getElementById('ossReduced').style.display = 'none'; }
     tbody.querySelectorAll('tr').forEach(tr => {
       const q = parse(tr.querySelector('[name=line_qty]').value), p = parse(tr.querySelector('[name=line_price]').value);
       const d = parse(tr.querySelector('[name=line_discount]').value), rate = parse(tr.querySelector('[name=line_vat]').value);
@@ -249,7 +318,8 @@
     const irpf = r2(base * parse(document.getElementById('irpfRate').value) / 100);
     let vatTotal = 0; const rows = document.getElementById('tVatRows'); rows.innerHTML = '';
     Object.keys(vat).sort((a, b) => b - a).forEach(k => { vatTotal += vat[k];
-      rows.insertAdjacentHTML('beforeend', `<div class="row-t"><span>IVA ${k} %</span><span class="num">${fmtEur(vat[k])}</span></div>`); });
+      const label = kind === 'oss' ? 'IVA ' + (TAX.eu_names[ossCountry() === 'EL' ? 'GR' : ossCountry()] || '') : curTax();
+      rows.insertAdjacentHTML('beforeend', `<div class="row-t"><span>${label} ${String(k).replace('.', ',')} %</span><span class="num">${fmtEur(vat[k])}</span></div>`); });
     const sa = selfAssessed && (kind === 'intracomunitaria' || kind === 'isp');
     document.getElementById('tBase').textContent = fmtEur(base);
     document.getElementById('tRe').textContent = fmtEur(re);
@@ -263,7 +333,7 @@
   document.getElementById('addLine').addEventListener('click', () => {
     const tpl = tbody.querySelector('tr').cloneNode(true);
     tpl.querySelectorAll('input').forEach(i => i.value = i.name === 'line_qty' ? '1' : (i.name === 'line_desc' ? '' : '0'));
-    tpl.querySelector('select').value = '21';
+    fillRates(tpl.querySelector('select'), false);
     tbody.appendChild(tpl); recalc();
     tpl.querySelector('[name=line_desc]').focus();
   });
@@ -276,12 +346,27 @@
   const reToggle = document.getElementById('toggleRE');
   const showRE = () => document.querySelectorAll('.re-col').forEach(el => el.style.display = reToggle.checked ? '' : 'none');
   reToggle.checked = {{ 'true' if has_re else 'false' }}; reToggle.addEventListener('change', showRE); showRE();
-  // Auto-suggest intracomunitaria when choosing a contact from another EU country
-  document.getElementById('contactSelect').addEventListener('change', e => {
-    const c = e.target.selectedOptions[0]?.dataset.country;
-    if (c && c !== 'ES') document.getElementById('operationKind').value = 'intracomunitaria';
+  // Tipo de operación sugerido según el país del cliente: empresa de la UE → intracomunitaria; particular de la UE →
+  // ventanilla única si ya superas el umbral (o estás dado de alta); fuera de la UE → exportación.
+  contactSel.addEventListener('change', e => {
+    const o = e.target.selectedOptions[0], c = o?.dataset.country, cc = c === 'EL' ? 'GR' : c;
+    if (c && c !== 'ES') {
+      if (curTax() !== 'IVA' || !TAX.eu[cc]) kindSel.value = 'exportacion';
+      else if (o.dataset.euOperator === '1') kindSel.value = 'intracomunitaria';
+      else { const cat = document.querySelector('[name=category]')?.value;
+        const st = document.getElementById('ossStatus');
+        if (st && st.dataset.required === '1' && TAX.oss_categories.includes(cat)) kindSel.value = 'oss'; }
+    }
+    refreshTax(true); recalc();
+  });
+  if (taxSel && taxSel.tagName === 'SELECT') taxSel.addEventListener('change', () => { refreshTax(false); recalc(); });
+  kindSel.addEventListener('change', () => {
+    refreshTax(false);
+    if (kindSel.value === 'oss') document.getElementById('irpfRate').value = '0';
     recalc();
   });
+  if (ossSel) ossSel.addEventListener('change', () => { refreshTax(false); recalc(); });
+  refreshTax(true);
   recalc();
 
   // Quick contact creation

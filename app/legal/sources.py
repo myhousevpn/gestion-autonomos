@@ -55,6 +55,10 @@ AREAS = {
     "privacidad": ("Protección de datos", "lock"),
     "efactura": ("Factura electrónica", "envelope-paper"),
     "tramites": ("Trámites y sedes electrónicas", "list-check"),
+    "igic": ("IGIC (Canarias)", "brightness-high"),
+    "ipsi": ("IPSI (Ceuta y Melilla)", "building"),
+    "oss": ("Ventanilla única de la UE (OSS)", "globe-europe-africa"),
+    "extranjero": ("Bienes y criptomonedas en el extranjero (720 y 721)", "globe2"),
 }
 
 _S = [
@@ -326,6 +330,101 @@ _S = [
     Source("dehu", "Dirección Electrónica Habilitada única (DEHú)", "Administración General del Estado",
            "https://dehu.redsara.es/", "Notificaciones electrónicas obligatorias para sociedades.", ("tramites",),
            tipo="Portal oficial"),
+    # ------------------------------------------------------------------ IGIC (Canarias)
+    Source("ley-igic", "Ley 20/1991, de modificación de los aspectos fiscales del Régimen Económico Fiscal de Canarias",
+           "BOE · Jefatura del Estado", BOE + "l/1991/06/07/20/con",
+           "Hecho imponible, sujetos pasivos, deducciones del IGIC y exención de las exportaciones (art. 11).",
+           ("igic",), fecha="07/06/1991", consultada="17/12/2026"),
+    Source("igic-texto-refundido", "Decreto Legislativo 1/2025, texto refundido del IGIC y del AIEM",
+           "BOC · Gobierno de Canarias", BOE_ACT + "BOC-j-2025-90249",
+           "Tipos del IGIC: general 7 % (art. 32.1), cero (art. 33), 1 % (art. 33 bis), superreducido 3 % (art. 34), "
+           "reducido 5 % (art. 35), incrementados 15 % (art. 36) y 9,5 % (arts. 39-41) y especial 20 % (art. 37); "
+           "régimen especial del pequeño empresario o profesional (arts. 89-91).", ("igic",), ambito="Canarias",
+           fecha="13/10/2025 (BOC n.º 207, de 20/10/2025)", consultada="17/12/2026"),
+    Source("atc-modelo-420", "Modelo 420. IGIC, régimen general, autoliquidación trimestral",
+           "Agencia Tributaria Canaria", "https://www3.gobiernodecanarias.org/tributos/atc/w/modelo-420",
+           "Quién lo presenta, plazos (1-20 de abril, julio y octubre; enero completo; domiciliación los 15 primeros "
+           "días, 20 en enero) y presentación telemática obligatoria con el programa de ayuda.", ("igic",),
+           ambito="Canarias", tipo="Portal oficial", consultada="17/12/2026",
+           notas="Normativa citada por la ATC: Decreto 268/2011 (Reglamento de gestión de los tributos derivados del "
+                 "REF), Orden de 28 de mayo de 2015 (domiciliación y plazos) y Resoluciones de 15/01/2020 y "
+                 "22/03/2024."),
+    Source("atc-modelo-425", "Modelo 425. IGIC, declaración-resumen anual", "Agencia Tributaria Canaria",
+           "https://www3.gobiernodecanarias.org/tributos/atc/w/modelo-425",
+           "Obligados (régimen general y pequeño empresario) y plazo: enero, junto con el último 420.", ("igic",),
+           ambito="Canarias", tipo="Portal oficial", consultada="17/12/2026"),
+    Source("atc-repep", "Régimen especial del pequeño empresario o profesional (REPEP) del IGIC",
+           "Agencia Tributaria Canaria",
+           "https://www3.gobiernodecanarias.org/tributos/atc/w/regimen-especial-peque%C3%B1o-empresario-o-profesional-"
+           "repep?ida=116355332&prnt=",
+           "Límite de 50.000 € de volumen de operaciones del año anterior (desde 2026), facturas sin IGIC con la "
+           "mención «Exención franquicia fiscal», sin 420 y con el 425 en enero; inclusión y renuncia con el 400.",
+           ("igic",), ambito="Canarias", tipo="Portal oficial", consultada="17/12/2026"),
+    # ------------------------------------------------------------------ IPSI (Ceuta y Melilla)
+    Source("ley-ipsi", "Ley 8/1991, del Impuesto sobre la Producción, los Servicios y la Importación en Ceuta y Melilla",
+           "BOE · Jefatura del Estado", BOE + "l/1991/03/25/8/con",
+           "Hecho imponible, tipos entre el 0,5 % y el 10 % que fija cada ordenanza (art. 18), cuotas soportadas en "
+           "servicios no deducibles (art. 20.3) y exención de las exportaciones (art. 8).", ("ipsi",),
+           fecha="25/03/1991", consultada="17/12/2026"),
+    Source("ipsi-ceuta-ordenanza", "Ordenanza fiscal del IPSI de Ceuta: modificación del art. 33 (tipos)",
+           "BOCCE · Ciudad Autónoma de Ceuta",
+           "https://www.ceuta.es/ceuta/component/jdownloads/finish/1619-marzo/20188-bocce-5973-13-03-2020?Itemid=165",
+           "Las prestaciones de servicios tributan al tipo general del 4 % (art. 33.Dos), con sus particularidades.",
+           ("ipsi",), ambito="Ceuta", fecha="13/03/2020 (BOCCE n.º 5.973)", consultada="17/12/2026"),
+    Source("ipsi-ceuta-tramite", "Servicios Tributarios de Ceuta: autoliquidación del IPSI",
+           "Organismo Autónomo Servicios Tributarios de Ceuta",
+           "https://oac.tributosceuta.org/3webc/fichaAsunto.do?simular=1&op=26&asunto_ide=1043",
+           "Modelo 001 de autoliquidación, plazos (20 primeros días de abril, julio y octubre; 30 primeros de enero) "
+           "y lugar de presentación.", ("ipsi", "tramites"), ambito="Ceuta", tipo="Portal oficial",
+           consultada="17/12/2026"),
+    Source("ipsi-melilla-ordenanza", "Ordenanza fiscal del IPSI (operaciones interiores) de Melilla: plazos",
+           "BOME · Ciudad Autónoma de Melilla", "https://bomemelilla.es/bome/descargar/BOME-P-2019-246.pdf",
+           "Autoliquidación trimestral: 20 primeros días naturales de abril, julio y octubre y 31 primeros de enero "
+           "(art. 28).", ("ipsi",), ambito="Melilla", fecha="12/02/2019 (BOME n.º 5.625)", consultada="17/12/2026",
+           notas="Modificada por el Decreto n.º 584 de 30/04/2021. Las cuotas soportadas en servicios, inmuebles y "
+                 "electricidad no se deducen (art. 18 de la ordenanza)."),
+    Source("ipsi-melilla-tipos", "Ordenanza fiscal del IPSI de Melilla: anexo I (tipos de las prestaciones de servicios)",
+           "BOME · Ciudad Autónoma de Melilla", "https://bomemelilla.es/bome/descargar/BOME-P-2019-250.pdf",
+           "Las prestaciones de servicios tributan al tipo general del 4 %, con excepciones al 0,5 % y al 1 %.",
+           ("ipsi",), ambito="Melilla", fecha="12/02/2019 (BOME n.º 5.625)", consultada="17/12/2026"),
+    # ------------------------------------------------------------------ ventanilla única
+    Source("modelo-369-orden", "Orden HAC/610/2021, modelo 369 (ventanilla única)", "BOE · Ministerio de Hacienda",
+           BOE_ACT + "BOE-A-2021-10161",
+           "Autoliquidación trimestral por Estado miembro de consumo y tipo; plazo hasta el final del mes siguiente.",
+           ("oss", "iva"), fecha="16/06/2021", consultada="17/12/2026"),
+    Source("formulario-035", "Orden HAC/611/2021, formulario 035 (alta en la ventanilla única)",
+           "BOE · Ministerio de Hacienda", BOE_ACT + "BOE-A-2021-10162",
+           "Declaración de inicio, modificación o cese en los regímenes especiales de ventanilla única.",
+           ("oss", "tramites"), fecha="16/06/2021", consultada="17/12/2026",
+           notas="Trámite en la Sede: procedimiento G333."),
+    Source("aeat-369", "Sede de la AEAT: presentación del modelo 369", "Agencia Tributaria",
+           AEAT + "Sede/iva/iva-comercio-electronico/presentacion-autoliquidaciones-periodicas-modelo-369.html",
+           "Quién lo presenta, plazo (mes siguiente al trimestre), que no se deduce IVA soportado y que se declaran "
+           "todas las operaciones del régimen.", ("oss",), tipo="Portal oficial", consultada="17/12/2026"),
+    Source("tedb-tipos-iva-ue", "Taxes in Europe Database (TEDB): tipos de IVA de los Estados miembros",
+           "Comisión Europea", "https://ec.europa.eu/taxation_customs/tedb/",
+           "Tipos generales de IVA de cada país de la UE en 2026 que la app propone en la ventanilla única (los "
+           "reducidos dependen del producto).", ("oss",), ambito="Unión Europea", tipo="Portal oficial",
+           consultada="17/12/2026"),
+    # ------------------------------------------------------------------ bienes en el extranjero
+    Source("rgat", "Real Decreto 1065/2007, Reglamento de gestión e inspección tributaria (RGAT)",
+           "BOE · Ministerio de Economía y Hacienda", BOE + "rd/2007/07/27/1065/con",
+           "Obligaciones de información de cuentas (art. 42 bis), valores, seguros y rentas (art. 42 ter), monedas "
+           "virtuales (art. 42 quater) e inmuebles (art. 54 bis) en el extranjero: umbral de 50.000 € y aumento de "
+           "20.000 €.", ("extranjero",), fecha="27/07/2007", consultada="17/12/2026"),
+    Source("orden-720", "Orden HAP/72/2013, modelo 720", "BOE · Ministerio de Hacienda", BOE_ACT + "BOE-A-2013-954",
+           "Claves y subclaves de cada bien, condición del declarante, origen (A, M, C) y valoraciones.",
+           ("extranjero",), tipo="Especificación técnica", fecha="30/01/2013", consultada="17/12/2026"),
+    Source("orden-721", "Orden HFP/886/2023, modelo 721 (monedas virtuales en el extranjero)",
+           "BOE · Ministerio de Hacienda", BOE_ACT + "BOE-A-2023-17429",
+           "Contenido de la declaración: custodio, moneda, unidades, valor unitario, fuente de la cotización y origen; "
+           "plazo del 1 de enero al 31 de marzo.", ("extranjero",), tipo="Especificación técnica", fecha="26/07/2023",
+           consultada="17/12/2026"),
+    Source("aeat-faq-720", "Preguntas frecuentes del modelo 720 (sanciones y valoración)", "Agencia Tributaria",
+           AEAT + "Sede/todas-gestiones/impuestos-tasas/declaraciones-informativas/modelo-720-decla_____sobre-bienes-"
+                  "derechos-extranjero_/preguntas-frecuentes/sanciones-efectos.html",
+           "Régimen sancionador general de los arts. 198 y 199 LGT tras la STJUE C-788/19 y la Ley 5/2022.",
+           ("extranjero",), tipo="Manual oficial", consultada="17/12/2026"),
 ]
 
 
@@ -335,11 +434,15 @@ def _model_sources() -> list[Source]:
 
     out = []
     areas = {"IVA": ("iva",), "IRPF": ("irpf", "retenciones"), "IS": ("sociedades",), "Informativa": ("retenciones",),
-             "Censal": ("tramites",)}
+             "Censal": ("tramites",), "IGIC": ("igic",), "IPSI": ("ipsi",)}
+    special = {"369": ("oss", "iva"), "720": ("extranjero",), "721": ("extranjero",)}
+    orgs = {"AEAT": "Agencia Tributaria", "ATC": "Agencia Tributaria Canaria",
+            "CIUDAD": "Ciudades Autónomas de Ceuta y Melilla"}
     for code, m in MODELS.items():
-        out.append(Source(f"modelo-{code}", m.name, "Agencia Tributaria", m.url,
+        out.append(Source(f"modelo-{code.lower()}", m.name, orgs[m.org], m.url,
                           f"Plazos, instrucciones y presentación del modelo {code}. {m.when}",
-                          areas.get(m.tax, ("tramites",)), tipo="Portal oficial"))
+                          special.get(code) or areas.get(m.tax, ("tramites",)), tipo="Portal oficial",
+                          ambito={"ATC": "Canarias", "CIUDAD": "Ceuta y Melilla"}.get(m.org, "Estatal")))
     return out
 
 

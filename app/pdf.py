@@ -139,7 +139,13 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     story += [parties, Spacer(1, 6 * mm)]
 
     # Lines
-    data = [["Concepto", "Cant.", "Precio", "Dto.", "IVA", "Importe"]]
+    tax = getattr(inv, "tax_kind", None) or "IVA"
+    label = inv.tax_label if hasattr(inv, "tax_label") else tax
+    if getattr(inv, "operation_kind", "") == "oss" and not hasattr(inv, "tax_label"):
+        from .fiscal.indirectos import country_name
+
+        label = f"IVA de {country_name(inv.oss_country or inv.contact_country)}"
+    data = [["Concepto", "Cant.", "Precio", "Dto.", "IVA" if inv.operation_kind == "oss" else tax, "Importe"]]
     for line in inv.lines:
         data.append([_p(line.description, st["n"]), fmt_num(line.quantity, 2), fmt_eur(line.unit_price),
                      fmt_pct(line.discount_pct) if line.discount_pct else "", fmt_pct(line.vat_rate),
@@ -155,16 +161,16 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     story += [t, Spacer(1, 4 * mm)]
 
     # Totals
-    tot = [["Base imponible", "Tipo IVA", "Cuota IVA"]]
+    tot = [["Base imponible", f"Tipo {label}" if len(label) < 12 else "Tipo", f"Cuota {label}"]]
     for g in inv.vat_breakdown():
         tot.append([fmt_eur(g["base"]), fmt_pct(g["rate"]), fmt_eur(g["vat"])])
         if g["surcharge"]:
             tot.append(["", f"R.E. {fmt_pct(g['surcharge_rate'])}", fmt_eur(g["surcharge"])])
-    vt = Table(tot, colWidths=[30 * mm, 22 * mm, 28 * mm])
+    vt = Table(tot, colWidths=[28 * mm, 20 * mm, 42 * mm])
     vt.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 8.5), ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
                             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                             ("LINEBELOW", (0, 0), (-1, 0), 0.5, colors.HexColor("#cbd5e1"))]))
-    sums = [["Base imponible", fmt_eur(inv.base_total)], ["IVA", fmt_eur(inv.vat_total)]]
+    sums = [["Base imponible", fmt_eur(inv.base_total)], [label, fmt_eur(inv.vat_total)]]
     if Decimal(inv.surcharge_total):
         sums.append(["Recargo de equivalencia", fmt_eur(inv.surcharge_total)])
     if Decimal(inv.irpf_total):
@@ -188,7 +194,13 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     from .fiscal.calculators import default_intracom_key
 
     is_service = (inv.intracom_key or default_intracom_key(inv)) in {"S", "I"}
-    if inv.operation_kind == "intracomunitaria":
+    if tax != "IVA" and inv.operation_kind in {"exportacion", "no_sujeta"}:
+        if inv.operation_kind == "exportacion" and not is_service:
+            mentions.append("Exportación de bienes exenta de IGIC (art. 11 Ley 20/1991)." if tax == "IGIC" else
+                            "Exportación de bienes exenta de IPSI (art. 8 Ley 8/1991).")
+        else:
+            mentions.append(f"Operación no sujeta al {tax} (reglas de localización).")
+    elif inv.operation_kind == "intracomunitaria":
         mentions.append("Prestación de servicios no sujeta al IVA español. Inversión del sujeto pasivo "
                         "(arts. 69 y 84.Uno.2º LIVA; art. 196 Directiva 2006/112/CE)." if is_service else
                         "Entrega intracomunitaria de bienes exenta de IVA (art. 25 LIVA).")

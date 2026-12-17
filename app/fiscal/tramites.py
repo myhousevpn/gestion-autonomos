@@ -214,7 +214,8 @@ def as_dict(profile, url_builder=None) -> dict:
 
 def links() -> dict[str, tuple[str, str]]:
     """{código de obligación: (enlace oficial, dónde)} para poner un botón junto a cada obligación."""
-    out = {code: (m.url, "Sede de la AEAT") for code, m in MODELS.items()}
+    out = {code: (m.url, {"AEAT": "Sede de la AEAT", "ATC": "Sede de la Agencia Tributaria Canaria",
+                         "CIUDAD": "Web de tu Ciudad Autónoma"}[m.org]) for code, m in MODELS.items()}
     out["100"] = (RENTA, "Renta WEB")
     out.update({code: (t.url, t.where) for code, t in SPECIAL.items()})
     return out

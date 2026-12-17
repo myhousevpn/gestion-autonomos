@@ -47,7 +47,8 @@
       {{ nav('accounting.index', 'journal-bookmark', 'Contabilidad', 'accounting.') }}
       <div class="nav-section">Hacienda y Seguridad Social</div>
       {{ nav('bio.index', 'person-vcard', 'Mi perfil y obligaciones', 'bio.') }}
-      {{ nav('fiscal.models_index', 'file-earmark-text', 'Modelos AEAT', 'fiscal.model') }}
+      {{ nav('fiscal.models_index', 'file-earmark-text', 'Modelos AEAT' if impuesto_indirecto == 'IVA' else 'Modelos AEAT e ' ~ impuesto_indirecto, 'fiscal.model') }}
+      {% if tiene_bienes_extranjero or (request.endpoint or '').startswith('fiscal.foreign') %}{{ nav('fiscal.foreign_assets', 'globe2', 'Bienes en el extranjero', 'fiscal.foreign') }}{% endif %}
       {% if territorio_fiscal != 'comun' or request.endpoint and request.endpoint.startswith('ticketbai.') %}{{ nav('ticketbai.index', 'geo-alt', 'Hacienda Foral', 'ticketbai.') }}{% endif %}
       {{ nav('social.index', 'shield-plus', 'Seguridad Social', 'social.index') }}
       {{ nav('social.procedures', 'list-check', 'Trámites', 'social.procedures') }}

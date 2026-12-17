@@ -157,10 +157,7 @@ def obligations(p) -> Summary:
 
     # IVA
     if not uses_iva(ccaa):
-        tax = "IGIC (modelos 420/425 ante la Agencia Tributaria Canaria)" if ccaa == "CN" else \
-            "IPSI ante la Ciudad Autónoma"
-        add(Obligation("303", "IVA trimestral", "—", False, f"En {CCAA.get(ccaa)} no hay IVA: declaras el {tax}."))
-        add(Obligation("390", "Resumen anual de IVA", "—", False, "No procede fuera del territorio del IVA."))
+        _indirect_outside_iva(p, ccaa, add)
     elif p.regimen_iva == "exento":
         add(Obligation("303", "IVA trimestral", "—", False,
                        "Tu actividad está exenta de IVA (art. 20 Ley del IVA: sanidad, educación, seguros, "
@@ -251,6 +248,7 @@ def obligations(p) -> Summary:
                    "Todos los autónomos que han estado de alta en el año están obligados: declaras el rendimiento "
                    "de la actividad y tus demás rentas."))
 
+    _oss_and_foreign(p, add, warn)
     if p.operaciones_fuera_ue:
         warn.append("Operas con clientes o proveedores de fuera de la UE: las exportaciones de bienes van con DUA y "
                     "los servicios suelen no llevar IVA español (revisa las reglas de localización).")
@@ -262,10 +260,73 @@ def obligations(p) -> Summary:
                     "pesca del IVA (sin 303, con compensación a tanto alzado): revísalo con tu asesor.")
     if p.tipo_actividad == "comercio_minorista" and p.regimen_irpf != "modulos":
         warn.append("En recargo de equivalencia no deduces el IVA soportado: es más coste de tus compras.")
+    others = [o for o in items if o.applies and o.org not in {"AEAT", "Seguridad Social", "Seguridad Social / ITSS"}
+              and (o.code.isdigit() or o.code == "IPSI")]
     headline = (f"Autónomo con actividad {tipo}: presentas " +
                 ", ".join(o.code for o in items if o.applies and o.org == "AEAT" and o.code.isdigit()) +
+                (" en la AEAT; " + ", ".join(("el IPSI" if o.code == "IPSI" else o.code) for o in others) + " ante "
+                 + others[0].org if others else "") +
                 " y pagas tu cuota de autónomo cada mes.")
     return Summary(headline, items, warn)
+
+
+def _indirect_outside_iva(p, ccaa: str, add) -> None:
+    """Canarias (IGIC) y Ceuta y Melilla (IPSI): el 303 y el 390 no proceden."""
+    from .indirectos import CITIES, REPEP_LIMIT, is_repep
+
+    add(Obligation("303", "IVA trimestral", "—", False, f"En {CCAA.get(ccaa)} no hay IVA: declaras el "
+                   + ("IGIC ante la Agencia Tributaria Canaria." if ccaa == "CN" else "IPSI ante tu Ciudad Autónoma.")))
+    add(Obligation("390", "Resumen anual de IVA", "—", False, "No procede fuera del territorio del IVA."))
+    if ccaa == "CN":
+        repep = is_repep(p)
+        add(Obligation("420", "IGIC trimestral", "Abril, julio, octubre (1-20) y enero (1-31)", not repep,
+                       "Repercutes IGIC en tus facturas (7 % general) y cada trimestre ingresas la diferencia con el "
+                       "IGIC deducible." if not repep else
+                       "Estás en el régimen especial del pequeño empresario o profesional: facturas sin IGIC y no "
+                       "presentas el 420.", org="Agencia Tributaria Canaria",
+                       note=f"Pequeño empresario: personas físicas con un volumen de operaciones del año anterior de "
+                            f"hasta {REPEP_LIMIT:,.0f} € pueden facturar sin IGIC («Exención franquicia fiscal»); se "
+                            "elige con el modelo 400.".replace(",", ".") if not repep else ""))
+        add(Obligation("425", "Resumen anual del IGIC", "Enero", True,
+                       "Resumen del año (y, en el pequeño empresario, tu volumen de operaciones).",
+                       org="Agencia Tributaria Canaria"))
+    else:
+        city = CITIES[ccaa]
+        add(Obligation("IPSI", "IPSI trimestral (operaciones interiores)",
+                       f"Abril, julio y octubre (1-20) y enero (1-{city['jan_end']})", True,
+                       "Repercutes IPSI en tus servicios (4 % general según la ordenanza de tu ciudad) e ingresas cada "
+                       "trimestre lo repercutido; el IPSI que pagas en tus gastos no se deduce.",
+                       org=city["gestor"]))
+
+
+def _oss_and_foreign(p, add, warn) -> None:
+    """Ventanilla única (369) y bienes o criptomonedas en el extranjero (720 y 721)."""
+    from .indirectos import tax_for_profile
+
+    if tax_for_profile(p) == "IVA":
+        if p.oss_registrado:
+            add(Obligation("369", "IVA de la ventanilla única (OSS)", "Trimestral (hasta fin del mes siguiente)",
+                           True, "Estás dado de alta en la ventanilla única: declaras el IVA de otros países de la UE "
+                           "que cobras a sus particulares (ventas a distancia y servicios electrónicos)."))
+        elif p.clientes in {"particulares", "mixto"} and (p.operaciones_ue or p.tipo_actividad in
+                                                          {"empresarial", "comercio_minorista"}):
+            warn.append("Si vendes a distancia o prestas servicios electrónicos a particulares de otros países de la UE "
+                        "y superas 10.000 € al año, esas ventas llevan el IVA del país del cliente: tendrás que darte "
+                        "de alta en la ventanilla única (035) y presentar el 369. La app vigila el umbral.")
+    uid = getattr(p, "user_id", None)
+    if uid:
+        from datetime import date as _date
+
+        from . import extranjero
+
+        st = extranjero.summary(uid, _date.today().year - 1)
+        for model, info in st["modelos"].items():
+            add(Obligation(model, "Bienes en el extranjero" if model == "720" else "Criptomonedas en el extranjero",
+                           "1 de enero a 31 de marzo", info["obligado"],
+                           ("Con tus datos de " + str(st["ejercicio"]) + " tienes que presentarlo: "
+                            + " ".join(info["motivos"][:1])) if info["obligado"] else
+                           f"Con tus datos de {st['ejercicio']} no te toca presentarlo (umbral de 50.000 € por bloque "
+                           "o aumento de más de 20.000 € desde la última vez)."))
 
 
 def as_dict(p) -> dict:

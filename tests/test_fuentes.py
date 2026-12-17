@@ -21,7 +21,8 @@ def test_every_referenced_source_exists():
     known = set(src.by_id())
     files = list((ROOT / "app" / "labor").glob("*.py")) + list((ROOT / "app" / "ticketbai").glob("*.py")) + \
         [ROOT / "app" / "fiscal" / "foral.py", ROOT / "app" / "mcp" / "labor_tools.py",
-         ROOT / "app" / "mcp" / "foral_tools.py"]
+         ROOT / "app" / "mcp" / "foral_tools.py", ROOT / "app" / "fiscal" / "indirectos.py",
+         ROOT / "app" / "mcp" / "territorial_tools.py"]
     found, missing = set(), set()
     for f in files:
         for m in re.findall(r'"([a-z0-9]+(?:-[a-z0-9]+)+)"', f.read_text(encoding="utf-8")):
@@ -35,6 +36,7 @@ def test_markdown_export(app):
     md = src.markdown()
     assert md.count("https://") >= len(src.all_sources())
     assert "TicketBAI" in md and "Estatuto de los Trabajadores" in md
+    assert "Decreto Legislativo 1/2025" in md and "Orden HAP/72/2013" in md and "TEDB" in md
 
 
 def test_sources_page_and_mcp(app, client):

@@ -128,6 +128,15 @@ PARAMS = {
     "licencia_ticketbai": "Licencia TicketBAI del software (la da la Hacienda Foral al inscribirlo)",
     "nif_desarrollador": "NIF de la entidad que desarrolla o mantiene el software",
     "motivo": "Motivo, en una frase",
+    "entidad": "Banco, bróker, gestora, aseguradora o custodio (exchange) donde está el bien",
+    "id_entidad": "NIF, NIF-IVA o BIC de la entidad, si lo sabes",
+    "direccion_entidad": "Domicilio o web de la entidad",
+    "descripcion": "Descripción breve",
+    "notas": "Notas libres",
+    "valoracion": "Valoración de un ejercicio: valor a 31/12 (y saldo medio del 4.º trimestre en cuentas) o, en "
+                  "criptomonedas, unidades, valor unitario en euros y fuente de la cotización",
+    "fuente_cotizacion": "Plataforma o web de la que sale la cotización (p. ej. CoinMarketCap)",
+    "pais_oss": "País del cliente particular (ISO de 2 letras)",
 }
 
 DESCRIPTIONS = {

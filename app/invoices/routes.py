@@ -54,6 +54,7 @@ def _form_values(direction: str, inv: Invoice | None, form) -> tuple[dict, list[
                     issue_date=inv.issue_date.isoformat(), operation_date=inv.operation_date.isoformat() if inv.operation_date else "",
                     due_date=inv.due_date.isoformat() if inv.due_date else "", contact_id=inv.contact_id,
                     category=inv.category, operation_kind=inv.operation_kind, intracom_key=inv.intracom_key,
+                    tax_kind=inv.tax_kind or "IVA", oss_country=inv.oss_country or "",
                     irpf_rate=_num(inv.irpf_rate), concept=inv.concept, payment_method=inv.payment_method,
                     legal_mention=inv.legal_mention, notes=inv.notes, deductible=inv.deductible,
                     deductible_pct=_num(inv.deductible_pct), is_investment_good=inv.is_investment_good,
@@ -63,14 +64,21 @@ def _form_values(direction: str, inv: Invoice | None, form) -> tuple[dict, list[
                       discount_pct=_num(l.discount_pct), vat_rate=_num(l.vat_rate), surcharge_rate=_num(l.surcharge_rate))
                  for l in inv.lines]
     else:
+        from ..fiscal import indirectos as _ind
+
         vals = dict(issue_date=date.today().isoformat(), invoice_type="F1", operation_kind="nacional",
+                    tax_kind=_ind.tax_for_profile(profile), oss_country="",
                     category="servicios" if direction == "emitida" else "otros",
                     irpf_rate=_num(services.default_irpf_rate(profile)) if direction == "emitida" else "0",
                     deductible=True, deductible_pct="100", payment_method="Transferencia bancaria",
                     contact_id=request.args.get("contacto"))
         lines = []
     if not lines:
-        lines = [dict(description="", quantity="1", unit_price="0", discount_pct="0", vat_rate="21", surcharge_rate="0")]
+        from ..fiscal import indirectos as _ind
+
+        rate = _ind.default_rate(vals.get("tax_kind") or "IVA", profile)
+        lines = [dict(description="", quantity="1", unit_price="0", discount_pct="0", vat_rate=_num(rate),
+                      surcharge_rate="0")]
     return vals, lines
 
 
@@ -89,10 +97,26 @@ def _form_context(direction: str, inv: Invoice | None = None, form=None):
 
     sugg = [(c, n) for c, n in _pgc.ACCOUNTS.items() if len(c) == 3 and c[0] in ({"7"} if direction == "emitida"
                                                                                   else {"6", "2"})]
+    from ..fiscal import indirectos as _ind
+    from ..models import TAX_KINDS, operation_kinds_for
+
+    home_tax = _ind.tax_for_profile(profile)
+    tax = vals.get("tax_kind") or home_tax
+    oss = _ind.oss_status(current_user.id) if direction == "emitida" and tax == "IVA" else None
+    tax_info = {"home": home_tax, "repep": _ind.is_repep(profile),
+                "rates": {"IVA": ["21", "10", "4", "5", "2", "0"],
+                          "IGIC": [v for v, _ in _ind.rate_options("IGIC")],
+                          "IPSI": [v for v, _ in _ind.rate_options("IPSI")]},
+                "defaults": {"IVA": "21", "IGIC": _num(_ind.default_rate("IGIC", profile)),
+                             "IPSI": _num(_ind.default_rate("IPSI", profile))},
+                "eu": {c: _num(r) for c, r in _ind.EU_STANDARD_RATES.items()},
+                "eu_names": _ind.EU_NAMES, "oss_categories": sorted(_ind.OSS_CATEGORIES),
+                "oss_required": bool(oss and oss["iva_del_pais_del_cliente"]),
+                "kind_labels": {t: operation_kinds_for(t) for t in TAX_KINDS}}
     return dict(pgc_suggestions=sugg, conceptos=conceptos, concepto_por_categoria=by_cat, direction=direction, inv=inv, contacts=contacts, series=series, profile=profile, vals=vals,
-                lines=lines, has_re=has_re,
+                lines=lines, has_re=has_re, tax_kinds=TAX_KINDS, tax=tax, tax_info=tax_info, oss=oss,
                 categories=INCOME_CATEGORIES if direction == "emitida" else EXPENSE_CATEGORIES,
-                operation_kinds=OPERATION_KINDS, invoice_types=VERIFACTU_INVOICE_TYPES, today=date.today())
+                operation_kinds=operation_kinds_for(tax), invoice_types=VERIFACTU_INVOICE_TYPES, today=date.today())
 
 
 # ---------------------------------------------------------------------------

@@ -76,9 +76,16 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 - «Estoy en Bizkaia: ¿qué presento y cuándo? ¿Está bien TicketBAI?»: `resumen_foral`, `plazos_forales` y `listar_ticketbai`. `enviar_ticketbai` exige `usuario_ha_confirmado=true` tras el «sí» del usuario.
 - «¿De dónde sale este cálculo?»: `fuentes_oficiales` devuelve la norma oficial con su enlace.
 
+## Canarias, Ceuta, Melilla, ventas a la UE y bienes en el extranjero
+
+- «Vivo en Las Palmas, ¿qué impuesto pongo en mis facturas?»: `impuesto_indirecto` devuelve IGIC, sus tipos y los modelos (420/425) con la administración que los gestiona.
+- «Factura 300 € a mi cliente de Tenerife»: `crear_factura` aplica el IGIC al 7 % por defecto; para el 3 %, `iva_pct=3` en la línea.
+- «Véndele el curso online a este cliente particular de Lyon»: `estado_ventanilla_unica` (¿has pasado 10.000 €? ¿estás dado de alta?) y `crear_factura` con `operacion=oss` (y `pais_oss=FR` si el contacto no lo indica). Sin alta o con cliente empresa, la app lo rechaza y explica por qué.
+- «¿Tengo que presentar el 720? Tengo 60.000 € en N26 y 0,5 BTC en Kraken»: `guardar_bien_extranjero` para cada bien (con su `valoracion`: `valor`, `saldo_medio_4t` o, en criptomonedas, `unidades` y `valor_unitario`) y `listar_bienes_extranjero` con el ejercicio. `calcular_modelo` con `modelo=720` o `721` da el borrador.
+
 ## Herramientas
 
-Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`, `accounting_tools.py`, `aeat_tools.py`, `labor_tools.py`, `foral_tools.py`, `legal_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
+Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`, `accounting_tools.py`, `aeat_tools.py`, `labor_tools.py`, `foral_tools.py`, `territorial_tools.py`, `legal_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
 
 ## Añadir una herramienta
 

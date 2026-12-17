@@ -57,7 +57,17 @@ def _fill(c: Contact, form) -> list[str]:
     c.name = (form.get("name") or "").strip()[:200]
     c.nif = (form.get("nif") or "").strip().upper().replace(" ", "")[:30] or None
     c.country = (form.get("country") or "ES").upper()[:2]
-    c.is_eu_operator = form.get("is_eu_operator") == "on" or (c.country != "ES" and c.country in EU_COUNTRIES)
+    # Operador intracomunitario: lo decide la casilla del formulario. Si no llega (alta por el asistente), se deduce
+    # del NIF-IVA con el prefijo del país (DE…, FR…, EL… en Grecia). Un particular de otro país de la UE no lo es:
+    # sus compras de bienes a distancia y servicios electrónicos van por la ventanilla única (art. 73 LIVA).
+    if form.get("is_eu_operator") == "on":
+        c.is_eu_operator = True
+    elif form.get("eu_flag_present"):
+        c.is_eu_operator = False
+    else:
+        prefix = "EL" if c.country in ("GR", "EL") else c.country
+        c.is_eu_operator = bool(c.country != "ES" and (c.country in EU_COUNTRIES or c.country == "GR") and c.nif
+                                and c.nif.startswith(prefix) and len(c.nif) > 4)
     for f in ("address", "postal_code", "city", "province", "email", "phone", "catastral_ref", "property_address",
               "property_city", "property_postal_code", "notes"):
         setattr(c, f, (form.get(f) or "").strip() or None)

@@ -25,7 +25,9 @@
     </div>
     <div class="col-md-6" data-show="no_autonomo"><label class="form-label" for="lab">Situación</label><select class="form-select" id="lab" name="situacion_laboral"><option value="">—</option>{% for k, l in laborales.items() %}<option value="{{ k }}" {{ 'selected' if p.situacion_laboral == k }}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-md-6"><label class="form-label" for="ccaa">Comunidad autónoma (domicilio fiscal)</label><select class="form-select" id="ccaa" name="comunidad_autonoma">{% for k, l in ccaa.items() %}<option value="{{ k }}" {{ 'selected' if p.comunidad_autonoma == k }}>{{ l }}</option>{% endfor %}</select>
-      <div class="form-text">¿País Vasco o Navarra? Al guardar se activa tu Hacienda Foral (TicketBAI en el País Vasco). <a href="{{ url_for('ticketbai.index') }}">Elegir territorio</a></div></div>
+      <div class="form-text">¿País Vasco o Navarra? Al guardar se activa tu Hacienda Foral (TicketBAI en el País Vasco). <a href="{{ url_for('ticketbai.index') }}">Elegir territorio</a>. En Canarias facturas con IGIC y en Ceuta y Melilla con IPSI.</div></div>
+    <div class="col-md-6" id="igicBox" data-show="autonomo,empresa"><label class="form-label" for="igic">Régimen del IGIC (Canarias) {{ help_tip('Pequeño empresario o profesional (REPEP): personas físicas con un volumen de operaciones del año anterior de hasta 50.000 €. Facturas sin IGIC con la mención «Exención franquicia fiscal», no presentas el 420 y en enero presentas el 425. Se elige con el modelo 400 de la ATC.') }}</label>
+      <select class="form-select" id="igic" name="igic_regimen">{% for k, l in [('general', 'Régimen general (repercuto IGIC, modelo 420)'), ('repep', 'Pequeño empresario o profesional (sin IGIC)')] %}<option value="{{ k }}" {{ 'selected' if (p.igic_regimen or 'general') == k }}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-12"><label class="form-label" for="bio">Breve bio {{ help_tip('Unas líneas sobre ti y lo que haces. Tu asistente de IA la usa para clasificar mejor tus gastos.') }}</label>
       <textarea class="form-control" id="bio" name="bio" rows="3" maxlength="4000" placeholder="Ej.: Diseñadora gráfica freelance en Valencia. Trabajo desde casa para agencias españolas y algún cliente de Alemania. Alquilo un piso heredado.">{{ p.bio or '' }}</textarea></div>
     <div class="col-12" data-show="autonomo,no_autonomo"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tca" name="trabaja_por_cuenta_ajena" {{ 'checked' if p.trabaja_por_cuenta_ajena }}><label class="form-check-label" for="tca">Además trabajo por cuenta ajena (tengo nómina)</label></div></div>
@@ -81,6 +83,16 @@
     {% endfor %}
   </div>
   </div>
+  <div data-show="autonomo,empresa">
+  <div class="card-header fw-semibold border-top"><i class="bi bi-globe-europe-africa"></i> Ventas a particulares de otros países de la UE</div>
+  <div class="card-body row g-2">
+    <div class="col-12 small text-muted">Ventas a distancia de productos y servicios electrónicos (descargas, SaaS, streaming…) a particulares de otros países de la UE: hasta 10.000 € al año llevan IVA español; por encima, el IVA del país del cliente con la ventanilla única (modelo 369). La app suma tus facturas y te avisa.</div>
+    <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="oss" name="oss_registrado" {{ 'checked' if p.oss_registrado }}><label class="form-check-label" for="oss">Estoy dado de alta en la ventanilla única de la UE (formulario 035, régimen de la Unión)</label></div></div>
+    <div class="col-md-6"><label class="form-label small" for="ossDesde">Fecha de efectos del alta</label><input class="form-control form-control-sm" type="date" id="ossDesde" name="oss_desde" value="{{ p.oss_desde.isoformat() if p.oss_desde else '' }}"></div>
+    <div class="col-md-6"><label class="form-label small" for="ventasUe">Ventas de ese tipo del año pasado que no están en la app (€) {{ help_tip('Solo si empezaste a usar la app este año: sirve para saber si el año pasado ya superaste los 10.000 €.') }}</label><input class="form-control form-control-sm" id="ventasUe" name="ventas_ue_particulares_anterior" inputmode="decimal" value="{{ p.ventas_ue_particulares_anterior|num if p.ventas_ue_particulares_anterior is not none else '' }}"></div>
+  </div>
+  </div>
+  <div class="card-body border-top small"><i class="bi bi-globe2"></i> ¿Tienes cuentas, acciones, fondos, seguros, inmuebles o criptomonedas fuera de España? Regístralos en <a href="{{ url_for('fiscal.foreign_assets') }}">Bienes en el extranjero</a>: la app te dice si tienes que presentar el 720 o el 721.</div>
   <div class="card-body border-top"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar y ver mis obligaciones</button>
     <span class="small text-muted ms-2">Tus datos fiscales completos (NIF, dirección, series) están en <a href="{{ url_for('settings.index') }}">Ajustes</a>.</span></div>
 </form>
@@ -94,7 +106,7 @@
       <div class="list-group list-group-flush">
       {% for o in s.applicable %}
         <div class="list-group-item px-0">
-          <div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-semibold">{% if o.code.isdigit() %}<a href="{{ url_for('fiscal.model_detail', code=o.code) }}">Modelo {{ o.code }}</a>{% elif o.code == 'RETA' %}<a href="{{ url_for('social.index') }}">Seguridad Social</a>{% else %}{{ {'LIBROS': 'Registro Mercantil', 'CUENTAS': 'Registro Mercantil', 'IAE': 'IAE', 'SS': 'Seguridad Social'}.get(o.code, o.code) }}{% endif %} · {{ o.name }}</span><span class="badge text-bg-light border text-wrap text-end" style="max-width: 11rem">{{ o.period }}</span></div>
+          <div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-semibold">{% if o.code.isdigit() or o.code == 'IPSI' %}<a href="{{ url_for('fiscal.model_detail', code=o.code) }}">{{ 'IPSI' if o.code == 'IPSI' else 'Modelo ' ~ o.code }}</a>{% elif o.code == 'RETA' %}<a href="{{ url_for('social.index') }}">Seguridad Social</a>{% else %}{{ {'LIBROS': 'Registro Mercantil', 'CUENTAS': 'Registro Mercantil', 'IAE': 'IAE', 'SS': 'Seguridad Social'}.get(o.code, o.code) }}{% endif %} · {{ o.name }}</span><span class="badge text-bg-light border text-wrap text-end" style="max-width: 11rem">{{ o.period }}</span></div>
           <div class="small text-muted mt-1">{{ o.reason }}</div>
           {% if o.note %}<div class="small mt-1"><i class="bi bi-info-circle"></i> {{ o.note }}</div>{% endif %}
           {% if links.get(o.code) %}<a class="btn btn-sm btn-outline-primary mt-2" href="{{ links[o.code][0] }}" target="_blank" rel="noopener">Ir a hacerlo: {{ links[o.code][1] }} <i class="bi bi-box-arrow-up-right"></i></a>{% endif %}
@@ -121,8 +133,11 @@
     document.querySelectorAll('[data-show]').forEach(el => el.classList.toggle('d-none', !el.dataset.show.split(',').includes(v)));
   }
   function help() { tipoHelp.textContent = tipo.selectedOptions[0].dataset.help || ''; }
+  const ccaa = document.getElementById('ccaa'), igic = document.getElementById('igicBox');
+  function syncCcaa() { if (igic) igic.style.display = ccaa.value === 'CN' ? '' : 'none'; }
   radios.forEach(r => r.addEventListener('change', sync)); tipo.addEventListener('change', help);
-  sync(); help();
+  ccaa.addEventListener('change', syncCcaa);
+  sync(); help(); syncCcaa();
 })();
 </script>
 {% endblock %}

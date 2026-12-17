@@ -49,6 +49,7 @@ class CalcResult:
     warnings: list[str] = field(default_factory=list)
     inputs: dict = field(default_factory=dict)
     summary: str = ""
+    official_codes: bool = True  # False: las referencias no son números de casilla (IGIC, IPSI, 369, 720, 721)
 
     def add(self, code, label, value, section="", kind="money"):
         if kind == "money":
@@ -72,7 +73,7 @@ class CalcResult:
             "boxes": [{"code": b.code, "label": b.label, "value": conv(b.value), "section": b.section,
                        "kind": b.kind} for b in self.boxes],
             "tables": [{**t, "rows": [{k: conv(v) for k, v in r.items()} for r in t["rows"]]} for t in self.tables],
-            "warnings": self.warnings,
+            "warnings": self.warnings, "casillas_oficiales": self.official_codes,
             "inputs": {k: conv(v) for k, v in self.inputs.items()},
         }
 
@@ -173,6 +174,11 @@ def iva_breakdown(user_id: int, start: date, end: date) -> dict:
 
     for inv in _invoices(user_id, "emitida", start, end):
         kind = inv.operation_kind
+        if (inv.tax_kind or "IVA") != "IVA":
+            continue  # IGIC o IPSI: fuera del territorio del IVA (modelos 420 o IPSI)
+        if kind == "oss":
+            add("vol_oss", inv.base_total)  # ventanilla única: no sujeta en España (casilla 123 del 303, 126 del 390)
+            continue
         if kind == "nacional":
             rect = inv.invoice_type.startswith("R")
             for g in inv.vat_breakdown():
@@ -202,6 +208,8 @@ def iva_breakdown(user_id: int, start: date, end: date) -> dict:
     for inv in _invoices(user_id, "recibida", start, end):
         kind = inv.operation_kind
         pct = D(inv.deductible_pct) / 100 if inv.deductible else ZERO
+        if (inv.tax_kind or "IVA") != "IVA":
+            continue  # el IGIC o el IPSI soportado no se deduce en el 303
         if kind == "intracomunitaria":
             sub = "serv" if _is_service(inv) else ("inv" if inv.is_investment_good else "bienes")
             for g in inv.vat_breakdown():
@@ -326,6 +334,11 @@ def calc_303(user_id: int, year: int, period: str, inputs: dict | None = None) -
     r.add("60", "Exportaciones y operaciones asimiladas", get("vol_export"), S4)
     r.add("120", "Operaciones no sujetas por reglas de localización", get("vol_no_sujetas"), S4)
     r.add("122", "Operaciones sujetas con inversión del sujeto pasivo (emitidas)", get("vol_isp_emitidas"), S4)
+    if get("vol_oss"):
+        r.add("123", "Operaciones no sujetas por reglas de localización acogidas a la ventanilla única (OSS)",
+              get("vol_oss"), S4)
+        r.warnings.append("Tus ventas con el IVA de otros países de la UE no van al IVA devengado del 303: se "
+                          "declaran en el modelo 369 (ventanilla única). Aquí solo se informan en la casilla 123.")
 
     is_last = period in ("4T", "12")
     r.result = money(result)
@@ -455,6 +468,9 @@ def calc_390(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     v104 = r.add("104", "Exportaciones y otras operaciones exentas con derecho a deducción", get("vol_export"), S10)
     v105 = r.add("105", "Operaciones exentas sin derecho a deducción", get("vol_exentas"), S10)
     v110 = r.add("110", "Operaciones no sujetas por reglas de localización", get("vol_no_sujetas") + get("vol_isp_emitidas"), S10)
+    if get("vol_oss"):
+        v110 += r.add("126", "Operaciones no sujetas por reglas de localización acogidas a la ventanilla única",
+                      get("vol_oss"), S10)
     volume = r.add("108", "Total volumen de operaciones", v99 + v103 + v104 + v105 + v110, S10)
     r.add("232", "Bases imponibles del IVA soportado no deducible", get("no_deducible_base"), S11)
 
@@ -479,6 +495,9 @@ def calc_390(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
 def _income_expense(user_id: int, start: date, end: date, profile: TaxProfile | None):
     issued = _invoices(user_id, "emitida", start, end)
     received = _invoices(user_id, "recibida", start, end)
+    from .indirectos import is_repep, tax_for_profile
+
+    home = tax_for_profile(profile)
     vat_is_cost = profile is not None and profile.regimen_iva in {"exento", "recargo_equivalencia"}
     income = sum((Decimal(i.base_total) for i in issued), ZERO)
     withholdings = sum((Decimal(i.irpf_total) for i in issued), ZERO)
@@ -487,7 +506,16 @@ def _income_expense(user_id: int, start: date, end: date, profile: TaxProfile | 
     for inv in received:
         if not inv.deductible:
             continue
-        amount = inv.deductible_base + (inv.deductible_vat if vat_is_cost else ZERO)
+        tax = inv.tax_kind or "IVA"
+        # El impuesto soportado es gasto cuando no se puede deducir: IVA en recargo o exento, IPSI (art. 20.3 Ley
+        # 8/1991), IGIC en el régimen del pequeño empresario, o un impuesto distinto del de tu territorio.
+        if tax == "IPSI" or tax != home:
+            cost = True
+        elif tax == "IGIC":
+            cost = is_repep(profile)
+        else:
+            cost = vat_is_cost
+        amount = inv.deductible_base + (inv.deductible_vat if cost else ZERO)
         if inv.is_investment_good:
             investments += amount
         else:
@@ -516,6 +544,12 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
     cfg = current_app.config
     incn_prev = profile.cifra_negocios_anterior if profile else None
     pf_rate = soc.irpf_pf_rate(year, incn_prev)
+    # Ceuta y Melilla: los pagos a cuenta de rendimientos con derecho a la deducción del art. 68.4 LIRPF se reducen
+    # un 60 % (art. 110 RIRPF, en la redacción del RD 1461/2018): 20 % → 8 %.
+    cm_default = "1" if profile is not None and profile.comunidad_autonoma in {"CE", "ML"} else "0"
+    ceuta_melilla = str(inputs.get("ceuta_melilla", cm_default)) in {"1", "true", "on"}
+    if ceuta_melilla:
+        pf_rate = (Decimal(pf_rate) * Decimal("0.4")).normalize()
 
     paid_before = ZERO       # suma de resultados positivos de trimestres anteriores (casilla 05)
     negatives_pending = ZERO  # resultados negativos aún no aplicados (casilla 15)
@@ -568,7 +602,12 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
                 paid_before += result_q
             elif result_q < 0:
                 negatives_pending += abs(result_q)
-    r.inputs.update({"amortizaciones": _d(inputs, "amortizaciones", ZERO), "dificil_justificacion": "1" if apply_dj else "0"})
+    r.inputs.update({"amortizaciones": _d(inputs, "amortizaciones", ZERO), "dificil_justificacion": "1" if apply_dj else "0",
+                     "ceuta_melilla": "1" if ceuta_melilla else "0"})
+    if ceuta_melilla:
+        r.warnings.append(f"Rendimientos obtenidos en Ceuta o Melilla: el pago fraccionado se reduce un 60 % ({pf_rate:g} % "
+                          "en vez del general) porque tienen derecho a la deducción del art. 68.4 de la Ley del IRPF "
+                          "(art. 110 del Reglamento). Si tu actividad no cumple los requisitos, desmárcalo.")
     c19 = r.box("19")
     r.result = money(c19)
     r.result_type = "ingresar" if c19 > 0 else ("cero" if c19 == 0 else "negativa")
@@ -1415,6 +1454,11 @@ CALCULATORS = {
     "115": calc_115, "180": calc_180, "349": calc_349, "347": calc_347, "100": calc_100, "036": calc_036,
     "200": calc_200, "202": calc_202, "123": calc_123, "193": calc_193, "232": calc_232,
 }
+
+
+from .calc_territorial import CALCULATORS as _TERRITORIAL  # noqa: E402
+
+CALCULATORS.update(_TERRITORIAL)
 
 
 def calculate(model: str, user_id: int, year: int, period: str, inputs: dict | None = None) -> CalcResult:

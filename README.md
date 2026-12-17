@@ -48,7 +48,7 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
 **Verifactu** — estructura completa ya implementada y **activable con un solo botón** en Ajustes:
 huella SHA-256 encadenada (validada con los vectores oficiales de la AEAT), registros de alta y anulación **inalterables a nivel de base de datos**, QR tributario y leyenda «VERI*FACTU» en el PDF, XML `RegistroAlta`/`RegistroAnulacion`, verificación de integridad de la cadena y remisión SOAP opcional con certificado.
 
-**Modelos AEAT**: 303, 390, 130, 131, 100, 111, 190, 115, 180, 349, 347 y 036; para sociedades, 200 (Impuesto sobre Sociedades), 202 (pagos fraccionados, modalidades de cuota y de base), 123, 193 y 232.
+**Modelos AEAT**: 303, 390, 130, 131, 100, 111, 190, 115, 180, 349, 347 y 036; para sociedades, 200 (Impuesto sobre Sociedades), 202 (pagos fraccionados, modalidades de cuota y de base), 123, 193 y 232; **369** (ventanilla única), **720** y **721** (bienes y criptomonedas en el extranjero). Fuera de la AEAT: **420 y 425** (IGIC, Agencia Tributaria Canaria) e **IPSI** (Ceuta y Melilla).
 Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consejos), **cálculo automático de casillas** a partir de tus facturas, **fichero en el formato oficial de la AEAT** (formato BOE, listo para «Importar» en el formulario o para «Presentación mediante fichero») en 303, 130, 131, 111, 115, 390, 190, 180, 347 y 349 (diseños verificados campo a campo con los ficheros oficiales, incluidos los de 2026), borrador en **PDF/CSV/JSON**, botón **«Abrir en la AEAT»** y **«Marcar como presentado»** con fecha, CSV y justificante. **Libros registro unificados de IVA e IRPF** en el formato electrónico común de la AEAT, listos para **importar en Renta WEB** (rendimientos de la actividad y retenciones de la declaración anual), en el formulario del 130 y en Pre303.
 
 **Cumplimiento normativo**: validación del contenido obligatorio de las facturas (RD 1619/2012: NIF y domicilio del destinatario, límite de simplificadas, serie específica de rectificativas, menciones de exención/ISP), inalterabilidad de facturas emitidas, **declaración responsable** Verifactu, página de **privacidad** (RGPD/LOPDGDD, solo cookie técnica), **exportación completa de datos** (portabilidad) y supresión de usuarios respetando la conservación legal.
@@ -62,6 +62,12 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 **Personalización**: logo, color de las facturas y presupuestos en PDF y pie de factura por usuario.
 
 **Estética**: portada pública con botón «Iniciar sesión» y tema único inspirado en gastopublico.es (cabecera y menú en negro translúcido con filete dorado, amarillo para lo activo, azul para las acciones, tarjetas blancas redondeadas, fuente Inter). Hoja `app/static/css/theme.css`.
+
+**Canarias, Ceuta y Melilla**: facturas con **IGIC** (tipos del Decreto Legislativo 1/2025: 0, 1, 3, 5, 7, 9,5, 15 y 20 %) o **IPSI** (Ley 8/1991 y ordenanzas de Ceuta y Melilla), régimen especial del pequeño empresario canario (REPEP, 50.000 € desde 2026, mención «Exención franquicia fiscal»), borradores del **420** (con compensación encadenada entre trimestres), **425** e IPSI trimestral con sus plazos (domiciliación incluida), Verifactu con los códigos de impuesto 02/03, IPSI no deducible como gasto, y en Ceuta y Melilla la bonificación del 60 % en el 130 (8 %) y en la retención (6 %).
+
+**Ventanilla única de la UE (OSS)**: ventas a distancia y servicios electrónicos a particulares de otros países de la UE con el **IVA del país del cliente** (tipos generales 2026 de la TEDB de la Comisión Europea), control del umbral de 10.000 € (art. 73 LIVA), bloqueo si el cliente es empresa o no hay alta, factura sin retención con la mención del régimen de la Unión, **modelo 369** por país y tipo con correcciones, casillas 123 del 303 y 126 del 390, y Verifactu/TicketBAI con clave 17 y calificación N2.
+
+**Bienes en el extranjero (720 y 721)**: cuentas, valores, fondos, seguros, inmuebles y criptomonedas custodiadas fuera de España con las claves, subclaves y condiciones oficiales; valor a 31 de diciembre y saldo medio del 4T; regla de los 50.000 € por bloque, nueva declaración si crece más de 20.000 € y bajas obligatorias (arts. 42 bis, 42 ter, 42 quater y 54 bis RGAT); borrador con origen A/M/C listo para copiar en el formulario de la Sede; avisos en el calendario y en «Lo que te toca».
 
 **Inmuebles en alquiler** (rendimientos del capital inmobiliario en la Renta): inmuebles con referencia catastral y % de titularidad, contratos, mensualidades automáticas, gastos clasificados según el art. 13 RIRPF con su factura, límite de intereses y reparaciones con arrastre de 4 años, amortización (3 % sin suelo, mejoras, muebles al 10 %) por días alquilados, **reducción por alquiler de vivienda** según la fecha del contrato (60 %; 90/70/60/50 %; y la escala del RDL 29/2026 para contratos desde el 01-12-2026, con prórroga tácita), rendimiento mínimo entre parientes, imputación de rentas de días vacíos, retenciones y **ficha para Renta WEB** (pantalla y CSV). Guía de gastos deducibles integrada.
 
@@ -83,7 +89,7 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **País Vasco y Navarra**: territorio fiscal en el perfil; **TicketBAI** completo en Álava, Bizkaia y Gipuzkoa (XML 1.2, firma XAdES-EPES con la política de cada Diputación, encadenamiento, identificador TBAI con CRC-8, QR en la factura, anulaciones, ficheros inalterables, envío REST o por LROE 140/240); en Navarra, registro encadenado interno hasta que se publique NaTicket; modelos, calendario orientativo y pago fraccionado forales. En territorio foral no se generan registros Verifactu.
 
-**Fuentes oficiales**: repositorio de ~85 normas y documentos oficiales (BOE, AEAT, Seguridad Social, SEPE, Haciendas Forales) con su enlace, fecha, ámbito y qué toma la app de cada uno; página `/fuentes`, «Base legal» al pie de las pantallas, herramienta MCP `fuentes_oficiales` y [`docs/FUENTES_OFICIALES.md`](docs/FUENTES_OFICIALES.md) (se regenera con `flask --app app fuentes-md`).
+**Fuentes oficiales**: repositorio de más de 100 normas y documentos oficiales (BOE, AEAT, Seguridad Social, SEPE, Haciendas Forales, Agencia Tributaria Canaria, Ciudades de Ceuta y Melilla, Comisión Europea) con su enlace, fecha, ámbito y qué toma la app de cada uno; página `/fuentes`, «Base legal» al pie de las pantallas, herramienta MCP `fuentes_oficiales` y [`docs/FUENTES_OFICIALES.md`](docs/FUENTES_OFICIALES.md) (se regenera con `flask --app app fuentes-md`).
 
 **MCP**: servidor integrado (Streamable HTTP) con **paridad completa con la web**: presupuestos, facturas, cobros, contactos, documentos, modelos y ficheros AEAT, libros registro, calendario, gastos, inmuebles, Seguridad Social, ajustes y Verifactu. El usuario puede llevar su fiscalidad entera hablando con Claude, Grok o ChatGPT sin abrir la app.
 
@@ -282,7 +288,7 @@ Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
 Endpoint: `POST https://TU_USUARIO.pythonanywhere.com/mcp` (JSON-RPC 2.0, *Streamable HTTP* sin estado, protocolo `2025-06-18`).
 Autenticación: `Authorization: Bearer <token>` — créalo en **Ajustes → Integración IA (MCP)** (lectura o lectura+escritura; revocable).
 
-El MCP tiene **paridad completa con la web** (143 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
+El MCP tiene **paridad completa con la web** (148 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
 
 | Área | Herramientas |
 |---|---|
@@ -299,6 +305,7 @@ El MCP tiene **paridad completa con la web** (143 herramientas): todo lo que se 
 | Ajustes | `obtener_ajustes`, `guardar_datos_fiscales`✔, `guardar_serie`✔, `guardar_apariencia`✔ (color del PDF, pie y logo) |
 | Personal y nóminas | `resumen_personal`, `obtener_trabajador`, `guardar_trabajador`✔, `eliminar_trabajador`✔, `tipos_contrato_laboral`, `guardar_contrato_laboral`✔, `extinguir_contrato_laboral`✔ (simula el finiquito por defecto), `calcular_nominas`✔, `listar_nominas`, `obtener_nomina`, `ajustar_nomina`✔, `cambiar_estado_nomina`✔, `eliminar_nomina`✔, `simular_nomina`, `calcular_retencion_irpf`, `seguros_sociales_trabajadores`, `registrar_pago_seguros_sociales`✔, `fichar_jornada`✔, `resumen_jornada`, `anular_fichaje`✔, `certificado_retenciones`, `tramites_laborales`, `descargar_nomina_pdf`, `descargar_contrato_laboral_pdf`, `descargar_finiquito_pdf`, `descargar_certificado_retenciones_pdf` |
 | Hacienda Foral | `resumen_foral`, `plazos_forales`, `configurar_territorio`✔, `listar_ticketbai`, `enviar_ticketbai`✔ (exige `usuario_ha_confirmado`) |
+| Canarias, Ceuta, Melilla, OSS y extranjero | `impuesto_indirecto`, `estado_ventanilla_unica`, `listar_bienes_extranjero`, `guardar_bien_extranjero`✔, `eliminar_bien_extranjero`✔ (`crear_factura` admite `impuesto` y `pais_oss`; `calcular_modelo` calcula 420, 425, IPSI, 369, 720 y 721) |
 | Fuentes oficiales | `fuentes_oficiales` |
 | Verifactu | `estado_verifactu`, `obtener_registro_verifactu` (con XML), `activar_verifactu`✔ (exige `confirmacion="ACTIVAR"`), `enviar_verifactu`✔ |
 
@@ -332,7 +339,8 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 - Los cálculos usan **tus facturas** (emitidas en estado emitida/pagada y todas las recibidas) más algunos **datos adicionales** que la app no puede deducir (amortizaciones, módulos, nóminas, saldos a compensar…).
 - La numeración de casillas sigue los formularios vigentes (2025-2026). La AEAT los revisa casi cada año: **contrasta siempre el borrador** con el formulario oficial antes de presentar.
 - Exportación a PDF, CSV y JSON, y **fichero en formato oficial AEAT** para 303, 130, 131, 111, 115, 390, 190, 180, 347 y 349 (tabla completa en `docs/MODELOS.md`). Para la Renta (modelo 100) la app genera los **libros registro que importa Renta WEB**; el 036 se cumplimenta en la Sede. Los modelos de sociedades (200, 202, 123, 193 y 232) se presentan en la Sede (el 200 con Sociedades WEB): la app da el borrador de cifras, no el fichero. La contabilidad por partida doble se lleva en el menú **Contabilidad** (PGC de pymes).
-- Territorio común. Canarias, Ceuta, Melilla, País Vasco y Navarra se señalan con avisos específicos.
+- Territorio común, más Canarias (IGIC: 420 y 425), Ceuta y Melilla (IPSI) y, en el País Vasco y Navarra, TicketBAI y los modelos forales principales.
+- **420, 425, IPSI, 369, 720 y 721**: la app da el borrador con los importes de cada apartado del formulario oficial (no hay fichero de importación publicado para ellos): se copian en el programa de ayuda de la ATC, en la web de la Ciudad Autónoma o en el formulario web de la Sede. Los tipos **reducidos** de IVA de otros países (OSS) y los tipos del IPSI por producto deben comprobarse en la TEDB y en la ordenanza de cada ciudad.
 
 ---
 

@@ -436,3 +436,68 @@ def help_page():
         ccaa = "MD"
     return render_template("fiscal/help.html", models=MODELS, ccaa=ccaa, ccaa_list=CCAA,
                            particularities=particularities_for(ccaa), is_foral=ccaa in FORAL, no_iva=ccaa in NO_IVA)
+
+
+# ---------------------------------------------------------------------------
+# Bienes y criptomonedas en el extranjero (modelos 720 y 721)
+# ---------------------------------------------------------------------------
+@bp.route("/bienes-extranjero")
+@login_required
+def foreign_assets():
+    from . import extranjero as ext
+
+    year = request.args.get("ejercicio", type=int) or date.today().year - 1
+    items = ext.assets(current_user.id)
+    res = {m: calculate(m, current_user.id, year, "0A") for m in ("720", "721")}
+    return render_template("fiscal/foreign_assets.html", items=items, year=year, res=res, ext=ext,
+                           years=list(range(date.today().year, date.today().year - 6, -1)))
+
+
+def _asset_form_data() -> dict:
+    keys = ("kind", "subkind", "condition", "description", "country", "entity_name", "entity_id", "entity_address",
+            "identifier", "acquired_on", "extinguished_on", "ownership_pct", "notes")
+    return {k: request.form.get(k, "") for k in keys}
+
+
+@bp.route("/bienes-extranjero/nuevo", methods=["GET", "POST"])
+@bp.route("/bienes-extranjero/<int:asset_id>", methods=["GET", "POST"])
+@login_required
+def foreign_asset_form(asset_id=None):
+    from ..models import ForeignAsset
+    from . import extranjero as ext
+
+    asset = ForeignAsset.query.filter_by(id=asset_id, user_id=current_user.id).first_or_404() if asset_id else None
+    year = request.values.get("ejercicio", type=int) or date.today().year - 1
+    if request.method == "POST":
+        try:
+            a = ext.save_asset(current_user.id, asset, _asset_form_data())
+            if any((request.form.get(k) or "").strip() for k in ("value", "units")):
+                ext.set_value(a, year, {k: request.form.get(k) for k in ("value", "average_q4", "units",
+                                                                           "unit_price", "price_source",
+                                                                           "sale_amount")})
+            audit("foreign_asset_saved", f"{a.kind} {a.description}")
+            db.session.commit()
+            flash("Bien guardado. El cálculo del " + ext.model_for(a.kind) + " ya lo tiene en cuenta.", "success")
+            return redirect(url_for("fiscal.foreign_assets", ejercicio=year))
+        except ext.AssetError as exc:
+            db.session.rollback()
+            flash(str(exc), "danger")
+    value = asset.value_for(year) if asset else None
+    return render_template("fiscal/foreign_asset_form.html", asset=asset, year=year, value=value, ext=ext,
+                           form=request.form if request.method == "POST" else None,
+                           kind=request.values.get("tipo") or (asset.kind if asset else "C"),
+                           years=list(range(date.today().year, date.today().year - 6, -1)))
+
+
+@bp.route("/bienes-extranjero/<int:asset_id>/eliminar", methods=["POST"])
+@login_required
+def foreign_asset_delete(asset_id):
+    from ..models import ForeignAsset
+
+    a = ForeignAsset.query.filter_by(id=asset_id, user_id=current_user.id).first_or_404()
+    audit("foreign_asset_deleted", f"{a.kind} {a.description}")
+    db.session.delete(a)
+    db.session.commit()
+    flash("Bien eliminado. Si lo vendiste o cancelaste, es mejor indicar la fecha de baja: hay que declararlo ese año.",
+          "info")
+    return redirect(url_for("fiscal.foreign_assets", ejercicio=request.form.get("ejercicio")))

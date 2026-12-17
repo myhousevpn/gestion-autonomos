@@ -1,6 +1,6 @@
 # Manual de usuario — Gestión Autónomos
 
-Versión 2.0 · diciembre de 2026
+Versión 2.1 · diciembre de 2026
 
 <!-- s0 -->
 ## 1. Introducción
@@ -40,7 +40,8 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Clientes y proveedores | Tus contactos con sus datos fiscales |
 | Documentos | Todos los PDF e imágenes que has subido |
 | Verifactu | Registros de facturación (solo si lo has activado) |
-| Modelos AEAT | Cálculo, ficheros oficiales y estado de cada modelo; libros registro |
+| Modelos AEAT (e IGIC/IPSI) | Cálculo, ficheros oficiales y estado de cada modelo; libros registro. En Canarias, Ceuta y Melilla también el IGIC (420, 425) o el IPSI |
+| Bienes en el extranjero | Cuentas, valores, seguros, inmuebles y criptomonedas fuera de España: te dice si tienes que presentar el 720 o el 721 y con qué datos |
 | Mi perfil y obligaciones | Tu bio fiscal y los modelos que debes presentar, con el motivo |
 | Mis gastos | Todos tus gastos con su etiqueta fiscal, gráficos y guía de deducibilidad |
 | Seguridad Social | Cuotas de autónomo, pagos, regularización estimada y tabla de cotización |
@@ -242,7 +243,7 @@ Mientras haces una factura también puedes dar de alta un contacto rápido sin s
    - **F2 — Simplificada**: ticket, hasta 3.000 € IVA incluido (en hostelería, comercio minorista y otros sectores del art. 4.2 RD 1619/2012); hasta 400 € en el resto de casos.
    - **F3**: factura completa que sustituye a tickets simplificados.
    - **R1–R5**: rectificativas (ver 4.4).
-5. **Tipo de operación**: nacional, intracomunitaria, exportación, inversión del sujeto pasivo, exenta o no sujeta. Determina el IVA aplicable, las casillas de los modelos y la mención legal impresa en la factura.
+5. **Tipo de operación**: nacional, intracomunitaria, venta a un particular de otro país de la UE con su IVA (**ventanilla única**, ver 6.12), exportación, inversión del sujeto pasivo, exenta o no sujeta. Determina el impuesto aplicable, las casillas de los modelos y la mención legal impresa en la factura. En Canarias, Ceuta y Melilla aparece además el campo **Impuesto** (IGIC o IPSI, ver 6.11).
 6. **Líneas**: descripción, cantidad, precio, descuento (**Dto. %**) y **tipo de IVA**. Desde el 1-1-2025 los tipos vigentes son 21 %, 10 % y 4 %; los tipos 5 %, 2 % y 7,5 % solo se admiten en rectificativas de operaciones de 2024 o anteriores. Si vendes a un comerciante minorista en recargo de equivalencia, activa **Mostrar recargo de equivalencia** y rellena la columna **R.E. %**.
 7. **Retención IRPF**: se propone tu retención por defecto (15 % o 7 %) si el cliente es empresa o profesional. Ponla a 0 si el cliente es un particular.
 8. **Forma de pago**, **Vencimiento** y **Notas**.
@@ -631,6 +632,72 @@ También tienes un **enlace para subir el justificante** sin iniciar sesión (ca
 
 > **Importante.** La app no se conecta sola a la AEAT ni guarda tus certificados o claves: la presentación la haces tú (o tu asistente en tu navegador, con tu permiso). Revisa siempre el resumen antes de decir que sí.
 
+### 6.11 Canarias, Ceuta y Melilla: IGIC e IPSI
+
+En Canarias, Ceuta y Melilla **no se aplica el IVA** (art. 3 de la Ley 37/1992). En su lugar:
+
+| Territorio | Impuesto | Se declara | Ante quién |
+|---|---|---|---|
+| Canarias | **IGIC** (Impuesto General Indirecto Canario) | Modelo **420** trimestral y **425** resumen anual | Agencia Tributaria Canaria (ATC) |
+| Ceuta | **IPSI** (Impuesto sobre la Producción, los Servicios y la Importación) | Autoliquidación trimestral (modelo 001) | Ciudad Autónoma de Ceuta |
+| Melilla | **IPSI** | Autoliquidación trimestral | Ciudad Autónoma de Melilla |
+
+**Cómo se activa.** Basta con elegir la comunidad en **Mi perfil y obligaciones**. Desde ese momento:
+
+- Las facturas llevan IGIC o IPSI en lugar de IVA: el desplegable de tipos solo ofrece los tipos válidos de ese impuesto, el PDF dice «IGIC 7 %» o «IPSI 4 %» y el registro Verifactu se genera con el código de impuesto correcto (02 IPSI, 03 IGIC).
+- El menú **Modelos AEAT e IGIC** (o «e IPSI») muestra el 420/425 o el IPSI con su borrador, sus plazos y el botón a la sede de la administración que corresponde. El 303 y el 390 desaparecen si no tienes operaciones con IVA.
+- Si vendes a la Península o al extranjero, elige el tipo de operación **Exportación**: la factura lleva la mención de exención (art. 11 de la Ley 20/1991 en Canarias; art. 8 de la Ley 8/1991 en Ceuta y Melilla).
+
+**IGIC (Canarias).** Tipos del Decreto Legislativo 1/2025 (texto refundido de los tributos derivados del REF): **0 %** (art. 33), **1 %** (art. 33 bis), **3 %** superreducido (art. 34), **5 %** reducido (art. 35), **7 %** general (art. 32.1), **9,5 %** (arts. 39-41), **15 %** incrementado (art. 36) y **20 %** especial (art. 37).
+
+- **Régimen general**: el 420 suma el IGIC devengado por tipo y resta el IGIC deducible de tus facturas recibidas (bienes corrientes y bienes de inversión). Si sale negativo, la app arrastra la cantidad a compensar al trimestre siguiente; en el 4.º trimestre puedes pedir la devolución.
+- **Pequeño empresario (REPEP)**: personas físicas con un volumen de operaciones del año anterior de hasta **50.000 €** (desde 2026, arts. 89-91). Facturas **sin IGIC** con la mención «Exención franquicia fiscal», sin 420 y con el **425** en enero. Elígelo en **Mi perfil → Régimen del IGIC** (solo personas físicas). El IGIC que te repercuten pasa a ser un gasto.
+- **Plazos del 420**: del 1 al 20 de abril, julio y octubre, y del 1 al 31 de enero. Con domiciliación, los 15 primeros días (20 en enero). Se presenta en la sede de la ATC con certificado, DNIe o Cl@ve.
+
+**IPSI (Ceuta y Melilla).** Ley 8/1991. Cada ciudad fija sus tipos por ordenanza (entre el 0,5 % y el 10 %); para la prestación de servicios, el tipo general es el **4 %** en las dos. Diferencias importantes:
+
+- La cuota del IPSI que soportas por servicios, inmuebles y electricidad **no es deducible** (art. 20.3 Ley 8/1991): la app la suma a tus gastos. Si eres productor o importador con derecho a deducción, indícalo en el campo «Cuotas deducibles» del borrador.
+- **Plazos**: 20 días naturales tras cada trimestre (abril, julio y octubre) y hasta el 30 de enero (Ceuta) o el 31 de enero (Melilla) para el 4.º trimestre.
+- **IRPF**: si tu domicilio fiscal está en Ceuta o Melilla tienes una **deducción del 60 %** de la cuota por las rentas obtenidas allí (art. 68.4 LIRPF), y los pagos a cuenta bajan: el **130 al 8 %** (interruptor «Ceuta o Melilla» del borrador, activado por defecto) y la **retención del 6 %** en tus facturas (2,8 % si eres nuevo autónomo).
+
+> **Qué no hace.** La app prepara el borrador con los importes de cada apartado del formulario oficial, pero no genera fichero de importación para el 420, el 425 ni el IPSI: se copian en el programa de ayuda de la ATC o en la web de tu Ciudad Autónoma. Los tipos especiales del IPSI por producto (bienes) varían según la ordenanza: revísalos en la ordenanza de tu ciudad (enlace en **Fuentes oficiales**).
+
+### 6.12 Ventas online a particulares de otros países de la UE: ventanilla única (OSS, modelo 369)
+
+Si vendes **a distancia productos** o prestas **servicios electrónicos, de telecomunicaciones o de radiodifusión** (descargas, SaaS, cursos online automatizados, streaming…) a **particulares** de otros países de la UE:
+
+- Mientras el total de esas ventas en el año, sumando todos los países, no pase de **10.000 €** (y tampoco lo pasara el año anterior), aplicas el **IVA español** (arts. 68.Tres, 70.Uno.4.º y 73 LIVA).
+- Por encima de 10.000 €, aplicas el **IVA del país del cliente**. Para no darte de alta en cada país, te registras en la **ventanilla única** con el formulario **035** (régimen de la Unión) y declaras ese IVA cada trimestre en el **modelo 369**, que la AEAT reparte entre los países.
+
+**Cómo se usa en la app.**
+
+1. En **Mi perfil y obligaciones → Ventas a particulares de otros países de la UE**, marca si estás dado de alta en la ventanilla única y desde qué fecha. Si ya vendías así antes de usar la app, indica las ventas del año pasado. La app suma tus facturas y te avisa al acercarte a los 10.000 €.
+2. Al emitir la factura a un cliente particular de otro país de la UE (sin NIF-IVA), elige la categoría **Venta de bienes** o **Servicios electrónicos** y el tipo de operación **Venta a un particular de otro país de la UE (ventanilla única)**. La app propone el **tipo general de IVA de ese país** (tabla TEDB de la Comisión Europea, por ejemplo 19 % Alemania, 20 % Francia). Si tu producto lleva allí un tipo reducido, cámbialo y marca «He comprobado el tipo reducido». La factura sale con «IVA de Alemania 19 %», sin retención y con la mención del régimen de la Unión.
+3. La app **no te deja** usar la ventanilla única si el cliente es una empresa (eso es intracomunitaria, arts. 25 y 69 LIVA) o si no estás dado de alta. Y al revés: si ya has pasado los 10.000 € y emites esa venta con IVA español, te avisa y no la emite. Darte de alta antes de llegar al umbral equivale a optar por el IVA del país del cliente (art. 73 LIVA), con un compromiso mínimo de dos años.
+4. El **369** aparece en Modelos AEAT con el desglose por país y tipo, las correcciones de trimestres anteriores y el control del umbral. Plazo: **hasta el último día del mes siguiente** al trimestre (30 de abril, 31 de julio, 31 de octubre y 31 de enero). En el 369 **no se deduce IVA soportado**: el IVA de tus compras se sigue deduciendo en el 303.
+5. En el **303** esas ventas van en la casilla **123** (operaciones no sujetas por la ventanilla única) y en el **390** en la casilla **126**. En Verifactu se registran con la clave de régimen 17 y la calificación N2 (no sujeta por localización).
+
+> Los servicios profesionales «normales» a particulares de otros países (consultoría, diseño a medida…) **no** van por la ventanilla única: siguen con IVA español (art. 69 LIVA).
+
+### 6.13 Bienes y criptomonedas en el extranjero (modelos 720 y 721)
+
+Menú **Bienes en el extranjero**. Si vives en España y tienes fuera:
+
+- **Modelo 720** (Orden HAP/72/2013): cuentas en bancos extranjeros (art. 42 bis RGAT), valores, fondos, seguros y rentas (art. 42 ter) e inmuebles (art. 54 bis).
+- **Modelo 721** (Orden HFP/886/2023): monedas virtuales **custodiadas** por un exchange o proveedor extranjero (art. 42 quater RGAT). Las que guardas tú (autocustodia, «wallet» propia) no se declaran.
+
+**Qué apuntas.** Cada bien con su tipo y subtipo (las claves y subclaves oficiales), tu condición (titular, autorizado, beneficiario…), el país, la entidad (nombre, NIF o BIC y domicilio), el IBAN o identificador, la fecha de alta o compra y, si lo cancelas o vendes, la fecha de baja. Cada año, su **valor a 31 de diciembre** (en las cuentas, también el **saldo medio del último trimestre**; en las criptomonedas, las unidades, el valor unitario y la fuente de la cotización).
+
+**Qué te dice la app.** Para cada **bloque** (cuentas · valores, fondos y seguros · inmuebles · criptomonedas):
+
+- Si la suma supera **50.000 €** el primer año: hay que declararlo (en las cuentas basta con que lo supere el saldo a 31 de diciembre **o** el saldo medio del 4.º trimestre).
+- Los años siguientes, **solo** si el bloque ha crecido **más de 20.000 €** respecto a la última declaración, y **siempre** que vendas, canceles o dejes de ser titular de un bien que declaraste.
+- El borrador lista cada bien con su clave, condición, país, entidad, identificación, origen (A alta, M ya declarado, C baja) y valoraciones, que se copian en el formulario web de la Sede de la AEAT.
+
+**Plazo**: del 1 de enero al 31 de marzo del año siguiente, solo por internet. Desde la Ley 5/2022 (tras la sentencia del TJUE C-788/19) las sanciones son las generales de los arts. 198 y 199 LGT: 20 € por dato, mínimo 300 € y máximo 20.000 €; la mitad si lo presentas tarde sin requerimiento.
+
+> Si tributas en el País Vasco o Navarra, la declaración equivalente se presenta ante tu Hacienda Foral, no ante la AEAT.
+
 <!-- s6 -->
 ## 7. Calendario y recordatorios
 
@@ -750,6 +817,7 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Trámites | tramites (qué hacer, pasos y enlace oficial de cada uno) |
 | Personal y nóminas | resumen_personal, obtener_trabajador, guardar_trabajador, eliminar_trabajador, tipos_contrato_laboral, guardar_contrato_laboral, extinguir_contrato_laboral (simula el finiquito antes de extinguir), calcular_nominas, listar_nominas, obtener_nomina, ajustar_nomina, cambiar_estado_nomina, eliminar_nomina, simular_nomina, calcular_retencion_irpf, seguros_sociales_trabajadores, registrar_pago_seguros_sociales, fichar_jornada, resumen_jornada, anular_fichaje, certificado_retenciones, tramites_laborales, y los PDF para firmar o enviar por correo: descargar_nomina_pdf, descargar_contrato_laboral_pdf, descargar_finiquito_pdf, descargar_certificado_retenciones_pdf |
 | Hacienda Foral | resumen_foral, plazos_forales, configurar_territorio, listar_ticketbai, enviar_ticketbai (solo con tu permiso) |
+| Canarias, Ceuta, Melilla, ventanilla única y bienes en el extranjero | impuesto_indirecto (IVA, IGIC o IPSI que te toca, con tipos y modelos), estado_ventanilla_unica (umbral de 10.000 € y alta), listar_bienes_extranjero (y si te toca el 720 o el 721), guardar_bien_extranjero, eliminar_bien_extranjero. crear_factura acepta `impuesto` y `pais_oss`; calcular_modelo calcula 420, 425, IPSI, 369, 720 y 721 |
 | Fuentes oficiales | fuentes_oficiales (de qué norma sale cada regla, con su enlace) |
 | Presentar en la AEAT | guia_presentacion_aeat (fichero, pasos, casillas a comprobar, pago y justificante), autorizar_envio_aeat (registra tu OK antes de enviar), marcar_modelo_presentado |
 

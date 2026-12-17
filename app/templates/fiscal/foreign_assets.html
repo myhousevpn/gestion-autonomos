@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}Bienes en el extranjero{% endblock %}
+{% block page_title %}Bienes en el extranjero{% endblock %}
+{% block page_actions %}
+  <a href="{{ url_for('fiscal.foreign_asset_form', ejercicio=year) }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Añadir</a>
+{% endblock %}
+{% block content %}
+<div class="explain mb-3">
+  <h6><i class="bi bi-lightbulb"></i> ¿Para qué sirve?</h6>
+  Si vives en España y tienes <strong>cuentas, acciones, fondos, seguros o inmuebles fuera de España</strong> (modelo 720) o <strong>criptomonedas en un exchange extranjero</strong> (modelo 721) por más de <strong>50.000 €</strong>, tienes que informar a Hacienda entre el 1 de enero y el 31 de marzo. Apunta aquí cada bien con su valor a 31 de diciembre y la app te dice si te toca presentarlo y con qué datos.
+</div>
+
+<form method="get" class="d-flex gap-2 align-items-center mb-3">
+  <label class="small text-muted" for="ej">Ejercicio</label>
+  <select class="form-select form-select-sm w-auto" id="ej" name="ejercicio" onchange="this.form.submit()">{% for y in years %}<option {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}</select>
+</form>
+
+<div class="row g-3 mb-3">
+  {% for m in ['720', '721'] %}{% set r = res[m] %}
+  <div class="col-md-6"><div class="card h-100"><div class="card-body">
+    <div class="d-flex align-items-center mb-2">
+      <i class="bi bi-{{ 'globe2' if m == '720' else 'currency-bitcoin' }} fs-4 me-2"></i>
+      <div><div class="fw-semibold">Modelo {{ m }} · {{ year }}</div><div class="small text-muted">{{ 'Cuentas, valores, fondos, seguros e inmuebles' if m == '720' else 'Monedas virtuales custodiadas fuera de España' }}</div></div>
+      <span class="ms-auto badge {{ 'text-bg-danger' if r.box('OBLIGADO') == 'SÍ' else 'text-bg-success' }}">{{ 'Hay que presentarlo' if r.box('OBLIGADO') == 'SÍ' else 'No te toca' }}</span>
+    </div>
+    {% for b in r.boxes if b.code.endswith('DECLARA') %}
+      <div class="small d-flex"><span>{{ b.section }}</span><span class="ms-auto fw-semibold">{{ b.value }}</span></div>
+    {% endfor %}
+    <a class="btn btn-sm btn-outline-primary mt-2" href="{{ url_for('fiscal.model_detail', code=m, ejercicio=year, periodo='0A') }}">Ver el borrador del {{ m }}</a>
+  </div></div></div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header">Tus bienes</div>
+  {% if items %}
+  <div class="table-responsive"><table class="table table-hover align-middle table-stack mb-0">
+    <thead><tr><th>Bien</th><th>Tipo</th><th>País</th><th>Entidad</th><th class="num">Valor a 31/12/{{ year }}</th><th>Estado</th><th></th></tr></thead>
+    <tbody>
+    {% for a in items %}{% set v = a.value_for(year) %}
+      <tr data-href="{{ url_for('fiscal.foreign_asset_form', asset_id=a.id, ejercicio=year) }}">
+        <td data-label="Bien" class="fw-semibold">{{ a.description }}{% if a.identifier %}<div class="small text-muted">{{ a.identifier }}</div>{% endif %}</td>
+        <td data-label="Tipo">{{ ext.SUBKINDS[a.kind][a.subkind] }} <span class="badge text-bg-light">{{ ext.model_for(a.kind) }}</span></td>
+        <td data-label="País">{{ a.country }}</td>
+        <td data-label="Entidad">{{ a.entity_name or '—' }}</td>
+        <td data-label="Valor" class="num">{% if v %}{{ v.value|eur }}{% if a.kind == 'C' and v.average_q4 is not none %}<div class="small text-muted">medio 4T: {{ v.average_q4|eur }}</div>{% endif %}{% else %}<span class="text-danger small">Falta el valor</span>{% endif %}</td>
+        <td data-label="Estado">{% if a.extinguished_on %}<span class="badge text-bg-secondary">Baja {{ a.extinguished_on|fdate }}</span>{% else %}<span class="badge text-bg-success">Activo</span>{% endif %}</td>
+        <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('fiscal.foreign_asset_form', asset_id=a.id, ejercicio=year) }}"><i class="bi bi-pencil"></i></a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="card-body empty-state"><i class="bi bi-globe2"></i><p class="mb-2">No tienes bienes en el extranjero registrados.</p>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('fiscal.foreign_asset_form', ejercicio=year) }}"><i class="bi bi-plus-lg"></i> Añadir el primero</a></div>
+  {% endif %}
+</div>
+<p class="small text-muted mt-3"><i class="bi bi-info-circle"></i> Cada bloque (cuentas · valores, fondos y seguros · inmuebles · criptomonedas) se mira por separado. Después del primer año solo se vuelve a presentar si el bloque crece más de 20.000 €, y siempre por lo que vendes o cancelas. Base legal: disposición adicional 18.ª de la Ley General Tributaria y arts. 42 bis, 42 ter, 42 quater y 54 bis del RD 1065/2007; Órdenes HAP/72/2013 (720) y HFP/886/2023 (721).</p>
+{% endblock %}

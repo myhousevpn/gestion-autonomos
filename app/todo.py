@@ -45,10 +45,40 @@ def tasks(user_id: int, today: date | None = None) -> list[dict]:
         for d in upcoming(profile, today, 10):
             st = deadline_status(d, filings, today)
             if st in ("en_plazo", "vencido"):
+                if d.model in {"720", "721"}:
+                    from .fiscal.calculators import calculate
+
+                    if calculate(d.model, user_id, d.fiscal_year, "0A").box("OBLIGADO") != "SÍ":
+                        continue
+                what = "el IPSI" if d.model == "IPSI" else f"el modelo {d.model}"
+                where = {"420": " en la Agencia Tributaria Canaria", "425": " en la Agencia Tributaria Canaria",
+                         "IPSI": " ante tu Ciudad Autónoma"}.get(d.model, "")
                 out.append(_task("urgente" if (d.end - today).days <= 5 else "importante",
-                                 f"Presenta el modelo {d.model} ({d.period} {d.fiscal_year}) antes del "
+                                 f"Presenta {what} ({d.period} {d.fiscal_year}){where} antes del "
                                  f"{d.end:%d/%m/%Y}.", "fiscal.model_detail", "calcular_modelo", code=d.model,
                                  ejercicio=d.fiscal_year, periodo=d.period))
+        # Ventanilla única: umbral de 10.000 € superado sin estar dado de alta
+        from .fiscal import indirectos
+
+        if indirectos.tax_for_profile(profile) == "IVA" and not profile.oss_registrado:
+            st = indirectos.oss_status(user_id, today.year)
+            if st["superado"]:
+                out.append(_task("urgente", "Has superado 10.000 € en ventas a distancia o servicios electrónicos a "
+                                            "particulares de otros países de la UE: esas ventas llevan el IVA del país "
+                                            "del cliente. Date de alta en la ventanilla única (formulario 035) y "
+                                            "márcalo en Mi perfil.", "bio.index", "estado_ventanilla_unica"))
+        # Bienes en el extranjero: recordatorio de enero a marzo si hay que presentar el 720 o el 721
+        if today.month <= 3:
+            from .fiscal import extranjero
+
+            for model, info in extranjero.summary(user_id, today.year - 1)["modelos"].items():
+                done = filings.get(f"{model}-{today.year - 1}-0A")
+                if info["obligado"] and not (done and done.status == "presentado") and \
+                        not any(t["params"].get("code") == model for t in out):
+                    out.append(_task("importante", f"Este año te toca presentar el modelo {model} ("
+                                     + ("bienes" if model == "720" else "criptomonedas") + " en el extranjero) de "
+                                     f"{today.year - 1}: tienes hasta el 31 de marzo.", "fiscal.model_detail",
+                                     "listar_bienes_extranjero", code=model, ejercicio=today.year - 1, periodo="0A"))
     elif territory != "comun":
         from .fiscal import foral
 

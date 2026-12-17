@@ -55,6 +55,11 @@ herramientas de `tools/` (ver «Verificación» más abajo).
 | 036 | — | Formulario web de la Sede | — |
 | 200 | — | Sociedades WEB (necesita balance y cuenta de pérdidas y ganancias) | — |
 | 202, 123, 193, 232 | — | Formulario web de la Sede (copiar casillas del borrador) | — |
+| 369 | — | Formulario web de la Sede (régimen de la Unión, país por país) | Orden HAC/610/2021 |
+| 720 | — | Formulario web de la Sede (un registro por bien) | Orden HAP/72/2013 |
+| 721 | — | Formulario web de la Sede (un registro por moneda virtual) | Orden HFP/886/2023 |
+| 420, 425 | — | Programa de ayuda y sede de la Agencia Tributaria Canaria (copiar los apartados del borrador) | Decreto Legislativo 1/2025 (Canarias) |
+| IPSI | — | Sede o registro de la Ciudad Autónoma de Ceuta o de Melilla | Ley 8/1991 y ordenanzas de cada ciudad |
 
 Las autoliquidaciones se descargan como `<modelo>.txt`, el nombre que esperan los formularios (nota 2 de los diseños
 111, 115 y 130: «se espera que el fichero esté localizado en C:\AEAT\ y que su nombre sea 130.txt»).

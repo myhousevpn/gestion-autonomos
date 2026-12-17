@@ -86,7 +86,7 @@ def invoice_data(inv: Invoice, profile: TaxProfile, prev: TicketBaiRecord | None
          "descripcion": inv.concept or (inv.lines[0].description if inv.lines else "Factura"),
          "lineas": lines, "importe": importe, "retencion": inv.irpf_total, "desglose": inv.vat_breakdown(),
          "operacion": inv.operation_kind or "nacional", "servicio": bool(getattr(inv, "is_service", True)),
-         "clave_regimen": "02" if inv.operation_kind == "exportacion" else "01",
+         "clave_regimen": "02" if inv.operation_kind == "exportacion" else "17" if inv.operation_kind == "oss" else "01",
          "software": _software(settings, profile)}
     if inv.operation_date and inv.operation_date != inv.issue_date:
         d["fecha_operacion"] = fdate(inv.operation_date)

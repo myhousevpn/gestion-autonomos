@@ -42,31 +42,37 @@ _COMMON_RENTA = (
 PARTICULARITIES = {
     "CN": [
         ("No hay IVA: se aplica el IGIC",
-         "En Canarias no se presenta el modelo 303 ni el 390. En su lugar se declara el IGIC "
-         "(Impuesto General Indirecto Canario) ante la Agencia Tributaria Canaria: modelo 420 "
-         "(trimestral) y modelo 425 (resumen anual). El tipo general del IGIC es del 7 %."),
+         "En Canarias no se presenta el 303 ni el 390. Tus facturas llevan IGIC (7 % general; también hay tipo cero, "
+         "1 %, 3 % superreducido, 5 % reducido, 9,5 % y 15 % incrementados y 20 % especial) y lo declaras ante la "
+         "Agencia Tributaria Canaria: modelo 420 cada trimestre y resumen anual 425 en enero. La app los calcula. "
+         "(Texto refundido del IGIC, Decreto Legislativo 1/2025)."),
         ("Lo que sí se presenta ante la AEAT",
          "El IRPF (modelos 130/131, 111, 115, 190, 180 y Renta), la declaración de operaciones con "
          "terceros (347) y el censal (036) siguen presentándose ante la AEAT."),
-        ("Régimen especial de pequeño empresario",
-         "Si facturas menos de 30.000 € al año puedes acogerte al régimen especial del pequeño "
-         "empresario o profesional del IGIC (exento, sin repercutir IGIC)."),
+        ("Pequeño empresario o profesional (REPEP)",
+         "Si eres persona física y tu volumen de operaciones del año anterior no superó 50.000 € (límite desde 2026), "
+         "puedes acogerte con el modelo 400: facturas sin IGIC con la mención «Exención franquicia fiscal», no "
+         "presentas el 420 y en enero informas tu volumen en el 425. Indícalo en Mi perfil."),
     ],
     "CE": [
         ("No hay IVA: se aplica el IPSI",
-         "En Ceuta no se aplica el IVA sino el IPSI (Impuesto sobre la Producción, los Servicios y la "
-         "Importación), que gestiona la Ciudad Autónoma. No presentarás 303 ni 390."),
+         "En Ceuta no se aplica el IVA sino el IPSI (Impuesto sobre la Producción, los Servicios y la Importación), "
+         "que gestionan los Servicios Tributarios de Ceuta: autoliquidación trimestral (modelo 001), 4 % general en "
+         "servicios. El IPSI de tus gastos por servicios no se deduce. No presentarás 303 ni 390."),
         ("Bonificación en el IRPF",
-         "Los rendimientos obtenidos en Ceuta tienen una deducción del 60 % de la cuota íntegra "
-         "en el IRPF si cumples los requisitos de residencia."),
+         "Los rendimientos obtenidos en Ceuta tienen una deducción del 60 % de la cuota íntegra en el IRPF si "
+         "cumples los requisitos (art. 68.4 LIRPF). Por eso tu pago fraccionado del 130 baja al 8 % y la retención de "
+         "tus facturas al 6 % (2,8 % si eres nuevo autónomo)."),
     ],
     "ML": [
         ("No hay IVA: se aplica el IPSI",
-         "En Melilla no se aplica el IVA sino el IPSI, que gestiona la Ciudad Autónoma. "
-         "No presentarás 303 ni 390."),
+         "En Melilla no se aplica el IVA sino el IPSI, que gestiona la Ciudad Autónoma: autoliquidación trimestral de "
+         "operaciones interiores, 4 % general en servicios. El IPSI de tus gastos por servicios no se deduce. No "
+         "presentarás 303 ni 390."),
         ("Bonificación en el IRPF",
-         "Los rendimientos obtenidos en Melilla tienen una deducción del 60 % de la cuota íntegra "
-         "en el IRPF si cumples los requisitos de residencia."),
+         "Los rendimientos obtenidos en Melilla tienen una deducción del 60 % de la cuota íntegra en el IRPF si "
+         "cumples los requisitos (art. 68.4 LIRPF). Por eso tu pago fraccionado del 130 baja al 8 % y la retención de "
+         "tus facturas al 6 % (2,8 % si eres nuevo autónomo)."),
     ],
     "PV": [
         ("Hacienda Foral",

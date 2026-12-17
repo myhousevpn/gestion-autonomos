@@ -137,7 +137,9 @@ def guide(user_id: int, code: str, year: int, period: str, url_builder, extra_in
                "iban_del_perfil": (profile.iban if include_iban else _mask(profile.iban)) if profile else None,
                "opciones_aeat": ["Domiciliación bancaria (indicar IBAN)", "Pago con NRC obtenido en el banco o en la "
                                  "pasarela de la AEAT", "Reconocimiento de deuda y pago por transferencia",
-                                 "Reconocimiento de deuda con solicitud de aplazamiento o fraccionamiento"],
+                                 "Reconocimiento de deuda con solicitud de aplazamiento o fraccionamiento"]
+               if model.org == "AEAT" else ["Las formas de pago que ofrezca la sede de " + model.org_name +
+                                            " (domiciliación, entidad colaboradora…): pregunta al usuario."],
                "pregunta_al_usuario": "¿Cómo quieres pagar? Con domiciliación se carga el último día del plazo."}
     elif res.result_type == "devolver":
         pay = {"a_devolver": float(abs(res.result)), "iban_del_perfil": (profile.iban if include_iban
@@ -152,6 +154,33 @@ def guide(user_id: int, code: str, year: int, period: str, url_builder, extra_in
         n += 1
         steps.append({"paso": n, "quien": who, "accion": text, "parar_y_preguntar": stop})
 
+    page = model.url
+    if code == "IPSI" and profile is not None:
+        from .indirectos import CITIES
+
+        page = CITIES.get(profile.comunidad_autonoma, {}).get("web", page)
+    if model.steps:
+        # Modelos fuera de la AEAT (IGIC, IPSI) o de formulario web sin fichero (369, 720, 721)
+        via = "formulario"
+        file_link = None
+        step(f"Pide permiso al usuario para abrir la web de {model.org_name} y presentar el modelo {code} "
+             f"({period_label(period)} {year}). Enséñale el resultado: {_eur(res.result)} ({res.result_type}).",
+             stop=True)
+        step(f"Abre la página oficial del modelo: {page}")
+        rest = model.steps[1:] if model.steps[0].startswith("Abre") else model.steps
+        for text in rest:
+            stop = any(w in text for w in ("Identifícate", "identifícate", "Preséntal", "envía", "Valida", "paga"))
+            step(text if "Identifícate" not in text else
+                 "El usuario se identifica (Cl@ve, certificado electrónico o DNIe). No escribas tú ninguna clave: "
+                 "espera a que te diga que ya ha entrado.", stop=stop, who="usuario" if "Identifícate" in text
+                 else "asistente")
+        step("Antes de enviar, enséñale al usuario el resumen final y pregúntale «¿Lo presento?». Solo con un sí "
+             "explícito, llama a autorizar_envio_aeat (sirve como registro de su autorización).", stop=True,
+             who="usuario")
+        step("Guarda el justificante en la app: llama a marcar_modelo_presentado con el número de justificante, la "
+             "fecha y el importe (y el PDF en Base64 si lo tienes).")
+        return _guide_dict(model, code, year, period, nif, filing, res, check, dl, today, pay, via, page, None,
+                           upload_link, steps)
     step(f"Pide permiso al usuario para abrir la Sede de la AEAT y presentar el modelo {code} "
          f"({period_label(period)} {year}). Enséñale el resultado: "
          f"{_eur(res.result)} ({res.result_type}).", stop=True)
@@ -214,8 +243,15 @@ def guide(user_id: int, code: str, year: int, period: str, url_builder, extra_in
     step("Guarda el justificante en la app: llama a marcar_modelo_presentado con csv, numero_justificante, fecha e "
          "importe (y el PDF en Base64 si lo tienes), o abre el enlace de subida y adjunta el PDF.")
 
+    return _guide_dict(model, code, year, period, nif, filing, res, check, dl, today, pay, via, model.url, file_link,
+                       upload_link, steps)
+
+
+def _guide_dict(model, code, year, period, nif, filing, res, check, dl, today, pay, via, page, file_link, upload_link,
+                steps) -> dict:
     return {
         "modelo": code, "nombre": model.name, "ejercicio": year, "periodo": period, "nif_declarante": nif,
+        "organismo": model.org_name,
         "estado_en_la_app": filing.status if filing else "pendiente",
         "ya_presentado": bool(filing and filing.status == "presentado"),
         "resultado": {"importe": float(res.result), "tipo": res.result_type, "resumen": res.summary},
@@ -226,8 +262,9 @@ def guide(user_id: int, code: str, year: int, period: str, url_builder, extra_in
                   "fuera_de_plazo": today > dl.end} if dl else None,
         "pago_o_devolucion": pay,
         "via": via,
-        "pagina_oficial": model.url, "ayuda_tecnica_aeat": HELP.get(code, AYUDA + "presentacion-declaraciones-"
-                                                                             "ayuda-tecnica.html"),
+        "pagina_oficial": page, "ayuda_tecnica_aeat": HELP.get(code, AYUDA + "presentacion-declaraciones-"
+                                                                       "ayuda-tecnica.html") if model.org == "AEAT"
+        else None,
         "fichero": ({"enlace_descarga": file_link, "caduca_en_minutos": DOWNLOAD_MAX_AGE // 60,
                      "nombre": f"{nif or 'NIF'}_{code}_{year}_{period}." + ("xlsx" if code == "100" else "txt"),
                      "formato": "Libros registro (formato común AEAT)" if code == "100" else
@@ -287,6 +324,8 @@ def mark_presented(user_id: int, code: str, year: int, period: str, *, csv: str 
 def human_steps(g: dict) -> list[str]:
     """Los mismos pasos, contados para una persona que lo hace ella misma."""
     via, code = g["via"], g["modelo"]
+    if MODELS[code].steps:
+        return list(MODELS[code].steps)
     out = []
     if g["fichero"]:
         out.append("Descarga el fichero oficial con el botón «Descargar fichero».")

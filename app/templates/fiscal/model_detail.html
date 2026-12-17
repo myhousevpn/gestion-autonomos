@@ -3,11 +3,13 @@
 {% block title %}Modelo {{ model.code }}{% endblock %}
 {% block page_title %}Modelo {{ model.code }} <span class="text-muted fw-normal fs-6 d-none d-md-inline">· {{ model.short }}</span>{% endblock %}
 {% block page_actions %}
-  <a href="{{ model.url }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-up-right"></i> Abrir en la AEAT</a>
+  <a href="{{ guide.pagina_oficial }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm"><i class="bi bi-box-arrow-up-right"></i> {{ model.org_button }}</a>
 {% endblock %}
 {% block content %}
 {% set qs = {'ejercicio': year, 'periodo': period} %}
-{% if foral or territorio_fiscal != 'comun' %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> Tu domicilio fiscal está en un <strong>territorio foral</strong>: este modelo se presenta ante tu Hacienda Foral, con sus propios formularios. Usa este cálculo como referencia. <a href="{{ url_for('ticketbai.plazos') }}">Ver mis modelos forales</a>.</div>{% endif %}
+{% if model.org != 'AEAT' %}<div class="alert alert-info"><i class="bi bi-bank"></i> Este modelo no es de la AEAT: se presenta ante <strong>{{ model.org_name }}</strong>. Cada importe lleva el nombre del apartado del formulario donde se escribe.</div>{% endif %}
+{% if model.code in ['720', '721'] %}<div class="alert alert-info"><i class="bi bi-globe2"></i> Este cálculo sale de tus <a href="{{ url_for('fiscal.foreign_assets', ejercicio=year) }}">bienes en el extranjero</a>: añade allí cada {{ 'cuenta, valor, fondo, seguro o inmueble' if model.code == '720' else 'moneda virtual custodiada fuera de España' }} con su valor a 31 de diciembre.</div>{% endif %}
+{% if (foral or territorio_fiscal != 'comun') and model.org == 'AEAT' and model.code not in ['369', '720', '721'] %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> Tu domicilio fiscal está en un <strong>territorio foral</strong>: este modelo se presenta ante tu Hacienda Foral, con sus propios formularios. Usa este cálculo como referencia. <a href="{{ url_for('ticketbai.plazos') }}">Ver mis modelos forales</a>.</div>{% endif %}
 {% if no_iva %}<div class="alert alert-warning"><i class="bi bi-geo-alt"></i> En tu territorio no se aplica el IVA (IGIC en Canarias, IPSI en Ceuta y Melilla): <strong>no presentas este modelo</strong>. Consulta la <a href="{{ url_for('fiscal.help_page') }}">Ayuda</a>.</div>{% endif %}
 
 <div class="row g-3">
@@ -43,6 +45,10 @@
               ('trabajo_retenciones', 'Retenciones practicadas en nóminas (€)', ''), ('complementaria', 'Complementaria: resultado anterior (€)', ''),
               ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
       '115': [('complementaria', 'Complementaria: resultado anterior (€)', ''), ('justificante_anterior', 'Complementaria: n.º de justificante anterior', '13 dígitos.')],
+      '420': [('compensar_anteriores', 'Cuotas a compensar de periodos anteriores (€)', 'Saldo negativo pendiente de tus 420 anteriores. Se calcula encadenando tus trimestres; corrígelo solo si no coincide.'),
+              ('complementaria', 'Complementaria: resultado de la autoliquidación anterior (€)', 'Solo si corriges un 420 ya presentado.')],
+      'IPSI': [('cuotas_deducibles', 'Cuotas deducibles (€)', 'Solo si produces o importas bienes y tu ordenanza lo permite. Los servicios no deducen IPSI.'),
+               ('complementaria', 'Complementaria: resultado anterior (€)', '')],
       '100': [('amortizaciones', 'Amortizaciones del año (€)', 'Amortización fiscal de tus bienes de inversión.')],
       '200': [('otros_ingresos', 'Otros ingresos sin factura emitida (€)', 'Subvenciones, ingresos financieros, extraordinarios…'),
               ('gastos_personal', 'Gastos de personal del año (€)', 'Sueldos brutos, retribución del administrador y Seguridad Social a cargo de la empresa.'),
@@ -80,6 +86,9 @@
             {% if tip %}<div class="form-text">{{ tip }}</div>{% endif %}</div>
         {% endfor %}
         {% if model.code == '130' %}
+          <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_ceuta_melilla" value="0">
+            <input class="form-check-input" type="checkbox" name="inp_ceuta_melilla" value="1" id="cm" {{ 'checked' if result.inputs.get('ceuta_melilla') == '1' }}>
+            <label class="form-check-label small" for="cm">Rendimientos con derecho a la deducción de Ceuta o Melilla (pago fraccionado reducido un 60 %)</label></div></div>
           <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_dificil_justificacion" value="0">
             <input class="form-check-input" type="checkbox" name="inp_dificil_justificacion" value="1" id="dj" {{ 'checked' if result.inputs.get('dificil_justificacion') == '1' }}>
             <label class="form-check-label small" for="dj">Aplicar gastos de difícil justificación (solo estimación directa simplificada: {{ '10 %, máx. 3.000 €/año en 2026' if year == 2026 and period == '4T' else '5 %, máx. 2.000 €/año' }})</label></div></div>
@@ -131,7 +140,7 @@
         {% for b in result.boxes %}
           {% if b.section != ns.section %}{% set ns.section = b.section %}<div class="fw-bold mt-3 mb-1 text-uppercase small text-muted">{{ b.section }}</div>{% endif %}
           <div class="box-row {{ 'key' if b.code in ['27','45','46','71','07','19','30','05','03','RN','108'] }}">
-            <span class="box-code">[{{ b.code }}]</span><span>{{ b.label }}</span>
+            {% if result.official_codes %}<span class="box-code">[{{ b.code }}]</span>{% else %}<span class="box-code"></span>{% endif %}<span>{{ b.label }}</span>
             <span class="box-val">{% if b.kind == 'money' %}{{ b.value|eur }}{% elif b.kind == 'pct' %}{{ b.value|pct }}{% else %}{{ b.value }}{% endif %}</span>
           </div>
         {% endfor %}
@@ -161,7 +170,7 @@
     {% for w in result.warnings %}<div class="alert alert-warning small py-2"><i class="bi bi-info-circle"></i> {{ w }}</div>{% endfor %}
 
     <div class="card mb-3 border-primary">
-      <div class="card-header"><i class="bi bi-file-earmark-arrow-down me-2"></i> Fichero oficial para la AEAT</div>
+      <div class="card-header"><i class="bi bi-file-earmark-arrow-down me-2"></i> {{ 'Fichero oficial para la AEAT' if boe.supported else 'Cómo se rellena' }}</div>
       <div class="card-body small">
         {% if boe.supported %}
           <a class="btn btn-primary w-100 mb-2" href="{{ url_for('fiscal.export', code=model.code, fmt='boe', **qs) }}{% for k, v in result.inputs.items() %}&inp_{{ k }}={{ v }}{% endfor %}"><i class="bi bi-download"></i> Descargar fichero ({{ 'formato BOE, 500 posiciones' if boe.informative else 'formato BOE' }})</a>
@@ -229,7 +238,7 @@
 
     {% if not (filing and filing.status == 'presentado') %}
     <div class="card mb-3 border-primary" id="presentar">
-      <div class="card-header"><i class="bi bi-send me-2"></i> Presentarlo en la AEAT</div>
+      <div class="card-header"><i class="bi bi-send me-2"></i> Presentarlo {{ 'en la AEAT' if model.org == 'AEAT' else 'ante ' ~ model.org_name }}</div>
       <div class="card-body small">
         <ul class="nav nav-pills nav-fill mb-3" role="tablist">
           <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#presYo" type="button">Lo hago yo</button></li>
@@ -240,13 +249,13 @@
             <ol class="ps-3 mb-2">{% for s in guide_steps %}<li class="mb-1">{{ s }}</li>{% endfor %}</ol>
             <div class="d-flex flex-wrap gap-2">
               {% if guide.fichero %}<a class="btn btn-outline-primary btn-sm" href="{{ guide.fichero.enlace_descarga }}"><i class="bi bi-download"></i> Descargar fichero</a>{% endif %}
-              <a class="btn btn-primary btn-sm" href="{{ guide.pagina_oficial }}" target="_blank" rel="noopener">Ir a la Sede de la AEAT <i class="bi bi-box-arrow-up-right"></i></a>
-              <a class="btn btn-link btn-sm" href="{{ guide.ayuda_tecnica_aeat }}" target="_blank" rel="noopener">Ayuda técnica de la AEAT</a>
+              <a class="btn btn-primary btn-sm" href="{{ guide.pagina_oficial }}" target="_blank" rel="noopener">{{ 'Ir a la Sede de la AEAT' if model.org == 'AEAT' else model.org_button }} <i class="bi bi-box-arrow-up-right"></i></a>
+              {% if guide.ayuda_tecnica_aeat %}<a class="btn btn-link btn-sm" href="{{ guide.ayuda_tecnica_aeat }}" target="_blank" rel="noopener">Ayuda técnica de la AEAT</a>{% endif %}
             </div>
           </div>
           <div class="tab-pane fade" id="presIA">
             <p>Si tienes conectada la app a Claude (u otro asistente con navegador), pídeselo así. Abrirá la web de la AEAT en tu navegador, <strong>tú te identificas</strong>, él importa el fichero y comprueba las casillas, te pregunta cómo pagar y <strong>no envía nada sin tu «sí»</strong>. Al final guarda el justificante aquí.</p>
-            <textarea class="form-control form-control-sm mb-2" rows="4" readonly id="iaPrompt">Presenta en la Agencia Tributaria el modelo {{ model.code }} ({{ period|period_label }} {{ year }}) de mi app Gestión Autónomos. Usa la herramienta guia_presentacion_aeat y mi navegador. Pídeme permiso antes de empezar, déjame identificarme a mí, pregúntame la forma de pago y no pulses «Firmar y enviar» sin mi OK. Después guarda el justificante en la app.</textarea>
+            <textarea class="form-control form-control-sm mb-2" rows="4" readonly id="iaPrompt">Presenta en {{ 'la Agencia Tributaria' if model.org == 'AEAT' else model.org_name }} el modelo {{ model.code }} ({{ period|period_label }} {{ year }}) de mi app Gestión Autónomos. Usa la herramienta guia_presentacion_aeat y mi navegador. Pídeme permiso antes de empezar, déjame identificarme a mí, pregúntame la forma de pago y no pulses «Firmar y enviar» sin mi OK. Después guarda el justificante en la app.</textarea>
             <button type="button" class="btn btn-outline-primary btn-sm" id="copyPrompt"><i class="bi bi-clipboard"></i> Copiar</button>
           </div>
         </div>
@@ -277,7 +286,7 @@
           <p class="small text-muted">{{ 'Borrador guardado el ' ~ (filing.updated_at|fdate) if filing and filing.status == 'borrador' else 'Aún no lo has marcado como presentado.' }}</p>
           <ol class="small ps-3">
             <li>Revisa las casillas y descarga el borrador si lo necesitas.</li>
-            <li>Pulsa <a href="{{ model.url }}" target="_blank" rel="noopener">Abrir en la AEAT</a> y presenta el modelo.</li>
+            <li>Pulsa <a href="{{ guide.pagina_oficial }}" target="_blank" rel="noopener">{{ model.org_button }}</a> y presenta el modelo.</li>
             <li>Vuelve aquí y márcalo como presentado.</li>
           </ol>
           <form method="post" action="{{ url_for('fiscal.save_draft', code=model.code) }}" class="mb-2">

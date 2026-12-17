@@ -33,7 +33,9 @@ def next_number(user_id: int, year: int) -> tuple[int, str]:
 def new_quote(user_id: int) -> Quote:
     profile = TaxProfile.query.filter_by(user_id=user_id).first()
     today = date.today()
-    return Quote(user_id=user_id, status="borrador", issue_date=today,
+    from ..fiscal import indirectos
+
+    return Quote(user_id=user_id, status="borrador", issue_date=today, tax_kind=indirectos.tax_for_profile(profile),
                  valid_until=today + timedelta(days=DEFAULT_VALIDITY_DAYS), operation_kind="nacional",
                  category="servicios", irpf_rate=inv_services.default_irpf_rate(profile),
                  payment_method="Transferencia bancaria")
@@ -61,6 +63,17 @@ def fill(q: Quote, form, user_id: int) -> Quote:
     q.category = cat if cat in INCOME_CATEGORIES else "servicios"
     kind = form.get("operation_kind", "nacional")
     q.operation_kind = kind if kind in OPERATION_KINDS else "nacional"
+    from ..fiscal import indirectos
+    from ..models import TAX_KINDS
+
+    profile = TaxProfile.query.filter_by(user_id=user_id).first()
+    tax = (form.get("tax_kind") or (q.tax_kind if q.id else "") or indirectos.tax_for_profile(profile)).upper()
+    q.tax_kind = tax if tax in TAX_KINDS else indirectos.tax_for_profile(profile)
+    if q.tax_kind != "IVA" and q.operation_kind in {"intracomunitaria", "oss"}:
+        raise QuoteError(f"Con {q.tax_kind} no hay operaciones intracomunitarias ni ventanilla única: las ventas a "
+                         "otros países son exportaciones.")
+    q.oss_country = indirectos.eu_code((form.get("oss_country") or q.contact_country or "")[:2]) \
+        if q.operation_kind == "oss" else None
     q.irpf_rate = parse_decimal(form.get("irpf_rate"), Decimal("0"))
     if q.irpf_rate < 0 or q.irpf_rate > 50:
         raise QuoteError("El porcentaje de retención IRPF no es válido.")
@@ -69,7 +82,10 @@ def fill(q: Quote, form, user_id: int) -> Quote:
     q.conditions = (form.get("conditions") or "").strip() or None
     q.notes = (form.get("notes") or "").strip() or None
     try:
-        lines = inv_services.parse_lines(form)
+        oss = q.operation_kind == "oss"
+        default = indirectos.EU_STANDARD_RATES.get(q.oss_country or "", Decimal("21")) if oss else \
+            indirectos.default_rate(q.tax_kind, profile)
+        lines = inv_services.parse_lines(form, q.tax_kind, default, oss)
     except InvoiceError as exc:
         raise QuoteError(str(exc)) from exc
     q.lines.clear()
@@ -128,8 +144,8 @@ def to_invoice(q: Quote, series_id: int | None = None) -> Invoice:
                   invoice_type="F2" if series.is_simplified else "F1", issue_date=today, year=today.year,
                   contact_id=q.contact_id, contact_name=q.contact_name, contact_nif=q.contact_nif,
                   contact_address=q.contact_address, contact_country=q.contact_country, category=q.category,
-                  operation_kind=q.operation_kind, irpf_rate=q.irpf_rate,
-                  concept=(q.concept or f"Según presupuesto {q.number}")[:255],
+                  operation_kind=q.operation_kind, tax_kind=q.tax_kind or "IVA", oss_country=q.oss_country,
+                  irpf_rate=q.irpf_rate, concept=(q.concept or f"Según presupuesto {q.number}")[:255],
                   notes=f"Según presupuesto {q.number} de {q.issue_date:%d/%m/%Y}.",
                   legal_mention=q.legal_mention, payment_method=q.payment_method)
     for ln in q.lines:
@@ -172,7 +188,7 @@ def accept(q: Quote, *, create_invoice: bool = True, issue_now: bool = False,
 def duplicate(src: Quote) -> Quote:
     q = new_quote(src.user_id)
     for f in ("contact_id", "contact_name", "contact_nif", "contact_address", "contact_country", "category",
-              "operation_kind", "irpf_rate", "concept", "conditions", "notes", "payment_method", "legal_mention"):
+              "operation_kind", "tax_kind", "oss_country", "irpf_rate", "concept", "conditions", "notes", "payment_method", "legal_mention"):
         setattr(q, f, getattr(src, f))
     for ln in src.lines:
         q.lines.append(QuoteLine(position=ln.position, description=ln.description, quantity=ln.quantity,

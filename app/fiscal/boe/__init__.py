@@ -59,6 +59,17 @@ NOT_APPLICABLE = {
            "la renta, importe y retención), que la app no registra.",
     "232": "El modelo 232 se presenta por formulario o fichero en la Sede con el detalle de cada operación vinculada; la "
            "app te ayuda a detectar los terceros que superan 250.000 €.",
+    "420": "El 420 se confecciona con el programa de ayuda de la Agencia Tributaria Canaria y se presenta en su sede: "
+           "copia los importes del borrador en los apartados del mismo nombre.",
+    "425": "El 425 se confecciona con el programa de ayuda de la Agencia Tributaria Canaria: copia los totales del año.",
+    "IPSI": "La autoliquidación del IPSI se presenta ante tu Ciudad Autónoma (Ceuta: modelo 001 de los Servicios "
+            "Tributarios; Melilla: Servicio del IPSI Operaciones interiores) con las bases y cuotas del borrador.",
+    "369": "El 369 se rellena en el formulario web de la Sede de la AEAT, país por país, con las bases y cuotas del "
+           "borrador.",
+    "720": "El 720 se presenta con el formulario web de la Sede de la AEAT: un registro por bien con los datos de la "
+           "tabla del borrador (clave, subclave, condición, país, entidad, identificación, origen y valoraciones).",
+    "721": "El 721 se presenta con el formulario web de la Sede de la AEAT: un registro por moneda con los datos de la "
+           "tabla del borrador (custodio, moneda, unidades, valor unitario, fuente y origen).",
 }
 INFORMATIVE = {"190", "180", "347", "349"}
 

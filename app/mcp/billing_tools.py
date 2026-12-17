@@ -117,6 +117,9 @@ def guardar_contacto(user: User, args: dict) -> dict:
             current[form] = _s(args[arg])
     if "operador_intracomunitario" in args:
         current["is_eu_operator"] = _on(args["operador_intracomunitario"])
+        current["eu_flag_present"] = "1"
+    elif c.id:
+        current["eu_flag_present"] = "1"  # un contacto existente conserva lo que tenía
     errors = fill_contact(c, MultiDict(current))
     if errors:
         db.session.rollback()
@@ -144,11 +147,11 @@ _INV_MAP = {"serie_id": "series_id", "tipo_factura": "invoice_type", "numero": "
             "categoria": "category", "concepto_aeat": "aeat_concept", "operacion": "operation_kind",
             "clave_349": "intracom_key", "retencion_irpf_pct": "irpf_rate", "concepto": "concept",
             "forma_pago": "payment_method", "mencion_legal": "legal_mention", "notas": "notes",
-            "cuenta_contable": "accounting_account",
+            "cuenta_contable": "accounting_account", "impuesto": "tax_kind", "pais_oss": "oss_country",
             "deducible_pct": "deductible_pct"}
-_INV_FLAGS = {"deducible": "deductible", "bien_inversion": "is_investment_good", "pagada": "paid"}
+_INV_FLAGS = {"deducible": "deductible", "bien_inversion": "is_investment_good", "pagada": "paid", "tipo_reducido_comprobado": "oss_reduced_ok"}
 _LINE_KEYS = (("descripcion", "line_desc", ""), ("cantidad", "line_qty", "1"), ("precio", "line_price", "0"),
-              ("descuento_pct", "line_discount", "0"), ("iva_pct", "line_vat", "21"), ("recargo_pct", "line_surcharge", "0"))
+              ("descuento_pct", "line_discount", "0"), ("iva_pct", "line_vat", ""), ("recargo_pct", "line_surcharge", "0"))
 
 
 def _lines_to_form(form: MultiDict, lines) -> None:
@@ -181,6 +184,8 @@ def _resolve_contact(user: User, args: dict, kind: str) -> int | None:
     form = {_CONTACT_MAP[k]: _s(v) for k, v in data.items() if k in _CONTACT_MAP}
     form.setdefault("kind", kind)
     form.setdefault("country", "ES")
+    if "operador_intracomunitario" in data:
+        form.update({"is_eu_operator": _on(data["operador_intracomunitario"]), "eu_flag_present": "1"})
     errors = fill_contact(c, MultiDict(form))
     if errors:
         raise ToolError("Contacto: " + " ".join(errors))
@@ -232,6 +237,7 @@ def _invoice_full(inv: Invoice) -> dict:
         "retencion_pct": _f(inv.irpf_rate), "vencimiento": inv.due_date.isoformat() if inv.due_date else None,
         "pagada_el": inv.paid_date.isoformat() if inv.paid_date else None,
         "estado_cobro": inv_services.payment_state(inv), "forma_pago": inv.payment_method,
+        "impuesto": inv.tax_label, "pais_oss": inv.oss_country, "mencion_legal": inv.legal_mention,
         "lineas": [{"descripcion": ln.description, "cantidad": _f(ln.quantity), "precio": _f(ln.unit_price),
                     "descuento_pct": _f(ln.discount_pct), "iva_pct": _f(ln.vat_rate),
                     "recargo_pct": _f(ln.surcharge_rate), "base": _f(ln.base)} for ln in inv.lines],
@@ -576,14 +582,21 @@ _LINE = {"type": "object", "properties": {
     "descripcion": {"type": "string"}, "cantidad": {"type": "number"}, "precio": {"type": "number",
                                                                               "description": "Precio unitario sin IVA"},
     "descuento_pct": {"type": "number", "minimum": 0, "maximum": 100},
-    "iva_pct": {"type": "number", "enum": [0, 2, 4, 5, 10, 21]},
+    "iva_pct": {"type": "number", "minimum": 0, "maximum": 27,
+                "description": "Tipo del impuesto de la línea. Si lo omites: el general de tu impuesto (21 % IVA, 7 % "
+                               "IGIC, 4 % IPSI) o, en ventanilla única, el general del país del cliente. IVA: 0, 2, 4, "
+                               "5, 10 o 21; IGIC: 0, 1, 3, 5, 7, 9,5, 15 o 20; IPSI: de 0,5 a 10"},
     "recargo_pct": {"type": "number", "description": "Recargo de equivalencia (5,2 / 1,4 / 0,5…)"}},
     "required": ["descripcion", "precio"], "additionalProperties": False}
 _NEW_CONTACT = {"type": "object", "description": "Si no hay contacto_id: se usa el contacto con ese NIF o nombre, o se "
                                                  "crea uno nuevo", "properties": {
     "nombre": {"type": "string"}, "nif": {"type": "string"}, "pais": {"type": "string"},
     "direccion": {"type": "string"}, "codigo_postal": {"type": "string"}, "ciudad": {"type": "string"},
-    "provincia": {"type": "string"}, "email": {"type": "string"}}, "required": ["nombre"]}
+    "provincia": {"type": "string"}, "email": {"type": "string"},
+    "operador_intracomunitario": {"type": "boolean", "description": "Empresa o profesional de otro país de la UE con "
+                                                                    "NIF-IVA (VIES). Un particular no lo es. Si no se "
+                                                                    "indica, se deduce del prefijo del NIF-IVA"}},
+    "required": ["nombre"]}
 _FILE = {"nombre_fichero": {"type": "string"},
          "contenido_base64": {"type": "string", "description": "PDF o foto de la factura, en Base64"}}
 _OPS = {"type": "string", "enum": list(OPERATION_KINDS)}
@@ -633,6 +646,13 @@ _INV_PROPS = {
     "cuenta_contable": {"type": "string", "description": "Cuenta del PGC de pymes para la contabilidad (705, 629, 217…); "
                                                          "vacía = según la categoría"},
     "operacion": _OPS, "clave_349": {"type": "string", "enum": ["E", "S", "A", "I", ""]},
+    "impuesto": {"type": "string", "enum": ["IVA", "IGIC", "IPSI"],
+                 "description": "Por defecto el de tu territorio: IGIC en Canarias, IPSI en Ceuta y Melilla, IVA en el resto"},
+    "pais_oss": {"type": "string", "description": "Ventanilla única (operacion=oss): país del cliente particular "
+                                                  "(ISO, p. ej. DE). Por defecto, el del cliente"},
+    "tipo_reducido_comprobado": {"type": "boolean",
+                                 "description": "Ventanilla única: confirma que has comprobado en TEDB el tipo reducido "
+                                                "del país (si la línea no lleva el tipo general)"},
     "retencion_irpf_pct": {"type": "number", "minimum": 0, "maximum": 50},
     "concepto": {"type": "string"}, "forma_pago": {"type": "string"}, "mencion_legal": {"type": "string"},
     "notas": {"type": "string"},

@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}{{ 'Editar bien' if asset else 'Nuevo bien en el extranjero' }}{% endblock %}
+{% block page_title %}{{ asset.description if asset else 'Nuevo bien en el extranjero' }}{% endblock %}
+{% block content %}
+{% set f = form or {} %}
+{% macro val(name, default='') %}{{ f.get(name) if form else default }}{% endmacro %}
+<a href="{{ url_for('fiscal.foreign_assets', ejercicio=year) }}" class="small"><i class="bi bi-arrow-left"></i> Bienes en el extranjero</a>
+<form method="post" class="mt-2" id="assetForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="ejercicio" value="{{ year }}">
+  <div class="card mb-3"><div class="card-header">¿Qué es?</div><div class="card-body row g-3">
+    <div class="col-md-6"><label class="form-label">Tipo de bien</label>
+      <select class="form-select" name="kind" id="kind">{% for k, label in ext.KINDS.items() %}<option value="{{ k }}" {{ 'selected' if (val('kind', asset.kind if asset else kind)) == k }}>{{ label }} ({{ ext.model_for(k) }})</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label">Subtipo {{ help_tip('Subclave oficial del diseño del modelo 720 (Orden HAP/72/2013).') }}</label>
+      <select class="form-select" name="subkind" id="subkind" data-current="{{ val('subkind', asset.subkind if asset else '') }}"></select></div>
+    <div class="col-md-8"><label class="form-label">Descripción</label>
+      <input class="form-control" name="description" value="{{ val('description', asset.description if asset else '') }}" placeholder="p. ej. Cuenta en N26, Acciones de Apple en Interactive Brokers, Apartamento en Lisboa" required></div>
+    <div class="col-md-4"><label class="form-label">País {{ help_tip('Código ISO de dos letras del país donde está la cuenta, el bien o el custodio: DE, PT, FR, US, GB…') }}</label>
+      <input class="form-control text-uppercase" name="country" maxlength="2" value="{{ val('country', asset.country if asset else '') }}" placeholder="DE" required></div>
+    <div class="col-md-6"><label class="form-label">Tu condición {{ help_tip('Titular si es tuyo. Autorizado si puedes disponer de una cuenta que no es tuya. Beneficiario en seguros y trusts. Titular real si lo controlas a través de una sociedad o un trust.') }}</label>
+      <select class="form-select" name="condition" id="condition" data-current="{{ val('condition', asset.condition if asset else '') }}"></select></div>
+    <div class="col-md-6"><label class="form-label">% de titularidad</label>
+      <input class="form-control" name="ownership_pct" inputmode="decimal" value="{{ val('ownership_pct', asset.ownership_pct|num if asset else '100') }}"></div>
+  </div></div>
+
+  <div class="card mb-3"><div class="card-header">¿Dónde está?</div><div class="card-body row g-3">
+    <div class="col-md-6"><label class="form-label" id="entityLabel">Entidad (banco, bróker, gestora o aseguradora)</label>
+      <input class="form-control" name="entity_name" value="{{ val('entity_name', asset.entity_name if asset else '') }}"></div>
+    <div class="col-md-6"><label class="form-label">NIF, NIF-IVA o BIC de la entidad (si lo sabes)</label>
+      <input class="form-control" name="entity_id" value="{{ val('entity_id', asset.entity_id if asset else '') }}"></div>
+    <div class="col-md-6"><label class="form-label">Domicilio o web de la entidad</label>
+      <input class="form-control" name="entity_address" value="{{ val('entity_address', asset.entity_address if asset else '') }}"></div>
+    <div class="col-md-6"><label class="form-label" id="identLabel">Identificación (IBAN, ISIN, dirección del inmueble o siglas de la moneda)</label>
+      <input class="form-control" name="identifier" value="{{ val('identifier', asset.identifier if asset else '') }}"></div>
+    <div class="col-md-6"><label class="form-label">Fecha de alta o compra</label>
+      <input class="form-control" type="date" name="acquired_on" value="{{ val('acquired_on', asset.acquired_on.isoformat() if asset and asset.acquired_on else '') }}"></div>
+    <div class="col-md-6"><label class="form-label">Fecha de baja, venta o cancelación {{ help_tip('Si lo has vendido o cancelado. Ese año hay que declararlo (origen «C»), aunque el bloque no supere el umbral.') }}</label>
+      <input class="form-control" type="date" name="extinguished_on" value="{{ val('extinguished_on', asset.extinguished_on.isoformat() if asset and asset.extinguished_on else '') }}"></div>
+  </div></div>
+
+  <div class="card mb-3"><div class="card-header">Valor en {{ year }}</div><div class="card-body row g-3">
+    <div class="col-12 small text-muted" id="valueHelp"></div>
+    <div class="col-md-4 not-crypto"><label class="form-label">Valor a 31/12/{{ year }} (€)</label>
+      <input class="form-control" name="value" inputmode="decimal" value="{{ val('value', value.value|num if value else '') }}"></div>
+    <div class="col-md-4 only-account"><label class="form-label">Saldo medio del 4.º trimestre (€)</label>
+      <input class="form-control" name="average_q4" inputmode="decimal" value="{{ val('average_q4', value.average_q4|num if value and value.average_q4 is not none else '') }}"></div>
+    <div class="col-md-4 only-property"><label class="form-label">Importe de la venta (si lo vendiste)</label>
+      <input class="form-control" name="sale_amount" inputmode="decimal" value="{{ val('sale_amount', value.sale_amount|num if value and value.sale_amount is not none else '') }}"></div>
+    <div class="col-md-4 only-crypto"><label class="form-label">Número de monedas a 31/12</label>
+      <input class="form-control" name="units" inputmode="decimal" value="{{ val('units', value.units|string if value and value.units is not none else '') }}"></div>
+    <div class="col-md-4 only-crypto"><label class="form-label">Valor de una moneda en euros</label>
+      <input class="form-control" name="unit_price" inputmode="decimal" value="{{ val('unit_price', value.unit_price|string if value and value.unit_price is not none else '') }}"></div>
+    <div class="col-md-4 only-crypto"><label class="form-label">Fuente de la cotización</label>
+      <input class="form-control" name="price_source" maxlength="50" value="{{ val('price_source', value.price_source if value else '') }}" placeholder="p. ej. CoinMarketCap"></div>
+    <div class="col-12"><label class="form-label">Notas</label><textarea class="form-control" name="notes" rows="2">{{ val('notes', asset.notes if asset and asset.notes else '') }}</textarea></div>
+  </div></div>
+
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+    <a href="{{ url_for('fiscal.foreign_assets', ejercicio=year) }}" class="btn btn-link">Cancelar</a>
+  </div>
+</form>
+{% if asset %}
+<form method="post" action="{{ url_for('fiscal.foreign_asset_delete', asset_id=asset.id) }}" class="mt-3" onsubmit="return confirm('¿Eliminar este bien y sus valoraciones?')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="ejercicio" value="{{ year }}">
+  <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const SUB = {{ ext.SUBKINDS|tojson }}, C720 = {{ ext.CONDITIONS_720|tojson }}, C721 = {{ ext.CONDITIONS_721|tojson }};
+  const HELP = {{ ext.VALUE_HELP|tojson }};
+  const kind = document.getElementById('kind'), sub = document.getElementById('subkind'), cond = document.getElementById('condition');
+  function fill(sel, opts) {
+    const cur = sel.value || sel.dataset.current;
+    sel.innerHTML = Object.entries(opts).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+    if (opts[cur]) sel.value = cur;
+  }
+  function refresh() {
+    const k = kind.value;
+    fill(sub, SUB[k]); fill(cond, k === 'M' ? C721 : C720);
+    document.getElementById('valueHelp').textContent = HELP[k];
+    document.querySelectorAll('.only-crypto').forEach(e => e.style.display = k === 'M' ? '' : 'none');
+    document.querySelectorAll('.not-crypto').forEach(e => e.style.display = k === 'M' ? 'none' : '');
+    document.querySelectorAll('.only-account').forEach(e => e.style.display = k === 'C' ? '' : 'none');
+    document.querySelectorAll('.only-property').forEach(e => e.style.display = k === 'B' ? '' : 'none');
+    document.getElementById('entityLabel').textContent = k === 'M' ? 'Exchange o custodio que guarda tus claves' :
+      (k === 'B' ? 'Entidad (opcional en inmuebles)' : 'Entidad (banco, bróker, gestora o aseguradora)');
+    document.getElementById('identLabel').textContent = {C: 'IBAN o número de cuenta', V: 'ISIN o identificación del valor',
+      I: 'ISIN del fondo', S: 'Número de póliza', B: 'Dirección del inmueble', M: 'Siglas de la moneda (BTC, ETH…)'}[k];
+  }
+  kind.addEventListener('change', () => { sub.dataset.current = ''; cond.dataset.current = ''; refresh(); });
+  refresh();
+})();
+</script>
+{% endblock %}

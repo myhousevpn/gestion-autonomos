@@ -64,7 +64,8 @@ def _invoice_summary(inv: Invoice) -> dict:
         "id": inv.id, "tipo": inv.direction, "numero": inv.display_number, "fecha": inv.issue_date.isoformat(),
         "estado": inv.status, "contacto": inv.contact_name, "nif_contacto": inv.contact_nif,
         "categoria": inv.category, "operacion": inv.operation_kind, "cuenta_contable": inv.accounting_account,
-        "base": _f(inv.base_total), "iva": _f(inv.vat_total), "irpf": _f(inv.irpf_total), "total": _f(inv.total),
+        "base": _f(inv.base_total), "iva": _f(inv.vat_total), "impuesto": inv.tax_label,
+        "irpf": _f(inv.irpf_total), "total": _f(inv.total),
         "vencimiento": inv.due_date.isoformat() if inv.due_date else None,
         "pagada_el": inv.paid_date.isoformat() if inv.paid_date else None,
         "estado_cobro": payment_state(inv),
@@ -211,8 +212,12 @@ def calcular_modelo(user: User, args: dict) -> dict:
         raise ToolError(f"Periodo no válido para el modelo {code}: usa {', '.join(p for p, _ in periods_for(code))}")
     res = calculate(code, user.id, year, period, args.get("datos_adicionales") or {})
     data = res.to_dict()
-    data["aviso"] = ("Borrador orientativo calculado con las facturas registradas. La presentación se hace en la "
-                     "Sede electrónica de la AEAT: " + MODELS[code].url)
+    m = MODELS[code]
+    data["aviso"] = ("Borrador orientativo calculado con las facturas registradas. La presentación se hace ante "
+                     + m.org_name + ": " + m.url)
+    if not res.official_codes:
+        data["aviso"] += (" Los códigos de 'boxes' son los nombres de los apartados del formulario oficial, no "
+                          "números de casilla.")
     return data
 
 
@@ -223,7 +228,7 @@ def info_modelo(user: User, args: dict) -> dict:
         raise ToolError(f"Modelo no soportado. Opciones: {', '.join(MODELS)}")
     return {"modelo": m.code, "nombre": m.name, "impuesto": m.tax, "periodicidad": m.periodicity,
             "que_es": m.what, "quien": m.who, "cuando": m.when, "como": m.how, "consejos": m.tips,
-            "url_aeat": m.url}
+            "url_aeat": m.url, "organismo": m.org_name}
 
 
 # ---------------------------------------------------------------------------
@@ -266,7 +271,16 @@ def registrar_factura_recibida(user: User, args: dict) -> dict:
     base = parse_decimal(args.get("base_imponible"), None)
     if base is None:
         raise ToolError("'base_imponible' es obligatorio (importe sin IVA).")
-    vat_rate = parse_decimal(args.get("tipo_iva"), Decimal("21"))
+    from ..fiscal import indirectos
+
+    profile = TaxProfile.query.filter_by(user_id=user.id).first()
+    tax = (args.get("impuesto") or indirectos.tax_for_profile(profile)).upper()
+    if tax not in {"IVA", "IGIC", "IPSI"}:
+        raise ToolError("'impuesto' debe ser IVA, IGIC o IPSI.")
+    vat_rate = parse_decimal(args.get("tipo_iva"), indirectos.default_rate(tax, profile) if tax != "IVA"
+                             else Decimal("21"))
+    if vat_rate not in indirectos.valid_rates(tax):
+        raise ToolError(f"Tipo de {tax} no válido: {vat_rate} %.")
     nif = (args.get("proveedor_nif") or "").upper().strip() or None
     contact = None
     if nif:
@@ -293,6 +307,7 @@ def registrar_factura_recibida(user: User, args: dict) -> dict:
     inv = Invoice(user_id=user.id, direction="recibida", status="registrada", number=number[:60],
                   issue_date=issue, year=issue.year, category=cat, concept=(args.get("concepto") or "")[:255],
                   operation_kind=args.get("operacion") if args.get("operacion") in {"nacional", "intracomunitaria", "isp", "exportacion", "exenta", "no_sujeta"} else "nacional",
+                  tax_kind=tax,
                   irpf_rate=parse_decimal(args.get("retencion_irpf_pct"), Decimal("0")),
                   deductible_pct=min(parse_decimal(args.get("deducible_pct"), Decimal("100")), Decimal("100")),
                   deductible=parse_decimal(args.get("deducible_pct"), Decimal("100")) > 0)
@@ -388,7 +403,9 @@ _reg(Tool("estado_presentaciones", "Estado de las presentaciones",
           {"type": "object", "properties": {"ejercicio": {"type": "integer"}}, "additionalProperties": False},
           estado_presentaciones))
 _reg(Tool("calcular_modelo", "Calcular un modelo AEAT",
-          "Calcula el borrador de un modelo (303, 390, 130, 131, 111, 190, 115, 180, 349, 347, 100, 036) con sus casillas.",
+          "Calcula el borrador de un modelo con sus casillas: AEAT (303, 390, 130, 131, 111, 190, 115, 180, 349, 347, "
+          "100, 036, sociedades, 369 ventanilla única, 720 y 721 bienes y criptomonedas en el extranjero), IGIC de "
+          "Canarias (420 y 425) e IPSI de Ceuta y Melilla (código IPSI).",
           {"type": "object", "properties": {
               "modelo": {"type": "string", "enum": list(MODELS)}, "ejercicio": {"type": "integer"},
               "periodo": {"type": "string", "description": "1T-4T (trimestrales), 0A (anuales), AL/MO/BA (036)"},
@@ -410,7 +427,11 @@ _reg(Tool("registrar_factura_recibida", "Registrar una factura recibida (gasto)"
               "proveedor_nombre": {"type": "string"}, "proveedor_nif": {"type": "string"},
               "pais": {"type": "string", "description": "Código ISO de 2 letras (ES por defecto)"},
               "numero": {"type": "string"}, "fecha": _DATE, "concepto": {"type": "string"},
-              "base_imponible": {"type": "number"}, "tipo_iva": {"type": "number", "enum": [0, 2, 4, 5, 10, 21]},
+              "base_imponible": {"type": "number"},
+              "impuesto": {"type": "string", "enum": ["IVA", "IGIC", "IPSI"],
+                           "description": "Por defecto el de tu territorio: IGIC en Canarias, IPSI en Ceuta y Melilla"},
+              "tipo_iva": {"type": "number", "description": "Tipo del impuesto: IVA 0, 2, 4, 5, 10 o 21; IGIC 0, 1, 3, "
+                                                             "5, 7, 9,5, 15 o 20; IPSI de 0,5 a 10"},
               "retencion_irpf_pct": {"type": "number"},
               "categoria": {"type": "string", "enum": list(EXPENSE_CATEGORIES)},
               "deducible_pct": {"type": "number", "minimum": 0, "maximum": 100},
@@ -445,6 +466,7 @@ from . import aeat_tools  # noqa: E402,F401
 from . import legal_tools  # noqa: E402,F401
 from . import labor_tools  # noqa: E402,F401
 from . import foral_tools  # noqa: E402,F401
+from . import territorial_tools  # noqa: E402,F401
 from . import glossary  # noqa: E402
 
 glossary.apply(TOOLS)

@@ -212,7 +212,7 @@ def register_cli(app):
         if not cfg["MAIL_SERVER"]:
             click.echo("MAIL_SERVER no configurado: no se envían correos.")
             return
-        sent = 0
+        sent = failed = 0
         for s in UserSettings.query.filter_by(email_reminders=True).all():
             user = db.session.get(User, s.user_id)
             if not user or not user.is_active:
@@ -235,14 +235,18 @@ def register_cli(app):
             msg["From"] = cfg["MAIL_FROM"] or cfg["MAIL_USERNAME"]
             msg["To"] = user.email
             msg.set_content("\n".join(body))
-            with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=30) as smtp:
-                if cfg["MAIL_USE_TLS"]:
-                    smtp.starttls()
-                if cfg["MAIL_USERNAME"]:
-                    smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
-                smtp.send_message(msg)
-            sent += 1
-        click.echo(f"Recordatorios enviados: {sent}")
+            try:
+                with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=30) as smtp:
+                    if cfg["MAIL_USE_TLS"]:
+                        smtp.starttls()
+                    if cfg["MAIL_USERNAME"]:
+                        smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                    smtp.send_message(msg)
+                sent += 1
+            except (smtplib.SMTPException, OSError) as exc:  # un buzón que falla no deja sin aviso a los demás
+                failed += 1
+                click.echo(f"No se pudo enviar el recordatorio del usuario {user.id}: {exc}", err=True)
+        click.echo(f"Recordatorios enviados: {sent}" + (f"; fallidos: {failed}" if failed else ""))
 
     @app.cli.command("verifactu-send")
     def verifactu_send():

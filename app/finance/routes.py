@@ -16,7 +16,7 @@ from ..extensions import db
 from ..models import EXPENSE_CATEGORIES, PersonalExpense, Property, money
 from ..rentals import rules as rental_rules
 from ..security import audit
-from ..utils import parse_date, parse_decimal
+from ..utils import csv_row, parse_date, parse_decimal, safe_next
 from . import rules
 from .services import (FinanceError, classify, import_received_invoices, overview, register_as_business_invoice,
                        register_as_rental_expense)
@@ -172,7 +172,7 @@ def delete(eid):
     db.session.commit()
     flash("Gasto eliminado del registro. Si estaba registrado como factura o en un inmueble, allí se conserva.",
           "success")
-    return redirect(request.form.get("next") or url_for("finance.index"))
+    return redirect(safe_next(request.form.get("next")) or url_for("finance.index"))
 
 
 @bp.route("/<int:eid>/clasificar", methods=["POST"])
@@ -187,7 +187,7 @@ def quick_classify(eid):
     except FinanceError as exc:
         db.session.rollback()
         flash(str(exc), "danger")
-    return redirect(request.form.get("next") or url_for("finance.index"))
+    return redirect(safe_next(request.form.get("next")) or url_for("finance.index"))
 
 
 @bp.route("/<int:eid>/a-la-actividad", methods=["POST"])
@@ -242,12 +242,12 @@ def export_csv():
     w.writerow(["Fecha", "Concepto", "Comercio", "NIF", "Categoría", "Importe", "Clasificación fiscal",
                 "% deducible", "Importe deducible", "Motivo", "Clasificado por", "Etiquetas", "Forma de pago"])
     for e in _filtered(start, end):
-        w.writerow([e.date.strftime("%d/%m/%Y"), e.concept, e.merchant or "", e.merchant_nif or "",
-                    rules.CATEGORIES.get(e.category, rules.CATEGORIES["otros"]).label,
-                    str(e.amount).replace(".", ","), rules.FISCAL_STATUSES[e.fiscal_status][0],
-                    str(e.deductible_pct).replace(".", ","), str(e.deductible_amount).replace(".", ","),
-                    e.fiscal_reason or "", e.classified_by or "", e.tags or "",
-                    rules.PAYMENT_METHODS.get(e.payment_method, "")])
+        w.writerow(csv_row([e.date.strftime("%d/%m/%Y"), e.concept, e.merchant or "", e.merchant_nif or "",
+                            rules.CATEGORIES.get(e.category, rules.CATEGORIES["otros"]).label,
+                            str(e.amount).replace(".", ","), rules.FISCAL_STATUSES[e.fiscal_status][0],
+                            str(e.deductible_pct).replace(".", ","), str(e.deductible_amount).replace(".", ","),
+                            e.fiscal_reason or "", e.classified_by or "", e.tags or "",
+                            rules.PAYMENT_METHODS.get(e.payment_method, "")]))
     return Response("﻿" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename=gastos_{start}_{end}.csv"})
 

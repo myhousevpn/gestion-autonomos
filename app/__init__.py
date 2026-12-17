@@ -32,9 +32,17 @@ def create_app(config_name: str | None = None) -> Flask:
     app = Flask(__name__, instance_path=str(INSTANCE_DIR), instance_relative_config=False)
     app.config.from_object(get_config(config_name))
 
-    if not app.config["SECRET_KEY"]:
+    key = app.config["SECRET_KEY"]
+    if not key:
         raise RuntimeError(
             "SECRET_KEY no está configurada. Copia .env.example a .env y define una clave aleatoria."
+        )
+    # Con la clave firma la app las sesiones y cifra los secretos del 2FA: la del ejemplo es pública y una corta
+    # se puede adivinar; con cualquiera de las dos, un tercero podría fabricarse una sesión de administrador.
+    if not app.testing and (len(key) < 32 or "cambia-esto" in key):
+        raise RuntimeError(
+            "SECRET_KEY es la del ejemplo o tiene menos de 32 caracteres. Genera una propia con:\n"
+            '  python -c "import secrets; print(secrets.token_urlsafe(64))"\ny ponla en el fichero .env.'
         )
 
     os.makedirs(app.instance_path, exist_ok=True)
@@ -55,8 +63,16 @@ def create_app(config_name: str | None = None) -> Flask:
 
     @login_manager.user_loader
     def load_user(user_id: str):
-        user = db.session.get(User, int(user_id))
-        return user if user and user.is_active else None
+        import hmac
+
+        uid, _, nonce = str(user_id).partition(".")
+        if not uid.isdigit():
+            return None
+        user = db.session.get(User, int(uid))
+        if not user or not user.is_active:
+            return None
+        # sesión emitida antes de cerrar sesión, cambiar la contraseña o restablecer el 2FA: ya no vale
+        return user if hmac.compare_digest(nonce, user.session_nonce or "") else None
 
     # --- Blueprints -----------------------------------------------------------
     from .admin.routes import bp as admin_bp

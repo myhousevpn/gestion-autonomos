@@ -12,6 +12,7 @@ from flask_login import current_user, login_required
 from ..extensions import db
 from ..models import Document, Invoice
 from ..security import audit
+from ..utils import safe_next
 from .storage import UploadError, delete_document, document_path, save_upload
 
 bp = Blueprint("documents", __name__, url_prefix="/documentos")
@@ -59,7 +60,7 @@ def upload():
         audit("document_upload", f"{saved} fichero(s)")
         db.session.commit()
         flash(f"{saved} documento(s) subido(s).", "success")
-    return redirect(request.form.get("next") or url_for("documents.index"))
+    return redirect(safe_next(request.form.get("next")) or url_for("documents.index"))
 
 
 @bp.route("/<int:doc_id>/ver")
@@ -103,10 +104,13 @@ def link(doc_id):
     invoice_id = request.form.get("invoice_id", type=int)
     if invoice_id:
         Invoice.query.filter_by(id=invoice_id, user_id=current_user.id).first_or_404()
+    if doc.generated and doc.invoice and doc.invoice.is_locked:
+        flash("El PDF archivado de una factura emitida no puede desvincularse ni moverse a otra factura.", "warning")
+        return redirect(safe_next(request.form.get("next")) or url_for("documents.index"))
     doc.invoice_id = invoice_id or None
     db.session.commit()
     flash("Documento vinculado.", "success")
-    return redirect(request.form.get("next") or url_for("documents.index"))
+    return redirect(safe_next(request.form.get("next")) or url_for("documents.index"))
 
 
 @bp.route("/<int:doc_id>/eliminar", methods=["POST"])
@@ -115,9 +119,9 @@ def delete(doc_id):
     doc = _own(doc_id)
     if doc.invoice and doc.invoice.is_locked and doc.generated:
         flash("El PDF generado de una factura emitida no puede eliminarse.", "warning")
-        return redirect(request.form.get("next") or url_for("documents.index"))
+        return redirect(safe_next(request.form.get("next")) or url_for("documents.index"))
     delete_document(doc)
     audit("document_delete", doc.original_name)
     db.session.commit()
     flash("Documento eliminado.", "success")
-    return redirect(request.form.get("next") or url_for("documents.index"))
+    return redirect(safe_next(request.form.get("next")) or url_for("documents.index"))

@@ -175,6 +175,7 @@ def _write(ws, row: int, values: list) -> None:
             cell.number_format = "0.00"
         elif isinstance(v, str):
             cell.number_format = "@"
+            cell.data_type = "s"  # nunca fórmula, aunque el texto empiece por «=» (nombre de un proveedor, etc.)
 
 
 def _invoices(user_id: int, direction: str, start: date, end: date) -> list[Invoice]:

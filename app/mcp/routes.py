@@ -14,14 +14,16 @@ from __future__ import annotations
 import json
 import traceback
 
-from flask import Blueprint, Response, current_app, jsonify, request
+from flask import Blueprint, Response, current_app, g, jsonify, request
 
+from ..legal.operator import LEGAL_VERSION
 from ..security import audit
 from ..extensions import db, limiter
 from ..models import ApiToken, User, utcnow
 from .tools import TOOLS, ToolError
 
 bp = Blueprint("mcp", __name__)
+MAX_BATCH = 20
 
 SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 SERVER_INFO = {"name": "gestion-autonomos", "title": "Gestión Autónomos (España)", "version": "1.0.0"}
@@ -85,6 +87,9 @@ def _handle(msg: dict, user: User, token: ApiToken):
         return _rpc_error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")
     method, id_, params = msg["method"], msg.get("id"), msg.get("params") or {}
     is_notification = "id" not in msg
+    if not isinstance(method, str) or not isinstance(params, dict):
+        return _rpc_error(id_, -32602, "Invalid params: «params» debe ser un objeto JSON.")
+    g.mcp_token = token  # los enlaces temporales que generen las herramientas quedan ligados a este token
 
     if method == "initialize":
         requested = params.get("protocolVersion")
@@ -116,6 +121,10 @@ def _handle(msg: dict, user: User, token: ApiToken):
         if tool.write and not token.can_write:
             return _rpc_result(id_, {"isError": True, "content": [
                 {"type": "text", "text": "Este token es de solo lectura."}]})
+        if user.terms_version != LEGAL_VERSION:
+            return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text":
+                               "El usuario tiene que entrar en la aplicación web y aceptar las condiciones de uso "
+                               "vigentes antes de seguir usando el asistente."}]})
         args = params.get("arguments") or {}
         problem = _check_args(tool, args)
         if problem:
@@ -190,6 +199,8 @@ def endpoint():
         return jsonify(_rpc_error(None, -32700, "Parse error")), 400
 
     if isinstance(payload, list):
+        if len(payload) > MAX_BATCH:  # un lote cuenta como una sola petición para el límite de frecuencia
+            return jsonify(_rpc_error(None, -32600, f"Lote demasiado grande: máximo {MAX_BATCH} mensajes.")), 400
         responses = [r for r in (_handle(m, user, token) for m in payload) if r is not None]
         db.session.commit()
         return (jsonify(responses), 200) if responses else Response(status=202)

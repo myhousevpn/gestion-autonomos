@@ -69,6 +69,9 @@ class Config:
     # Cabecera con la IP real que pone el proxy inverso (PythonAnywhere y nginx: X-Real-IP).
     # Vacía = usar la IP de la conexión (solo si la app se expone directamente, sin proxy).
     CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "X-Real-IP").strip()
+    # Alta del primer administrador desde la web (/setup) mientras no haya usuarios. Ponlo a 0 si creas el
+    # administrador por consola (lo hace el instalador): así nadie puede adelantarse en una instalación recién subida.
+    ALLOW_WEB_SETUP = _bool("ALLOW_WEB_SETUP", True)
     LOGIN_MAX_FAILED = 8               # failed attempts before lockout
     LOGIN_LOCKOUT_MINUTES = 15
 
@@ -152,7 +155,10 @@ class TestingConfig(Config):
 
 
 def get_config(name: str | None = None):
-    name = (name or os.environ.get("FLASK_ENV") or "production").lower()
+    # «testing» solo se usa cuando el código lo pide expresamente (create_app("testing"), los tests): si llegara
+    # por la variable FLASK_ENV se arrancaría en producción con clave fija, sin CSRF y sin límite de intentos.
+    env = (os.environ.get("FLASK_ENV") or "production").lower()
+    name = (name or ("production" if env == "testing" else env)).lower()
     return {
         "development": DevelopmentConfig,
         "testing": TestingConfig,

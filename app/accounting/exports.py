@@ -10,6 +10,7 @@ import csv
 import io
 from datetime import date
 from decimal import Decimal
+from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -20,6 +21,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from ..utils import csv_text, xlsx_text_cells
 from . import reports
 
 BOOKS = {"diario": "Libro diario", "mayor": "Libro mayor", "sumas": "Balance de sumas y saldos",
@@ -92,6 +94,7 @@ def to_xlsx(title, headers, rows, numeric, company: str) -> bytes:
         c.fill = PatternFill("solid", fgColor="1F3A5F")
     for r in rows:
         ws.append(r)
+    xlsx_text_cells(ws)
     for idx in numeric:
         col = get_column_letter(idx + 1)
         for cell in ws[col][4:]:
@@ -111,7 +114,7 @@ def to_csv(title, headers, rows, numeric) -> bytes:
     w = csv.writer(buf, delimiter=";")
     w.writerow(headers)
     for r in rows:
-        w.writerow([(f"{v:.2f}".replace(".", ",") if isinstance(v, (float, Decimal)) else v) for v in r])
+        w.writerow([(f"{v:.2f}".replace(".", ",") if isinstance(v, (float, Decimal)) else csv_text(v)) for v in r])
     return ("﻿" + buf.getvalue()).encode("utf-8")
 
 
@@ -125,7 +128,7 @@ def to_pdf(title, headers, rows, numeric, company: str) -> bytes:
     data = [headers]
     for r in rows:
         data.append([(f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") if isinstance(v, float)
-                      else Paragraph(str(v), small)) for v in r])
+                      else Paragraph(escape(str(v)), small)) for v in r])
     t = Table(data, repeatRows=1)
     style = [("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 8), ("FONT", (0, 1), (-1, -1), "Helvetica", 7.5),
              ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
@@ -134,7 +137,7 @@ def to_pdf(title, headers, rows, numeric, company: str) -> bytes:
     for idx in numeric:
         style.append(("ALIGN", (idx, 0), (idx, -1), "RIGHT"))
     t.setStyle(TableStyle(style))
-    story = [Paragraph(company, st["Heading4"]), Paragraph(title, st["Heading3"]),
+    story = [Paragraph(escape(company or ""), st["Heading4"]), Paragraph(escape(title), st["Heading3"]),
              Paragraph(f"Generado el {date.today():%d/%m/%Y}", small), Spacer(1, 4 * mm), t]
     doc.build(story)
     return buf.getvalue()

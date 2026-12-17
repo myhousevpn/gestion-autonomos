@@ -143,3 +143,44 @@ def register_template_filters(app) -> None:
         period_label=period_label,
     )
     app.jinja_env.globals.update(url_with=url_with, MONTHS_ES=MONTHS_ES, MONTHS_SHORT_ES=MONTHS_SHORT_ES, WEEKDAYS_ES=WEEKDAYS_ES)
+
+
+def safe_next(target: str | None) -> str | None:
+    """Destino de un «volver a…» recibido del navegador: solo rutas internas de la propia aplicación.
+
+    Rechaza URL absolutas, ``//otro-sitio``, barras invertidas y caracteres de control (los navegadores y el
+    servidor los normalizan y ``/\t/otro-sitio`` acabaría fuera). Devuelve None si no es seguro.
+    """
+    from urllib.parse import urlsplit
+
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return None
+    if "\\" in target or any(ord(c) < 32 or ord(c) == 127 for c in target):
+        return None
+    parts = urlsplit(target)
+    if parts.scheme or parts.netloc:
+        return None
+    return target
+
+
+def csv_text(value):
+    """Texto seguro para una celda de CSV: las hojas de cálculo ejecutan como fórmula lo que empieza por
+    ``=``, ``+``, ``-`` o ``@``. A esos textos (no a los importes) se les antepone un apóstrofo."""
+    import re as _re
+
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r") \
+            and not _re.fullmatch(r"[-+]?[\d.,]+", value):
+        return "'" + value
+    return value
+
+
+def csv_row(values) -> list:
+    return [csv_text(v) for v in values]
+
+
+def xlsx_text_cells(ws) -> None:
+    """openpyxl convierte en fórmula cualquier texto que empiece por «=»: se fuerza a texto literal."""
+    for row in ws.iter_rows():
+        for cell in row:
+            if cell.data_type == "f":
+                cell.data_type = "s"

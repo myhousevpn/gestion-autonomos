@@ -93,6 +93,65 @@ def decrypt_secret(token: str | None) -> str | None:
         return None
 
 
+def stash_secret(key: str, value) -> None:
+    """Guarda en la sesión, cifrado, algo que solo se muestra una vez (códigos de recuperación, token, contraseña
+    temporal). La cookie de sesión va firmada pero no cifrada: en claro se leería con un simple base64."""
+    import json
+
+    from flask import session
+
+    session[key] = encrypt_secret(json.dumps(value))
+
+
+def pop_secret(key: str):
+    import json
+
+    from flask import session
+
+    raw = session.pop(key, None)
+    plain = decrypt_secret(raw) if raw else None
+    return json.loads(plain) if plain else None
+
+
+# ---------------------------------------------------------------------------
+# Intentos fallidos
+# ---------------------------------------------------------------------------
+def register_failure(user: User | None) -> bool:
+    """Cuenta un intento fallido (contraseña, código 2FA o de recuperación). Devuelve True si bloquea la cuenta."""
+    from datetime import timedelta
+
+    from .models import utcnow
+
+    if not user:
+        return False
+    user.failed_logins = (user.failed_logins or 0) + 1
+    locked = user.failed_logins >= current_app.config["LOGIN_MAX_FAILED"]
+    if locked:
+        user.locked_until = utcnow() + timedelta(minutes=current_app.config["LOGIN_LOCKOUT_MINUTES"])
+        user.failed_logins = 0
+        audit("account_locked", "Bloqueo temporal tras intentos fallidos", user.id)
+    db.session.commit()
+    return locked
+
+
+def step_up_failed():
+    """Con la sesión iniciada, un código 2FA o una contraseña incorrectos cuentan como intento fallido; al llegar
+    al límite se cierra la sesión (si no, quien robe una sesión podría probar códigos sin fin)."""
+    from flask import flash, redirect, session, url_for
+    from flask_login import logout_user
+
+    user = current_user._get_current_object()
+    if not register_failure(user):
+        return None
+    user.revoke_sessions()
+    db.session.commit()
+    logout_user()
+    session.clear()
+    flash("Demasiados intentos fallidos: por seguridad se ha cerrado la sesión. Vuelve a entrar en unos minutos.",
+          "danger")
+    return redirect(url_for("auth.login"))
+
+
 # ---------------------------------------------------------------------------
 # TOTP
 # ---------------------------------------------------------------------------
@@ -210,6 +269,9 @@ def purge_audit_log(force: bool = False) -> tuple[int, int]:
     return anon, gone
 
 
+PUBLIC_CACHEABLE = {"static", "main.favicon"}
+
+
 def register_security_headers(app) -> None:
     csp = (
         "default-src 'self'; "
@@ -217,7 +279,7 @@ def register_security_headers(app) -> None:
         "style-src 'self' 'unsafe-inline'; "
         "font-src 'self' data:; "
         "img-src 'self' data: blob:; "
-        "frame-src 'self' blob:; object-src 'self'; "
+        "frame-src 'self' blob:; object-src 'self'; manifest-src 'self'; "
         "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
     )
 
@@ -230,6 +292,9 @@ def register_security_headers(app) -> None:
         resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         if app.config.get("SESSION_COOKIE_SECURE"):
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-        if request.endpoint and not request.endpoint.startswith("static"):
-            resp.headers.setdefault("Cache-Control", "no-store")
+        if request.endpoint and request.endpoint not in PUBLIC_CACHEABLE:
+            # Todo lo que no es estático es privado (documentos, PDF, exportaciones): nunca a cachés compartidas
+            # ni al disco del navegador. send_file pone su propia cabecera, por eso se asigna y no setdefault.
+            resp.headers["Cache-Control"] = "private, max-age=300" if request.endpoint == "settings.logo" \
+                else "no-store"
         return resp

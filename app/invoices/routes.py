@@ -13,7 +13,9 @@ from ..models import (EXPENSE_CATEGORIES, INCOME_CATEGORIES, OPERATION_KINDS, VE
                       Invoice, InvoiceSeries, TaxProfile, UserSettings)
 from ..pdf import invoice_pdf
 from ..security import audit
-from ..utils import parse_date
+import re
+
+from ..utils import parse_date, safe_next
 from . import services
 from .services import InvoiceError
 
@@ -332,10 +334,7 @@ def toggle_paid(invoice_id):
     except InvoiceError as exc:
         db.session.rollback()
         flash(str(exc), "warning")
-    nxt = request.form.get("next") or ""
-    if not (nxt.startswith("/") and not nxt.startswith("//")):
-        nxt = url_for("invoices.detail", invoice_id=invoice_id)
-    return redirect(nxt)
+    return redirect(safe_next(request.form.get("next")) or url_for("invoices.detail", invoice_id=invoice_id))
 
 
 @bp.route("/<int:invoice_id>/eliminar", methods=["POST"])
@@ -367,14 +366,9 @@ def pdf(invoice_id):
     inv = _own(invoice_id)
     if inv.direction != "emitida":
         abort(404)
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
-    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-    data = invoice_pdf(inv, profile, settings, logo_path(current_user.id))
-    filename = f"Factura-{(inv.number or 'borrador').replace('/', '-')}.pdf"
-    # Keep an archived copy of the issued invoice (first generation only)
-    if inv.is_locked and not any(d.generated for d in inv.documents):
-        save_bytes(current_user.id, data, filename, invoice_id=inv.id, generated=True)
-        db.session.commit()
+    data = services.issued_pdf(inv)  # emitida: la copia archivada al expedirla; borrador: con los datos vigentes
+    db.session.commit()
+    filename = "Factura-" + re.sub(r"[^A-Za-z0-9._-]", "-", inv.number or "borrador") + ".pdf"
     disposition = "attachment" if request.args.get("descargar") else "inline"
     return Response(data, mimetype="application/pdf",
                     headers={"Content-Disposition": f'{disposition}; filename="{filename}"'})

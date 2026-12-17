@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 from ..extensions import db
 from ..models import JournalEntry, TaxProfile
 from ..security import audit
-from ..utils import parse_date
+from ..utils import parse_date, safe_next
 from . import engine, exports, pgc, reports
 
 bp = Blueprint("accounting", __name__, url_prefix="/contabilidad")
@@ -221,7 +221,7 @@ def sync_now():
     flash(f"Asientos automáticos al día: {rep.created} nuevos, {rep.updated} actualizados y {rep.deleted} borrados."
           + (f" {len(rep.skipped_closed)} no se tocaron porque el ejercicio está cerrado." if rep.skipped_closed
              else ""), "success")
-    return redirect(request.form.get("next") or url_for("accounting.index", ejercicio=year))
+    return redirect(safe_next(request.form.get("next")) or url_for("accounting.index", ejercicio=year))
 
 
 # ---------------------------------------------------------------------------

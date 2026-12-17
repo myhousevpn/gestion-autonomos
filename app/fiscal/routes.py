@@ -18,7 +18,7 @@ from ..extensions import db
 from ..models import TaxFiling, TaxProfile, UserSettings
 from ..pdf import filing_pdf
 from ..security import audit
-from ..utils import PF_PERIODS, parse_date, parse_decimal, period_label, quarter_of, quarter_range
+from ..utils import PF_PERIODS, safe_next, parse_date, parse_decimal, period_label, quarter_of, quarter_range
 from .calculators import calculate
 from .calendar import applicable_models, deadlines_between, deadlines_for_fiscal_year, upcoming
 from .catalog import MODELS, get_model
@@ -266,7 +266,7 @@ def mark_filed(code):
     audit("filing_presented", f"{code} {year} {period}")
     db.session.commit()
     flash(f"Modelo {code} ({period_label(period)} {year}) marcado como presentado.", "success")
-    return redirect(request.form.get("next") or url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
+    return redirect(safe_next(request.form.get("next")) or url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
 
 
 @bp.route("/modelos/<code>/desmarcar", methods=["POST"])

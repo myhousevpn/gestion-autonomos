@@ -47,6 +47,57 @@ def applies(user_id: int) -> str | None:
     return t if t in core.TBAI_TERRITORIES or t == "navarra" else None
 
 
+def territory_change_blocker(user_id: int, new_territory: str) -> str | None:
+    """Motivo por el que no se puede cambiar de territorio fiscal ahora (None = se puede).
+
+    El sistema de facturación (Verifactu en territorio común, TicketBAI en el País Vasco) se aplica al ejercicio
+    completo: si este año ya hay facturas registradas en uno, cambiar de territorio dejaría las siguientes sin
+    registro. El cambio se hace con el ejercicio nuevo, antes de emitir la primera factura.
+    """
+    profile = TaxProfile.query.filter_by(user_id=user_id).first()
+    if new_territory == territory_of(profile):
+        return None
+    return _registered_this_year(user_id)
+
+
+def _registered_this_year(user_id: int) -> str | None:
+    from datetime import datetime
+
+    from ..models import VerifactuRecord, utcnow
+
+    start = datetime(utcnow().year, 1, 1)
+    if (VerifactuRecord.query.filter_by(user_id=user_id, environment="produccion")
+            .filter(VerifactuRecord.created_at >= start).first()):
+        return ("Este año ya has emitido facturas con VERI*FACTU: no puedes cambiar de territorio fiscal hasta el "
+                "ejercicio siguiente (antes de emitir la primera factura). Si has trasladado tu domicilio fiscal, "
+                "consulta con tu asesor cómo hacer el cambio.")
+    if (TicketBaiRecord.query.filter_by(user_id=user_id, environment="produccion")
+            .filter(TicketBaiRecord.created_at >= start).first()):
+        return ("Este año ya has emitido facturas con TicketBAI: no puedes cambiar de territorio fiscal hasta el "
+                "ejercicio siguiente (antes de emitir la primera factura). Si has trasladado tu domicilio fiscal, "
+                "consulta con tu asesor cómo hacer el cambio.")
+    return None
+
+
+def keep_territory(profile: TaxProfile, before: tuple) -> str | None:
+    """Tras modificar el perfil (comunidad autónoma, código postal…): si con ello ha cambiado el territorio fiscal
+    y este año ya hay facturas registradas, restaura los datos anteriores y devuelve el motivo.
+
+    ``before`` es ``territory_snapshot(profile)`` tomado antes de modificar.
+    """
+    territory, territorio, ccaa, cp = before
+    if territory_of(profile) == territory:
+        return None
+    reason = _registered_this_year(profile.user_id)
+    if reason:
+        profile.territorio, profile.comunidad_autonoma, profile.codigo_postal = territorio, ccaa, cp
+    return reason
+
+
+def territory_snapshot(profile: TaxProfile) -> tuple:
+    return territory_of(profile), profile.territorio, profile.comunidad_autonoma, profile.codigo_postal
+
+
 def last_record(user_id: int) -> TicketBaiRecord | None:
     return (TicketBaiRecord.query.filter_by(user_id=user_id)
             .order_by(TicketBaiRecord.chain_seq.desc()).first())

@@ -61,6 +61,10 @@ class User(UserMixin, db.Model):
     terms_version = db.Column(db.String(20))
     terms_accepted_at = db.Column(db.DateTime)
 
+    # Las sesiones son cookies firmadas, sin estado en el servidor: este valor va dentro de cada una y, al
+    # cambiarlo (cerrar sesión, cambiar la contraseña, restablecer el 2FA…), todas las anteriores dejan de valer.
+    session_nonce = db.Column(db.String(32))
+
     profile = db.relationship("TaxProfile", uselist=False, back_populates="user", cascade="all, delete-orphan")
     settings = db.relationship("UserSettings", uselist=False, back_populates="user", cascade="all, delete-orphan")
     recovery_codes = db.relationship("RecoveryCode", back_populates="user", cascade="all, delete-orphan")
@@ -75,6 +79,15 @@ class User(UserMixin, db.Model):
 
     def is_locked(self) -> bool:
         return bool(self.locked_until and self.locked_until > utcnow())
+
+    def get_id(self) -> str:  # lo que Flask-Login guarda en la cookie de sesión
+        return f"{self.id}.{self.session_nonce or ''}"
+
+    def revoke_sessions(self) -> None:
+        """Invalida todas las sesiones abiertas de este usuario, en cualquier dispositivo."""
+        import secrets
+
+        self.session_nonce = secrets.token_hex(8)
 
 
 class RecoveryCode(db.Model):

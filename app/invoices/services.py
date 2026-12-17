@@ -334,13 +334,55 @@ def issue(inv: Invoice) -> Invoice:
         raise InvoiceError(" ".join(problems))
     check_chronology(inv)
     seq, number = next_number(inv.series, inv.issue_date.year)
+    # El número identifica la factura (art. 6.1.a RD 1619/2012): nunca dos emitidas con el mismo, tampoco entre series.
+    if Invoice.query.filter(Invoice.user_id == inv.user_id, Invoice.direction == "emitida",
+                            Invoice.number == number, Invoice.id != inv.id, Invoice.status != "borrador").first():
+        raise InvoiceError(f"Ya existe una factura emitida con el número {number}. Revisa el formato de numeración "
+                           "de la serie en Ajustes → Series (dos series no pueden generar el mismo número).")
     inv.seq, inv.number, inv.year = seq, number, inv.issue_date.year
     inv.status = "emitida"
     inv.issued_at = utcnow()
     db.session.flush()
     verifactu.register_alta(inv)
     ticketbai.register_alta(inv)
+    try:
+        issued_pdf(inv)  # archiva el PDF tal como se expide: es el que se servirá siempre
+    except Exception:  # noqa: BLE001 - un fallo de disco no debe impedir emitir; se archiva al abrir el PDF
+        from flask import current_app
+
+        current_app.logger.exception("No se pudo archivar el PDF de la factura %s", inv.number)
     return inv
+
+
+def issued_pdf(inv: Invoice) -> bytes:
+    """PDF de una factura emitida por el usuario.
+
+    Una factura expedida no cambia (art. 6 RD 1619/2012; se corrige con una rectificativa): su PDF se archiva al
+    emitirla y desde entonces se sirve siempre esa copia, aunque después cambien el perfil fiscal, el logotipo
+    o los colores. Los borradores se generan cada vez con los datos vigentes.
+    """
+    from ..documents.storage import document_path, save_bytes
+    from ..models import UserSettings
+    from ..pdf import invoice_pdf
+    from ..settings.routes import logo_file
+
+    if inv.is_locked:
+        for doc in inv.documents:
+            if doc.generated:
+                path = document_path(doc)
+                if path.exists():
+                    return path.read_bytes()
+    profile = TaxProfile.query.filter_by(user_id=inv.user_id).first()
+    settings = UserSettings.query.filter_by(user_id=inv.user_id).first()
+    if inv.is_locked:
+        # recién emitida: que el PDF vea ya el registro Verifactu/TicketBAI (su QR) creado en esta transacción
+        db.session.flush()
+        db.session.expire(inv, ["verifactu_records", "ticketbai_records"])
+    data = invoice_pdf(inv, profile, settings, logo_file(inv.user_id))
+    if inv.is_locked:
+        name = f"Factura-{(inv.number or str(inv.id)).replace('/', '-')}.pdf"
+        save_bytes(inv.user_id, data, name, invoice_id=inv.id, generated=True)
+    return data
 
 
 def cancel(inv: Invoice) -> Invoice:

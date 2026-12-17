@@ -54,8 +54,12 @@ def test_wrong_password_and_lockout(client, user, app):
         client.post("/login", data={"email": user.email, "password": "mala"})
     db.session.refresh(user)
     assert user.is_locked()
+    # Bloqueada: ni con la contraseña correcta se entra, y la respuesta es idéntica a la de un correo que no
+    # existe (el formulario no revela qué cuentas hay ni cuáles están bloqueadas).
     r = client.post("/login", data={"email": user.email, "password": PASSWORD})
-    assert r.status_code == 429
+    ghost = client.post("/login", data={"email": "nadie@example.com", "password": PASSWORD})
+    assert r.status_code == ghost.status_code == 401
+    assert "la cuenta se bloquea" in r.data.decode() and "la cuenta se bloquea" in ghost.data.decode()
 
 
 def test_setup_first_admin(client):
@@ -415,3 +419,41 @@ def test_verifactu_production_needs_certificate_and_starts_new_chain(app, auth_c
     last = VerifactuRecord.query.order_by(VerifactuRecord.chain_seq.desc()).first()
     assert (last.chain_seq, last.environment, last.prev_hash) == (3, "pruebas", recs[0].hash)
     assert verify_chain(user.id)["ok"]
+
+
+def test_series_format_is_whitelisted_and_numbers_never_repeat(auth_client, user):
+    """Numeración (art. 6.1.a RD 1619/2012): formato acotado y ningún número emitido repetido."""
+    from app.invoices.services import InvoiceError, issue
+    from app.settings.routes import apply_series
+
+    def errors(fmt, **extra):
+        return apply_series(user.id, InvoiceSeries(user_id=user.id), {"code": "Z", "number_format": fmt, **extra})[0]
+
+    assert errors("FIJA-{year}")                               # sin {num}: todas las facturas con el mismo número
+    assert errors("{serie.__class__}{num}")                    # acceso a atributos
+    assert errors("{num:0300000000d}")                         # ancho desmesurado
+    assert errors("{num}-{num}") and errors('A"{num}')
+    assert errors("B-{num:05d}", reset_yearly="on")            # reinicio anual sin el año en el formato
+    assert errors("B-{num:05d}") == [] and errors("{serie}/{yy}/{num:04d}", reset_yearly="on") == []
+
+    # dos series que generan el mismo número: la segunda emisión se rechaza
+    a = InvoiceSeries.query.filter_by(user_id=user.id, is_default=True).first()
+    twin = InvoiceSeries(user_id=user.id, code="A2", number_format="A{year}-{num:04d}", reset_yearly=True)
+    db.session.add(twin)
+    db.session.commit()
+    c = _client_contact(user.id)
+    first = _issue(auth_client, user, c, d="2026-04-01")
+    assert first.number == "A2026-0001"
+    dup = Invoice(user_id=user.id, direction="emitida", status="borrador", series_id=twin.id, issue_date=date(2026, 4, 2),
+                  year=2026, invoice_type="F1", operation_kind="nacional", contact_id=c.id, contact_name=c.name,
+                  contact_nif=c.nif, contact_address=c.address)
+    dup.lines.append(InvoiceLine(position=0, description="x", quantity=Decimal(1), unit_price=Decimal(10), vat_rate=Decimal(21)))
+    dup.recompute_totals()
+    db.session.add(dup)
+    db.session.flush()
+    with pytest.raises(InvoiceError):
+        issue(dup)
+    db.session.rollback()
+    # una serie con facturas emitidas no cambia ni de formato ni de reinicio anual
+    apply_series(user.id, a, {"code": a.code, "number_format": a.number_format, "active": "on"})
+    assert a.reset_yearly is True

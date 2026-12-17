@@ -8,9 +8,18 @@ from app.extensions import db
 from app.models import ApiToken, Invoice, Quote
 from tests.conftest import make_user
 
-PNG = base64.b64encode(bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")).decode()
+def _png() -> str:
+    """PNG válido de 2×2 (el logotipo se valida y se recodifica al subirlo)."""
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (2, 2), (17, 34, 51)).save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+PNG = _png()
 
 
 @pytest.fixture()

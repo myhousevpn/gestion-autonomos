@@ -35,7 +35,7 @@ def main(folder: str):
             diagrams[png.stem] = {"path": str(png), "w": im.width, "h": im.height}
 
     os.environ.setdefault("DATABASE_URL", "sqlite:////tmp/uat_manifest.db")
-    os.environ.setdefault("SECRET_KEY", "x")
+    os.environ.setdefault("SECRET_KEY", "uat-docs-secret-key-0123456789abcdef0123456789")
     sys.path.insert(0, str(ROOT))
     from app import create_app
 

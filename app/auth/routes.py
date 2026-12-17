@@ -21,8 +21,9 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from ..extensions import db, limiter
 from ..models import TaxProfile, User, UserSettings, utcnow
+from ..utils import safe_next
 from ..security import (audit, burn_password_time, encrypt_secret, decrypt_secret, generate_recovery_codes,
-                        hash_password, new_totp_secret, password_problems, purge_audit_log, qr_svg, totp_uri,
+                        hash_password, new_totp_secret, password_problems, pop_secret, purge_audit_log, qr_svg, register_failure, stash_secret, totp_uri,
                         use_recovery_code, verify_password, verify_totp)
 
 bp = Blueprint("auth", __name__)
@@ -44,14 +45,7 @@ def _pending_user() -> User | None:
 
 
 def _register_failure(user: User | None) -> None:
-    if not user:
-        return
-    user.failed_logins = (user.failed_logins or 0) + 1
-    if user.failed_logins >= current_app.config["LOGIN_MAX_FAILED"]:
-        user.locked_until = utcnow() + timedelta(minutes=current_app.config["LOGIN_LOCKOUT_MINUTES"])
-        user.failed_logins = 0
-        audit("account_locked", "Bloqueo temporal tras intentos fallidos", user.id)
-    db.session.commit()
+    register_failure(user)
 
 
 def _complete_login(user: User):
@@ -64,8 +58,8 @@ def _complete_login(user: User):
     audit("login", "Inicio de sesión con 2FA", user.id)
     purge_audit_log()  # plazo de conservación del registro de actividad (como mucho una vez al día)
     db.session.commit()
-    nxt = request.args.get("next")
-    if nxt and nxt.startswith("/") and not nxt.startswith("//"):
+    nxt = safe_next(request.args.get("next"))
+    if nxt:
         return redirect(nxt)
     return redirect(url_for("main.index"))
 
@@ -92,6 +86,10 @@ def ensure_user_rows(user: User) -> None:
 def setup():
     if User.query.count() > 0:
         return redirect(url_for("auth.login"))
+    if not current_app.config["ALLOW_WEB_SETUP"]:
+        # Instalación que crea el administrador por consola: la web no ofrece el alta a quien llegue primero
+        return render_template("errors/error.html", code=503, title="Instalación sin terminar",
+                               message="Falta crear el administrador con «flask --app wsgi create-admin»."), 503
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -108,6 +106,9 @@ def setup():
         user = User(name=name, email=email, password_hash=hash_password(pwd), role="admin")
         db.session.add(user)
         db.session.flush()
+        if User.query.count() != 1:  # otra petición simultánea ya ha creado el administrador
+            db.session.rollback()
+            return redirect(url_for("auth.login"))
         ensure_user_rows(user)
         audit("setup_admin", "Creado el primer administrador", user.id)
         db.session.commit()
@@ -132,25 +133,26 @@ def login():
         pwd = request.form.get("password", "")
         user = User.query.filter_by(email=email).first()
 
-        if user and user.is_locked():
-            flash("Cuenta bloqueada temporalmente por demasiados intentos. Prueba en unos minutos.", "danger")
-            return render_template("auth/login.html", email=email), 429
-
-        if not user:
+        # Misma respuesta y mismo tiempo exista o no la cuenta, esté o no bloqueada o desactivada: así el
+        # formulario no sirve para averiguar qué correos tienen cuenta.
+        usable = bool(user and user.is_active and not user.is_locked())
+        if not usable:
             burn_password_time(pwd)
-        if not user or not user.is_active or not verify_password(user, pwd):
-            _register_failure(user)
-            audit("login_failed", f"email={email}", user.id if user else None)
+        if not usable or not verify_password(user, pwd):
+            if usable:
+                _register_failure(user)
+            audit("login_failed", f"email={email[:120]}", user.id if user else None)
             db.session.commit()
-            flash("E-mail o contraseña incorrectos.", "danger")
+            flash("E-mail o contraseña incorrectos. Si has fallado varias veces seguidas, la cuenta se bloquea "
+                  "unos minutos por seguridad: espera y vuelve a intentarlo.", "danger")
             return render_template("auth/login.html", email=email), 401
 
         db.session.commit()  # persists a possible password re-hash
         session.clear()
         session[PRE2FA_KEY] = {"uid": user.id, "ts": time.time()}
         if not user.totp_confirmed:
-            return redirect(url_for("auth.setup_2fa", next=request.args.get("next")))
-        return redirect(url_for("auth.verify_2fa", next=request.args.get("next")))
+            return redirect(url_for("auth.setup_2fa", next=safe_next(request.args.get("next"))))
+        return redirect(url_for("auth.verify_2fa", next=safe_next(request.args.get("next"))))
 
     return render_template("auth/login.html")
 
@@ -159,6 +161,7 @@ def login():
 @login_required
 def logout():
     audit("logout", "Cierre de sesión")
+    current_user.revoke_sessions()  # una copia de la cookie anterior deja de servir
     db.session.commit()
     logout_user()
     session.clear()
@@ -191,8 +194,8 @@ def setup_2fa():
             codes = generate_recovery_codes(user)
             audit("2fa_enabled", "2FA configurado", user.id)
             db.session.commit()
-            session["_show_codes"] = codes
-            return redirect(url_for("auth.recovery_codes", next=request.args.get("next")))
+            stash_secret("_show_codes", codes)
+            return redirect(url_for("auth.recovery_codes", next=safe_next(request.args.get("next"))))
         _register_failure(user)
         flash("El código no es correcto. Comprueba que la hora de tu móvil es automática.", "danger")
 
@@ -203,12 +206,12 @@ def setup_2fa():
 @bp.route("/2fa/codigos")
 def recovery_codes():
     user = _pending_user()
-    codes = session.pop("_show_codes", None)
+    codes = pop_secret("_show_codes")
     if not user or not codes:
         return redirect(url_for("auth.login"))
     # Codes are shown once; the user finishes logging in from this page.
     session["_codes_ack"] = True
-    return render_template("auth/recovery_codes.html", codes=codes, next=request.args.get("next"))
+    return render_template("auth/recovery_codes.html", codes=codes, next=safe_next(request.args.get("next")))
 
 
 @bp.route("/2fa/codigos/continuar", methods=["POST"])
@@ -270,7 +273,10 @@ def change_password():
             current_user.password_hash = hash_password(new)
             current_user.must_change_password = False
             audit("password_changed", "")
+            user = current_user._get_current_object()
+            user.revoke_sessions()            # cierra las demás sesiones abiertas con la contraseña antigua…
             db.session.commit()
+            login_user(user, remember=False, fresh=True)  # …y mantiene esta
             flash("Contraseña actualizada.", "success")
             return redirect(url_for("main.index"))
     return render_template("auth/change_password.html")

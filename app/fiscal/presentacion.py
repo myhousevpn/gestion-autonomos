@@ -76,8 +76,19 @@ def _serializer() -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="aeat-presentacion")
 
 
+def _mcp_token():
+    """Token del asistente de IA con el que se está pidiendo la guía (None si se pide desde la web)."""
+    from flask import g, has_request_context
+
+    return getattr(g, "mcp_token", None) if has_request_context() else None
+
+
 def make_token(user_id: int, action: str, code: str, year: int, period: str) -> str:
-    return _serializer().dumps({"u": user_id, "a": action, "m": code, "y": year, "p": period})
+    data = {"u": user_id, "a": action, "m": code, "y": year, "p": period}
+    tok = _mcp_token()
+    if tok is not None:
+        data["t"] = tok.id  # el enlace deja de valer si se revoca el token que lo generó
+    return _serializer().dumps(data)
 
 
 def read_token(token: str, max_age: int) -> dict | None:
@@ -126,7 +137,10 @@ def guide(user_id: int, code: str, year: int, period: str, url_builder, extra_in
         file_link = url_builder("presentacion.download", token=make_token(user_id, "boe", code, year, period))
     if code == "100":
         file_link = url_builder("presentacion.download", token=make_token(user_id, "libros", code, year, period))
-    upload_link = url_builder("presentacion.upload", token=make_token(user_id, "justificante", code, year, period))
+    # El enlace de subida marca el modelo como presentado: un token de solo lectura no lo recibe.
+    tok = _mcp_token()
+    upload_link = (url_builder("presentacion.upload", token=make_token(user_id, "justificante", code, year, period))
+                   if tok is None or tok.can_write else None)
 
     pay = None
     if res.result_type == "ingresar" and model.autoliquidacion:

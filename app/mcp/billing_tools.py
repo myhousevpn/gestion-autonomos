@@ -358,9 +358,10 @@ def descargar_factura_pdf(user: User, args: dict) -> dict:
         docs = [{"id": d.id, "nombre": d.original_name} for d in inv.documents]
         raise ToolError("Las facturas recibidas no se generan en PDF: usa descargar_documento con el fichero "
                         f"adjunto. Documentos: {docs or 'ninguno'}")
-    profile = TaxProfile.query.filter_by(user_id=user.id).first()
-    settings = UserSettings.query.filter_by(user_id=user.id).first()
-    data = invoice_pdf(inv, profile, settings, logo_file(user.id))
+    from ..invoices.services import issued_pdf
+
+    data = issued_pdf(inv)  # emitida: la copia archivada al expedirla
+    db.session.commit()
     out = _b64(data, f"{inv.display_number}.pdf", "application/pdf")
     out["url"] = _abs_url("invoices.pdf", invoice_id=inv.id)
     return out
@@ -558,6 +559,8 @@ def vincular_documento(user: User, args: dict) -> dict:
     fid = args.get("factura_id")
     if fid:
         _own(Invoice, user, fid, "ninguna factura")
+    if d.generated and d.invoice and d.invoice.is_locked:
+        raise ToolError("El PDF archivado de una factura emitida no puede desvincularse ni moverse a otra factura.")
     d.invoice_id = int(fid) if fid else None
     db.session.commit()
     return {"ok": True, "documento": _doc_dict(d)}

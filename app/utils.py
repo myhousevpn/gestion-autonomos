@@ -139,10 +139,17 @@ def url_with(**updates) -> str:
     return url_for(request.endpoint, **(request.view_args or {}), **args)
 
 
+def es_amounts(text) -> str:
+    """Pasa a formato español los importes escritos como «1234.50 €» dentro de un texto: «1.234,50 €»."""
+    import re
+
+    return re.sub(r"(-?\d+\.\d{2}) €", lambda m: fmt_eur(m.group(1)), str(text or ""))
+
+
 def register_template_filters(app) -> None:
     app.jinja_env.filters.update(
         eur=fmt_eur, num=fmt_num, pct=fmt_pct, fdate=fmt_date, fdatetime=fmt_datetime,
-        period_label=period_label,
+        period_label=period_label, es_amounts=es_amounts,
     )
     app.jinja_env.globals.update(url_with=url_with, MONTHS_ES=MONTHS_ES, MONTHS_SHORT_ES=MONTHS_SHORT_ES, WEEKDAYS_ES=WEEKDAYS_ES)
 

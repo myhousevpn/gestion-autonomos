@@ -221,7 +221,9 @@ def payslips():
 @bp.route("/nominas/generar", methods=["POST"])
 @login_required
 def payslips_generate():
-    y, m = int(request.form["anio"]), int(request.form["mes"])
+    y, m = request.form.get("anio", type=int), request.form.get("mes", type=int)
+    if not y or not m:
+        abort(400)
     try:
         rows = service.generate_month(current_user.id, y, m)
         db.session.commit()

@@ -227,6 +227,8 @@ def save_draft(code):
     get_model(code) or abort(404)
     year = request.form.get("ejercicio", type=int)
     period = request.form.get("periodo")
+    if not year or period not in dict(periods_for(code)):
+        abort(400)
     f, error = save_filing_draft(current_user.id, code, year, period, _inputs(request.form))
     if error:
         flash(error, "warning")
@@ -242,6 +244,8 @@ def mark_filed(code):
     get_model(code) or abort(404)
     year = request.form.get("ejercicio", type=int)
     period = request.form.get("periodo")
+    if not year or period not in dict(periods_for(code)):
+        abort(400)
     inputs = _inputs(request.form)
     result = calculate(code, current_user.id, year, period, inputs)
     f = _get_or_create_filing(code, year, period)

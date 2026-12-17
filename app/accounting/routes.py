@@ -112,7 +112,7 @@ def entries():
     rows = reports.journal(current_user.id, year, parse_date(request.args.get("desde")),
                            parse_date(request.args.get("hasta")), acc, request.args.get("q", "").strip(),
                            request.args.get("tipo", ""))
-    page = max(int(request.args.get("pagina", 1) or 1), 1)
+    page = max(request.args.get("pagina", 1, type=int) or 1, 1)
     per = 50
     return render_template("accounting/entries.html", year=year, years=engine.years_with_data(current_user.id),
                            rows=rows[(page - 1) * per: page * per], total=len(rows), page=page,
@@ -279,7 +279,7 @@ def ledger():
 def trial():
     year = _year()
     _sync(year)
-    level = int(request.args.get("nivel", 0) or 0)
+    level = request.args.get("nivel", 0, type=int) or 0
     data = reports.trial_balance(current_user.id, year, before_closing=request.args.get("cierre") != "1",
                                  level=level if level in {0, 1, 2, 3} else 0)
     return render_template("accounting/trial.html", year=year, years=engine.years_with_data(current_user.id),

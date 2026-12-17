@@ -73,7 +73,7 @@ PA_WSGI_DIR="${PA_WSGI_DIR:-/var/www}"
 # Tarea diaria: copia de seguridad en caliente de la base de datos (se conservan 7)
 # y recordatorios por e-mail (no hacen nada si no hay servidor de correo).
 # La hora es UTC, a una hora tranquila.
-TASK_COMMAND="cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi db-backup --keep 7 && $VENV_DIR/bin/flask --app wsgi send-reminders"
+TASK_COMMAND="cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi db-backup --keep 7; $VENV_DIR/bin/flask --app wsgi purge-audit; $VENV_DIR/bin/flask --app wsgi send-reminders"
 TASK_HOUR=3
 TASK_MINUTE=17
 
@@ -254,13 +254,16 @@ DB_PATH="$APP_DIR/instance/app.db"
 if [[ -f "$ENV_FILE" ]]; then
   ok "Ya existe $ENV_FILE: se conserva tal cual (con su clave secreta)."
 else
-  info "Datos que se muestran en la página de privacidad (RGPD). Puedes dejarlos en blanco y rellenarlos luego en .env."
-  preguntar PRIVACIDAD_RESPONSABLE "Responsable del tratamiento (nombre o empresa, NIF y domicilio)" ""
-  preguntar PRIVACIDAD_CONTACTO "E-mail de contacto para protección de datos" ""
+  info "Datos del titular del servicio: salen en el aviso legal (art. 10 LSSI) y en la política de privacidad (RGPD)."
+  info "Son obligatorios para abrir la web al público; si ahora no los tienes, déjalos en blanco y rellénalos luego en .env."
+  preguntar TITULAR_NOMBRE "Nombre y apellidos o razón social del titular" "${PRIVACIDAD_RESPONSABLE:-}"
+  preguntar TITULAR_NIF "NIF del titular" ""
+  preguntar TITULAR_DOMICILIO "Domicilio del titular (calle, código postal, municipio)" ""
+  preguntar TITULAR_EMAIL "E-mail de contacto (aviso legal y protección de datos)" "${PRIVACIDAD_CONTACTO:-}"
   # El .env se genera a partir de .env.example: se rellenan los valores de
   # producción y se deja el resto comentado tal cual, con sus explicaciones.
   ENV_FILE="$ENV_FILE" DB_PATH="$DB_PATH" PUBLIC_URL="$PUBLIC_URL" \
-  PRIV_R="${PRIVACIDAD_RESPONSABLE:-}" PRIV_C="${PRIVACIDAD_CONTACTO:-}" \
+  OP_NAME="${TITULAR_NOMBRE:-}" OP_NIF="${TITULAR_NIF:-}" OP_ADDR="${TITULAR_DOMICILIO:-}" OP_MAIL="${TITULAR_EMAIL:-}" \
   "$VENV_DIR/bin/python" - "$APP_DIR/.env.example" <<'PY'
 import os, re, secrets, sys
 
@@ -275,8 +278,14 @@ values = {
     "SQLITE_JOURNAL_MODE": "auto",                    # detecta el disco de red de PythonAnywhere
     "PUBLIC_BASE_URL": os.environ["PUBLIC_URL"],
     "RATELIMIT_STORAGE_URI": "memory://",
-    "PRIVACY_CONTROLLER": os.environ.get("PRIV_R", ""),
-    "PRIVACY_CONTACT": os.environ.get("PRIV_C", ""),
+    "OPERATOR_NAME": os.environ.get("OP_NAME", ""),
+    "OPERATOR_NIF": os.environ.get("OP_NIF", ""),
+    "OPERATOR_ADDRESS": os.environ.get("OP_ADDR", ""),
+    "OPERATOR_EMAIL": os.environ.get("OP_MAIL", ""),
+    "HOSTING_PROVIDER": "PythonAnywhere (PythonAnywhere LLP, Reino Unido; grupo Anaconda, Inc., EE. UU.)",
+    "HOSTING_LOCATION": ("Unión Europea (Fráncfort, Alemania)" if "eu.pythonanywhere.com" in os.environ["PUBLIC_URL"]
+                         else "Estados Unidos"),
+    "ALLOW_WEB_SETUP": "0",                           # el administrador se crea aquí, por consola
 }
 out = []
 for line in open(sys.argv[1], encoding="utf-8").read().splitlines():
@@ -301,7 +310,9 @@ paso "Base de datos y administrador"
 # =============================================================================
 # Crea las tablas la primera vez y aplica las migraciones nuevas al actualizar.
 if [[ -f "$DB_PATH" ]]; then
-  flask_app db-backup --keep 7 >/dev/null && info "Copia de seguridad previa creada en instance/backups/."
+  flask_app db-backup --keep 7 >/dev/null \
+    || fallo "No se pudo hacer la copia de seguridad previa: no se toca la base de datos (motivo arriba)."
+  info "Copia de seguridad previa creada en instance/backups/."
 fi
 if SALIDA=$(flask_app db upgrade 2>&1); then
   printf '%s\n' "$SALIDA" | grep -E 'Running upgrade' | sed 's/^.*Running upgrade/  · migración/' || true
@@ -517,6 +528,13 @@ USADO_MB=$( (du -sm "$HOME" 2>/dev/null || true) | cut -f1)
 ok "Espacio usado en tu cuenta: ${USADO_MB:-?} MB (las gratuitas tienen 512 MB)."
 
 # =============================================================================
+paso "Comprobación antes de abrir al público"
+# =============================================================================
+# Repasa la configuración, la base de datos y los datos legales. No detiene la instalación:
+# lo marcado con ✘ hay que corregirlo en .env antes de dar acceso a otros usuarios.
+flask_app check-production 2>&1 | sed 's/^/  /' || true
+
+# =============================================================================
 paso "Listo"
 # =============================================================================
 cat <<FIN
@@ -529,6 +547,10 @@ cat <<FIN
     2. Escanea el código QR con Google Authenticator, Authy o 1Password y guarda
        los códigos de recuperación en un sitio seguro.
     3. Completa «Mi perfil y obligaciones» y Ajustes → Perfil fiscal (NIF, dirección).
+    4. Antes de dar acceso a otras personas, revisa la comprobación de arriba (también con
+         cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi check-production
+       ) y lee «Antes de abrir al público» en el README: datos del titular, contrato de encargo
+       con PythonAnywhere y copias de seguridad.
 
   MANTENIMIENTO
     - Cuenta gratuita: la web caduca al mes. Renuévala en la pestaña Web con el botón

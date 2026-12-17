@@ -57,7 +57,9 @@ def register_cli(app):
         from .sqlite_tuning import backup
 
         if db.engine.dialect.name != "sqlite":
-            raise click.ClickException("Solo para SQLite: usa las copias de tu servidor de base de datos.")
+            # No es un error (la tarea programada sigue con lo siguiente): con MySQL las copias las hace el servidor
+            click.echo("Solo para SQLite: con MySQL usa las copias de tu servidor de base de datos.")
+            return
         dest_dir = Path(folder or Path(app.instance_path) / "backups")
         path = backup(db.engine, dest_dir / f"app-{datetime.now():%Y%m%d-%H%M%S}.db")
         old = sorted(dest_dir.glob("app-*.db"))[:-keep] if keep > 0 else []
@@ -71,7 +73,8 @@ def register_cli(app):
         from .sqlite_tuning import maintenance
 
         if db.engine.dialect.name != "sqlite":
-            raise click.ClickException("Solo para SQLite.")
+            click.echo("Solo para SQLite: nada que hacer.")
+            return
         info = app.extensions.get("sqlite_tuning", {})
         click.echo(f"Modo: {info.get('journal_mode')} ({info.get('reason')}); busy_timeout "
                    f"{info.get('busy_timeout_ms')} ms; synchronous {info.get('synchronous')}.")
@@ -211,6 +214,9 @@ def register_cli(app):
         cfg = current_app.config
         if not cfg["MAIL_SERVER"]:
             click.echo("MAIL_SERVER no configurado: no se envían correos.")
+            return
+        if not (cfg["MAIL_FROM"] or cfg["MAIL_USERNAME"]):
+            click.echo("MAIL_FROM no configurado: no se envían correos sin remitente.")
             return
         sent = failed = 0
         for s in UserSettings.query.filter_by(email_reminders=True).all():

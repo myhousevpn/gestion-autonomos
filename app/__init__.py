@@ -31,6 +31,8 @@ def create_app(config_name: str | None = None) -> Flask:
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
     app = Flask(__name__, instance_path=str(INSTANCE_DIR), instance_relative_config=False)
     app.config.from_object(get_config(config_name))
+    if not app.debug and not app.testing:
+        logging.basicConfig(level=logging.INFO)  # antes de inicializar nada: así se ve también el arranque
 
     key = app.config["SECRET_KEY"]
     if not key:
@@ -120,9 +122,6 @@ def create_app(config_name: str | None = None) -> Flask:
     _register_guards(app)
     _register_errors(app)
 
-    if not app.debug and not app.testing:
-        logging.basicConfig(level=logging.INFO)
-
     return app
 
 
@@ -178,6 +177,23 @@ def _register_guards(app: Flask) -> None:
     legal_endpoints = {"main.accept_terms", "main.terms", "main.privacy", "main.legal_notice"}
 
     @app.before_request
+    def _sane_date_params():
+        """Un ejercicio «99999» o un mes «abc» en la URL no son un error del servidor: petición no válida."""
+        from flask import abort
+
+        if request.endpoint in (None, "static", "mcp.endpoint"):
+            return None
+        values = request.values
+        for key, low, high in (("ejercicio", 2000, 2100), ("anio", 2000, 2100), ("mes", 1, 12)):
+            raw = (values.get(key) or "").strip()
+            # Solo los números fuera de rango (un texto cualquiera ya lo ignora cada pantalla y usa la fecha de hoy)
+            if raw.lstrip("+-").isdigit() and raw.isascii() and len(raw) < 12 and not low <= int(raw) <= high:
+                abort(400)
+            if len(raw) >= 12 and raw.lstrip("+-").isdigit():
+                abort(400)
+        return None
+
+    @app.before_request
     def _force_flows():
         if not current_user.is_authenticated or request.endpoint in open_endpoints:
             return None
@@ -210,11 +226,17 @@ def _register_errors(app: Flask) -> None:
     @app.errorhandler(413)
     def too_large(e):
         mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32600, "message": f"Petición demasiado grande (máximo {mb} MB)."}}, 413
         return render_template("errors/error.html", code=413, title="Fichero demasiado grande",
                                message=f"El tamaño máximo permitido es {mb} MB."), 413
 
     @app.errorhandler(429)
     def too_many(e):
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32000, "message": "Demasiadas peticiones: espera un minuto y reintenta."}}, 429
         return render_template("errors/error.html", code=429, title="Demasiados intentos",
                                message="Por seguridad, espera un minuto antes de volver a intentarlo."), 429
 
@@ -243,5 +265,7 @@ def _register_errors(app: Flask) -> None:
     @app.errorhandler(500)
     def server_error(e):
         db.session.rollback()
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": "Error interno."}}, 500
         return render_template("errors/error.html", code=500, title="Error interno",
                                message="Ha ocurrido un error inesperado. Inténtalo de nuevo."), 500

@@ -6,6 +6,7 @@ All settings are read from environment variables (optionally loaded from a
 from __future__ import annotations
 
 import os
+import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -20,6 +21,21 @@ INSTANCE_DIR = BASE_DIR / "instance"
 # (El comando «flask» no lo notaba porque carga el .env por su cuenta.) Las variables
 # que ya existen en el entorno tienen prioridad sobre el fichero.
 load_dotenv(BASE_DIR / ".env")
+
+# Los plazos, la fecha de las facturas y el trimestre en curso son los de España. Los servidores suelen ir en UTC:
+# sin esto, entre la medianoche española y la de UTC (1 o 2 horas cada día) la app trabajaría con la fecha de ayer,
+# y en Nochevieja numeraría en el año anterior las facturas emitidas ya en el nuevo.
+os.environ.setdefault("TZ", "Europe/Madrid")
+if hasattr(time, "tzset"):
+    time.tzset()
+
+
+def _int(name: str, default: int) -> int:
+    """Entero de una variable de entorno; vacía o mal escrita = valor por defecto (no impide arrancar)."""
+    try:
+        return int((os.environ.get(name) or "").strip() or default)
+    except ValueError:
+        return default
 
 
 def _bool(name: str, default: bool = False) -> bool:
@@ -43,11 +59,12 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_recycle": 280, "pool_pre_ping": True}
     # SQLite: auto (WAL en disco local, diario clásico en disco de red) | wal | delete | truncate
     SQLITE_JOURNAL_MODE = os.environ.get("SQLITE_JOURNAL_MODE", "auto")
-    SQLITE_BUSY_TIMEOUT_MS = int(os.environ.get("SQLITE_BUSY_TIMEOUT_MS", "30000"))
+    SQLITE_BUSY_TIMEOUT_MS = _int("SQLITE_BUSY_TIMEOUT_MS", 30000)
 
     # --- Uploads ----------------------------------------------------------
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER") or str(INSTANCE_DIR / "uploads")
-    MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "15")) * 1024 * 1024
+    MAX_CONTENT_LENGTH = _int("MAX_UPLOAD_MB", 15) * 1024 * 1024
+    MAX_FORM_PARTS = 5000  # una factura con muchas líneas son seis campos por línea (el límite por defecto es 1.000)
     ALLOWED_UPLOAD_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "webp"}
     LOGO_MAX_BYTES = 2 * 1024 * 1024
 
@@ -76,8 +93,8 @@ class Config:
     LOGIN_LOCKOUT_MINUTES = 15
 
     # --- Registro de actividad (auditoría): limitación del plazo de conservación (art. 5.1.e RGPD) ----
-    AUDIT_IP_RETENTION_DAYS = int(os.environ.get("AUDIT_IP_RETENTION_DAYS", "365") or 365)   # después, sin IP
-    AUDIT_RETENTION_DAYS = int(os.environ.get("AUDIT_RETENTION_DAYS", "1825") or 1825)       # después, se borra
+    AUDIT_IP_RETENTION_DAYS = _int("AUDIT_IP_RETENTION_DAYS", 365)   # después, sin IP
+    AUDIT_RETENTION_DAYS = _int("AUDIT_RETENTION_DAYS", 1825)       # después, se borra
 
     # --- 2FA --------------------------------------------------------------
     TOTP_ISSUER = os.environ.get("TOTP_ISSUER", "Gestión Autónomos")
@@ -131,7 +148,7 @@ class Config:
 
     # --- Mail (optional, for reminders) -----------------------------------
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "")
-    MAIL_PORT = int(os.environ.get("MAIL_PORT", "587") or 587)
+    MAIL_PORT = _int("MAIL_PORT", 587)
     MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
     MAIL_USE_TLS = _bool("MAIL_USE_TLS", True)

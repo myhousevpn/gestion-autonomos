@@ -487,9 +487,11 @@ class Invoice(db.Model):
 
     series = db.relationship("InvoiceSeries")
     contact = db.relationship("Contact")
+    # selectin: las líneas y los documentos de todas las facturas de un listado se cargan en una sola consulta
+    # (antes, una por factura: los modelos y los libros registro hacían cientos de consultas)
     lines = db.relationship("InvoiceLine", back_populates="invoice", cascade="all, delete-orphan",
-                            order_by="InvoiceLine.position")
-    documents = db.relationship("Document", back_populates="invoice")
+                            order_by="InvoiceLine.position", lazy="selectin")
+    documents = db.relationship("Document", back_populates="invoice", lazy="selectin")
     rectified_invoice = db.relationship("Invoice", remote_side=[id])
     verifactu_records = db.relationship("VerifactuRecord", back_populates="invoice",
                                         order_by="VerifactuRecord.id")
@@ -1165,7 +1167,7 @@ class JournalEntry(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
     lines = db.relationship("JournalLine", back_populates="entry", cascade="all, delete-orphan",
-                            order_by="JournalLine.position")
+                            order_by="JournalLine.position", lazy="selectin")
 
     __table_args__ = (db.Index("ix_journal_user_year_date", "user_id", "year", "date"),
                       db.Index("ix_journal_user_source", "user_id", "source"))

@@ -68,9 +68,11 @@ def parse_decimal(raw, default: Decimal | None = Decimal("0")) -> Decimal | None
     elif "," in s:
         s = s.replace(",", ".")
     try:
-        return Decimal(s)
+        value = Decimal(s)
     except InvalidOperation:
         return default
+    # «NaN», «Infinity» o «1e999» son Decimal válidos pero no importes: romperían los cálculos más adelante
+    return value if value.is_finite() and abs(value) < Decimal("1e12") else default
 
 
 def parse_date(raw, default: date | None = None) -> date | None:

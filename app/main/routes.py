@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from functools import lru_cache
 
 from flask import Blueprint, redirect, render_template, url_for
 from flask_login import current_user, login_required
@@ -90,30 +91,32 @@ def accept_terms():
     return render_template("legal_pages/accept.html", renewal=bool(current_user.terms_version), **_legal_context())
 
 
+@lru_cache(maxsize=2)
+def _manual_html(path: str, mtime: float) -> tuple[str, list]:
+    """Manual en HTML; se vuelve a generar solo cuando cambia el fichero (``mtime`` forma parte de la clave)."""
+    import re
+    from pathlib import Path
+
+    import markdown
+
+    text = re.sub(r"<!--.*?-->", "", Path(path).read_text(encoding="utf-8"))
+    md = markdown.Markdown(extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2"}})
+    html = md.convert(text)
+    html = html.replace("<table>", '<div class="table-responsive"><table class="table table-sm table-bordered">') \
+               .replace("</table>", "</table></div>")
+    return html, md.toc_tokens
+
+
 @bp.route("/manual")
 @login_required
 def manual():
     """Manual de usuario (docs/MANUAL_USUARIO.md) renderizado dentro de la app."""
-    import re
-    from functools import lru_cache
     from pathlib import Path
 
     from flask import current_app
 
     path = Path(current_app.root_path).parent / "docs" / "MANUAL_USUARIO.md"
-
-    @lru_cache(maxsize=1)
-    def _render(mtime: float) -> tuple[str, list]:
-        import markdown
-
-        text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"))
-        md = markdown.Markdown(extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2"}})
-        html = md.convert(text)
-        html = html.replace("<table>", '<div class="table-responsive"><table class="table table-sm table-bordered">') \
-                   .replace("</table>", "</table></div>")
-        return html, md.toc_tokens
-
-    html, toc = _render(path.stat().st_mtime)
+    html, toc = _manual_html(str(path), path.stat().st_mtime)
     return render_template("main/manual.html", html=html, toc=toc[0]["children"] if toc and toc[0].get("children") else toc)
 
 

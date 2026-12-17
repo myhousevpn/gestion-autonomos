@@ -8,7 +8,7 @@
 {% block content %}
 {% if territorio and territorio != 'comun' %}<div class="alert alert-warning small"><i class="bi bi-geo-alt"></i> Tributas en territorio foral: tus modelos y plazos son los de tu Hacienda Foral. <a href="{{ url_for('ticketbai.plazos') }}">Ver el calendario foral</a>. Este calendario de la AEAT solo te sirve como orientación.</div>{% endif %}
 <div class="explain small mb-3">
-  <strong>Plazos oficiales de la AEAT</strong> y <strong>cargos y plazos de la Seguridad Social</strong> para los modelos que te corresponden según tu perfil. Si el último día cae en sábado, domingo o festivo nacional, el plazo pasa al siguiente día hábil.
+  <strong>Plazos oficiales de la AEAT</strong>{% if impuesto_indirecto == "IGIC" %}, <strong>de la Agencia Tributaria Canaria</strong> (IGIC){% elif impuesto_indirecto == "IPSI" %}, <strong>de tu Ciudad Autónoma</strong> (IPSI){% endif %} y <strong>cargos y plazos de la Seguridad Social</strong> para los modelos que te corresponden según tu perfil. Si el último día cae en sábado, domingo o festivo nacional, el plazo pasa al siguiente día hábil.
   Si <strong>domicilias</strong> el pago, el plazo de presentación termina 5 días antes.
   <span class="d-inline-flex gap-2 ms-1 flex-wrap mt-1">
     <span class="cal-event s-proximo d-inline-block">Próximo</span><span class="cal-event s-en_plazo d-inline-block">En plazo</span>

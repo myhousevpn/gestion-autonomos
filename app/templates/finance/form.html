@@ -10,7 +10,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="card-body row g-3">
     <div class="col-md-8"><label class="form-label" for="concept">Concepto *</label><input class="form-control" id="concept" name="concept" value="{{ e.concept or '' }}" maxlength="255" required placeholder="Compra semanal, gasolina, factura de la luz…"></div>
-    <div class="col-md-4"><label class="form-label" for="amount">Importe pagado *</label><div class="input-group"><input class="form-control" id="amount" name="amount" value="{{ e.amount|num if e.amount else '' }}" inputmode="decimal" required><span class="input-group-text">€</span></div><div class="form-text">IVA incluido.</div></div>
+    <div class="col-md-4"><label class="form-label" for="amount">Importe pagado *</label><div class="input-group"><input class="form-control" id="amount" name="amount" value="{{ e.amount|num if e.amount else '' }}" inputmode="decimal" required><span class="input-group-text">€</span></div><div class="form-text">{{ impuesto_indirecto }} incluido.</div></div>
     <div class="col-6 col-md-4"><label class="form-label" for="date">Fecha</label><input type="date" class="form-control" id="date" name="date" value="{{ e.date or '' }}" required></div>
     <div class="col-6 col-md-4"><label class="form-label" for="pm">Forma de pago</label><select class="form-select" id="pm" name="payment_method">{% for k, l in payment_methods.items() %}<option value="{{ k }}" {{ 'selected' if e.payment_method == k }}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-md-4"><label class="form-label" for="cat">Categoría</label><select class="form-select" id="cat" name="category">{% for k, c in categories.items() %}<option value="{{ k }}" {{ 'selected' if e.category == k }}>{{ c.label }}</option>{% endfor %}</select></div>
@@ -55,8 +55,13 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="col-6"><label class="form-label" for="num">N.º de factura *</label><input class="form-control form-control-sm" id="num" name="numero" required></div>
       <div class="col-6"><label class="form-label" for="pnif">NIF proveedor</label><input class="form-control form-control-sm text-uppercase" id="pnif" name="proveedor_nif" value="{{ e.merchant_nif or '' }}"></div>
-      <div class="col-6"><label class="form-label" for="vat">IVA</label><select class="form-select form-select-sm" id="vat" name="tipo_iva">{% for r in [21, 10, 4, 0] %}<option value="{{ r }}">{{ r }} %</option>{% endfor %}</select></div>
-      <div class="col-6"><label class="form-label" for="base">Base imponible {{ help_tip('Vacío: se calcula del importe y el IVA.') }}</label><input class="form-control form-control-sm" id="base" name="base_imponible" inputmode="decimal"></div>
+      <div class="col-12 col-sm-6"><label class="form-label" for="vat">{{ 'IVA' if impuesto_indirecto == 'IVA' else 'Impuesto' }}</label><select class="form-select form-select-sm" id="vat" name="tipo_iva">
+        {% for tax in ([impuesto_indirecto, 'IVA'] if impuesto_indirecto != 'IVA' else ['IVA']) %}
+        {% if impuesto_indirecto != 'IVA' %}<optgroup label="{{ tax }}{{ ' (proveedor de la península o Baleares)' if tax == 'IVA' else '' }}">{% endif %}
+        {% for r, label in tax_rate_options(tax) %}<option value="{{ tax }}|{{ r }}" {{ 'selected' if tax == impuesto_indirecto and r == default_tax_rate(tax) }}>{{ tax }} {{ label }}</option>{% endfor %}
+        {% if impuesto_indirecto != 'IVA' %}</optgroup>{% endif %}
+        {% endfor %}</select></div>
+      <div class="col-12 col-sm-6"><label class="form-label" for="base">Base imponible {{ help_tip('Vacío: se calcula del importe y del impuesto.') }}</label><input class="form-control form-control-sm" id="base" name="base_imponible" inputmode="decimal"></div>
       <div class="col-12"><label class="form-label" for="bcat">Categoría del gasto</label><select class="form-select form-select-sm" id="bcat" name="categoria">{% for k, l in business_categories.items() %}<option value="{{ k }}" {{ 'selected' if categories[e.category].business_category == k }}>{{ l }}</option>{% endfor %}</select></div>
       <div class="col-12"><button class="btn btn-sm btn-success"><i class="bi bi-box-arrow-in-right"></i> Registrar como factura recibida</button></div>
     </form>{% endif %}

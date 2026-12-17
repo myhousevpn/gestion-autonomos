@@ -324,3 +324,82 @@ def test_eu_consumer_is_not_operator(app):
     assert c.is_eu_operator is False  # la casilla del formulario manda
     _fill(c, MD({"name": "Nikos", "country": "GR", "nif": "EL123456789"}))
     assert c.is_eu_operator is True  # Grecia usa el prefijo EL
+
+
+def test_quote_follows_igic_repep_and_oss_rules(app):
+    from app.quotes import services as qs
+
+    u = make_user()
+    _profile(u, comunidad_autonoma="CN", igic_regimen="repep")
+    c = _contact(u)
+    q = qs.new_quote(u.id)
+    assert q.tax_kind == "IGIC"
+    qs.fill(q, MultiDict({"contact_id": str(c.id), "issue_date": "2026-03-01", "operation_kind": "nacional",
+                          "irpf_rate": "0", "line_desc": "Web", "line_qty": "1", "line_price": "500",
+                          "line_vat": "0"}), u.id)
+    db.session.add(q)
+    db.session.flush()
+    assert q.operation_kind == "exenta" and q.vat_total == 0 and indirectos.REPEP_MENTION in q.legal_mention
+    inv = qs.to_invoice(q)
+    assert inv.tax_kind == "IGIC" and inv.vat_total == 0 and indirectos.REPEP_MENTION in inv.legal_mention
+
+    _profile(u, comunidad_autonoma="MD", igic_regimen="general", oss_registrado=True, oss_desde=date(2026, 1, 1))
+    de = _contact(u, "DE", nif="", name="Lena")
+    q2 = qs.new_quote(u.id)
+    form = {"contact_id": str(de.id), "issue_date": "2026-03-01", "operation_kind": "oss",
+            "category": "servicios_electronicos", "irpf_rate": "15", "line_desc": "App", "line_qty": "1",
+            "line_price": "100", "line_vat": "7"}
+    with pytest.raises(qs.QuoteError, match="TEDB"):
+        qs.fill(q2, MultiDict(form), u.id)
+    form["line_vat"] = "19"
+    qs.fill(q2, MultiDict(form), u.id)
+    assert q2.irpf_rate == 0 and q2.vat_total == D("19.00") and q2.tax_label == "IVA de Alemania"
+
+
+def test_expense_to_business_invoice_uses_home_tax(app):
+    from app.finance.services import register_as_business_invoice
+    from app.models import PersonalExpense
+
+    u = make_user()
+    _profile(u, comunidad_autonoma="CN", igic_regimen="general")
+    e = PersonalExpense(user_id=u.id, date=date(2026, 3, 2), concept="Portátil", amount=D("107"),
+                        merchant="Tienda Las Palmas", fiscal_status="actividad", category="otros")
+    db.session.add(e)
+    db.session.commit()
+    inv = register_as_business_invoice(e, u, {"numero": "T-1"})  # sin tipo: IGIC general 7 %
+    assert inv.tax_kind == "IGIC" and inv.vat_total == D("7.00") and inv.base_total == D("100.00")
+    e2 = PersonalExpense(user_id=u.id, date=date(2026, 3, 3), concept="Licencia", amount=D("121"),
+                         merchant="Proveedor Madrid", fiscal_status="actividad", category="otros")
+    db.session.add(e2)
+    db.session.commit()
+    inv2 = register_as_business_invoice(e2, u, {"numero": "M-1", "tipo_iva": "IVA|21"})  # proveedor peninsular
+    assert inv2.tax_kind == "IVA" and inv2.vat_total == D("21.00")
+
+
+def test_operation_labels_follow_tax(app):
+    from app.models import operation_label
+
+    assert operation_label("nacional", "IGIC") == "Operación interior (IGIC)"
+    assert operation_label("exenta", "IPSI") == "Exenta de IPSI"
+    assert "IVA" in operation_label("nacional", "IVA")
+
+
+def test_quote_pdf_uses_igic_label(app):
+    import io
+
+    import pypdf
+
+    from app.pdf import invoice_pdf
+    from app.quotes import services as qs
+
+    u = make_user()
+    p = _profile(u, comunidad_autonoma="CN", igic_regimen="general")
+    c = _contact(u)
+    q = qs.new_quote(u.id)
+    qs.fill(q, MultiDict({"contact_id": str(c.id), "issue_date": "2026-03-01", "operation_kind": "nacional",
+                          "irpf_rate": "15", "line_desc": "Web", "line_qty": "1", "line_price": "1000",
+                          "line_vat": "7"}), u.id)
+    db.session.add(q)
+    db.session.flush()
+    text = "".join(pg.extract_text() for pg in pypdf.PdfReader(io.BytesIO(invoice_pdf(q, p, None))).pages)
+    assert "Cuota IGIC" in text and "Cuota IVA" not in text and "7 %" in text

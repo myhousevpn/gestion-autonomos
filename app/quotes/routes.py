@@ -36,12 +36,17 @@ def _values(q: Quote, form=None):
                     valid_until=q.valid_until.isoformat() if q.valid_until else "", category=q.category,
                     operation_kind=q.operation_kind, irpf_rate=_num(q.irpf_rate), concept=q.concept or "",
                     conditions=q.conditions or "", notes=q.notes or "", payment_method=q.payment_method or "",
-                    legal_mention=q.legal_mention or "")
+                    legal_mention=q.legal_mention or "", tax_kind=q.tax_kind or "IVA",
+                    oss_country=q.oss_country or "")
         lines = [dict(description=ln.description, quantity=_num(ln.quantity), unit_price=_num(ln.unit_price),
                       discount_pct=_num(ln.discount_pct), vat_rate=_num(ln.vat_rate),
                       surcharge_rate=_num(ln.surcharge_rate)) for ln in q.lines]
     if not lines:
-        lines = [dict(description="", quantity="1", unit_price="0", discount_pct="0", vat_rate="21",
+        from ..fiscal import indirectos
+
+        profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+        rate = indirectos.default_rate(vals.get("tax_kind") or indirectos.tax_for_profile(profile), profile)
+        lines = [dict(description="", quantity="1", unit_price="0", discount_pct="0", vat_rate=_num(rate),
                       surcharge_rate="0")]
     return vals, lines
 
@@ -51,8 +56,16 @@ def _form_ctx(q: Quote, form=None):
     contacts = Contact.query.filter(Contact.user_id == current_user.id, Contact.kind.in_(("cliente", "ambos"))) \
         .order_by(Contact.name).all()
     has_re = any(str(ln.get("surcharge_rate") or "0") not in {"0", "0.00", ""} for ln in lines)
+    from ..fiscal import indirectos
+    from ..invoices.routes import tax_info_for
+    from ..models import TAX_KINDS, operation_kinds_for
+
+    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    tax = vals.get("tax_kind") or indirectos.tax_for_profile(profile)
+    oss = indirectos.oss_status(current_user.id) if tax == "IVA" else None
     return dict(q=q, vals=vals, lines=lines, contacts=contacts, has_re=has_re, categories=INCOME_CATEGORIES,
-                operation_kinds=OPERATION_KINDS)
+                operation_kinds=operation_kinds_for(tax), tax=tax, tax_kinds=TAX_KINDS,
+                tax_info=tax_info_for(profile, oss), oss=oss)
 
 
 @bp.route("/")

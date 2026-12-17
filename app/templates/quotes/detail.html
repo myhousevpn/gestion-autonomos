@@ -29,24 +29,24 @@
             <div class="fw-semibold">{{ q.contact_name or '—' }}</div><div class="small">{{ q.contact_nif or '' }}</div><div class="small text-muted">{{ q.contact_address or '' }}</div></div>
           <div class="col-6 col-sm-3"><div class="small text-muted">Fecha</div><div class="fw-semibold">{{ q.issue_date|fdate }}</div>
             {% if q.valid_until %}<div class="small {{ 'text-danger' if q.is_expired else 'text-muted' }}">Válido hasta {{ q.valid_until|fdate }}</div>{% endif %}</div>
-          <div class="col-6 col-sm-3"><div class="small text-muted">Operación</div><div class="fw-semibold">{{ operation_kinds.get(q.operation_kind) }}</div>
+          <div class="col-6 col-sm-3"><div class="small text-muted">Operación</div><div class="fw-semibold">{{ operation_label(q.operation_kind, q.tax_kind) }}</div>
             <div class="small text-muted">{{ categories.get(q.category, q.category or '') }}</div></div>
           {% if q.concept %}<div class="col-12"><div class="small text-muted">Concepto</div>{{ q.concept }}</div>{% endif %}
         </div>
       </div>
       <div class="table-responsive">
       <table class="table align-middle table-stack">
-        <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Dto.</th><th class="num">IVA</th><th class="num">Importe</th></tr></thead>
+        <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Dto.</th><th class="num">{{ q.tax_label }}</th><th class="num">Importe</th></tr></thead>
         <tbody>{% for l in q.lines %}<tr>
           <td data-label="Descripción">{{ l.description }}</td><td data-label="Cantidad" class="num">{{ l.quantity|num }}</td>
           <td data-label="Precio" class="num">{{ l.unit_price|eur }}</td><td data-label="Dto." class="num">{{ l.discount_pct|pct if l.discount_pct else '' }}</td>
-          <td data-label="IVA" class="num">{{ l.vat_rate|pct }}</td><td data-label="Importe" class="num fw-semibold">{{ l.base|eur }}</td></tr>{% endfor %}</tbody>
+          <td data-label="{{ q.tax_label }}" class="num">{{ l.vat_rate|pct }}</td><td data-label="Importe" class="num fw-semibold">{{ l.base|eur }}</td></tr>{% endfor %}</tbody>
       </table>
       </div>
       <div class="card-body">
         <div class="totals-box ms-auto" style="max-width:340px">
           <div class="row-t"><span>Base imponible</span><span class="num">{{ q.base_total|eur }}</span></div>
-          {% for g in q.vat_breakdown() %}<div class="row-t"><span>IVA {{ g.rate|pct }} s/ {{ g.base|eur }}</span><span class="num">{{ g.vat|eur }}</span></div>{% endfor %}
+          {% for g in q.vat_breakdown() %}<div class="row-t"><span>{{ q.tax_label }} {{ g.rate|pct }} s/ {{ g.base|eur }}</span><span class="num">{{ g.vat|eur }}</span></div>{% endfor %}
           {% if q.surcharge_total|float %}<div class="row-t"><span>Recargo equivalencia</span><span class="num">{{ q.surcharge_total|eur }}</span></div>{% endif %}
           {% if q.irpf_total|float %}<div class="row-t"><span>Retención IRPF {{ q.irpf_rate|pct }}</span><span class="num">-{{ q.irpf_total|eur }}</span></div>{% endif %}
           <div class="row-t grand"><span>Total</span><span>{{ q.total|eur }}</span></div>
@@ -78,7 +78,7 @@
             {% endif %}
             <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" name="issue_now" id="issueNow">
               <label class="form-check-label" for="issueNow">Emitirla directamente <span class="text-muted small">(número definitivo{% if brand and brand.verifactu_enabled %} y Verifactu{% endif %})</span></label></div>
-            <p class="small text-muted">Sin emitir, la factura queda en borrador para que la revises. Solo al emitirla cuenta en el 303, el 130 y los libros.</p>
+            <p class="small text-muted">Sin emitir, la factura queda en borrador para que la revises. Solo al emitirla cuenta en tus impuestos ({{ {"IVA": "303", "IGIC": "420", "IPSI": "IPSI"}[q.tax_kind or "IVA"] }}, 130) y en los libros.</p>
           </div>
           <button class="btn btn-success w-100"><i class="bi bi-check2"></i> Marcar como aceptado</button>
         </form>

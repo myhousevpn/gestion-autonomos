@@ -4,7 +4,7 @@
 {% block page_title %}{{ asset.description if asset else 'Nuevo bien en el extranjero' }}{% endblock %}
 {% block content %}
 {% set f = form or {} %}
-{% macro val(name, default='') %}{{ f.get(name) if form else default }}{% endmacro %}
+{% macro val(name, default='') %}{% set v = f.get(name) if form else default %}{{ '' if v is none else v }}{% endmacro %}
 <a href="{{ url_for('fiscal.foreign_assets', ejercicio=year) }}" class="small"><i class="bi bi-arrow-left"></i> Bienes en el extranjero</a>
 <form method="post" class="mt-2" id="assetForm">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

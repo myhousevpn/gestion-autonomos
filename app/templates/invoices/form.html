@@ -349,6 +349,7 @@
   // Tipo de operación sugerido según el país del cliente: empresa de la UE → intracomunitaria; particular de la UE →
   // ventanilla única si ya superas el umbral (o estás dado de alta); fuera de la UE → exportación.
   contactSel.addEventListener('change', e => {
+    const before = kindSel.value;
     const o = e.target.selectedOptions[0], c = o?.dataset.country, cc = c === 'EL' ? 'GR' : c;
     if (c && c !== 'ES') {
       if (curTax() !== 'IVA' || !TAX.eu[cc]) kindSel.value = 'exportacion';
@@ -357,7 +358,10 @@
         const st = document.getElementById('ossStatus');
         if (st && st.dataset.required === '1' && TAX.oss_categories.includes(cat)) kindSel.value = 'oss'; }
     }
-    refreshTax(true); recalc();
+    const changed = kindSel.value !== before;
+    refreshTax(!changed);
+    if (changed && kindSel.value === 'oss') document.getElementById('irpfRate').value = '0';
+    recalc();
   });
   if (taxSel && taxSel.tagName === 'SELECT') taxSel.addEventListener('change', () => { refreshTax(false); recalc(); });
   kindSel.addEventListener('change', () => {
@@ -379,7 +383,8 @@
     if (!data.ok) { document.getElementById('qcErrors').textContent = data.errors.join(' '); return; }
     const sel = document.getElementById('contactSelect');
     const opt = new Option(data.name + (data.nif ? ' · ' + data.nif : ''), data.id, true, true);
-    opt.dataset.country = fd.get('country');
+    opt.dataset.country = data.country || fd.get('country');
+    opt.dataset.euOperator = data.is_eu_operator ? '1' : '0';
     sel.add(opt); sel.dispatchEvent(new Event('change'));
     bootstrap.Modal.getInstance(document.getElementById('quickContact')).hide();
     e.target.reset();

@@ -89,7 +89,7 @@ def _link(user: User, e: PersonalExpense, item: dict, notes: list[str]) -> None:
             try:
                 register_as_business_invoice(e, user, {
                     "numero": item["numero_factura"], "proveedor_nombre": e.merchant,
-                    "proveedor_nif": e.merchant_nif, "tipo_iva": item.get("tipo_iva", 21),
+                    "proveedor_nif": e.merchant_nif, "tipo_iva": item.get("tipo_iva"), "impuesto": item.get("impuesto"),
                     "base_imponible": item.get("base_imponible"), "categoria": item.get("categoria_actividad"),
                     "retencion_irpf_pct": item.get("retencion_irpf_pct", 0)})
                 notes.append("Registrado también como factura recibida de la actividad (303, 130 y libros).")
@@ -299,7 +299,11 @@ _ITEM = {
     "porcentaje_deducible": {"type": "number", "minimum": 0, "maximum": 100},
     "motivo": {"type": "string", "description": "Por qué es o no deducible (una frase, obligatoria si clasificas)"},
     "numero_factura": {"type": "string", "description": "Si es de la actividad y hay factura completa"},
-    "base_imponible": {"type": "number"}, "tipo_iva": {"type": "number", "enum": [0, 4, 10, 21]},
+    "base_imponible": {"type": "number"}, "tipo_iva": {"type": "number", "description": "Tipo del impuesto de la factura (IVA 21, 10, 5, 4, 2 o 0; IGIC 7, 3, 0…; "
+                                                  "IPSI según la ciudad). Por defecto, el general de tu territorio"},
+    "impuesto": {"type": "string", "enum": ["IVA", "IGIC", "IPSI"],
+                 "description": "Impuesto de la factura del gasto. Por defecto, el de tu territorio (IGIC en Canarias, "
+                                "IPSI en Ceuta y Melilla); IVA si el proveedor es de la península"},
     "retencion_irpf_pct": {"type": "number"},
     "categoria_actividad": {"type": "string", "enum": list(EXPENSE_CATEGORIES)},
     "inmueble_id": {"type": "integer"},
@@ -331,7 +335,7 @@ _reg(Tool("clasificar_gasto", "Clasificar o reclasificar un gasto",
           "Cambia la etiqueta fiscal de un gasto ya apuntado (por ejemplo, los 'pendiente'), con su % y motivo.",
           {"type": "object", "properties": {"id": {"type": "integer"}, **{k: _ITEM[k] for k in (
               "clasificacion", "porcentaje_deducible", "motivo", "categoria", "numero_factura", "base_imponible",
-              "tipo_iva", "categoria_actividad", "inmueble_id", "categoria_inmueble")}, **_WHO},
+              "tipo_iva", "impuesto", "categoria_actividad", "inmueble_id", "categoria_inmueble")}, **_WHO},
            "required": ["id", "clasificacion"], "additionalProperties": False}, clasificar_gasto, write=True))
 _reg(Tool("listar_gastos", "Listar gastos",
           "Gastos apuntados con filtros (fechas, clasificación, categoría, texto). Usa clasificacion='pendiente' para "

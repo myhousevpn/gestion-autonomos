@@ -182,29 +182,39 @@ def fill_from_form(inv: Invoice, form, user_id: int) -> Invoice:
     inv.lines.clear()
     for line in parse_lines(form, inv.tax_kind, default, oss):
         inv.lines.append(line)
-    if oss:
-        inv.irpf_rate = Decimal("0")  # un particular de otro país no practica retención
-        std = indirectos.EU_STANDARD_RATES.get(inv.oss_country or "")
-        odd = [ln for ln in inv.lines if std is not None and Decimal(ln.vat_rate) != std]
-        if odd and form.get("oss_reduced_ok") not in ("on", "1", "true", "True"):
+    apply_tax_rules(inv, profile, form.get("oss_reduced_ok") in ("on", "1", "true", "True"))
+    inv.recompute_totals()
+    return inv
+
+
+def apply_tax_rules(doc, profile, reduced_ok: bool = False) -> None:
+    """Reglas del impuesto que valen igual para facturas emitidas, recibidas y presupuestos.
+
+    Ventanilla única: sin retención y con el tipo general del país salvo tipo reducido comprobado. REPEP del IGIC:
+    operación exenta sin cuota. Exentas, exportaciones e intracomunitarias emitidas: sin cuota. Menciones legales.
+    """
+    from ..fiscal import indirectos
+
+    emitida = getattr(doc, "direction", "emitida") == "emitida"
+    if doc.operation_kind == "oss":
+        doc.irpf_rate = Decimal("0")  # un particular de otro país no practica retención
+        std = indirectos.EU_STANDARD_RATES.get(doc.oss_country or "")
+        odd = [ln for ln in doc.lines if std is not None and Decimal(ln.vat_rate) != std]
+        if odd and not reduced_ok:
             raise InvoiceError(
-                f"El tipo general del IVA de {indirectos.country_name(inv.oss_country)} es el {std.normalize():f} %. "
+                f"El tipo general del IVA de {indirectos.country_name(doc.oss_country)} es el {std.normalize():f} %. "
                 f"Si tu producto lleva allí un tipo reducido ({Decimal(odd[0].vat_rate).normalize():f} %), compruébalo "
                 f"en la base de datos TEDB de la Comisión Europea ({indirectos.TEDB_URL}) y marca «He comprobado el "
                 "tipo reducido».")
-    repep = inv.direction == "emitida" and inv.tax_kind == "IGIC" and indirectos.is_repep(profile)
-    if repep and inv.operation_kind == "nacional":
-        inv.operation_kind = "exenta"  # REPEP: operaciones exentas, sin repercutir IGIC (art. 90 DL 1/2025)
-    if inv.operation_kind in {"intracomunitaria", "exportacion", "exenta", "no_sujeta"} and inv.direction == "emitida":
-        for line in inv.lines:
+    if emitida and doc.tax_kind == "IGIC" and indirectos.is_repep(profile) and doc.operation_kind == "nacional":
+        doc.operation_kind = "exenta"  # REPEP: operaciones exentas, sin repercutir IGIC (art. 90 DL 1/2025)
+    if emitida and doc.operation_kind in {"intracomunitaria", "exportacion", "exenta", "no_sujeta"}:
+        for line in doc.lines:
             line.vat_rate = Decimal("0")
             line.surcharge_rate = Decimal("0")
-    for mention in indirectos.invoice_mentions(inv, profile):
-        if mention not in (inv.legal_mention or ""):
-            inv.legal_mention = ((inv.legal_mention + " · ") if inv.legal_mention else "") + mention
-            inv.legal_mention = inv.legal_mention[:255]
-    inv.recompute_totals()
-    return inv
+    for mention in indirectos.invoice_mentions(doc, profile):
+        if mention not in (doc.legal_mention or ""):
+            doc.legal_mention = (((doc.legal_mention + " · ") if doc.legal_mention else "") + mention)[:255]
 
 
 def next_number(series: InvoiceSeries, year: int) -> tuple[int, str]:

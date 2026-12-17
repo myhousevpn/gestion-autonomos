@@ -37,7 +37,15 @@ def register_as_business_invoice(e: PersonalExpense, user, data: dict) -> Invoic
 
     if e.invoice_id:
         raise FinanceError("Este gasto ya está registrado como factura recibida.")
-    vat = Decimal(str(data.get("tipo_iva", 21)))
+    from ..fiscal import indirectos
+    from ..models import TaxProfile
+
+    profile = TaxProfile.query.filter_by(user_id=user.id).first()
+    raw = str(data.get("tipo_iva") if data.get("tipo_iva") not in (None, "") else "")
+    tax = (data.get("impuesto") or "").upper() or indirectos.tax_for_profile(profile)
+    if "|" in raw:  # desplegable con impuesto y tipo, p. ej. «IGIC|7»
+        tax, raw = raw.split("|", 1)
+    vat = Decimal(raw) if raw else indirectos.default_rate(tax, profile)
     base = data.get("base_imponible")
     if base in (None, ""):
         base = money(Decimal(e.amount) / (1 + vat / 100))
@@ -45,7 +53,7 @@ def register_as_business_invoice(e: PersonalExpense, user, data: dict) -> Invoic
         "proveedor_nombre": data.get("proveedor_nombre") or e.merchant or "Proveedor",
         "proveedor_nif": data.get("proveedor_nif") or e.merchant_nif,
         "numero": (data.get("numero") or "").strip(),
-        "fecha": e.date.isoformat(), "concepto": e.concept, "base_imponible": str(base), "tipo_iva": str(vat),
+        "fecha": e.date.isoformat(), "concepto": e.concept, "base_imponible": str(base), "tipo_iva": str(vat), "impuesto": tax,
         "retencion_irpf_pct": str(data.get("retencion_irpf_pct") or 0),
         "categoria": data.get("categoria") or rules.CATEGORIES.get(e.category, rules.CATEGORIES["otros"]).business_category
         or "otros",

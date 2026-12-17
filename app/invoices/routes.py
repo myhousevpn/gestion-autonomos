@@ -82,6 +82,24 @@ def _form_values(direction: str, inv: Invoice | None, form) -> tuple[dict, list[
     return vals, lines
 
 
+def tax_info_for(profile, oss: dict | None) -> dict:
+    """Datos que necesita el editor de líneas (facturas y presupuestos) para cambiar de impuesto y de tipos."""
+    from ..fiscal import indirectos as _ind
+    from ..models import TAX_KINDS, operation_kinds_for
+
+    return {"home": _ind.tax_for_profile(profile), "repep": _ind.is_repep(profile),
+            "rates": {"IVA": ["21", "10", "4", "5", "2", "0"],
+                      "IGIC": [v for v, _ in _ind.rate_options("IGIC")],
+                      "IPSI": [v for v, _ in _ind.rate_options("IPSI")]},
+            "defaults": {"IVA": "21", "IGIC": _num(_ind.default_rate("IGIC", profile)),
+                         "IPSI": _num(_ind.default_rate("IPSI", profile))},
+            "eu": {c: _num(r) for c, r in _ind.EU_STANDARD_RATES.items()},
+            "eu_names": _ind.EU_NAMES, "oss_categories": sorted(_ind.OSS_CATEGORIES),
+            "oss_required": bool(oss and oss["iva_del_pais_del_cliente"]),
+            "oss_registered": bool(oss and oss.get("registrado_en_oss")),
+            "kind_labels": {t: operation_kinds_for(t) for t in TAX_KINDS}}
+
+
 def _form_context(direction: str, inv: Invoice | None = None, form=None):
     profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
     kinds = ("cliente", "ambos") if direction == "emitida" else ("proveedor", "ambos")
@@ -100,19 +118,9 @@ def _form_context(direction: str, inv: Invoice | None = None, form=None):
     from ..fiscal import indirectos as _ind
     from ..models import TAX_KINDS, operation_kinds_for
 
-    home_tax = _ind.tax_for_profile(profile)
-    tax = vals.get("tax_kind") or home_tax
+    tax = vals.get("tax_kind") or _ind.tax_for_profile(profile)
     oss = _ind.oss_status(current_user.id) if direction == "emitida" and tax == "IVA" else None
-    tax_info = {"home": home_tax, "repep": _ind.is_repep(profile),
-                "rates": {"IVA": ["21", "10", "4", "5", "2", "0"],
-                          "IGIC": [v for v, _ in _ind.rate_options("IGIC")],
-                          "IPSI": [v for v, _ in _ind.rate_options("IPSI")]},
-                "defaults": {"IVA": "21", "IGIC": _num(_ind.default_rate("IGIC", profile)),
-                             "IPSI": _num(_ind.default_rate("IPSI", profile))},
-                "eu": {c: _num(r) for c, r in _ind.EU_STANDARD_RATES.items()},
-                "eu_names": _ind.EU_NAMES, "oss_categories": sorted(_ind.OSS_CATEGORIES),
-                "oss_required": bool(oss and oss["iva_del_pais_del_cliente"]),
-                "kind_labels": {t: operation_kinds_for(t) for t in TAX_KINDS}}
+    tax_info = tax_info_for(profile, oss)
     return dict(pgc_suggestions=sugg, conceptos=conceptos, concepto_por_categoria=by_cat, direction=direction, inv=inv, contacts=contacts, series=series, profile=profile, vals=vals,
                 lines=lines, has_re=has_re, tax_kinds=TAX_KINDS, tax=tax, tax_info=tax_info, oss=oss,
                 categories=INCOME_CATEGORIES if direction == "emitida" else EXPENSE_CATEGORIES,

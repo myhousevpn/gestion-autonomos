@@ -215,7 +215,7 @@ def oss_problems(inv, profile) -> list[str]:
 def invoice_mentions(inv, profile) -> list[str]:
     """Menciones obligatorias que la app añade sola."""
     out = []
-    if (inv.tax_kind or "IVA") == "IGIC" and is_repep(profile) and inv.direction == "emitida":
+    if (inv.tax_kind or "IVA") == "IGIC" and is_repep(profile) and getattr(inv, "direction", "emitida") == "emitida":
         out.append(REPEP_MENTION)
     if inv.operation_kind == "oss":
         out.append(f"IVA de {country_name(inv.oss_country or inv.contact_country)}: operación acogida al régimen de "

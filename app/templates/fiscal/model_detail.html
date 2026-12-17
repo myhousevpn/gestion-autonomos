@@ -139,8 +139,8 @@
       <div class="card-body">
         {% for b in result.boxes %}
           {% if b.section != ns.section %}{% set ns.section = b.section %}<div class="fw-bold mt-3 mb-1 text-uppercase small text-muted">{{ b.section }}</div>{% endif %}
-          <div class="box-row {{ 'key' if b.code in ['27','45','46','71','07','19','30','05','03','RN','108'] }}">
-            {% if result.official_codes %}<span class="box-code">[{{ b.code }}]</span>{% else %}<span class="box-code"></span>{% endif %}<span>{{ b.label }}</span>
+          <div class="box-row {{ 'key' if b.code in ['27','45','46','71','07','19','30','05','03','RN','108'] }} {{ '' if result.official_codes else 'no-code' }}">
+            {% if result.official_codes %}<span class="box-code">[{{ b.code }}]</span>{% endif %}<span>{{ b.label }}</span>
             <span class="box-val">{% if b.kind == 'money' %}{{ b.value|eur }}{% elif b.kind == 'pct' %}{{ b.value|pct }}{% else %}{{ b.value }}{% endif %}</span>
           </div>
         {% endfor %}
@@ -151,8 +151,8 @@
     <div class="card mb-3"><div class="card-header">{{ t.title }}</div>
       {% if t.rows %}
       <div class="table-responsive"><table class="table table-sm align-middle table-stack">
-        <thead><tr>{% for c in t.columns %}<th class="{{ 'num' if loop.index > 2 }}">{{ c }}</th>{% endfor %}</tr></thead>
-        <tbody>{% for r in t.rows %}<tr>{% for k in t['keys'] %}<td data-label="{{ t.columns[loop.index0] }}" class="{{ 'num' if loop.index > 2 }}">{% if r[k] is number and k not in ['facturas'] %}{{ r[k]|eur }}{% else %}{{ r[k] if r[k] is not none else '' }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        <thead><tr>{% for c in t.columns %}<th class="{{ 'num' if loop.index > 2 and t.rows[0][t['keys'][loop.index0]] is number }}">{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for r in t.rows %}<tr>{% for k in t['keys'] %}<td data-label="{{ t.columns[loop.index0] }}" class="{{ 'num' if loop.index > 2 and r[k] is number }}">{% if r[k] is number and k not in ['facturas'] %}{{ r[k]|eur }}{% else %}{{ r[k] if r[k] is not none else '' }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
       </table></div>
       {% else %}<div class="card-body text-muted small">Sin datos en este periodo.</div>{% endif %}
     </div>
@@ -162,8 +162,14 @@
   <div class="col-xl-4">
     <div class="result-banner mb-3">
       <div class="small opacity-75">Resultado · {{ period|period_label }} {{ year }}</div>
+      {% if model.code in ['720', '721'] %}
+      {% set must = result.box('OBLIGADO') == 'SÍ' %}
+      <div class="amount">{{ 'Hay que presentarlo' if must else 'No te toca' }}</div>
+      <div><span class="badge {{ 'text-bg-danger' if must else 'text-bg-success' }}">{{ 'Obligado a presentar' if must else 'Sin obligación' }}</span></div>
+      {% else %}
       <div class="amount">{{ result.result|eur }}</div>
       <div>{{ result_badge(result.result_type) }}</div>
+      {% endif %}
       {% if result.summary %}<div class="small opacity-75 mt-2">{{ result.summary }}</div>{% endif %}
     </div>
 

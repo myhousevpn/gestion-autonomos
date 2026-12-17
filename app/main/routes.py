@@ -6,7 +6,7 @@ from datetime import date
 from flask import Blueprint, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
-from ..fiscal.calculators import calc_130, calc_303
+from ..fiscal.calculators import calc_130
 from ..fiscal.calendar import upcoming
 from ..fiscal.routes import deadline_status, filings_map
 from ..models import Invoice, TaxProfile, UserSettings
@@ -74,7 +74,16 @@ def index():
     quarter = totals_between(current_user.id, start, end)
     year = totals_between(current_user.id, date(today.year, 1, 1), date(today.year, 12, 31))
 
-    iva = calc_303(current_user.id, today.year, f"{q}T", {"compensar_anteriores": "0"})
+    from ..fiscal import indirectos
+    from ..fiscal.calculators import calculate
+
+    # Impuesto indirecto del trimestre según el territorio: 303 (IVA), 420 (IGIC; nada en el REPEP) o IPSI.
+    home_tax = indirectos.tax_for_profile(profile)
+    ind_code = {"IVA": "303", "IGIC": None if indirectos.is_repep(profile) else "420", "IPSI": "IPSI"}[home_tax]
+    iva = calculate(ind_code, current_user.id, today.year, f"{q}T", {"compensar_anteriores": "0"}) if ind_code \
+        else None
+    oss = calculate("369", current_user.id, today.year, f"{q}T") \
+        if home_tax == "IVA" and profile and profile.oss_registrado else None
     irpf = None
     sociedades = None
     if profile and profile.situacion == "empresa":
@@ -107,7 +116,8 @@ def index():
                            foral.deadlines(territory, today.year, profile) if d["fin"] >= today][:6]
     return render_template("main/index.html", todo=tasks(current_user.id, today), territory=territory,
                            foral_deadlines=foral_deadlines, foral_name=foral.NAMES.get(territory),
-                           quarter=quarter, year=year, q=q, iva=iva, irpf=irpf, sociedades=sociedades,
+                           quarter=quarter, year=year, q=q, iva=iva, ind_code=ind_code, home_tax=home_tax, oss=oss,
+                           irpf=irpf, sociedades=sociedades,
                            ss_next=ss_next, pending_expenses=pending_expenses,
                            deadlines=next_deadlines, pending_collect=pending_collect, recent=recent,
                            profile=profile, settings=settings, today=today)

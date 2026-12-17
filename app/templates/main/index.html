@@ -31,13 +31,17 @@
 {% else %}
 <div class="alert alert-success small"><i class="bi bi-check2-circle"></i> Estás al día: no tienes nada pendiente ahora mismo.</div>
 {% endif %}
-<p class="text-muted mb-4">Resumen del <strong>{{ q }}.º trimestre de {{ today.year }}</strong>. Los importes de ingresos y gastos son sin IVA (base imponible).</p>
+<p class="text-muted mb-4">Resumen del <strong>{{ q }}.º trimestre de {{ today.year }}</strong>. Los importes de ingresos y gastos son sin {{ home_tax }} (base imponible).</p>
 
 <div class="row g-3 mb-4">
   <div class="col-6 col-xl-3">{{ kpi('Ingresos del trimestre', quarter.income|eur, 'arrow-down-left-circle', 'success', 'Año: ' ~ (year.income|eur)) }}</div>
   <div class="col-6 col-xl-3">{{ kpi('Gastos deducibles', quarter.expenses|eur, 'arrow-up-right-circle', 'danger', 'Año: ' ~ (year.expenses|eur)) }}</div>
   <div class="col-6 col-xl-3">{{ kpi('Beneficio', quarter.profit|eur, 'graph-up', 'primary', 'Año: ' ~ (year.profit|eur)) }}</div>
-  <div class="col-6 col-xl-3">{{ kpi('IVA estimado (303)', iva.result|eur, 'percent', 'warning', 'Repercutido − soportado') }}</div>
+  {% if iva %}
+  <div class="col-6 col-xl-3">{{ kpi(home_tax ~ ' estimado' ~ (' (' ~ ind_code ~ ')' if ind_code != home_tax else ''), iva.result|eur, 'percent', 'warning', 'Repercutido − soportado' if home_tax != 'IPSI' else 'IPSI repercutido') }}</div>
+  {% else %}
+  <div class="col-6 col-xl-3">{{ kpi('IGIC', 'Sin IGIC', 'percent', 'warning', 'Pequeño empresario: resumen anual 425') }}</div>
+  {% endif %}
 </div>
 
 <div class="row g-3">
@@ -88,8 +92,14 @@
     <div class="card mb-3">
       <div class="card-header"><i class="bi bi-calculator me-2"></i> Estimación de impuestos del trimestre</div>
       <div class="card-body">
-        <div class="d-flex justify-content-between mb-2"><span>IVA a liquidar (modelo 303)</span>
-          <span class="fw-bold">{{ iva.result|eur }} {{ result_badge(iva.result_type) }}</span></div>
+        {% if iva %}
+        <div class="d-flex justify-content-between mb-2"><span>{{ home_tax }} a liquidar (modelo {{ ind_code }})</span>
+          <span class="fw-bold text-nowrap ms-2">{{ iva.result|eur }} {{ result_badge(iva.result_type) }}</span></div>
+        {% endif %}
+        {% if oss %}
+        <div class="d-flex justify-content-between mb-2"><span>IVA de otros países de la UE (modelo 369)</span>
+          <span class="fw-bold text-nowrap ms-2">{{ oss.result|eur }} {{ result_badge(oss.result_type) }}</span></div>
+        {% endif %}
         {% if irpf %}
         <div class="d-flex justify-content-between mb-2"><span>Pago fraccionado IRPF (modelo 130)</span>
           <span class="fw-bold">{{ irpf.result|eur }} {{ result_badge(irpf.result_type) }}</span></div>
@@ -107,7 +117,7 @@
           <a class="fw-bold" href="{{ url_for('finance.index', estado='pendiente', periodo='12m') }}">{{ pending_expenses }}</a></div>
         {% endif %}
         <p class="small text-muted mb-2">Calculado con las facturas registradas hasta hoy. Te recomendamos apartar estas cantidades para no llevarte sorpresas.</p>
-        <a href="{{ url_for('fiscal.model_detail', code='303') }}" class="btn btn-sm btn-outline-primary">Ver el 303</a>
+        <a href="{{ url_for('fiscal.model_detail', code=ind_code or '425') }}" class="btn btn-sm btn-outline-primary">Ver el {{ ind_code or '425' }}</a>
         {% if irpf %}<a href="{{ url_for('fiscal.model_detail', code='130') }}" class="btn btn-sm btn-outline-primary">Ver el 130</a>{% endif %}
       </div>
     </div>

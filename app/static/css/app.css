@@ -101,6 +101,7 @@ a { text-decoration: none; }
   .table-stack tbody tr { display: block; border: 1px solid var(--border); border-radius: 12px; margin-bottom: .75rem; padding: .35rem .5rem; background: #fff; }
   .table-stack tbody td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .3rem .4rem; text-align: right; }
   .table-stack tbody td::before { content: attr(data-label); font-weight: 600; color: var(--text-muted); text-align: left; }
+  .table-stack tbody td:not(.num) { overflow-wrap: anywhere; min-width: 0; }
   .table-stack tbody td.nowrap { white-space: nowrap; }
   .table-stack tbody td.text-truncate { max-width: none !important; white-space: normal; overflow: visible; }
   .table-stack tbody td.text-truncate::before { flex-shrink: 0; }
@@ -134,10 +135,12 @@ a { text-decoration: none; }
 /* Casillas */
 .box-row { display: grid; grid-template-columns: 70px 1fr auto; gap: .75rem; padding: .55rem .25rem; border-bottom: 1px dashed var(--border); align-items: center; }
 .box-row:last-child { border-bottom: 0; }
+.box-row.no-code { grid-template-columns: 1fr auto; }
 .box-code { font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
 .box-val { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .box-row.key { background: color-mix(in srgb, var(--brand) 6%, transparent); border-radius: 8px; }
-@media (max-width: 575.98px) { .box-row { grid-template-columns: 48px 1fr; } .box-val { grid-column: 2; text-align: left; } }
+@media (max-width: 575.98px) { .box-row { grid-template-columns: 48px 1fr; } .box-val { grid-column: 2; text-align: left; }
+  .box-row.no-code { grid-template-columns: 1fr; } .box-row.no-code .box-val { grid-column: 1; } }
 .result-banner { border-radius: var(--radius); padding: 1.1rem 1.25rem; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-dark)); }
 .result-banner .amount { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; }
 

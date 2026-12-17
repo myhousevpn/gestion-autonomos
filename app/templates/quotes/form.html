@@ -16,7 +16,7 @@
             <div class="input-group">
               <select class="form-select" name="contact_id" id="contactSelect" required>
                 <option value="">— Selecciona —</option>
-                {% for c in contacts %}<option value="{{ c.id }}" data-country="{{ c.country }}" {{ 'selected' if (vals.contact_id|string) == (c.id|string) }}>{{ c.name }}{% if c.nif %} · {{ c.nif }}{% endif %}</option>{% endfor %}
+                {% for c in contacts %}<option value="{{ c.id }}" data-country="{{ c.country }}" data-eu-operator="{{ 1 if c.is_eu_operator else 0 }}" {{ 'selected' if (vals.contact_id|string) == (c.id|string) }}>{{ c.name }}{% if c.nif %} · {{ c.nif }}{% endif %}</option>{% endfor %}
               </select>
               <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#quickContact"><i class="bi bi-person-plus"></i> <span class="d-none d-sm-inline">Nuevo</span></button>
             </div>
@@ -36,9 +36,26 @@
             </select>
           </div>
           <div class="col-sm-6 col-lg-4">
-            <label class="form-label">Tipo de operación {{ help_tip('Pasará igual a la factura. Las ventas a empresas de la UE con NIF-IVA van sin IVA.') }}</label>
+            <label class="form-label">Tipo de operación {{ help_tip('Pasará igual a la factura. Las ventas a empresas de la UE con NIF-IVA van sin impuesto (intracomunitaria); a particulares de la UE, con el IVA de su país si estás en la ventanilla única.') }}</label>
             <select class="form-select" name="operation_kind" id="operationKind">
               {% for k, label in operation_kinds.items() %}<option value="{{ k }}" {{ 'selected' if vals.operation_kind == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          {% if tax_info.home != 'IVA' or tax != 'IVA' %}
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label">Impuesto {{ help_tip('En Canarias se factura con IGIC, en Ceuta y Melilla con IPSI y en la península y Baleares con IVA.') }}</label>
+            <select class="form-select" name="tax_kind" id="taxKind">
+              {% for k, label in tax_kinds.items() %}<option value="{{ k }}" {{ 'selected' if tax == k }}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          {% else %}
+          <input type="hidden" name="tax_kind" id="taxKind" value="IVA">
+          {% endif %}
+          <div class="col-sm-6 col-lg-4 oss-only" style="display:none">
+            <label class="form-label">País del cliente (IVA que se aplica) {{ help_tip('Ventanilla única: la venta lleva el IVA del país del particular. El tipo general se pone solo; si tu producto tiene un tipo reducido allí, cámbialo en la línea (consúltalo en la base de datos TEDB de la Comisión Europea).') }}</label>
+            <select class="form-select" name="oss_country" id="ossCountry">
+              <option value="">Igual que el cliente</option>
+              {% for c, n in tax_info.eu_names|dictsort(by='value') %}<option value="{{ c }}" {{ 'selected' if vals.oss_country == c }}>{{ n }} ({{ tax_info.eu[c] }} %)</option>{% endfor %}
             </select>
           </div>
           <div class="col-sm-6 col-lg-4">
@@ -59,7 +76,7 @@
       <div class="card-body">
         <div class="table-responsive">
         <table class="table lines-table align-middle" id="linesTable">
-          <thead><tr><th style="width:38%">Descripción</th><th>Cant.</th><th>Precio (€)</th><th>Dto. %</th><th>IVA</th>
+          <thead><tr><th style="width:38%">Descripción</th><th>Cant.</th><th>Precio (€)</th><th>Dto. %</th><th id="vatHead">{{ tax }}</th>
             <th class="re-col">R.E. %</th><th class="num">Importe</th><th></th></tr></thead>
           <tbody>
           {% for l in lines %}
@@ -68,8 +85,10 @@
               <td data-label="Cantidad"><input class="form-control calc" name="line_qty" inputmode="decimal" value="{{ l.quantity }}"></td>
               <td data-label="Precio"><input class="form-control calc" name="line_price" inputmode="decimal" value="{{ l.unit_price }}"></td>
               <td data-label="Dto. %"><input class="form-control calc" name="line_discount" inputmode="decimal" value="{{ l.discount_pct }}"></td>
-              <td data-label="IVA"><select class="form-select calc vat-select" name="line_vat">
-                {% for r in ['21','10','4','5','2','0'] %}<option value="{{ r }}" {{ 'selected' if l.vat_rate == r }}>{{ r }} %</option>{% endfor %}
+              <td data-label="{{ tax }}"><select class="form-select calc vat-select" name="line_vat">
+                {% set opts = tax_info.rates[tax] if vals.operation_kind != 'oss' else [] %}
+                {% for r in opts %}<option value="{{ r }}" {{ 'selected' if l.vat_rate|string == r }}>{{ r|replace('.', ',') }} %</option>{% endfor %}
+                {% if (l.vat_rate|string) not in opts %}<option value="{{ l.vat_rate }}" selected>{{ (l.vat_rate|string)|replace('.', ',') }} %</option>{% endif %}
               </select></td>
               <td data-label="R.E. %" class="re-col"><input class="form-control calc" name="line_surcharge" inputmode="decimal" value="{{ l.surcharge_rate }}"></td>
               <td data-label="Importe" class="num line-total fw-semibold">0,00 €</td>
@@ -79,7 +98,7 @@
           </tbody>
         </table>
         </div>
-        <div class="form-check form-switch small">
+        <div class="form-check form-switch small re-only-iva">
           <input class="form-check-input" type="checkbox" id="toggleRE"><label class="form-check-label" for="toggleRE">Mostrar recargo de equivalencia</label>
         </div>
       </div>
@@ -110,6 +129,16 @@
           <div class="row-t"><span>Retención IRPF</span><span id="tIrpf" class="num">0,00 €</span></div>
           <div class="row-t grand"><span>Total</span><span id="tTotal">0,00 €</span></div>
         </div>
+        {% if tax_info.repep %}
+        <div class="explain small mb-3"><strong>Pequeño empresario (REPEP) del IGIC:</strong> el presupuesto y su factura van <strong>sin IGIC</strong>, con la mención «Exención franquicia fiscal».</div>
+        {% endif %}
+        <div id="ossReduced" class="form-check small mb-3" style="display:none">
+          <input class="form-check-input" type="checkbox" name="oss_reduced_ok" id="ossReducedOk">
+          <label class="form-check-label" for="ossReducedOk">He comprobado en la <a href="https://ec.europa.eu/taxation_customs/tedb/" target="_blank" rel="noopener">base de datos TEDB</a> que mi producto lleva un tipo reducido en ese país.</label>
+        </div>
+        <div class="explain small mb-3 oss-only" style="display:none">
+          <strong>Ventanilla única (OSS):</strong> el presupuesto lleva el IVA del país del cliente, sin retención; la factura se declarará en el <strong>modelo 369</strong>.{% if not tax_info.oss_registered %} Necesitas estar dado de alta en la ventanilla única (formulario 035) y marcarlo en Mi perfil.{% endif %}
+        </div>
         <div class="d-grid gap-2">
           <button class="btn btn-primary" name="action" value="send" type="submit"><i class="bi bi-send"></i> Guardar y marcar enviado</button>
           <button class="btn btn-outline-secondary" name="action" value="save" type="submit"><i class="bi bi-save"></i> Guardar</button>
@@ -124,5 +153,6 @@
 {% include 'partials/_quick_contact.html' %}
 {% endblock %}
 {% block scripts %}
+<script type="application/json" id="taxInfo">{{ tax_info|tojson }}</script>
 <script src="{{ url_for('static', filename='js/lines.js') }}" data-quick-url="{{ url_for('contacts.quick_create') }}" data-csrf="{{ csrf_token() }}" data-has-re="{{ 1 if has_re else 0 }}"></script>
 {% endblock %}

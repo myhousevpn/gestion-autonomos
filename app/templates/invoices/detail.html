@@ -29,7 +29,7 @@
             <div class="fw-semibold">{{ inv.contact_name or '—' }}</div><div class="small">{{ inv.contact_nif or '' }}</div><div class="small text-muted">{{ inv.contact_address or '' }}</div></div>
           <div class="col-sm-3"><div class="small text-muted">Fecha</div><div class="fw-semibold">{{ inv.issue_date|fdate }}</div>
             {% if inv.due_date %}<div class="small text-muted">Vence {{ inv.due_date|fdate }}</div>{% endif %}</div>
-          <div class="col-sm-3"><div class="small text-muted">Tipo</div><div class="fw-semibold">{{ inv.invoice_type if inv.direction == 'emitida' else '' }} {{ operation_kinds.get(inv.operation_kind) }}</div>
+          <div class="col-sm-3"><div class="small text-muted">Tipo</div><div class="fw-semibold">{{ inv.invoice_type if inv.direction == 'emitida' else '' }} {{ operation_label(inv.operation_kind, inv.tax_kind) }}</div>
             <div class="small text-muted">{{ categories.get(inv.category, inv.category or '') }}</div></div>
           {% if inv.rectified_invoice %}<div class="col-12"><div class="small text-muted">Rectifica a</div><a href="{{ url_for('invoices.detail', invoice_id=inv.rectified_invoice.id) }}">{{ inv.rectified_invoice.display_number }}</a> — {{ inv.rectification_reason }}</div>{% endif %}
           {% if inv.concept %}<div class="col-12"><div class="small text-muted">Concepto</div>{{ inv.concept }}</div>{% endif %}
@@ -38,11 +38,11 @@
       </div>
       <div class="table-responsive">
       <table class="table align-middle table-stack">
-        <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Dto.</th><th class="num">{{ inv.tax_kind or 'IVA' }}</th><th class="num">Importe</th></tr></thead>
+        <thead><tr><th>Descripción</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Dto.</th><th class="num">{{ inv.tax_label }}</th><th class="num">Importe</th></tr></thead>
         <tbody>{% for l in inv.lines %}<tr>
           <td data-label="Descripción">{{ l.description }}</td><td data-label="Cantidad" class="num">{{ l.quantity|num }}</td>
           <td data-label="Precio" class="num">{{ l.unit_price|eur }}</td><td data-label="Dto." class="num">{{ l.discount_pct|pct if l.discount_pct else '' }}</td>
-          <td data-label="{{ inv.tax_kind or 'IVA' }}" class="num">{{ l.vat_rate|pct }}</td><td data-label="Importe" class="num fw-semibold">{{ l.base|eur }}</td></tr>{% endfor %}</tbody>
+          <td data-label="{{ inv.tax_label }}" class="num">{{ l.vat_rate|pct }}</td><td data-label="Importe" class="num fw-semibold">{{ l.base|eur }}</td></tr>{% endfor %}</tbody>
       </table>
       </div>
       <div class="card-body">

@@ -112,6 +112,19 @@ def create_app(config_name: str | None = None) -> Flask:
 def _register_context(app: Flask) -> None:
     from .models import TaxProfile, UserSettings
 
+    from .models import operation_label
+
+    app.jinja_env.globals["operation_label"] = operation_label
+    from .fiscal import indirectos as _ind
+
+    def _rate_options(tax: str) -> list[tuple[str, str]]:
+        if tax == "IVA":
+            return [(r, f"{r} %") for r in ("21", "10", "5", "4", "2", "0")]
+        return _ind.rate_options(tax)
+
+    app.jinja_env.globals["tax_rate_options"] = _rate_options
+    app.jinja_env.globals["default_tax_rate"] = lambda tax: f"{_ind.default_rate(tax, None).normalize():f}"
+
     @app.context_processor
     def inject_branding():
         settings = None

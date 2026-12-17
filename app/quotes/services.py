@@ -93,10 +93,10 @@ def fill(q: Quote, form, user_id: int) -> Quote:
         q.lines.append(QuoteLine(position=ln.position, description=ln.description, quantity=ln.quantity,
                                  unit_price=ln.unit_price, discount_pct=ln.discount_pct, vat_rate=ln.vat_rate,
                                  surcharge_rate=ln.surcharge_rate))
-    if q.operation_kind in {"intracomunitaria", "exportacion", "exenta", "no_sujeta"}:
-        for ln in q.lines:
-            ln.vat_rate = Decimal("0")
-            ln.surcharge_rate = Decimal("0")
+    try:
+        inv_services.apply_tax_rules(q, profile, form.get("oss_reduced_ok") in ("on", "1", "true", "True"))
+    except InvoiceError as exc:
+        raise QuoteError(str(exc)) from exc
     q.recompute_totals()
     if not q.id:
         q.year = q.issue_date.year
@@ -152,6 +152,8 @@ def to_invoice(q: Quote, series_id: int | None = None) -> Invoice:
         inv.lines.append(InvoiceLine(position=ln.position, description=ln.description, quantity=ln.quantity,
                                      unit_price=ln.unit_price, discount_pct=ln.discount_pct, vat_rate=ln.vat_rate,
                                      surcharge_rate=ln.surcharge_rate))
+    # Si el perfil ha cambiado desde el presupuesto (p. ej. ahora en el REPEP), la factura sigue las reglas de hoy.
+    inv_services.apply_tax_rules(inv, TaxProfile.query.filter_by(user_id=q.user_id).first(), reduced_ok=True)
     inv.recompute_totals()
     db.session.add(inv)
     db.session.flush()

@@ -140,4 +140,5 @@ def quick_create():
         return jsonify({"ok": False, "errors": errors}), 400
     db.session.add(c)
     db.session.commit()
-    return jsonify({"ok": True, "id": c.id, "name": c.name, "nif": c.nif or ""})
+    return jsonify({"ok": True, "id": c.id, "name": c.name, "nif": c.nif or "", "country": c.country,
+                    "is_eu_operator": bool(c.is_eu_operator)})

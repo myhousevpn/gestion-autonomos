@@ -387,6 +387,12 @@ def operation_kinds_for(tax: str) -> dict:
             + ("Canarias)" if tax == "IGIC" else "Ceuta y Melilla)"), "isp": f"Inversión del sujeto pasivo ({tax})",
             "exenta": f"Exenta de {tax}", "no_sujeta": f"No sujeta a {tax}"}
 
+def operation_label(kind: str, tax: str | None = "IVA") -> str:
+    """Nombre del tipo de operación con el impuesto de la factura (p. ej. «Operación interior (IGIC)»)."""
+    labels = operation_kinds_for(tax or "IVA")
+    return labels.get(kind) or OPERATION_KINDS.get(kind, kind or "")
+
+
 # Claves Verifactu de tipo de factura (TipoFactura).
 VERIFACTU_INVOICE_TYPES = {
     "F1": "Factura completa (art. 6, 7.2 y 7.3 RD 1619/2012)",
@@ -1046,6 +1052,15 @@ class Quote(db.Model):
     @property
     def display_number(self) -> str:
         return self.number
+
+    @property
+    def tax_label(self) -> str:
+        """IVA, IGIC, IPSI o «IVA de Alemania» (ventanilla única), como en la factura."""
+        if self.operation_kind == "oss":
+            from .fiscal.indirectos import country_name
+
+            return f"IVA de {country_name(self.oss_country or self.contact_country)}"
+        return self.tax_kind or "IVA"
 
     @property
     def is_expired(self) -> bool:

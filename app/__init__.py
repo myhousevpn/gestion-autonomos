@@ -156,7 +156,13 @@ def _register_context(app: Flask) -> None:
             from .models import ForeignAsset
 
             has_foreign = ForeignAsset.query.filter_by(user_id=current_user.id).first() is not None
+        legal_missing = []
+        if current_user.is_authenticated and current_user.is_admin:
+            from .legal.operator import missing as _legal_missing
+
+            legal_missing = _legal_missing()
         return {
+            "legal_missing": legal_missing,
             "impuesto_indirecto": tax_for_profile(profile),
             "tiene_bienes_extranjero": has_foreign,
             "brand": settings,

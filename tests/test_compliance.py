@@ -358,3 +358,47 @@ def test_issued_reverse_charge_invoice_has_no_vat(app, user):
     text = "".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(
         invoice_pdf(inv, profile, UserSettings.query.filter_by(user_id=user.id).first()))).pages)
     assert "Inversión del sujeto pasivo" in text and "210,00" not in text
+
+
+def test_simplified_invoice_limit_depends_on_activity(app, user):
+    """400 € con carácter general; 3.000 € solo en las actividades del art. 4.2 RD 1619/2012."""
+    from app.models import TaxProfile
+
+    ticket = _draft(user, itype="F2", price="1000")          # 1.210 € con IVA
+    assert any("400" in e for e in legal_checks(ticket))     # perfil profesional
+    TaxProfile.query.filter_by(user_id=user.id).first().tipo_actividad = "comercio_minorista"
+    db.session.flush()
+    assert legal_checks(ticket) == []
+    small = _draft(user, itype="F2", price="300")            # 363 €
+    TaxProfile.query.filter_by(user_id=user.id).first().tipo_actividad = "profesional"
+    db.session.flush()
+    assert legal_checks(small) == []
+
+
+def test_rectificative_always_identifies_the_original(app, user):
+    """Art. 15 RD 1619/2012: la rectificativa identifica la factura rectificada y la causa, también en el PDF."""
+    import pypdf
+
+    from app.invoices.services import create_rectificative
+    from app.models import TaxProfile, UserSettings
+    from app.pdf import invoice_pdf
+
+    c = Contact(user_id=user.id, kind="cliente", name="Acme", nif="B12345674", address="C/ Uno 1")
+    db.session.add(c)
+    db.session.flush()
+    original = _draft(user, c)
+    issue(original)
+    rect = create_rectificative(original, "Error en el precio")
+    db.session.flush()
+    rect.legal_mention = None                                # el usuario borra la mención al editar el borrador
+    assert legal_checks(rect) == []
+    profile = TaxProfile.query.filter_by(user_id=user.id).first()
+    text = "".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(
+        invoice_pdf(rect, profile, UserSettings.query.filter_by(user_id=user.id).first()))).pages)
+    assert original.number in text and "Error en el precio" in text
+    # hecha a mano, sin enlazar con la original ni mención: no se puede emitir
+    s = InvoiceSeries.query.filter_by(user_id=user.id, is_rectificative=True).first()
+    loose = _draft(user, c, itype="R1")
+    loose.series_id = s.id
+    db.session.flush()
+    assert any("identificar la factura que rectifica" in e for e in legal_checks(loose))

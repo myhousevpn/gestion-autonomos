@@ -268,7 +268,7 @@ Si todo es correcto, se asigna el número definitivo y la factura queda **bloque
 
 ### 4.2 Descargar y enviar el PDF
 
-En la ficha de la factura pulsa **PDF**. El PDF incluye tu logo, tus datos y los del cliente, el desglose de IVA por tipos, la retención, el total, las menciones legales y, con Verifactu activo, el código QR y la leyenda «VERI*FACTU». Una copia del PDF emitido se archiva automáticamente en **Documentos**.
+En la ficha de la factura pulsa **PDF**. El PDF incluye tu logo, tus datos y los del cliente, el desglose de IVA por tipos, la retención, el total, las menciones legales y, con Verifactu activo, el código QR (con la leyenda «VERI*FACTU» en el entorno de producción, o «ENTORNO DE PRUEBAS» si aún estás probando). El PDF de una factura emitida es siempre el mismo: se archiva al emitirla y no cambia aunque después modifiques tu perfil o tu logotipo. Una copia del PDF emitido se archiva automáticamente en **Documentos**.
 
 ### 4.3 Cobro, duplicado y consulta
 
@@ -864,19 +864,22 @@ En **Usuarios** el administrador puede:
 - **Crear** un usuario con una contraseña temporal. El usuario deberá cambiarla y configurar su 2FA al entrar.
 - Cambiar el **rol** (administrador o usuario). Cada usuario solo ve sus propios datos; el administrador además gestiona cuentas.
 - **Desactivar** o reactivar una cuenta (impide el acceso sin borrar nada).
-- **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso.
-- **Eliminar** un usuario. Solo es posible si no tiene facturas emitidas ni registros Verifactu; en ese caso se borran todos sus datos y archivos. Si tiene facturas, la ley obliga a conservarlas: desactiva la cuenta en su lugar.
+- **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso. Al hacerlo se cierran las sesiones abiertas de ese usuario y, con la contraseña, se revocan sus tokens del asistente de IA. La contraseña temporal se muestra una sola vez.
+- **Eliminar** un usuario. Solo es posible si no tiene documentación dentro del plazo legal de conservación: facturas y registros de facturación de los últimos 6 años, o nóminas y registro de jornada de los últimos 4. En ese caso se borran todos sus datos y archivos. Si la tiene, desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando venzan los plazos.
 
 Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 
-**Auditoría** registra los inicios de sesión, los fallos, la emisión y anulación de facturas, las presentaciones, los cambios de seguridad y las acciones de administración y las escrituras hechas por asistentes de IA, con fecha e IP.
+**Auditoría** registra los inicios de sesión, los fallos, la emisión y anulación de facturas, las presentaciones, los cambios de seguridad y las acciones de administración y las escrituras hechas por asistentes de IA, con fecha e IP. El administrador ve el detalle de los eventos de seguridad; de las operaciones de negocio de otros usuarios solo ve el tipo y la fecha. Las direcciones IP se borran al año y los eventos a los cinco años.
+
+Si faltan los datos del titular del servicio (aviso legal y privacidad), el administrador ve un aviso en Inicio hasta que se completan en el fichero `.env`.
 
 ### 11.2 Tus derechos sobre tus datos (RGPD)
 
 - **Acceso y portabilidad**: en **Ajustes → Seguridad → Exportar mis datos** introduce tu código 2FA y descarga un ZIP con todos tus datos en JSON, todos tus documentos y los libros registro de cada ejercicio.
 - **Rectificación**: puedes corregir tus datos y los de tus contactos en cualquier momento (salvo facturas emitidas, que se corrigen con una rectificativa).
-- **Supresión**: pídela al administrador. Se atenderá respetando los plazos de conservación obligatoria de la normativa fiscal.
-- La **Política de privacidad** está enlazada al pie del menú lateral y en la pantalla de inicio de sesión. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
+- **Supresión**: pídela al titular del servicio (su contacto está en el aviso legal). Si tu cuenta no contiene documentación sujeta a conservación legal se elimina por completo; si la contiene, se desactiva y los datos quedan bloqueados hasta que vencen los plazos.
+- El **Aviso legal**, la **Política de privacidad y cookies** y las **Condiciones de uso** están enlazados al pie del menú lateral, en la portada y en la pantalla de inicio de sesión. La primera vez que entras (y cuando cambian) la aplicación te pide que aceptes las condiciones; la fecha queda registrada en tu cuenta. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
+- **Sesiones**: al cerrar sesión o cambiar la contraseña se cierran también las sesiones abiertas en otros dispositivos.
 
 <!-- s11 -->
 ## 12. Cumplimiento normativo

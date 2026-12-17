@@ -198,15 +198,16 @@
       <h2 class="h5 fw-bold"><i class="bi bi-robot text-primary"></i> Conecta tu asistente de IA</h2>
       <p class="small">Esta app incluye un <strong>servidor MCP</strong> (Model Context Protocol). Con él, Claude, ChatGPT u otros asistentes pueden consultar tus facturas, responder preguntas sobre ingresos y gastos, avisarte de los próximos modelos y registrar gastos — siempre con tu token personal.</p>
       <label class="form-label small fw-semibold">URL del servidor MCP</label>
-      <div class="input-group input-group-sm mb-3"><input class="form-control" value="{{ mcp_url }}" readonly id="mcpUrl"><button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('mcpUrl').value)"><i class="bi bi-clipboard"></i></button></div>
+      <div class="input-group input-group-sm mb-3"><input class="form-control" value="{{ mcp_url }}" readonly id="mcpUrl"><button class="btn btn-outline-secondary" type="button" aria-label="Copiar la URL" title="Copiar" onclick="navigator.clipboard.writeText(document.getElementById('mcpUrl').value)"><i class="bi bi-clipboard"></i></button></div>
       {% if new_token %}
         <div class="alert alert-success small"><strong>Token creado.</strong> Cópialo ahora: no se volverá a mostrar.
-          <div class="input-group input-group-sm mt-2"><input class="form-control font-monospace" value="{{ new_token }}" readonly id="newTok"><button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('newTok').value)"><i class="bi bi-clipboard"></i></button></div></div>
+          <div class="input-group input-group-sm mt-2"><input class="form-control font-monospace" value="{{ new_token }}" readonly id="newTok"><button class="btn btn-outline-secondary" type="button" aria-label="Copiar el token" title="Copiar" onclick="navigator.clipboard.writeText(document.getElementById('newTok').value)"><i class="bi bi-clipboard"></i></button></div></div>
       {% endif %}
+      <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle-fill"></i> <strong>Antes de conectar un asistente:</strong> los datos que consulte —incluidos los de tus clientes, proveedores y trabajadores, como salarios, IBAN o grado de discapacidad— se envían al proveedor de ese asistente, que puede estar fuera del Espacio Económico Europeo. Tú eliges ese proveedor y respondes de esa comunicación: revisa sus condiciones y, si trata datos de tus trabajadores, que te ofrezca un contrato de encargo del tratamiento. Empieza con un token de <strong>solo lectura</strong> y revoca los que no uses.</div>
       <form method="post" action="{{ url_for('settings.create_token') }}" class="row g-2 align-items-end">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="col-sm-6"><label class="form-label small">Nombre del token</label><input class="form-control form-control-sm" name="name" placeholder="Claude Desktop" required></div>
-        <div class="col-sm-3"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="can_write" id="cw" checked><label class="form-check-label" for="cw">Permitir escritura</label></div></div>
+        <div class="col-sm-6"><label class="form-label small" for="tokName">Nombre del token</label><input class="form-control form-control-sm" id="tokName" name="name" placeholder="Claude Desktop" required></div>
+        <div class="col-sm-3"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="can_write" id="cw"><label class="form-check-label" for="cw" title="Con escritura, el asistente puede crear y modificar datos (facturas, gastos, nóminas…)">Permitir escritura</label></div></div>
         <div class="col-sm-3"><button class="btn btn-sm btn-primary w-100">Crear token</button></div>
       </form>
     </div></div>

@@ -179,8 +179,14 @@ def contract_pdf(c, profile, settings) -> bytes:
         "Trabajadores y la normativa vigente.",
         "Seguridad Social. La empresa dará de alta a la persona trabajadora antes del inicio de la prestación y "
         "comunicará el contenido de este contrato al Servicio Público de Empleo en los 10 días siguientes.",
-        "Protección de datos. La empresa trata los datos de la persona trabajadora para gestionar la relación "
-        "laboral (art. 6.1.b RGPD) y los conserva el tiempo exigido por la ley.",
+        "Protección de datos. Responsable: la empresa. Finalidad: gestionar la relación laboral, la nómina, las "
+        "retenciones y la cotización. Base jurídica: ejecución del contrato y obligaciones legales (arts. 6.1.b y "
+        "6.1.c RGPD); los datos de salud y discapacidad, art. 9.2.b RGPD. Destinatarios: Seguridad Social, Agencia "
+        "Tributaria, Servicio Público de Empleo, entidad bancaria y, en su caso, la asesoría y el proveedor del "
+        "programa de nóminas como encargados del tratamiento. Conservación: mientras dure la relación y los plazos "
+        "legales posteriores (4 años con carácter general). La persona trabajadora puede ejercer ante la empresa "
+        "sus derechos de acceso, rectificación, supresión, limitación, oposición y portabilidad, y reclamar ante "
+        "la Agencia Española de Protección de Datos.",
     ]
     for i, txt in enumerate(clauses, 1):
         story.append(_p(f"{i}.ª {txt}", st["n"]))

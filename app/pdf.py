@@ -189,6 +189,14 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
 
     # Mentions
     mentions = []
+    original = getattr(inv, "rectified_invoice", None)
+    if (getattr(inv, "invoice_type", "") or "").startswith("R") and original is not None \
+            and (original.number or "") not in (inv.legal_mention or ""):
+        # Art. 15.3 y 15.4 RD 1619/2012: la rectificativa identifica siempre la factura rectificada y la causa,
+        # aunque se haya borrado la mención al editar el borrador.
+        cause = (getattr(inv, "rectification_reason", "") or "").strip()
+        mentions.append(f"Rectifica la factura n.º {original.number} de fecha {original.issue_date:%d/%m/%Y}."
+                        + (f" Causa: {cause}." if cause else ""))
     if inv.legal_mention:
         mentions.append(inv.legal_mention)
     from .fiscal.calculators import default_intracom_key

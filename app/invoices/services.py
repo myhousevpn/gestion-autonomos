@@ -241,7 +241,8 @@ def check_chronology(inv: Invoice) -> None:
                            "en esta serie. La numeración debe ser correlativa en el tiempo.")
 
 
-SIMPLIFIED_LIMIT = Decimal("3000")  # art. 4 RD 1619/2012 (400 € con carácter general)
+SIMPLIFIED_LIMIT = Decimal("3000")          # art. 4.2 RD 1619/2012: actividades de venta al público
+SIMPLIFIED_LIMIT_GENERAL = Decimal("400")   # art. 4.1.a: límite general
 EU_CODES = {"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "GR", "FI", "FR", "HR", "HU", "IE", "IT", "LT",
             "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"}
 
@@ -292,16 +293,34 @@ def legal_checks(inv: Invoice) -> list[str]:
         if not inv.contact_address:
             errors.append("Una factura completa debe incluir el domicilio del destinatario (art. 6.1.e). "
                           "Complétalo en la ficha del cliente.")
-    if inv.invoice_type in {"F2", "R5"} and abs(Decimal(inv.total) + Decimal(inv.irpf_total)) > SIMPLIFIED_LIMIT:
-        errors.append("Una factura simplificada no puede superar 3.000 € IVA incluido (y, salvo en los sectores del "
-                      "art. 4.1.b RD 1619/2012, 400 €). Emite una factura completa.")
+    if inv.invoice_type in {"F2", "R5"}:
+        gross = abs(Decimal(inv.total) + Decimal(inv.irpf_total))
+        profile = TaxProfile.query.filter_by(user_id=inv.user_id).first()
+        # El límite general es de 400 € (art. 4.1.a RD 1619/2012). El de 3.000 € solo vale para las actividades
+        # del art. 4.2 (ventas al por menor, hostelería, transporte de personas, peluquerías, aparcamientos…):
+        # son actividades empresariales, nunca profesionales.
+        art_4_2 = profile is not None and profile.tipo_actividad in {"empresarial", "comercio_minorista"}
+        if gross > SIMPLIFIED_LIMIT:
+            errors.append("Una factura simplificada no puede superar 3.000 € IVA incluido (art. 4.2 RD 1619/2012). "
+                          "Emite una factura completa.")
+        elif gross > SIMPLIFIED_LIMIT_GENERAL and not art_4_2:
+            errors.append("Una factura simplificada no puede superar 400 € IVA incluido (art. 4.1.a RD 1619/2012). "
+                          "El límite de 3.000 € es solo para las actividades del art. 4.2 (ventas al por menor, "
+                          "hostelería, transporte de personas…): si es tu caso, indícalo en Mi perfil → tipo de "
+                          "actividad. En otro caso, emite una factura completa.")
     if inv.invoice_type.startswith("R") and inv.series and not inv.series.is_rectificative:
         errors.append("Las facturas rectificativas deben numerarse en una serie específica (art. 15.5 RD 1619/2012). "
                       "Elige la serie de rectificativas.")
     if not inv.invoice_type.startswith("R") and inv.series and inv.series.is_rectificative:
         errors.append("La serie de rectificativas solo puede usarse para facturas rectificativas.")
-    if inv.invoice_type.startswith("R") and not (inv.rectified_invoice_id or inv.rectification_reason):
-        errors.append("Una factura rectificativa debe indicar la factura que rectifica y el motivo (art. 15).")
+    if inv.invoice_type.startswith("R"):
+        # Art. 15.3 y 15.4 RD 1619/2012: datos identificativos de la factura rectificada (o, si son varias o es un
+        # descuento por volumen, las facturas o el periodo, que se indican en «Mención legal») y la causa.
+        linked = bool(inv.rectified_invoice_id and (inv.rectification_reason or "").strip())
+        if not linked and not (inv.legal_mention or "").strip():
+            errors.append("Una factura rectificativa debe identificar la factura que rectifica y la causa (art. 15 "
+                          "RD 1619/2012): créala con «Rectificar» desde la factura original o indícalo en «Mención "
+                          "legal» (p. ej. «Rectifica la factura A2026-0007 de 12/03/2026 por error en el precio»).")
     if inv.operation_kind == "intracomunitaria":
         if (inv.contact_country or "ES") not in EU_CODES:
             errors.append("Una operación intracomunitaria exige un cliente de otro Estado miembro de la UE.")

@@ -7,6 +7,7 @@
 <div class="d-flex flex-wrap gap-2 align-items-start labor-month-bar">{% include 'labor/_month.html' %}
   <form method="post" action="{{ url_for('labor.payslips_generate') }}" class="ms-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anio" value="{{ year }}"><input type="hidden" name="mes" value="{{ month }}">
     <button class="btn btn-primary btn-sm" {{ 'disabled' if not has_contracts }}><i class="bi bi-calculator"></i> Calcular nóminas del mes</button></form></div>
+<p class="small text-muted"><i class="bi bi-info-circle"></i> Cálculo de ayuda elaborado con los datos del contrato y de la ficha de cada trabajador. No es asesoramiento laboral: revisa cada nómina (convenio, complementos, situación familiar) antes de confirmarla y entregarla.</p>
 {% if provisional %}<div class="alert alert-warning small">Parámetros de cotización de {{ year }} provisionales: la orden de cotización aún no se ha publicado. Se aplican los últimos oficiales y se avisa en cada nómina.</div>{% endif %}
 {% if foral %}<div class="alert alert-warning small">Territorio foral: el IRPF usa el tipo fijo de la ficha de cada trabajador (tablas de tu Hacienda Foral).</div>{% endif %}
 <div class="card">{% if rows %}<div class="table-responsive"><table class="table table-hover align-middle table-stack mb-0">

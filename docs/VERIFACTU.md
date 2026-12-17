@@ -13,7 +13,7 @@ Normativa: Real Decreto 1007/2023 (Reglamento de sistemas informáticos de factu
 | Inalterabilidad | Listener `before_flush` de SQLAlchemy: prohíbe `DELETE` y la modificación de cualquier campo de la huella. Solo el estado de remisión es actualizable | `app/models.py` |
 | Verificación de integridad | Recalcula todas las huellas y enlaces | `verify_chain()` → pantalla Verifactu |
 | QR | `https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=…&numserie=…&fecha=dd-mm-aaaa&importe=…` (preproducción: `prewww2.aeat.es`) | `qr_url()` |
-| Factura | QR al inicio del PDF, texto «QR tributario:», leyenda «VERI*FACTU» y «Factura verificable en la sede electrónica de la AEAT» | `app/pdf.py` |
+| Factura | QR al inicio del PDF y texto «QR tributario:». En producción, leyenda «VERI*FACTU» y «Factura verificable en la sede electrónica de la AEAT»; en pruebas, «ENTORNO DE PRUEBAS» (sin validez como factura verificable) | `app/pdf.py` |
 | XML | `RegistroAlta` / `RegistroAnulacion` (SuministroInformacion.xsd) y sobre SOAP `RegFactuSistemaFacturacion` | `_alta_xml()`, `build_envelope()` |
 | Remisión | SOAP con certificado cliente, hasta 1.000 registros por envío, en orden de cadena | `app/verifactu/sender.py` |
 
@@ -30,6 +30,11 @@ y el segundo registro encadenado (`→ F7B94CFD…2A2B97`).
 ## Activación
 
 *Ajustes → Verifactu*: elegir entorno (pruebas/producción), escribir `ACTIVAR` y pulsar el botón. Requiere NIF y nombre fiscal en el perfil. Irreversible durante el ejercicio (no hay botón de desactivar).
+
+- **Pruebas**: usa la preproducción de la AEAT. Las facturas llevan el QR de preproducción y el texto «ENTORNO DE PRUEBAS»: no son facturas verificables.
+- **Producción**: solo se puede elegir si la instalación tiene configurados el certificado (`VERIFACTU_CERT_PEM`, `VERIFACTU_KEY_PEM`) y el productor del sistema (`VERIFACTU_PRODUCER_*` u `OPERATOR_*`), porque una factura con la leyenda «VERI*FACTU» tiene que remitirse a la AEAT.
+- **De pruebas a producción**: en la misma pantalla, escribiendo `PRODUCCION`. La cadena de huellas de producción empieza de cero (la AEAT no conoce los registros de preproducción); los registros de pruebas se conservan y la integridad se comprueba por entorno.
+- Con registros de producción en el año no se puede cambiar de territorio fiscal hasta el ejercicio siguiente.
 
 ## Remisión a la AEAT
 

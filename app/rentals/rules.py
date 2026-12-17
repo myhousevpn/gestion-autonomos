@@ -274,7 +274,12 @@ def contract_reduction(lease, prop) -> Reduction:
         if lease.price_limit == "debajo":
             options.append((100, "primer alquiler con renta por debajo del límite del índice de referencia"))
         elif lease.price_limit == "igual_superior":
-            options.append((50, "primer alquiler con renta igual o superior al límite del índice de referencia"))
+            # Art. 23.2.b) LIRPF (RDL 29/2026): el 95, el 90 y el 85 % se aplican «cuando no dándose el requisito»
+            # de estar por debajo del límite, la vivienda está en zona tensionada o el inquilino tiene de 18 a 35
+            # años; el 50 % (5.º) es el supuesto residual y, si concurren varios, se aplica el mayor.
+            pct, why = _zone_age(lease, 50)
+            options.append((pct, "primer alquiler con renta igual o superior al límite del índice de referencia"
+                            + (f", {why}" if why else "")))
         else:
             pct, why = _zone_age(lease, 50)
             options.append((pct, "primer alquiler" + (f", {why}" if why else "")))

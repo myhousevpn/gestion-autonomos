@@ -216,21 +216,35 @@ def _desglose_xml(inv: Invoice) -> str:
     reglas de localización (N2). Exenciones del IGIC sin equivalente en la LIVA (REPEP): E6 «Exenta por otros»
     (FAQ para desarrolladores de Verifactu de la AEAT)."""
     from ..fiscal.indirectos import VERIFACTU_TAX
+    from ..fiscal.libros import _calificacion
 
     tax = inv.tax_kind or "IVA"
     impuesto = f"<sum1:Impuesto>{VERIFACTU_TAX.get(tax, '01')}</sum1:Impuesto>"
     parts = []
     for g in inv.vat_breakdown():
         clave = "" if tax == "IPSI" else "<sum1:ClaveRegimen>{}</sum1:ClaveRegimen>"
-        if inv.operation_kind in {"exenta"}:
+        clave_regimen = "02" if inv.operation_kind == "exportacion" else "17" if inv.operation_kind == "oss" else "01"
+        # Misma calificación que el libro registro de facturas expedidas (fiscal.libros._calificacion): las
+        # exportaciones y las entregas intracomunitarias de BIENES son operaciones exentas (E2, art. 21 LIVA; E5,
+        # art. 25 LIVA); N2 queda para los servicios no sujetos por reglas de localización.
+        exenta = ""
+        if inv.operation_kind == "exenta":
+            exenta = "E1" if tax == "IVA" else "E6"
+        elif tax == "IVA" and inv.operation_kind in {"intracomunitaria", "exportacion"}:
+            exenta = _calificacion(inv)[1]
+        if exenta:
             parts.append(
-                "<sum1:DetalleDesglose>" + impuesto + clave.format("01") +
-                f"<sum1:OperacionExenta>{'E1' if tax == 'IVA' else 'E6'}</sum1:OperacionExenta>"
+                "<sum1:DetalleDesglose>" + impuesto + clave.format(clave_regimen) +
+                f"<sum1:OperacionExenta>{exenta}</sum1:OperacionExenta>"
                 f"<sum1:BaseImponibleOimporteNoSujeto>{fmt_amount(g['base'])}</sum1:BaseImponibleOimporteNoSujeto>"
                 "</sum1:DetalleDesglose>")
             continue
-        clave_regimen = "02" if inv.operation_kind == "exportacion" else "17" if inv.operation_kind == "oss" else "01"
-        calif = "N2" if inv.operation_kind == "oss" else CALIFICACION.get(inv.operation_kind, "S1")
+        if inv.operation_kind == "oss":
+            calif = "N2"
+        elif tax == "IVA" and inv.operation_kind == "no_sujeta":
+            calif = _calificacion(inv)[0]  # N2 si el cliente es de fuera de España (localización), N1 en otro caso
+        else:
+            calif = CALIFICACION.get(inv.operation_kind, "S1")
         body = ("<sum1:DetalleDesglose>" + impuesto + clave.format(clave_regimen) +
                 f"<sum1:CalificacionOperacion>{calif}</sum1:CalificacionOperacion>")
         if calif == "S1":

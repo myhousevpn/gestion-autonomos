@@ -197,16 +197,17 @@ def obligations(p) -> Summary:
         why = ("Como actividad empresarial no puedes acogerte a la exención del 70 %." if p.tipo_actividad in
                {"empresarial", "comercio_minorista"} else
                "Menos del 70 % de tus ingresos del año pasado llevó retención.")
-        pct = soc.irpf_pf_rate(date.today().year, p.cifra_negocios_anterior)
+        pct = soc.irpf_pf_rate(date.today().year, p.cifra_negocios_anterior, p.fecha_alta)
         add(Obligation("130", "Pago fraccionado de IRPF", "Abril, julio, octubre y enero", True,
                        f"Actividad {tipo} en estimación directa: adelantas el {pct:g} % del beneficio acumulado. {why}",
-                       note="Desde 2027 (RDL 43/2026): 19 % si tu cifra de negocios del año anterior fue inferior a "
-                            "250.000 €, y sin pagos fraccionados si fue inferior a 85.000 € y tu última Renta salió a "
-                            "devolver al menos lo que pagaste a cuenta. Indica tu cifra de negocios en Mi perfil."))
+                       note="Desde 2027 (RDL 43/2026): 19 % si la cifra de negocios de tu última Renta presentada "
+                            "antes del 1 de abril (para 2027, la de 2025) fue inferior a 250.000 € o si entonces aún "
+                            "no ejercías la actividad; y sin pagos fraccionados si fue inferior a 85.000 € y esa "
+                            "Renta salió a devolver al menos lo que pagaste a cuenta. Indica esa cifra en Mi perfil."))
     elif soc.irpf_pf_exempt(date.today().year, p.cifra_negocios_anterior, p.renta_anterior_a_devolver):
         add(Obligation("130", "Pago fraccionado de IRPF", "—", False,
-                       "Exento desde 2027: tu cifra de negocios del año anterior fue inferior a 85.000 € y tu última "
-                       "Renta salió a devolver al menos lo pagado a cuenta (art. 109.2 RIRPF, RDL 43/2026)."))
+                       "Exento desde 2027: la cifra de negocios de tu última Renta presentada fue inferior a "
+                       "85.000 € y salió a devolver al menos lo pagado a cuenta (art. 109.2 RIRPF, RDL 43/2026)."))
     else:
         add(Obligation("130", "Pago fraccionado de IRPF", "—", False,
                        "Exento: al menos el 70 % de tus ingresos profesionales del año anterior llevó retención "

@@ -75,7 +75,7 @@ def test_generate_year_prorates_and_flat_rate(app, user):
     p.flat_rate_months, p.kind = 0, "societario"
     db.session.commit()
     generate_year(user.id, 2026)
-    assert SocialSecurityPayment.query.filter_by(user_id=user.id, year=2026, month=6).one().base == D("1424.00")
+    assert SocialSecurityPayment.query.filter_by(user_id=user.id, year=2026, month=6).one().base == D("1424.40")  # base mínima del grupo 7 (art. 308.1.a regla 4.ª LGSS)
 
 
 def test_mark_paid_registers_deductible_expense_once(app, user):

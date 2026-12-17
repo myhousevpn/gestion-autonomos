@@ -85,9 +85,14 @@ def next_business_day(d: date) -> date:
     return d
 
 
+# Inicio de la campaña de Renta de cada ejercicio (calendario del contribuyente de la AEAT)
+RENTA_START = {2026: date(2027, 4, 6)}
+
+
 def _mk(model: str, fy: int, period: str, start: date, end: date, domic: bool = True,
-        approximate: bool = False) -> Deadline:
-    end = next_business_day(end)
+        approximate: bool = False, roll: bool = True) -> Deadline:
+    if roll:  # el plazo que acaba en sábado, domingo o festivo pasa al primer día hábil siguiente
+        end = next_business_day(end)
     return Deadline(model=model, fiscal_year=fy, period=period, start=start, end=end,
                     domiciliation_end=(end - timedelta(days=5)) if domic else None,
                     approximate=approximate)
@@ -198,8 +203,11 @@ def deadlines_for_fiscal_year(fy: int, models: list[str] | None = None) -> list[
             feb_end = date(fy + 1, 3, 1) - timedelta(days=1)
             out.append(_mk(model, fy, "0A", date(fy + 1, 2, 1), feb_end, domic=False))
         elif model == "100":
-            d = _mk(model, fy, "0A", date(fy + 1, 4, 1), date(fy + 1, 6, 30), approximate=True)
-            d.notes.append("La AEAT publica cada año la fecha exacta de inicio de la campaña de Renta.")
+            # Inicio de campaña publicado por la AEAT (calendario del contribuyente); si aún no consta, aproximado.
+            start = RENTA_START.get(fy)
+            d = _mk(model, fy, "0A", start or date(fy + 1, 4, 1), date(fy + 1, 6, 30), approximate=start is None)
+            if start is None:
+                d.notes.append("La AEAT publica cada año la fecha exacta de inicio de la campaña de Renta.")
             out.append(d)
         elif model == "420":
             # ATC: 1-20 de abril, julio y octubre; enero completo. Domiciliación: 15 primeros días (20 en enero).
@@ -220,9 +228,15 @@ def deadlines_for_fiscal_year(fy: int, models: list[str] | None = None) -> list[
                            "más temprano).")
             out.append(d)
         elif model == "369":
-            for q, (m, last) in enumerate([(4, 30), (7, 31), (10, 31)], start=1):
-                out.append(_mk(model, fy, f"{q}T", date(fy, m, 1), date(fy, m, last), domic=False))
-            out.append(_mk(model, fy, "4T", date(fy + 1, 1, 1), date(fy + 1, 1, 31), domic=False))
+            # Ventanilla única: el plazo acaba el último día del mes siguiente al trimestre AUNQUE sea sábado,
+            # domingo o festivo (art. 369 septies Directiva 2006/112/CE; calendario del contribuyente de la AEAT).
+            ends = [(f"{q}T", date(fy, m, 1), date(fy, m, last)) for q, (m, last) in
+                    enumerate([(4, 30), (7, 31), (10, 31)], start=1)] + [("4T", date(fy + 1, 1, 1), date(fy + 1, 1, 31))]
+            for per, start, end in ends:
+                d = _mk(model, fy, per, start, end, domic=False, roll=False)
+                if end.weekday() >= 5:
+                    d.notes.append("Este plazo no se amplía aunque termine en fin de semana o festivo.")
+                out.append(d)
         elif model in {"720", "721"}:
             out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 3, 31), domic=False))
     for d in out:

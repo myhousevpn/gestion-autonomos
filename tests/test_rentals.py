@@ -215,7 +215,13 @@ def test_pre_rental_repairs_carry_forward_and_expire(app, user):
     (dict(contract_date=date(2026, 12, 1), previous_rent=D("1000"), monthly_rent=D("1300")), 15),
     (dict(contract_date=date(2026, 12, 1), first_rental=True, price_limit="debajo"), 100),
     (dict(contract_date=date(2026, 12, 1), first_rental=True, tense_zone=True), 90),
-    (dict(contract_date=date(2026, 12, 1), first_rental=True, price_limit="igual_superior", tense_zone=True), 50),
+    # renta igual o superior al límite: 95/90/85 % si hay zona tensionada o inquilino joven (art. 23.2.b 2.º-4.º
+    # «cuando no dándose el requisito» de estar por debajo del límite) y 50 % si no (5.º); se aplica la mayor
+    (dict(contract_date=date(2026, 12, 1), first_rental=True, price_limit="igual_superior", tense_zone=True), 90),
+    (dict(contract_date=date(2026, 12, 1), first_rental=True, price_limit="igual_superior", tense_zone=True,
+          young_tenant=True), 95),
+    (dict(contract_date=date(2026, 12, 1), first_rental=True, price_limit="igual_superior", young_tenant=True), 85),
+    (dict(contract_date=date(2026, 12, 1), first_rental=True, price_limit="igual_superior"), 50),
     (dict(contract_date=date(2026, 12, 1), first_rental=True), 50),
     (dict(contract_date=date(2026, 12, 1), first_rental=True, price_limit="debajo", large_holder=True), 0),
     (dict(contract_date=date(2026, 12, 1), large_holder=True, social_rental=True, rehabilitated=True), 70),

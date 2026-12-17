@@ -80,13 +80,30 @@ P2026 = Params(
     fuentes=("orden-cotizacion-2026", "rdl-3-2026", "smi-2026", "lgss", "reglamento-cotizacion"),
 )
 
+# 2027: lo que ya fija la ley sin esperar a la orden de cotización
+#   · SMI de 2027 y, con él, la base mínima: SMI + 1/6 (art. 19.2 LGSS) = 1.286 × 7/6 = 1.500,33 €/mes;
+#     por día y por hora se actualiza en la misma proporción (50,01 €/día y 9,04 €/hora).
+#   · MEI del 1 % (DT 43.ª LGSS) y cotización de solidaridad del 1,38 / 1,50 / 1,75 % (DT 42.ª LGSS), repartidos
+#     entre empresa y trabajador en la proporción de las contingencias comunes.
+# El resto (base máxima, mínimas de los grupos 1 y 2, tipos) sigue con los valores de 2026 hasta que se publique.
+_MIN_2027 = D("1500.33")
 P2027 = replace(
     P2026, year=2027, smi_mes=D("1286.00"), smi_dia=D("42.87"), smi_anual=D("18004.00"),
-    mei=(D("0.83"), D("0.17")), provisional=True,
+    bases_min_mes={g: max(v, _MIN_2027) for g, v in P2026.bases_min_mes.items()},
+    base_min_dia=D("50.01"),
+    bases_min_hora={g: max(v, D("9.04")) for g, v in P2026.bases_min_hora.items()},
+    tope_min_atep=_MIN_2027,
+    mei=(D("0.83"), D("0.17")),
+    solidaridad=((D("0"), D("510.12"), D("1.15"), D("0.23")),
+                 (D("510.12"), D("2550.60"), D("1.25"), D("0.25")),
+                 (D("2550.60"), None, D("1.46"), D("0.29"))),
+    provisional=True,
     fuentes=("smi-2027", "lgss", "orden-cotizacion-2026", "reglamento-cotizacion"),
-    avisos=("Bases y tipos de cotización provisionales: la orden de cotización de 2027 no se ha publicado. Se "
-            "aplican los de 2026 (prorrogados) y el MEI del 1 % de la DT 43.ª LGSS (reparto proporcional "
-            "0,83 % empresa / 0,17 % trabajador). Revisa las nóminas cuando se publique la orden.",),
+    avisos=("Cotización de 2027 provisional: la orden de cotización de 2027 no se ha publicado. Ya se aplican lo "
+            "que fija la ley —la base mínima de 1.500,33 € (SMI de 2027 más un sexto, art. 19.2 LGSS), el MEI del "
+            "1 % (DT 43.ª LGSS) y la cotización de solidaridad del 1,38 / 1,50 / 1,75 % (DT 42.ª LGSS)— y, para lo "
+            "demás (base máxima, mínimas de los grupos 1 y 2, tipos), los valores de 2026. Revisa las nóminas "
+            "cuando se publique la orden.",),
 )
 
 _BY_YEAR = {2026: P2026, 2027: P2027}

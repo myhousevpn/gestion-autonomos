@@ -138,6 +138,7 @@
 
 <section class="landing-section pt-0">
   <div class="gp-panel text-center py-5">
+    <img src="{{ url_for('static', filename='img/logo-192.png') }}" alt="" width="84" height="84" class="mb-3">
     <h2 class="fw-bold mb-2" style="letter-spacing:-.6px">¿Empezamos?</h2>
     <p class="text-muted mb-4">Entra con tu correo y tu código de doble factor.</p>
     <a class="btn btn-gold landing-cta" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>

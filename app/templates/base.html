@@ -11,6 +11,10 @@
   <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
   <meta name="theme-color" content="#1a1a1a">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='img/site.webmanifest') }}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}app{% endblock %}{{ ' public-body' if not current_user.is_authenticated }}">
@@ -27,7 +31,7 @@
       {% if brand and brand.logo_filename %}
         <img src="{{ url_for('settings.logo') }}" alt="Logo" class="brand-logo">
       {% else %}
-        <span class="brand-mark"><i class="bi bi-briefcase-fill"></i></span>
+        <span class="brand-mark brand-mark-logo"><img src="{{ url_for('static', filename='img/logo-192.png') }}" alt="" width="42" height="42"></span>
       {% endif %}
       <span class="brand-name text-truncate">{{ app_name }}</span>
       <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Cerrar"></button>
@@ -116,7 +120,7 @@
   <header class="public-header">
     <div class="public-header-inner">
       <a class="public-logo" href="{{ url_for('main.root') }}" aria-label="Inicio">
-        <span class="brand-mark"><i class="bi bi-briefcase-fill"></i></span>
+        <span class="brand-mark brand-mark-logo"><img src="{{ url_for('static', filename='img/logo-192.png') }}" alt="Gestión Autónomos" width="42" height="42"></span>
       </a>
       <a class="public-title text-decoration-none" href="{{ url_for('main.root') }}">
         <strong>Gestión Autónomos</strong>

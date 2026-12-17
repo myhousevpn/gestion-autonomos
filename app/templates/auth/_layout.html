@@ -4,7 +4,13 @@
 <div class="auth-wrap">
   <div class="card auth-card shadow-sm">
     <div class="card-body">
-      <div class="auth-logo"><i class="bi bi-{% block auth_icon %}shield-lock{% endblock %}"></i></div>
+      {# Por defecto, el logotipo; las pantallas de 2FA lo cambian por su icono con el bloque auth_icon #}
+      {% set icon %}{% block auth_icon %}{% endblock %}{% endset %}
+      {% if icon | trim %}
+        <div class="auth-logo"><i class="bi bi-{{ icon | trim }}"></i></div>
+      {% else %}
+        <div class="auth-logo auth-logo-img"><img src="{{ url_for('static', filename='img/logo-192.png') }}" alt="Gestión Autónomos" width="72" height="72"></div>
+      {% endif %}
       {% block auth_body %}{% endblock %}
     </div>
   </div>

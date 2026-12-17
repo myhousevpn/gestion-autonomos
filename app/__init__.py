@@ -153,7 +153,7 @@ def _register_context(app: Flask) -> None:
 def _register_guards(app: Flask) -> None:
     """Enforce password change and profile completion after login."""
 
-    open_endpoints = {"static", "auth.logout", "auth.change_password", "mcp.endpoint", "mcp.info"}
+    open_endpoints = {"static", "main.favicon", "auth.logout", "auth.change_password", "mcp.endpoint", "mcp.info"}
 
     @app.before_request
     def _force_flows():

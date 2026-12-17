@@ -72,6 +72,9 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: var(--gp-dark); le
   box-shadow: 0 3px 12px rgba(0,0,0,.35), 0 0 0 2px rgba(255,193,7,.15); transition: all var(--gp-ease); font-size: 1.2rem; }
 .sidebar-brand:hover .brand-mark { transform: scale(1.08) rotate(-5deg); box-shadow: 0 4px 18px rgba(255,193,7,.25), 0 0 0 3px rgba(255,193,7,.25); }
 .brand-logo { box-shadow: 0 0 0 2px rgba(255,193,7,.2); }
+/* Logotipo de la app: sobre fondo oscuro va en una ficha blanca (la «A» es negra) */
+.brand-mark-logo { background: #fff; padding: 5px; overflow: hidden; }
+.brand-mark-logo img, .auth-logo-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .brand-name { font-weight: 800; font-size: 1.02rem; letter-spacing: -.4px;
   background: linear-gradient(135deg, #fff 0%, var(--gp-yellow-light) 45%, #fff 100%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
@@ -326,6 +329,7 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: var(--gp-dark); le
 .auth-card { border-left: 4px solid var(--gp-yellow); border-radius: var(--gp-radius-lg); box-shadow: var(--gp-shadow-md) !important; overflow: hidden; }
 .auth-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--gp-yellow), #3b82f6, var(--gp-yellow)); }
 .auth-logo { background: var(--gp-dark); color: var(--gp-yellow); box-shadow: 0 3px 12px rgba(0,0,0,.25), 0 0 0 3px rgba(255,193,7,.2); }
+.auth-logo-img { width: 72px; height: 72px; background: transparent; box-shadow: none; border-radius: 0; }
 
 /* Visor de documentos */
 .doc-viewer-body { background: var(--gp-dark); }

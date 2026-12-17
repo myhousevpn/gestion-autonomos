@@ -28,6 +28,14 @@ def root():
     return render_template("main/landing.html")
 
 
+@bp.route("/favicon.ico")
+def favicon():
+    """Los navegadores lo piden en la raíz (p. ej. al abrir un PDF): se sirve el del logotipo."""
+    from flask import current_app, send_from_directory
+
+    return send_from_directory(current_app.static_folder, "img/favicon.ico", mimetype="image/x-icon", max_age=86400)
+
+
 @bp.route("/privacidad")
 def privacy():
     from flask import current_app

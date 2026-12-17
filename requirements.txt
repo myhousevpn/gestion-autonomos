@@ -30,3 +30,4 @@ lxml>=5
 
 # Desarrollo / tests
 pytest>=8
+pypdf>=4                   # lee los PDF generados en los tests

@@ -231,10 +231,15 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     # Verifactu QR
     alta = next((r for r in getattr(inv, "verifactu_records", []) if r.record_type == "alta"), None)
     if alta and alta.qr_url:
+        # La leyenda solo es cierta si el registro se remite a la AEAT (art. 21 Orden HAC/1177/2024): en el entorno
+        # de pruebas el QR apunta a la preproducción y la factura NO es verificable.
+        if alta.environment == "produccion":
+            legend = [_p("VERI*FACTU", st["b"]), _p("Factura verificable en la sede electrónica de la AEAT", st["s"])]
+        else:
+            legend = [_p("ENTORNO DE PRUEBAS", st["b"]),
+                      _p("QR de la preproducción de la AEAT. Documento sin validez como factura verificable.", st["s"])]
         qr_block = Table([[[_p("QR tributario:", st["s"]), _qr_image(alta.qr_url)],
-                           [_p("VERI*FACTU", st["b"]),
-                            _p("Factura verificable en la sede electrónica de la AEAT", st["s"]),
-                            _p(f"Huella: {alta.hash[:16]}…", st["s"])]]],
+                           legend + [_p(f"Huella: {alta.hash[:16]}…", st["s"])]]],
                          colWidths=[40 * mm, 138 * mm])
         qr_block.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
         story = [qr_block, Spacer(1, 2 * mm)] + story  # QR al principio, como recomienda la AEAT

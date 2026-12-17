@@ -57,6 +57,10 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     last_login_at = db.Column(db.DateTime)
 
+    # Aceptación de las condiciones de uso y la política de privacidad (versión: legal.operator.LEGAL_VERSION)
+    terms_version = db.Column(db.String(20))
+    terms_accepted_at = db.Column(db.DateTime)
+
     profile = db.relationship("TaxProfile", uselist=False, back_populates="user", cascade="all, delete-orphan")
     settings = db.relationship("UserSettings", uselist=False, back_populates="user", cascade="all, delete-orphan")
     recovery_codes = db.relationship("RecoveryCode", back_populates="user", cascade="all, delete-orphan")

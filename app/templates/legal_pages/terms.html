@@ -1,0 +1,71 @@
+{% extends 'legal_pages/_layout.html' %}
+{% block legal_title %}Condiciones de uso{% endblock %}
+{% block legal_body %}
+<p>Estas condiciones regulan el uso de la aplicación «Gestión Autónomos» (la «aplicación») que presta el titular identificado en el <a href="{{ url_for('main.legal_notice') }}">Aviso legal</a>{% if op.name %} ({{ op.name }}){% endif %}. Al acceder con tu cuenta aceptas estas condiciones y la <a href="{{ url_for('main.privacy') }}">Política de privacidad y cookies</a>.</p>
+
+<h2>1. Qué es la aplicación</h2>
+<p>Una herramienta de gestión para trabajadores autónomos y microempresas en España: facturas y presupuestos, gastos, documentos, contabilidad, preparación de modelos tributarios, nóminas, alquileres y avisos de plazos. La aplicación <strong>prepara</strong> cálculos, borradores y ficheros; <strong>no presenta</strong> declaraciones ni realiza trámites en tu nombre: eso lo haces tú en la sede electrónica de cada administración.</p>
+
+<h2>2. Tu cuenta</h2>
+<ul>
+  <li>Las cuentas las crea el titular o su administrador. El acceso exige contraseña y doble factor de autenticación (2FA).</li>
+  <li>Eres responsable de custodiar tu contraseña, tu aplicación de autenticación, tus códigos de recuperación y los tokens de acceso que generes, y de todo lo que se haga con ellos. Si sospechas de un acceso no autorizado, cambia la contraseña, revoca los tokens y avisa al titular.</li>
+  <li>Debes facilitar datos fiscales veraces y mantenerlos actualizados: de ellos dependen los cálculos y el contenido de tus facturas.</li>
+</ul>
+
+<h2>3. Los cálculos son una ayuda, no un asesoramiento</h2>
+<ul>
+  <li>Los importes, plazos, avisos y explicaciones se obtienen de los datos que introduces y de las reglas generales de la normativa, cuya fuente oficial se enlaza en cada pantalla. <strong>No constituyen asesoramiento fiscal, laboral, contable ni jurídico</strong> y no tienen en cuenta todas las circunstancias particulares de cada caso.</li>
+  <li>Eres tú, como obligado tributario y, en su caso, como empleador, quien responde del contenido de tus facturas, libros, declaraciones, nóminas y cotizaciones, y de presentarlas en plazo. Revisa siempre los resultados antes de usarlos y consulta a un profesional cuando tengas dudas.</li>
+  <li>Las normas, tipos, bases y plazos cambian. Cuando los de un ejercicio todavía no están publicados, la aplicación usa los últimos conocidos y lo indica; comprueba el dato en la fuente oficial enlazada.</li>
+</ul>
+
+<h2>4. Facturación, VERI*FACTU y TicketBAI</h2>
+<ul>
+  <li>El emisor de las facturas eres tú. Una factura emitida no se puede modificar ni borrar: se corrige con una factura rectificativa, como exige el Reglamento de facturación (Real Decreto 1619/2012).</li>
+  <li>Si activas VERI*FACTU o tributas en un territorio con TicketBAI, los registros de facturación se generan encadenados y son inalterables. En el entorno de pruebas las facturas no son verificables y así lo indican. En el entorno de producción los registros se remiten a la administración tributaria con el certificado electrónico configurado en la instalación: al pasar a producción autorizas al titular a remitirlos en tu nombre, para lo que debe constar el apoderamiento o la colaboración social que la administración exija.</li>
+  <li>La aplicación conserva tus registros mientras tu cuenta exista, pero la obligación legal de conservar facturas, libros y justificantes es tuya: descarga periódicamente una copia desde <em>Ajustes → Seguridad → Exportar mis datos</em>.</li>
+</ul>
+
+<h2>5. Asistente de inteligencia artificial (MCP)</h2>
+<ul>
+  <li>Conectar un asistente de IA es opcional. Si lo haces, el asistente podrá consultar —y, con un token de escritura, modificar— los datos de tu cuenta, y esos datos se transmitirán al proveedor del asistente que tú elijas, con el que tú mantienes la relación.</li>
+  <li>Las respuestas de un asistente pueden contener errores. La aplicación indica al asistente que te pida confirmación antes de las acciones irreversibles (emitir, enviar, presentar), pero quien controla el asistente eres tú: revisa siempre lo que propone y empieza con un token de solo lectura.</li>
+  <li>Los datos que el asistente consulte pueden incluir los de tus clientes, proveedores y trabajadores. Tú eliges el proveedor del asistente y respondes de esa comunicación de datos: comprueba sus condiciones y, si trata datos de tus trabajadores, que te ofrezca un contrato de encargo del tratamiento.</li>
+  <li>Puedes revocar cada token en cualquier momento en <em>Ajustes → Integración IA (MCP)</em>.</li>
+</ul>
+
+<h2>6. Datos de tus clientes, proveedores y trabajadores</h2>
+<p>Respecto de los datos personales de terceros que introduces (clientes, proveedores y trabajadores), <strong>tú eres el responsable del tratamiento</strong> y el titular de la aplicación actúa como <strong>encargado del tratamiento</strong> por tu cuenta. Este apartado es el contrato de encargo que exige el artículo 28.3 del Reglamento (UE) 2016/679 (RGPD):</p>
+<ul>
+  <li><strong>Objeto, naturaleza y finalidad:</strong> alojar y tratar esos datos únicamente para prestarte las funciones de la aplicación.</li>
+  <li><strong>Duración:</strong> mientras tu cuenta esté activa.</li>
+  <li><strong>Tipos de datos e interesados:</strong> datos identificativos, fiscales y de contacto de clientes y proveedores; datos identificativos, laborales, económicos, bancarios, de situación familiar y, en su caso, de salud (grado de discapacidad, bajas médicas) de tus trabajadores.</li>
+  <li><strong>Instrucciones:</strong> el titular trata los datos solo siguiendo tus instrucciones, que son las que das al usar la aplicación, y te avisará si considera que alguna infringe la normativa. No transferirá los datos fuera del Espacio Económico Europeo salvo en los términos de la Política de privacidad.</li>
+  <li><strong>Confidencialidad:</strong> las personas con acceso técnico al servidor están sujetas a deber de confidencialidad.</li>
+  <li><strong>Seguridad:</strong> se aplican las medidas descritas en la Política de privacidad (art. 32 RGPD).</li>
+  <li><strong>Subencargados:</strong> autorizas con carácter general al titular a recurrir al proveedor de alojamiento del servidor{% if op.hosting %} ({{ op.hosting }}){% endif %}, con el que mantiene un contrato con las mismas obligaciones. Se te informará de cualquier cambio de proveedor para que puedas oponerte.</li>
+  <li><strong>Asistencia:</strong> el titular te ayudará, en lo que dependa de la aplicación, a atender los derechos de los interesados, a cumplir tus obligaciones de seguridad, a notificar las violaciones de seguridad y a realizar evaluaciones de impacto, y te comunicará sin dilación indebida cualquier violación de la seguridad de los datos de la que tenga conocimiento.</li>
+  <li><strong>Fin del servicio:</strong> podrás exportar tus datos; después se suprimirán, salvo los que una norma obligue a conservar, que quedarán bloqueados hasta que venza el plazo legal.</li>
+  <li><strong>Acreditación:</strong> el titular pondrá a tu disposición la información necesaria para demostrar el cumplimiento de estas obligaciones y permitirá y contribuirá a la realización de auditorías o inspecciones.</li>
+</ul>
+<p>Te corresponde a ti informar a tus clientes, proveedores y trabajadores del tratamiento de sus datos (arts. 13 y 14 RGPD) y contar con una base jurídica para tratarlos.</p>
+
+<h2>7. Uso correcto</h2>
+<p>No está permitido usar la aplicación para fines ilícitos, emitir facturas falsas o por operaciones inexistentes, intentar acceder a datos de otros usuarios, eludir las medidas de seguridad, ni sobrecargar o alterar el servicio. El titular puede suspender las cuentas que incumplan estas condiciones.</p>
+
+<h2>8. Disponibilidad y copias de seguridad</h2>
+<p>El titular procura que la aplicación esté disponible y hace copias de seguridad, pero no garantiza un funcionamiento ininterrumpido: puede haber paradas por mantenimiento, averías o causas ajenas. No dejes los trámites para el último día del plazo y conserva tus propias copias de la documentación importante.</p>
+
+<h2>9. Responsabilidad</h2>
+<p>La aplicación se ofrece como herramienta de apoyo. En la medida que permita la ley, el titular no responde de los recargos, sanciones, intereses u otros perjuicios derivados de datos incorrectos o incompletos introducidos por el usuario, de no haber revisado los resultados, de presentaciones fuera de plazo, de cambios normativos aún no incorporados o del uso de asistentes de IA de terceros. Esta limitación no se aplica en caso de dolo o culpa grave del titular ni restringe los derechos que una norma imperativa reconozca al usuario.</p>
+
+<h2>10. Baja y conservación de los datos</h2>
+<p>Puedes pedir la baja de tu cuenta al titular en cualquier momento{% if op.email %}, escribiendo a <a href="mailto:{{ op.email }}">{{ op.email }}</a>{% endif %}. Antes, exporta tus datos. Si tu cuenta no contiene documentación sujeta a conservación legal, se suprime por completo. Si contiene facturas, registros de facturación, nóminas, seguros sociales o registro de jornada dentro de los plazos legales, la cuenta se desactiva y esos datos quedan bloqueados, sin más uso que su conservación, hasta que venzan los plazos indicados en la Política de privacidad; entonces se suprimen.</p>
+
+<h2>11. Cambios en estas condiciones</h2>
+<p>Si las condiciones cambian de forma relevante se publicará una nueva versión y la aplicación te pedirá que la aceptes al iniciar sesión. La fecha y la versión aceptadas quedan registradas en tu cuenta.</p>
+
+<h2>12. Legislación aplicable y jurisdicción</h2>
+<p>Estas condiciones se rigen por la ley española. Para cualquier controversia, las partes se someten a los juzgados y tribunales del domicilio del titular, salvo que una norma imperativa establezca otro fuero.</p>
+{% endblock %}

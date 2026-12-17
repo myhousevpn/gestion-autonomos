@@ -87,9 +87,17 @@ def qr_url(nif, num_serie, fecha, importe, environment: str = "produccion") -> s
 # ---------------------------------------------------------------------------
 # Chain helpers
 # ---------------------------------------------------------------------------
-def last_record(user_id: int) -> VerifactuRecord | None:
-    return (VerifactuRecord.query.filter_by(user_id=user_id)
-            .order_by(VerifactuRecord.chain_seq.desc()).first())
+def last_record(user_id: int, environment: str | None = None) -> VerifactuRecord | None:
+    """Último registro del usuario; con ``environment``, el último de la cadena de ese entorno.
+
+    Cada entorno (pruebas y producción) tiene su propia cadena de huellas: la AEAT de producción no conoce los
+    registros de preproducción, así que el primero de producción no puede encadenarse con ellos. El número de
+    secuencia sí es único y correlativo para todos los registros del usuario.
+    """
+    q = VerifactuRecord.query.filter_by(user_id=user_id)
+    if environment:
+        q = q.filter_by(environment=environment)
+    return q.order_by(VerifactuRecord.chain_seq.desc()).first()
 
 
 def is_enabled(user_id: int) -> bool:
@@ -102,6 +110,29 @@ def is_enabled(user_id: int) -> bool:
     return applies(user_id) is None
 
 
+def production_blockers() -> list[str]:
+    """Lo que falta en la instalación para emitir facturas verificables de verdad (entorno de producción)."""
+    from .sender import certificate_configured
+
+    cfg = current_app.config
+    out = []
+    if not certificate_configured():
+        out.append("el certificado electrónico para remitir los registros a la AEAT (VERIFACTU_CERT_PEM y "
+                   "VERIFACTU_KEY_PEM)")
+    if not (cfg.get("VERIFACTU_PRODUCER_NIF") or cfg.get("OPERATOR_NIF")):
+        out.append("los datos del productor del sistema para la declaración responsable (VERIFACTU_PRODUCER_* u "
+                   "OPERATOR_*)")
+    return out
+
+
+def _check_production() -> None:
+    lack = production_blockers()
+    if lack:
+        raise VerifactuError("No se puede usar el entorno de producción: una factura con la leyenda VERI*FACTU tiene "
+                             "que remitirse a la AEAT y en esta instalación falta " + " y ".join(lack) +
+                             ". Pídeselo al administrador o empieza en el entorno de pruebas.")
+
+
 def activate(user_id: int, environment: str = "pruebas") -> UserSettings:
     """The single switch shown in Settings. Irreversible during the fiscal year."""
     profile = TaxProfile.query.filter_by(user_id=user_id).first()
@@ -110,9 +141,24 @@ def activate(user_id: int, environment: str = "pruebas") -> UserSettings:
     s = UserSettings.query.filter_by(user_id=user_id).first()
     if s.verifactu_enabled:
         return s
+    environment = environment if environment in QR_BASE else "pruebas"
+    if environment == "produccion":
+        _check_production()
     s.verifactu_enabled = True
     s.verifactu_enabled_at = utcnow()
-    s.verifactu_environment = environment if environment in QR_BASE else "pruebas"
+    s.verifactu_environment = environment
+    return s
+
+
+def go_live(user_id: int) -> UserSettings:
+    """Pasa de pruebas a producción. Las facturas siguientes forman una cadena nueva, la que recibe la AEAT."""
+    s = UserSettings.query.filter_by(user_id=user_id).first()
+    if not (s and s.verifactu_enabled):
+        raise VerifactuError("Verifactu no está activado.")
+    if s.verifactu_environment == "produccion":
+        return s
+    _check_production()
+    s.verifactu_environment = "produccion"
     return s
 
 
@@ -120,10 +166,13 @@ def activate(user_id: int, environment: str = "pruebas") -> UserSettings:
 # Records
 # ---------------------------------------------------------------------------
 def producer(profile: TaxProfile) -> tuple[str, str]:
-    """(name, NIF) of the SIF producer: configured company or, if empty, the taxpayer (own development)."""
+    """(nombre, NIF) del productor del sistema: el configurado (VERIFACTU_PRODUCER_*), si no el titular de la
+    instalación (OPERATOR_*) y, solo si no hay ninguno, el propio obligado tributario (desarrollo propio)."""
     cfg = current_app.config
     if cfg.get("VERIFACTU_PRODUCER_NIF"):
         return cfg.get("VERIFACTU_PRODUCER_NAME") or cfg["VERIFACTU_PRODUCER_NIF"], cfg["VERIFACTU_PRODUCER_NIF"]
+    if cfg.get("OPERATOR_NIF"):
+        return cfg.get("OPERATOR_NAME") or cfg["OPERATOR_NIF"], cfg["OPERATOR_NIF"]
     return profile.nombre_fiscal or "", profile.nif or ""
 
 
@@ -255,7 +304,8 @@ def register_alta(inv: Invoice) -> VerifactuRecord | None:
         return None  # already registered
     profile = TaxProfile.query.filter_by(user_id=inv.user_id).first()
     settings = UserSettings.query.filter_by(user_id=inv.user_id).first()
-    prev = last_record(inv.user_id)
+    prev = last_record(inv.user_id, settings.verifactu_environment)
+    seq = getattr(last_record(inv.user_id), "chain_seq", 0) + 1
     cuota = Decimal(inv.vat_total) + Decimal(inv.surcharge_total)
     # ImporteTotal = base + cuotas (sin restar la retención de IRPF)
     importe = Decimal(inv.base_total) + cuota
@@ -272,7 +322,7 @@ def register_alta(inv: Invoice) -> VerifactuRecord | None:
                                     fields["cuota"], fields["importe"], fields["prev"], fields["ts"])
     rec = VerifactuRecord(
         user_id=inv.user_id, invoice_id=inv.id, record_type="alta",
-        chain_seq=(prev.chain_seq + 1) if prev else 1,
+        chain_seq=seq,
         nif_emisor=fields["nif"], num_serie=fields["num_serie"], fecha_expedicion=fields["fecha"],
         tipo_factura=fields["tipo"], cuota_total=fields["cuota"], importe_total=fields["importe"],
         prev_hash=fields["prev"], fecha_hora_huso=fields["ts"], hash=fields["hash"], hash_input=raw,
@@ -292,8 +342,9 @@ def register_anulacion(inv: Invoice) -> VerifactuRecord | None:
     if not alta:
         return None
     profile = TaxProfile.query.filter_by(user_id=inv.user_id).first()
-    settings = UserSettings.query.filter_by(user_id=inv.user_id).first()
-    prev = last_record(inv.user_id)
+    # La anulación va a la cadena del entorno en el que se dio de alta la factura (allí es donde consta).
+    prev = last_record(inv.user_id, alta.environment)
+    seq = getattr(last_record(inv.user_id), "chain_seq", 0) + 1
     ts = now_with_offset()
     h, raw = hash_anulacion(alta.nif_emisor, alta.num_serie, alta.fecha_expedicion, prev.hash if prev else "", ts)
     xml = (
@@ -311,9 +362,9 @@ def register_anulacion(inv: Invoice) -> VerifactuRecord | None:
     )
     rec = VerifactuRecord(
         user_id=inv.user_id, invoice_id=inv.id, record_type="anulacion",
-        chain_seq=(prev.chain_seq + 1) if prev else 1, nif_emisor=alta.nif_emisor, num_serie=alta.num_serie,
+        chain_seq=seq, nif_emisor=alta.nif_emisor, num_serie=alta.num_serie,
         fecha_expedicion=alta.fecha_expedicion, prev_hash=prev.hash if prev else "", fecha_hora_huso=ts,
-        hash=h, hash_input=raw, xml_payload=xml, environment=settings.verifactu_environment,
+        hash=h, hash_input=raw, xml_payload=xml, environment=alta.environment,
     )
     db.session.add(rec)
     return rec
@@ -323,11 +374,11 @@ def verify_chain(user_id: int) -> dict:
     """Recompute every hash and check the links. Returns a report."""
     records = VerifactuRecord.query.filter_by(user_id=user_id).order_by(VerifactuRecord.chain_seq).all()
     errors = []
-    prev_hash = ""
+    last_hash: dict[str, str] = {}  # una cadena por entorno (pruebas / producción)
     for i, r in enumerate(records, start=1):
         if r.chain_seq != i:
             errors.append(f"Salto en la secuencia: se esperaba {i} y aparece {r.chain_seq}.")
-        if r.prev_hash != prev_hash:
+        if r.prev_hash != last_hash.get(r.environment, ""):
             errors.append(f"Registro {r.chain_seq}: la huella anterior no coincide (cadena rota).")
         if r.record_type == "alta":
             h, _ = hash_alta(r.nif_emisor, r.num_serie, r.fecha_expedicion, r.tipo_factura, r.cuota_total,
@@ -336,7 +387,7 @@ def verify_chain(user_id: int) -> dict:
             h, _ = hash_anulacion(r.nif_emisor, r.num_serie, r.fecha_expedicion, r.prev_hash, r.fecha_hora_huso)
         if h != r.hash:
             errors.append(f"Registro {r.chain_seq}: la huella recalculada no coincide (datos alterados).")
-        prev_hash = r.hash
+        last_hash[r.environment] = r.hash
     return {"total": len(records), "ok": not errors, "errors": errors,
             "last_hash": records[-1].hash if records else None}
 

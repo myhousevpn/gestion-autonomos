@@ -9,8 +9,9 @@ se hace:
   * manualmente desde la pantalla Verifactu ("Enviar pendientes"), o
   * con una *Scheduled task* que ejecute ``flask verifactu-send``.
 
-Sin certificado los registros se generan, encadenan y conservan igualmente
-(quedan en estado «pendiente») y el QR de la factura es válido.
+Sin certificado los registros se generan, encadenan y conservan igualmente (quedan en estado «pendiente»),
+pero NO llegan a la AEAT: por eso el entorno de producción —el único en el que la factura lleva la leyenda
+«VERI*FACTU»— exige tener el certificado configurado (ver ``service.production_blockers``).
 """
 from __future__ import annotations
 
@@ -40,12 +41,15 @@ def send_pending(user_id: int) -> dict:
         return {"sent": 0, "error": "No hay certificado configurado (VERIFACTU_CERT_PEM / VERIFACTU_KEY_PEM)."}
     import requests  # local import: only needed when sending
 
-    pending = (VerifactuRecord.query.filter_by(user_id=user_id, submission_status="pendiente")
-               .order_by(VerifactuRecord.chain_seq).limit(BATCH).all())
-    if not pending:
+    first = (VerifactuRecord.query.filter_by(user_id=user_id, submission_status="pendiente")
+             .order_by(VerifactuRecord.chain_seq).first())
+    if not first:
         return {"sent": 0, "error": None}
+    # Cada entorno tiene su cadena y su servicio: un envío solo lleva registros de un mismo entorno.
+    env = first.environment
+    pending = (VerifactuRecord.query.filter_by(user_id=user_id, submission_status="pendiente", environment=env)
+               .order_by(VerifactuRecord.chain_seq).limit(BATCH).all())
     profile = TaxProfile.query.filter_by(user_id=user_id).first()
-    env = pending[0].environment
     envelope = build_envelope(pending, profile)
     cfg = current_app.config
     try:

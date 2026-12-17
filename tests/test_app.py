@@ -375,3 +375,43 @@ def test_mcp_readonly_token(client, app):
     assert "subir_documento" not in names
     r = _rpc(client, raw, "tools/call", {"name": "subir_documento", "arguments": {"contenido_base64": "x"}})
     assert r.json["result"]["isError"]
+
+
+def test_verifactu_production_needs_certificate_and_starts_new_chain(app, auth_client, user):
+    """La leyenda VERI*FACTU solo aparece si el registro se remite a la AEAT: producción exige certificado."""
+    import io
+
+    import pypdf
+
+    def pdf_text(inv):
+        return "".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(
+            auth_client.get(f"/facturas/{inv.id}/pdf").data)).pages)
+
+    s = UserSettings.query.filter_by(user_id=user.id).first()
+    auth_client.post("/verifactu/activar", data={"confirm": "ACTIVAR", "environment": "produccion"})
+    db.session.refresh(s)
+    assert not s.verifactu_enabled  # sin certificado ni productor no se puede activar en producción
+    auth_client.post("/verifactu/activar", data={"confirm": "ACTIVAR", "environment": "pruebas"})
+    c = _client_contact(user.id)
+    a = _issue(auth_client, user, c, d="2026-04-01")
+    text = pdf_text(a)
+    assert "ENTORNO DE PRUEBAS" in text and "VERI*FACTU" not in text
+    auth_client.post("/verifactu/produccion", data={"confirm": "PRODUCCION"})
+    db.session.refresh(s)
+    assert s.verifactu_environment == "pruebas"  # sigue faltando el certificado
+    app.config.update(VERIFACTU_CERT_PEM="/x/cert.pem", VERIFACTU_KEY_PEM="/x/key.pem", OPERATOR_NIF="B12345674",
+                      OPERATOR_NAME="Gestoría Ejemplo SL")
+    auth_client.post("/verifactu/produccion", data={"confirm": "PRODUCCION"})
+    db.session.refresh(s)
+    assert s.verifactu_environment == "produccion"
+    b = _issue(auth_client, user, c, d="2026-04-02")
+    recs = VerifactuRecord.query.order_by(VerifactuRecord.chain_seq).all()
+    assert [(r.chain_seq, r.environment, r.prev_hash) for r in recs] == [(1, "pruebas", ""), (2, "produccion", "")]
+    assert "www2.agenciatributaria.gob.es" in recs[1].qr_url and "<sum1:NIF>B12345674</sum1:NIF>" in recs[1].xml_payload
+    text = pdf_text(b)
+    assert "VERI*FACTU" in text and "ENTORNO DE PRUEBAS" not in text
+    # la anulación de la factura de pruebas sigue la cadena de pruebas; la integridad se comprueba por entorno
+    auth_client.post(f"/facturas/{a.id}/anular")
+    last = VerifactuRecord.query.order_by(VerifactuRecord.chain_seq.desc()).first()
+    assert (last.chain_seq, last.environment, last.prev_hash) == (3, "pruebas", recs[0].hash)
+    assert verify_chain(user.id)["ok"]

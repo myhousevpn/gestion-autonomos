@@ -392,3 +392,18 @@ pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .nav.overflow-auto { scrollbar-width: none; padding-bottom: 2px; scroll-behavior: smooth; }
 .nav.overflow-auto::-webkit-scrollbar { display: none; }
 .nav.overflow-auto .nav-link { white-space: nowrap; }
+
+/* ---------- Textos legales (aviso legal, privacidad, condiciones) ---------- */
+.legal-doc { font-size: .93rem; line-height: 1.65; }
+.legal-doc h2 { font-size: 1.05rem; font-weight: 750; margin: 1.6rem 0 .6rem; }
+.legal-doc ul { padding-left: 1.2rem; }
+.legal-doc li { margin-bottom: .35rem; }
+.legal-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+.legal-nav a { padding: .35rem .9rem; border-radius: 100px; border: 1px solid var(--gp-border); color: var(--gp-text); text-decoration: none;
+  font-weight: 600; font-size: .85rem; background: #fff; }
+.legal-nav a:hover { border-color: var(--gp-yellow); }
+.legal-nav a.active { background: var(--gp-yellow); border-color: var(--gp-yellow); color: var(--gp-dark); }
+.legal-table th[scope="row"] { width: 32%; font-weight: 650; }
+.legal-table thead th { white-space: nowrap; }
+.legal-table td, .legal-table th { vertical-align: top; }
+@media print { .legal-nav, .public-header, .public-footer, .sidebar, .topbar { display: none !important; } .public-body { padding-top: 0; } }

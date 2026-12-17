@@ -1,23 +1,78 @@
-{% extends 'base.html' %}
-{% block title %}Privacidad{% endblock %}
-{% block page_title %}Privacidad y protección de datos{% endblock %}
-{% macro body() %}
-<div class="small">
-  <p>Información básica sobre protección de datos conforme al Reglamento (UE) 2016/679 (RGPD) y la Ley Orgánica 3/2018 (LOPDGDD).</p>
-  <table class="table table-sm">
-    <tr><th style="width:30%">Responsable</th><td>{{ controller or 'El titular de esta instalación de la aplicación (configúralo con la variable PRIVACY_CONTROLLER).' }}</td></tr>
-    <tr><th>Contacto</th><td>{{ contact or '—' }}</td></tr>
-    <tr><th>Finalidad</th><td>Gestionar la facturación, la contabilidad y las obligaciones fiscales y laborales del usuario (autónomo o microempresa): facturas, gastos, documentos, modelos tributarios, nóminas, contratos, seguros sociales, registro de jornada y avisos de plazos. Garantizar la seguridad del acceso (doble factor, registro de auditoría).</td></tr>
-    <tr><th>Base jurídica</th><td>Ejecución del contrato o relación de servicio con el usuario (art. 6.1.b RGPD) y cumplimiento de obligaciones legales de facturación, laborales y de conservación (art. 6.1.c RGPD; Ley General Tributaria, RD 1619/2012, Estatuto de los Trabajadores y LGSS). Los datos de salud de los trabajadores (grado de discapacidad del modelo 145, bajas médicas) se tratan solo para cumplir obligaciones laborales, fiscales y de Seguridad Social (art. 9.2.b RGPD). Interés legítimo en la seguridad del servicio (art. 6.1.f).</td></tr>
-    <tr><th>Datos tratados</th><td>Datos identificativos y fiscales del usuario; datos de clientes y proveedores que el usuario introduce (nombre, NIF, domicilio, contacto); datos de sus trabajadores (identificativos, número de afiliación, IBAN, situación familiar y discapacidad del modelo 145, contrato, salario, nóminas, bajas médicas y registro de jornada); facturas y documentos; direcciones IP y eventos de seguridad.</td></tr>
-    <tr><th>Conservación</th><td>Facturas, registros de facturación y libros: al menos 4 años desde el fin del plazo de presentación de la declaración correspondiente (art. 66 y 70 LGT) y 6 años a efectos mercantiles (art. 30 Código de Comercio). Los registros Verifactu y TicketBAI no pueden suprimirse. Nóminas, seguros sociales y registro de jornada: 4 años (art. 21 LISOS y art. 34.9 ET). Registro de auditoría: mientras la cuenta esté activa.</td></tr>
-    <tr><th>Destinatarios</th><td>No se ceden datos a terceros salvo obligación legal. Si el usuario activa la remisión Verifactu, los registros se envían a la Agencia Estatal de Administración Tributaria; si tributa en el País Vasco y envía sus ficheros TicketBAI, a su Hacienda Foral. La app no envía nada a la Seguridad Social, al SEPE ni a la AEAT sin una acción expresa del usuario. Si conecta un asistente de IA mediante MCP, los datos consultados se transmiten a dicho proveedor bajo su responsabilidad.</td></tr>
-    <tr><th>Encargados</th><td>El proveedor de alojamiento del servidor (p. ej. PythonAnywhere), con el que el responsable debe tener firmado un contrato de encargo (art. 28 RGPD).</td></tr>
-    <tr><th>Derechos</th><td>Acceso, rectificación, supresión, limitación, oposición y portabilidad. La portabilidad está disponible en <em>Ajustes → Seguridad → Exportar mis datos</em>. La supresión está limitada por las obligaciones legales de conservación. Puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).</td></tr>
-    <tr><th>Cookies</th><td>Solo se usa una cookie técnica de sesión, imprescindible para el funcionamiento y la seguridad del servicio (exenta de consentimiento, art. 22.2 LSSI). No hay cookies analíticas ni publicitarias, ni recursos de terceros.</td></tr>
-  </table>
-  <p class="text-muted mb-0">Respecto de los datos de terceros que el usuario introduce (clientes, proveedores y trabajadores), el usuario es el responsable del tratamiento y debe informarles conforme al art. 13 RGPD; el titular de la instalación actúa como encargado del tratamiento (art. 28 RGPD).</p>
-</div>
-{% endmacro %}
-{% block content %}<div class="card"><div class="card-body">{{ body() }}</div></div>{% endblock %}
-{% block public_content %}<div class="container py-4" style="max-width:900px"><div class="card"><div class="card-body"><h1 class="h4 fw-bold">Privacidad y protección de datos</h1>{{ body() }}<a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm mt-3">Volver</a></div></div></div>{% endblock %}
+{% extends 'legal_pages/_layout.html' %}
+{% block legal_title %}Privacidad y cookies{% endblock %}
+{% block legal_body %}
+<p>Información sobre el tratamiento de datos personales conforme al Reglamento (UE) 2016/679 (RGPD) y a la Ley Orgánica 3/2018, de Protección de Datos Personales y garantía de los derechos digitales (LOPDGDD).</p>
+
+<h2>1. Responsable del tratamiento</h2>
+<div class="table-responsive"><table class="table table-sm legal-table">
+  <tr><th scope="row">Responsable</th><td>{% if op.name %}{{ op.name }}{% if op.nif %} · NIF {{ op.nif }}{% endif %}{% else %}{{ pending('OPERATOR_NAME') }}{% endif %}</td></tr>
+  <tr><th scope="row">Domicilio</th><td>{% if op.address %}{{ op.address }}{% else %}{{ pending('OPERATOR_ADDRESS') }}{% endif %}</td></tr>
+  <tr><th scope="row">Contacto</th><td>{% if op.email %}<a href="mailto:{{ op.email }}">{{ op.email }}</a>{% else %}{{ pending('OPERATOR_EMAIL') }}{% endif %}</td></tr>
+  {% if op.dpo %}<tr><th scope="row">Delegado de protección de datos</th><td>{{ op.dpo }}</td></tr>{% endif %}
+</table></div>
+<p>El responsable lo es de los datos de las <strong>cuentas de usuario</strong>. De los datos de terceros que cada usuario introduce (sus clientes, proveedores y trabajadores) el responsable es el propio usuario, y el titular de la aplicación actúa como encargado del tratamiento en los términos del apartado 6 de las <a href="{{ url_for('main.terms') }}">Condiciones de uso</a> (art. 28 RGPD).</p>
+
+<h2>2. Qué datos se tratan, para qué y con qué base jurídica</h2>
+<div class="table-responsive"><table class="table table-sm legal-table">
+  <thead><tr><th scope="col">Datos</th><th scope="col">Finalidad</th><th scope="col">Base jurídica</th></tr></thead>
+  <tbody>
+    <tr><td>Nombre, correo electrónico y credenciales de la cuenta (la contraseña se guarda como resumen irreversible, con el algoritmo Argon2id, y el secreto del doble factor, cifrado)</td><td>Crear y gestionar la cuenta y permitir el acceso seguro</td><td>Ejecución del contrato de servicio (art. 6.1.b RGPD)</td></tr>
+    <tr><td>Datos fiscales y de la actividad del usuario; facturas, gastos, documentos, contabilidad, modelos tributarios, alquileres y bienes declarados</td><td>Prestar las funciones de la aplicación: facturación, cálculo de impuestos, avisos de plazos</td><td>Ejecución del contrato de servicio (art. 6.1.b RGPD). Las obligaciones legales de facturación y conservación (Ley General Tributaria, Real Decreto 1619/2012, Código de Comercio) son del propio usuario, y la aplicación le ayuda a cumplirlas</td></tr>
+    <tr><td>Datos de clientes y proveedores (nombre, NIF, domicilio, contacto) introducidos por el usuario</td><td>Emitir y registrar facturas por cuenta del usuario</td><td>Encargo del tratamiento (art. 28 RGPD); la base jurídica la determina el usuario como responsable</td></tr>
+    <tr><td>Datos de los trabajadores del usuario: identificativos, número de afiliación, IBAN, situación familiar, contrato, salario, nóminas, registro de jornada y, en su caso, grado de discapacidad y bajas médicas</td><td>Calcular nóminas, retenciones y cotizaciones y llevar el registro de jornada por cuenta del usuario</td><td>Encargo del tratamiento (art. 28 RGPD). Los datos de salud se tratan solo para cumplir obligaciones laborales, fiscales y de Seguridad Social del empleador (art. 9.2.b RGPD; Estatuto de los Trabajadores, Ley General de la Seguridad Social y normativa del IRPF)</td></tr>
+    <tr><td>Registro de actividad: dirección IP, fecha y tipo de evento (accesos, intentos fallidos, cambios de contraseña o de doble factor, creación de tokens, emisión de facturas, exportaciones y presentaciones marcadas)</td><td>Proteger las cuentas, detectar accesos indebidos y poder acreditar quién hizo qué</td><td>Interés legítimo en la seguridad del servicio (art. 6.1.f) y obligación de seguridad (art. 32 RGPD)</td></tr>
+    <tr><td>Correo electrónico, si activas los recordatorios</td><td>Enviarte avisos de plazos próximos</td><td>Ejecución del contrato; puedes desactivarlos en Ajustes</td></tr>
+  </tbody>
+</table></div>
+<p>No se elaboran perfiles ni se toman decisiones automatizadas con efectos jurídicos (art. 22 RGPD). No se usan los datos con fines publicitarios.</p>
+
+<h2>3. Conservación</h2>
+<ul>
+  <li><strong>Cuenta:</strong> mientras esté activa. Si al pedir la baja la cuenta no contiene documentación sujeta a conservación legal, se suprime por completo. Si la contiene (facturas, registros de facturación, nóminas, registro de jornada), la cuenta se desactiva y sus datos quedan <strong>bloqueados</strong> (art. 32 LOPDGDD): no se usan para nada más que su conservación a disposición de las administraciones y los tribunales, y se suprimen cuando vencen los plazos siguientes.</li>
+  <li><strong>Facturas, registros de facturación y libros:</strong> 4 años desde el fin del plazo de presentación de la declaración correspondiente (arts. 66 y 70 de la Ley General Tributaria) y 6 años a efectos mercantiles (art. 30 del Código de Comercio). Los registros VERI*FACTU y TicketBAI son inalterables y no pueden suprimirse antes.</li>
+  <li><strong>Nóminas, seguros sociales y registro de jornada:</strong> 4 años (art. 21 de la Ley sobre Infracciones y Sanciones en el Orden Social y art. 34.9 del Estatuto de los Trabajadores).</li>
+  <li><strong>Registro de actividad:</strong> las direcciones IP se borran a los {{ audit_ip_days }} días y los eventos a los {{ audit_days }} días (el plazo de prescripción tributaria de 4 años más un margen), de forma automática.</li>
+</ul>
+
+<h2>4. Destinatarios</h2>
+<ul>
+  <li>No se ceden datos a terceros salvo obligación legal.</li>
+  <li><strong>Administraciones tributarias:</strong> solo por acción expresa del usuario. Si activa la remisión VERI*FACTU, los registros de facturación se envían a la Agencia Estatal de Administración Tributaria; si tributa en el País Vasco y envía sus ficheros TicketBAI, a su Hacienda Foral. La aplicación no envía nada a la Seguridad Social ni al SEPE.</li>
+  <li><strong>Proveedor de alojamiento</strong> (encargado del tratamiento): {% if op.hosting %}{{ op.hosting }}{% else %}el contratado por el titular para alojar el servidor{% endif %}, con contrato de encargo conforme al art. 28 RGPD.</li>
+  <li><strong>Proveedor de correo</strong>, únicamente para enviar los recordatorios si están activados.</li>
+  <li><strong>Asistente de IA (MCP):</strong> solo si el usuario lo conecta por decisión propia. Los datos que el asistente consulte se transmiten al proveedor que el usuario haya elegido, bajo la relación que el usuario mantiene con él; puede tratarse de un proveedor situado fuera del Espacio Económico Europeo.</li>
+</ul>
+
+<h2>5. Transferencias internacionales</h2>
+<p>{% if op.hosting_location %}Los datos se alojan en: <strong>{{ op.hosting_location }}</strong>{% if op.hosting %} (proveedor: {{ op.hosting }}){% endif %}. {% if op.transfers %}{{ op.transfers }} {% endif %}{% else %}El lugar de alojamiento de los datos está {{ pending('HOSTING_LOCATION') }}. {% endif %}Cuando el proveedor de alojamiento, o su personal de soporte, traten datos fuera del Espacio Económico Europeo, la transferencia se ampara en una decisión de adecuación de la Comisión Europea (Reino Unido; Marco de Privacidad de Datos UE‑EE. UU. para las entidades adheridas) o en cláusulas contractuales tipo (arts. 45 y 46 RGPD). Puedes pedir copia de las garantías en el contacto indicado.</p>
+
+<h2>6. Seguridad</h2>
+<ul>
+  <li>Acceso con contraseña (guardada con el algoritmo Argon2id) y doble factor obligatorio; bloqueo temporal tras intentos fallidos.</li>
+  <li>Conexión cifrada (HTTPS) y sesión que caduca a las 8 horas.</li>
+  <li>Cada usuario solo puede acceder a sus propios datos. El administrador de la instalación gestiona las cuentas y no dispone de pantallas para ver las facturas, las nóminas ni los demás datos de negocio de los usuarios; en el registro de actividad ve el detalle de los eventos de seguridad y, de las operaciones de negocio, solo el tipo y la fecha.</li>
+  <li>El administrador puede restablecer la contraseña y el doble factor de una cuenta a petición de su titular; cada restablecimiento queda registrado y obliga al usuario a fijar una contraseña nueva.</li>
+  <li>Quien mantiene el servidor tiene acceso técnico a la base de datos, necesario para las copias de seguridad y el mantenimiento, y está sujeto a deber de confidencialidad.</li>
+  <li>Los documentos subidos se guardan fuera de la zona pública del servidor y se hacen copias de seguridad periódicas.</li>
+  <li>Las violaciones de seguridad que afecten a datos personales se comunican a la Agencia Española de Protección de Datos y a los afectados cuando lo exigen los arts. 33 y 34 RGPD.</li>
+</ul>
+
+<h2>7. Tus derechos</h2>
+<p>Puedes ejercer los derechos de acceso, rectificación, supresión, limitación del tratamiento, oposición y portabilidad:</p>
+<ul>
+  <li><strong>Desde la propia aplicación:</strong> rectifica tus datos en <em>Ajustes</em> y descarga una copia completa en <em>Ajustes → Seguridad → Exportar mis datos</em> (portabilidad, art. 20 RGPD).</li>
+  <li><strong>Escribiendo al responsable</strong>{% if op.email %} a <a href="mailto:{{ op.email }}">{{ op.email }}</a>{% endif %}, indicando el derecho que ejerces. Se responde en el plazo de un mes. La supresión está limitada por las obligaciones de conservación del apartado 3 (art. 17.3.b RGPD).</li>
+  <li>Si eres cliente, proveedor o trabajador de un usuario de la aplicación, dirígete a ese usuario: es el responsable de tus datos.</li>
+</ul>
+<p>Si consideras que el tratamiento no se ajusta a la normativa, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es" target="_blank" rel="noopener">www.aepd.es</a>).</p>
+
+<h2 id="cookies">8. Cookies</h2>
+<p>La aplicación solo usa <strong>una cookie propia y técnica</strong>, imprescindible para iniciar sesión y proteger los formularios. Está exenta de consentimiento (art. 22.2 LSSI) y por eso no se muestra un aviso de cookies.</p>
+<div class="table-responsive"><table class="table table-sm legal-table">
+  <thead><tr><th scope="col">Cookie</th><th scope="col">Titular</th><th scope="col">Finalidad</th><th scope="col">Duración</th></tr></thead>
+  <tbody>
+    <tr><td><code>{{ cookie_name }}</code></td><td>Propia</td><td>Mantener la sesión iniciada, proteger los formularios frente a envíos falsificados (CSRF) y mostrar los avisos de la aplicación</td><td>Hasta cerrar sesión o {{ session_hours }} horas</td></tr>
+  </tbody>
+</table></div>
+<p>No hay cookies analíticas ni publicitarias, ni se cargan recursos de terceros (tipografías, scripts o imágenes): todo se sirve desde este mismo servidor. Tampoco se usa el almacenamiento local del navegador.</p>
+{% endblock %}

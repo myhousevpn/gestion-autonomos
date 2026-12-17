@@ -36,12 +36,58 @@ def favicon():
     return send_from_directory(current_app.static_folder, "img/favicon.ico", mimetype="image/x-icon", max_age=86400)
 
 
-@bp.route("/privacidad")
-def privacy():
+def _legal_context() -> dict:
     from flask import current_app
 
-    return render_template("main/privacy.html", controller=current_app.config.get("PRIVACY_CONTROLLER"),
-                           contact=current_app.config.get("PRIVACY_CONTACT"))
+    from ..legal.operator import operator
+
+    cfg = current_app.config
+    return {"op": operator(), "audit_days": cfg["AUDIT_RETENTION_DAYS"], "audit_ip_days": cfg["AUDIT_IP_RETENTION_DAYS"],
+            "cookie_name": cfg.get("SESSION_COOKIE_NAME", "session"),
+            "session_hours": int(cfg["PERMANENT_SESSION_LIFETIME"].total_seconds() // 3600)}
+
+
+@bp.route("/aviso-legal")
+def legal_notice():
+    """Datos del prestador del servicio (art. 10 LSSI)."""
+    return render_template("legal_pages/notice.html", **_legal_context())
+
+
+@bp.route("/privacidad")
+def privacy():
+    """Información del art. 13 RGPD y política de cookies (art. 22.2 LSSI)."""
+    return render_template("main/privacy.html", **_legal_context())
+
+
+@bp.route("/condiciones")
+def terms():
+    """Condiciones de uso, con el encargo del tratamiento del art. 28 RGPD."""
+    return render_template("legal_pages/terms.html", **_legal_context())
+
+
+@bp.route("/condiciones/aceptar", methods=["GET", "POST"])
+@login_required
+def accept_terms():
+    """Aceptación de las condiciones y la política de privacidad: se pide en el primer acceso y en cada versión nueva."""
+    from flask import flash, request
+
+    from ..extensions import db
+    from ..legal.operator import LEGAL_VERSION
+    from ..models import utcnow
+    from ..security import audit
+
+    if current_user.terms_version == LEGAL_VERSION:
+        return redirect(url_for("main.index"))
+    if request.method == "POST":
+        if request.form.get("accept") != "1":
+            flash("Para usar la aplicación tienes que aceptar las condiciones de uso y la política de privacidad.", "warning")
+        else:
+            current_user.terms_version = LEGAL_VERSION
+            current_user.terms_accepted_at = utcnow()
+            audit("terms_accepted", f"Condiciones de uso y privacidad, versión {LEGAL_VERSION}")
+            db.session.commit()
+            return redirect(url_for("main.index"))
+    return render_template("legal_pages/accept.html", renewal=bool(current_user.terms_version), **_legal_context())
 
 
 @bp.route("/manual")

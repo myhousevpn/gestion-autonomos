@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{# Páginas legales (aviso legal, privacidad y cookies, condiciones de uso): mismas en la parte pública y con sesión #}
+{% block title %}{% block legal_title %}{% endblock %}{% endblock %}
+{% block page_title %}{{ self.legal_title() }}{% endblock %}
+{% macro pending(what) -%}
+  <span class="text-danger">Pendiente de configurar por el titular de esta instalación</span>
+  {%- if current_user.is_authenticated and current_user.is_admin %} <span class="text-muted">(variable <code>{{ what }}</code> del fichero <code>.env</code>)</span>{% endif %}
+{%- endmacro %}
+{% macro legal_nav() %}
+  {% set ep = request.endpoint %}
+  <nav class="legal-nav" aria-label="Textos legales">
+    <a class="{{ 'active' if ep == 'main.legal_notice' }}" href="{{ url_for('main.legal_notice') }}">Aviso legal</a>
+    <a class="{{ 'active' if ep == 'main.privacy' }}" href="{{ url_for('main.privacy') }}">Privacidad y cookies</a>
+    <a class="{{ 'active' if ep == 'main.terms' }}" href="{{ url_for('main.terms') }}">Condiciones de uso</a>
+  </nav>
+{% endmacro %}
+{% macro legal_foot() %}
+  <p class="text-muted small mt-4 mb-0">Versión {{ op.version }} · Última actualización: {{ op.date }}.</p>
+{% endmacro %}
+{% block content %}
+<div class="card legal-doc"><div class="card-body">
+  {{ legal_nav() }}
+  {% block legal_body %}{% endblock %}
+  {{ legal_foot() }}
+</div></div>
+{% endblock %}
+{% block public_content %}
+<div class="container py-4" style="max-width: 900px">
+  <div class="card legal-doc"><div class="card-body">
+    <h1 class="h3 fw-bold mb-3">{{ self.legal_title() }}</h1>
+    {{ legal_nav() }}
+    {{ self.legal_body() }}
+    {{ legal_foot() }}
+  </div></div>
+</div>
+{% endblock %}

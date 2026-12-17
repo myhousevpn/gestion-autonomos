@@ -26,8 +26,14 @@ def client(app):
     return app.test_client()
 
 
-def make_user(email="ana@example.com", role="user", complete=True):
+def make_user(email="ana@example.com", role="user", complete=True, accepted=True):
+    """Usuario de pruebas. Con ``accepted`` ya ha aceptado las condiciones de uso vigentes."""
+    from app.legal.operator import LEGAL_VERSION
+    from app.models import utcnow
+
     u = User(email=email, name="Ana Autónoma", password_hash=hash_password(PASSWORD), role=role)
+    if accepted:
+        u.terms_version, u.terms_accepted_at = LEGAL_VERSION, utcnow()
     db.session.add(u)
     db.session.flush()
     ensure_user_rows(u)

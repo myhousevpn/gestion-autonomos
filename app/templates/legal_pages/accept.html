@@ -1,0 +1,27 @@
+{% extends 'auth/_layout.html' %}
+{% block title %}Condiciones de uso{% endblock %}
+{% block auth_body %}
+<h1 class="h5 text-center fw-bold">{{ 'Hemos actualizado las condiciones' if renewal else 'Antes de empezar' }}</h1>
+<p class="text-muted small">{{ 'Hay una versión nueva de los textos legales.' if renewal else 'Solo te lo pedimos una vez.' }} Léelos con calma; lo esencial es esto:</p>
+<ul class="small ps-3">
+  <li>La aplicación <strong>calcula y prepara</strong>; quien revisa y presenta eres tú. No sustituye a un asesor fiscal o laboral.</li>
+  <li>Tus datos son tuyos: puedes <strong>exportarlos</strong> cuando quieras. No se ceden a terceros ni se usan para publicidad.</li>
+  <li>De los datos de tus clientes, proveedores y trabajadores el <strong>responsable eres tú</strong>; la aplicación los trata por tu encargo.</li>
+  <li>Solo se usa una cookie técnica de sesión.</li>
+</ul>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" name="accept" value="1" id="accept" required>
+    <label class="form-check-label small" for="accept">He leído y acepto las
+      <a href="{{ url_for('main.terms') }}" target="_blank" rel="noopener">Condiciones de uso</a> y la
+      <a href="{{ url_for('main.privacy') }}" target="_blank" rel="noopener">Política de privacidad y cookies</a>
+      (versión {{ op.version }}).</label>
+  </div>
+  <button class="btn btn-primary w-100">Aceptar y continuar</button>
+</form>
+<form method="post" action="{{ url_for('auth.logout') }}" class="mt-2">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn btn-link btn-sm w-100 text-muted">No acepto: cerrar sesión</button>
+</form>
+{% endblock %}

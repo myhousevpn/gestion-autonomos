@@ -68,7 +68,7 @@
     </nav>
     <div class="sidebar-footer">
       <div class="small text-truncate"><i class="bi bi-person-circle"></i> {{ current_user.name }}</div>
-      <div class="small mt-1"><a class="text-secondary" href="{{ url_for('main.privacy') }}">Privacidad</a>{% if brand and brand.verifactu_enabled %} · <a class="text-secondary" href="{{ url_for('verifactu.declaration') }}">Declaración Verifactu</a>{% endif %}</div>
+      <div class="small mt-1"><a class="text-secondary" href="{{ url_for('main.legal_notice') }}">Aviso legal</a> · <a class="text-secondary" href="{{ url_for('main.privacy') }}">Privacidad</a> · <a class="text-secondary" href="{{ url_for('main.terms') }}">Condiciones</a></div>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-sm btn-outline-light w-100 mt-2"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
@@ -153,7 +153,9 @@
   <footer class="public-footer">
     <div class="public-footer-inner">
       <div>
+        <a href="{{ url_for('main.legal_notice') }}">Aviso legal</a><span class="sep">|</span>
         <a href="{{ url_for('main.privacy') }}">Privacidad y cookies</a><span class="sep">|</span>
+        <a href="{{ url_for('main.terms') }}">Condiciones de uso</a><span class="sep">|</span>
         <a href="{{ url_for('auth.login') }}">Iniciar sesión</a>
       </div>
       <div class="small">Gestión Autónomos no es un servicio de la AEAT, la Seguridad Social ni de ninguna administración pública. Los trámites oficiales se hacen en sus sedes electrónicas.</div>

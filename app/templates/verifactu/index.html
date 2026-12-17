@@ -24,7 +24,7 @@
       <form method="post" action="{{ url_for('verifactu.send') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-primary btn-sm mt-1"><i class="bi bi-cloud-upload"></i> Enviar registros pendientes</button></form>
     {% else %}
-      <div class="small">Sin certificado configurado: los registros se generan, encadenan y guardan, y el QR de las facturas es válido. Para remitirlos automáticamente, configura <code>VERIFACTU_CERT_PEM</code> y <code>VERIFACTU_KEY_PEM</code> (ver README).</div>
+      <div class="small">Sin certificado configurado los registros se generan, encadenan y guardan, pero <strong>no se remiten a la AEAT</strong>: la factura no es verificable en su sede y por eso solo se puede usar el entorno de pruebas. {% if current_user.is_admin %}Configura <code>VERIFACTU_CERT_PEM</code> y <code>VERIFACTU_KEY_PEM</code> (ver README).{% else %}Pide al administrador que configure el certificado.{% endif %}</div>
     {% endif %}
   </div></div></div>
 </div>

@@ -36,7 +36,7 @@ from ..social.routes import KINDS as SS_KINDS, apply_ss_profile
 from ..social.services import events_between, generate_year, get_profile, mark_overdue_paid
 from ..utils import parse_date, parse_decimal, period_label, quarter_range
 from ..verifactu import sender
-from ..verifactu.service import activate, verify_chain
+from ..verifactu.service import activate, go_live, verify_chain
 from .billing_tools import _b64, _own, _r, _s, _w
 from .rental_tools import _Form, _attach_b64, _lease_info
 from .tools import _DATE, ToolError, _abs_url, _decode_file
@@ -347,10 +347,19 @@ def activar_verifactu(user: User, args: dict) -> dict:
     if args.get("confirmacion") != "ACTIVAR":
         raise ToolError("Activar Verifactu es irreversible: pide confirmación al usuario y envía confirmacion='ACTIVAR'.")
     env = args.get("entorno", "pruebas")
+    s = UserSettings.query.filter_by(user_id=user.id).first()
+    if s and s.verifactu_enabled and env == "produccion" and s.verifactu_environment != "produccion":
+        go_live(user.id)  # de pruebas a producción (exige certificado y productor configurados)
+        audit("verifactu_enabled", "produccion (desde pruebas)", user_id=user.id)
+        db.session.commit()
+        return {"ok": True, "mensaje": "Verifactu en producción: las facturas que se emitan desde ahora llevan la "
+                                       "leyenda VERI*FACTU y se remiten a la AEAT."}
     activate(user.id, env)
     audit("verifactu_enabled", env, user_id=user.id)
     db.session.commit()
-    return {"ok": True, "mensaje": "Verifactu activado: cada factura emitida genera un registro encadenado con QR."}
+    return {"ok": True, "mensaje": "Verifactu activado: cada factura emitida genera un registro encadenado con QR."
+            + ("" if env == "produccion" else " En el entorno de pruebas las facturas no son verificables en la AEAT; "
+               "para pasar a producción, llama de nuevo con entorno='produccion'.")}
 
 
 def enviar_verifactu(user: User, args: dict) -> dict:
@@ -663,7 +672,10 @@ _r("estado_verifactu", "Estado de Verifactu", "Si está activo, integridad de la
 _r("obtener_registro_verifactu", "Ver un registro Verifactu", "Detalle con huella, QR y XML.", _ID,
    obtener_registro_verifactu, ["id"])
 _w("activar_verifactu", "Activar Verifactu (irreversible)",
-   "Activa el modo Verifactu. Irreversible: confirma antes con el usuario y envía confirmacion='ACTIVAR'.",
+   "Activa el modo Verifactu. Irreversible: confirma antes con el usuario y envía confirmacion='ACTIVAR'. "
+   "entorno='pruebas' usa la preproducción de la AEAT (las facturas NO son verificables y lo indican); "
+   "entorno='produccion' emite facturas con la leyenda VERI*FACTU y exige que la instalación tenga certificado y "
+   "productor configurados. Si ya está activo en pruebas, llamar con entorno='produccion' lo pasa a producción.",
    {"entorno": {"type": "string", "enum": ["pruebas", "produccion"]}, "confirmacion": {"type": "string"}},
    activar_verifactu, ["confirmacion"])
 _w("enviar_verifactu", "Enviar registros Verifactu a la AEAT",

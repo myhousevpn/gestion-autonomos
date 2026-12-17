@@ -208,7 +208,9 @@ def apply_tax_rules(doc, profile, reduced_ok: bool = False) -> None:
                 "tipo reducido».")
     if emitida and doc.tax_kind == "IGIC" and indirectos.is_repep(profile) and doc.operation_kind == "nacional":
         doc.operation_kind = "exenta"  # REPEP: operaciones exentas, sin repercutir IGIC (art. 90 DL 1/2025)
-    if emitida and doc.operation_kind in {"intracomunitaria", "exportacion", "exenta", "no_sujeta"}:
+    # Sin cuota repercutida: exentas, no sujetas y, con inversión del sujeto pasivo, el IVA lo liquida el
+    # destinatario (art. 84.Uno.2.º LIVA): la factura se expide sin IVA y con la mención del art. 6.1.m.
+    if emitida and doc.operation_kind in {"intracomunitaria", "exportacion", "exenta", "no_sujeta", "isp"}:
         for line in doc.lines:
             line.vat_rate = Decimal("0")
             line.surcharge_rate = Decimal("0")

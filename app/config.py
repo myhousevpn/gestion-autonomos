@@ -66,8 +66,15 @@ class Config:
     # --- Rate limiting ----------------------------------------------------
     RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_HEADERS_ENABLED = True
+    # Cabecera con la IP real que pone el proxy inverso (PythonAnywhere y nginx: X-Real-IP).
+    # Vacía = usar la IP de la conexión (solo si la app se expone directamente, sin proxy).
+    CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "X-Real-IP").strip()
     LOGIN_MAX_FAILED = 8               # failed attempts before lockout
     LOGIN_LOCKOUT_MINUTES = 15
+
+    # --- Registro de actividad (auditoría): limitación del plazo de conservación (art. 5.1.e RGPD) ----
+    AUDIT_IP_RETENTION_DAYS = int(os.environ.get("AUDIT_IP_RETENTION_DAYS", "365") or 365)   # después, sin IP
+    AUDIT_RETENTION_DAYS = int(os.environ.get("AUDIT_RETENTION_DAYS", "1825") or 1825)       # después, se borra
 
     # --- 2FA --------------------------------------------------------------
     TOTP_ISSUER = os.environ.get("TOTP_ISSUER", "Gestión Autónomos")
@@ -95,14 +102,29 @@ class Config:
     VERIFACTU_PRODUCER_NAME = os.environ.get("VERIFACTU_PRODUCER_NAME", "")
     VERIFACTU_PRODUCER_NIF = os.environ.get("VERIFACTU_PRODUCER_NIF", "")
     VERIFACTU_PRODUCER_ADDRESS = os.environ.get("VERIFACTU_PRODUCER_ADDRESS", "")
+    # Fecha y lugar en que el productor suscribe la declaración responsable (art. 15 Orden HAC/1177/2024)
+    VERIFACTU_DECLARATION_DATE = os.environ.get("VERIFACTU_DECLARATION_DATE", "")
+    VERIFACTU_DECLARATION_PLACE = os.environ.get("VERIFACTU_DECLARATION_PLACE", "")
 
     # Ficheros AEAT: versión del programa (4 caracteres) y NIF de la entidad desarrolladora
     AEAT_SOFTWARE_VERSION = os.environ.get("AEAT_SOFTWARE_VERSION", "GA10")[:4]
     AEAT_DEVELOPER_NIF = os.environ.get("AEAT_DEVELOPER_NIF", "")
 
-    # Responsable del tratamiento (RGPD) mostrado en la página de privacidad
-    PRIVACY_CONTROLLER = os.environ.get("PRIVACY_CONTROLLER", "")
-    PRIVACY_CONTACT = os.environ.get("PRIVACY_CONTACT", "")
+    # Titular del servicio: prestador (art. 10 LSSI, aviso legal) y responsable del tratamiento (art. 13 RGPD).
+    # PRIVACY_CONTROLLER y PRIVACY_CONTACT son los nombres antiguos de OPERATOR_NAME y OPERATOR_EMAIL.
+    OPERATOR_NAME = os.environ.get("OPERATOR_NAME") or os.environ.get("PRIVACY_CONTROLLER", "")
+    OPERATOR_NIF = os.environ.get("OPERATOR_NIF", "")
+    OPERATOR_ADDRESS = os.environ.get("OPERATOR_ADDRESS", "")
+    OPERATOR_EMAIL = os.environ.get("OPERATOR_EMAIL") or os.environ.get("PRIVACY_CONTACT", "")
+    OPERATOR_REGISTRY = os.environ.get("OPERATOR_REGISTRY", "")   # datos registrales (solo sociedades)
+    DPO_CONTACT = os.environ.get("DPO_CONTACT", "")               # delegado de protección de datos, si lo hay
+    HOSTING_PROVIDER = os.environ.get("HOSTING_PROVIDER", "")     # p. ej. «PythonAnywhere (Anaconda, Inc.)»
+    HOSTING_LOCATION = os.environ.get("HOSTING_LOCATION", "")     # p. ej. «Unión Europea (Fráncfort)» o «EE. UU.»
+    HOSTING_TRANSFERS = os.environ.get("HOSTING_TRANSFERS", "")   # frase sobre transferencias internacionales (art. 13.1.f)
+    OPERATOR_PROFESSIONAL = os.environ.get("OPERATOR_PROFESSIONAL", "")  # colegio y título, si es profesión regulada
+    OPERATOR_PRICING = os.environ.get("OPERATOR_PRICING", "")     # frase sobre el precio del servicio (art. 10.1.f LSSI)
+    PRIVACY_CONTROLLER = OPERATOR_NAME
+    PRIVACY_CONTACT = OPERATOR_EMAIL
 
     # --- Mail (optional, for reminders) -----------------------------------
     MAIL_SERVER = os.environ.get("MAIL_SERVER", "")

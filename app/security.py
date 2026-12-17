@@ -23,7 +23,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from flask import abort, current_app, request
 from flask_login import current_user
 
-from .extensions import db
+from .extensions import db, remote_ip
 from .models import AuditLog, RecoveryCode, User
 
 _ph = PasswordHasher()
@@ -174,13 +174,40 @@ def admin_required(view):
 
 
 def client_ip() -> str:
-    # PythonAnywhere sets X-Real-IP; fall back to remote_addr.
-    return request.headers.get("X-Real-IP") or request.remote_addr or "?"
+    """IP del visitante (la misma que usa el límite de intentos): ver extensions.remote_ip."""
+    return remote_ip()
 
 
 def audit(action: str, detail: str = "", user_id: int | None = None) -> None:
     uid = user_id if user_id is not None else (current_user.id if current_user.is_authenticated else None)
     db.session.add(AuditLog(user_id=uid, action=action, detail=detail[:2000], ip=client_ip()))
+
+
+_last_purge: dict[str, object] = {"day": None}
+
+
+def purge_audit_log(force: bool = False) -> tuple[int, int]:
+    """Aplica el plazo de conservación del registro de actividad (art. 5.1.e RGPD).
+
+    Borra la IP de los eventos con más de AUDIT_IP_RETENTION_DAYS y elimina los de más de AUDIT_RETENTION_DAYS.
+    Se llama en cada inicio de sesión (como mucho una vez al día por proceso) y con ``flask purge-audit``.
+    Devuelve (eventos sin IP, eventos borrados). No hace commit.
+    """
+    from datetime import timedelta
+
+    from .models import utcnow
+
+    today = utcnow().date()
+    if not force and _last_purge["day"] == today:
+        return 0, 0
+    _last_purge["day"] = today
+    cfg = current_app.config
+    now = utcnow()
+    anon = (AuditLog.query.filter(AuditLog.created_at < now - timedelta(days=cfg["AUDIT_IP_RETENTION_DAYS"]),
+                                  AuditLog.ip.isnot(None)).update({"ip": None}, synchronize_session=False))
+    gone = (AuditLog.query.filter(AuditLog.created_at < now - timedelta(days=cfg["AUDIT_RETENTION_DAYS"]))
+            .delete(synchronize_session=False))
+    return anon, gone
 
 
 def register_security_headers(app) -> None:

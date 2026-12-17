@@ -154,6 +154,10 @@ class Env:
             page.fill("input[name=code]", self.totp(email))
             page.click("form button.btn-primary")
             page.wait_for_load_state("networkidle")
+        if "/condiciones/aceptar" in page.url:  # primer acceso: aceptar condiciones de uso y privacidad
+            page.check("input[name=accept]")
+            page.click("form button.btn-primary")
+            page.wait_for_load_state("networkidle")
 
     def go(self, page, path: str):
         page.goto(self.base + path)

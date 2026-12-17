@@ -45,7 +45,8 @@ def create_app(config_name: str | None = None) -> Flask:
     from .extensions import _enable_sqlite_fk
 
     _enable_sqlite_fk(app)
-    migrate.init_app(app, db, render_as_batch=True)
+    # Ruta absoluta: «flask db upgrade» funciona desde cualquier carpeta (tareas programadas, consola web…)
+    migrate.init_app(app, db, directory=str(Path(__file__).resolve().parent.parent / "migrations"), render_as_batch=True)
     csrf.init_app(app)
     login_manager.init_app(app)
     limiter.init_app(app)
@@ -151,9 +152,14 @@ def _register_context(app: Flask) -> None:
 
 
 def _register_guards(app: Flask) -> None:
-    """Enforce password change and profile completion after login."""
+    """Tras iniciar sesión: cambio de contraseña obligatorio y aceptación de las condiciones vigentes."""
 
     open_endpoints = {"static", "main.favicon", "auth.logout", "auth.change_password", "mcp.endpoint", "mcp.info"}
+
+    from .legal.operator import LEGAL_VERSION
+
+    # Los textos legales se pueden leer siempre; el resto exige haber aceptado la versión vigente.
+    legal_endpoints = {"main.accept_terms", "main.terms", "main.privacy", "main.legal_notice"}
 
     @app.before_request
     def _force_flows():
@@ -164,6 +170,8 @@ def _register_guards(app: Flask) -> None:
         if current_user.must_change_password:
             return redirect(url_for("auth.change_password"))
         session.permanent = True
+        if request.endpoint not in legal_endpoints and current_user.terms_version != LEGAL_VERSION:
+            return redirect(url_for("main.accept_terms"))
         return None
 
 

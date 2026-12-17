@@ -15,6 +15,7 @@ from ..models import ApiToken, Invoice, InvoiceSeries, TaxProfile, UserSettings,
 from ..security import audit, generate_recovery_codes, verify_password, verify_totp
 from ..utils import parse_date, parse_decimal
 from ..verifactu import sender
+from ..verifactu.service import production_blockers
 
 bp = Blueprint("settings", __name__, url_prefix="/ajustes")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -54,7 +55,8 @@ def index():
     return render_template("settings/index.html", tab=tab, profile=profile, settings=settings, series=series,
                            tokens=tokens, new_token=new_token, new_codes=new_codes, ccaa=CCAA,
                            activity_keys=ACTIVITY_KEYS,
-                           mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured())
+                           mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured(),
+                           verifactu_blockers=production_blockers())
 
 
 def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
@@ -282,7 +284,12 @@ def export_data():
         data = {
             "exportado": _dt.now().isoformat(timespec="seconds"),
             "usuario": {"email": current_user.email, "nombre": current_user.name, "rol": current_user.role,
-                        "alta": current_user.created_at.isoformat()},
+                        "alta": current_user.created_at.isoformat(),
+                        "ultimo_acceso": current_user.last_login_at.isoformat() if current_user.last_login_at else None,
+                        "condiciones_aceptadas": {
+                            "version": current_user.terms_version,
+                            "fecha": current_user.terms_accepted_at.isoformat() if current_user.terms_accepted_at
+                            else None}},
             "tablas": export_rows(current_user.id),
         }
         z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=1, default=str))
@@ -290,6 +297,9 @@ def export_data():
             path = document_path(doc)
             if path.exists():
                 z.write(path, f"documentos/{doc.id}_{doc.original_name}")
+        logo = logo_file(current_user.id)
+        if logo:
+            z.write(logo, f"logotipo/{logo.name}")
         years = sorted({inv.year for inv in Invoice.query.filter_by(user_id=current_user.id) if inv.year})
         for y in years:
             libros = build_workbook(current_user.id, y)
@@ -297,7 +307,10 @@ def export_data():
         z.writestr("LEEME.txt", "Exportación de tus datos (art. 20 RGPD).\n"
                    "datos.json: todos tus registros en JSON, tabla a tabla (facturas, gastos, contabilidad, "
                    "inmuebles, Seguridad Social, trabajadores, nóminas, jornada, TicketBAI, Verifactu…).\n"
+                   "También incluye los datos de tu cuenta, la fecha en que aceptaste las condiciones, tus tokens "
+                   "de acceso (sin el secreto) y el registro de actividad de tu cuenta.\n"
                    "documentos/: facturas y justificantes originales.\n"
+                   "logotipo/: el logotipo que subiste para tus facturas, si lo hay.\n"
                    "libros_registro/: libros de facturas expedidas y recibidas por ejercicio (formato AEAT).\n")
     audit("data_export", "Exportación completa de datos")
     db.session.commit()

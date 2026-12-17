@@ -135,8 +135,9 @@ def delete_user(user_id):
     user = _get_other_user(user_id)
     blockers = retention_blockers(user.id)
     if blockers:
-        flash("No se puede eliminar: tiene " + "; ".join(blockers) + ". La ley obliga a conservarlos. Puedes "
-              "desactivarlo; antes, ofrécele «Exportar mis datos».", "warning")
+        flash("No se puede eliminar todavía: tiene " + "; ".join(blockers) + ". La ley obliga a conservarlos. "
+              "Desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando "
+              "venzan esos plazos; antes, ofrécele «Exportar mis datos».", "warning")
         return redirect(url_for("admin.users"))
     email = user.email
     folder = current_app.config["UPLOAD_FOLDER"] + f"/{user.id}"
@@ -149,10 +150,20 @@ def delete_user(user_id):
     return redirect(url_for("admin.users"))
 
 
+# Eventos de seguridad y de administración: el administrador ve su detalle. De los eventos de negocio de otros
+# usuarios (facturas, asientos, inquilinos, documentos…) solo ve el tipo y la fecha: su detalle es del usuario.
+SECURITY_ACTIONS = {
+    "login", "login_failed", "logout", "account_locked", "2fa_enabled", "2fa_failed", "2fa_reset_self",
+    "recovery_code_used", "recovery_codes_regenerated", "password_changed", "setup_admin", "terms_accepted",
+    "user_created", "user_role", "user_active", "user_reset_2fa", "user_reset_password", "user_deleted",
+    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled",
+}
+
+
 @bp.route("/auditoria")
 @login_required
 @admin_required
 def audit_log():
     logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(300).all()
     users = {u.id: u for u in User.query.all()}
-    return render_template("admin/audit.html", logs=logs, users=users)
+    return render_template("admin/audit.html", logs=logs, users=users, security_actions=SECURITY_ACTIONS)

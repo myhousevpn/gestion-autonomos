@@ -22,7 +22,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from ..extensions import db, limiter
 from ..models import TaxProfile, User, UserSettings, utcnow
 from ..security import (audit, burn_password_time, encrypt_secret, decrypt_secret, generate_recovery_codes,
-                        hash_password, new_totp_secret, password_problems, qr_svg, totp_uri,
+                        hash_password, new_totp_secret, password_problems, purge_audit_log, qr_svg, totp_uri,
                         use_recovery_code, verify_password, verify_totp)
 
 bp = Blueprint("auth", __name__)
@@ -62,6 +62,7 @@ def _complete_login(user: User):
     login_user(user, remember=False, fresh=True)
     session.permanent = True
     audit("login", "Inicio de sesión con 2FA", user.id)
+    purge_audit_log()  # plazo de conservación del registro de actividad (como mucho una vez al día)
     db.session.commit()
     nxt = request.args.get("next")
     if nxt and nxt.startswith("/") and not nxt.startswith("//"):

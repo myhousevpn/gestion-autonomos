@@ -110,15 +110,30 @@
 <div class="row g-3">
   <div class="col-lg-7"><div class="card"><div class="card-body">
     <h2 class="h5 fw-bold"><i class="bi bi-shield-check text-primary"></i> Verifactu</h2>
-    <p class="small">Al activarlo, cada factura que emitas generará un <strong>registro de facturación inalterable</strong>, encadenado con el anterior mediante una huella SHA-256, y la factura incluirá el <strong>código QR</strong> y la leyenda «VERI*FACTU» para que tu cliente pueda verificarla en la AEAT.</p>
+    <p class="small">Al activarlo, cada factura que emitas generará un <strong>registro de facturación inalterable</strong>, encadenado con el anterior mediante una huella SHA-256, y la factura incluirá el <strong>código QR</strong>. En el entorno de <strong>producción</strong> los registros se remiten a la AEAT y la factura lleva la leyenda «VERI*FACTU», para que tu cliente pueda verificarla en la sede electrónica. En el de <strong>pruebas</strong> se usa la preproducción de la AEAT: sirve para comprobar que todo funciona, pero esas facturas no son verificables y lo indican.</p>
     <p class="small text-muted">Fecha de obligatoriedad vigente: <strong>6 de octubre de 2028</strong> (RDL 43/2026). Puedes activarlo antes de forma voluntaria.</p>
     {% if settings.verifactu_enabled %}
-      <div class="alert alert-success mb-0"><i class="bi bi-check-circle-fill"></i> <strong>Verifactu activo</strong> desde el {{ settings.verifactu_enabled_at|fdatetime }} · entorno {{ settings.verifactu_environment }}. <a href="{{ url_for('verifactu.index') }}" class="alert-link">Ver registros</a></div>
+      <div class="alert alert-success {{ 'mb-0' if settings.verifactu_environment == 'produccion' }}"><i class="bi bi-check-circle-fill"></i> <strong>Verifactu activo</strong> desde el {{ settings.verifactu_enabled_at|fdatetime }} · entorno {{ 'producción' if settings.verifactu_environment == 'produccion' else 'pruebas' }}. <a href="{{ url_for('verifactu.index') }}" class="alert-link">Ver registros</a></div>
+      {% if settings.verifactu_environment != 'produccion' %}
+        <h3 class="h6 fw-bold">Pasar a producción</h3>
+        {% if verifactu_blockers %}
+          <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle-fill"></i> Todavía no se puede: en esta instalación falta {{ verifactu_blockers | join(' y ') }}. Pídeselo al administrador.</div>
+        {% else %}
+          <form method="post" action="{{ url_for('verifactu.production') }}" data-confirm="Desde ahora tus facturas llevarán la leyenda VERI*FACTU y se remitirán a la AEAT. No se puede volver a pruebas. ¿Continuar?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p class="small text-muted mb-2">Las facturas que emitas a partir de ese momento empiezan una cadena nueva, la que recibe la AEAT. Las de pruebas se conservan tal cual.</p>
+            <div class="mb-2"><label class="form-label small" for="vfProd">Escribe <strong>PRODUCCION</strong> para confirmar</label><input class="form-control form-control-sm" id="vfProd" name="confirm" autocomplete="off" style="max-width:200px"></div>
+            <button class="btn btn-success"><i class="bi bi-cloud-check"></i> Pasar a producción</button>
+          </form>
+        {% endif %}
+      {% endif %}
     {% else %}
       <form method="post" action="{{ url_for('verifactu.enable') }}" data-confirm="La activación de Verifactu es irreversible durante el ejercicio. ¿Activar?">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="mb-2"><label class="form-label small">Entorno</label><select class="form-select form-select-sm" name="environment" style="max-width:320px">
-          <option value="pruebas">Pruebas (preproducción AEAT — recomendado para empezar)</option><option value="produccion">Producción</option></select></div>
+          <option value="pruebas">Pruebas (preproducción AEAT; las facturas no son verificables)</option>
+          <option value="produccion" {{ 'disabled' if verifactu_blockers }}>Producción (facturas verificables){{ ' — falta configuración del administrador' if verifactu_blockers }}</option></select>
+          {% if verifactu_blockers %}<div class="form-text">Para producción falta {{ verifactu_blockers | join(' y ') }}.</div>{% endif %}</div>
         <div class="mb-2"><label class="form-label small">Escribe <strong>ACTIVAR</strong> para confirmar</label><input class="form-control form-control-sm" name="confirm" autocomplete="off" style="max-width:200px"></div>
         <button class="btn btn-success btn-lg"><i class="bi bi-power"></i> Activar Verifactu</button>
       </form>
@@ -132,8 +147,9 @@
       <li>Bloqueo a nivel de base de datos: los registros no se pueden modificar ni borrar.</li>
       <li>QR con la URL oficial de cotejo de la AEAT en el PDF de la factura.</li>
       <li>XML RegistroAlta / RegistroAnulación y sobre SOAP de remisión.</li>
-      <li>Remisión automática si configuras certificado: {{ '✅ configurado' if cert_ok else '⚠️ no configurado' }}.</li>
+      <li>Remisión a la AEAT con el certificado de la instalación: {{ '✅ configurado' if cert_ok else '⚠️ no configurado (solo entorno de pruebas)' }}.</li>
     </ul>
+    <p class="mt-2 mb-0"><a href="{{ url_for('verifactu.declaration') }}"><i class="bi bi-file-earmark-check"></i> Declaración responsable del sistema</a></p>
   </div></div></div>
 </div>
 

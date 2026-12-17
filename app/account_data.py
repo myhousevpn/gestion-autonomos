@@ -14,29 +14,40 @@ from .extensions import db
 
 # Columnas que nunca salen de la base de datos (secretos)
 SECRET_COLUMNS = {"token_hash", "code_hash", "password_hash", "totp_secret", "secret"}
-SKIP_TABLES = {"recovery_codes", "api_tokens"}
+SKIP_TABLES = {"recovery_codes"}  # solo contiene resúmenes (hash) de códigos de un uso
 
 
 def _owned_tables():
     return [t for t in db.metadata.sorted_tables if "user_id" in t.c]
 
 
+def _child_tables():
+    """Tablas de detalle sin ``user_id`` (líneas de factura, de asiento…): (tabla, tabla padre, columna FK)."""
+    owned = {t.name for t in _owned_tables()}
+    out = []
+    for t in db.metadata.sorted_tables:
+        if "user_id" in t.c or t.name == "users":
+            continue
+        for fk in t.foreign_keys:
+            if fk.column.table.name in owned:
+                out.append((t, fk.column.table.name, fk.parent.name))
+                break
+    return out
+
+
 def export_rows(user_id: int) -> dict:
-    """Todas las filas del usuario, tabla a tabla (más las líneas de facturas, presupuestos y asientos)."""
+    """Todas las filas del usuario, tabla a tabla, más las tablas de detalle (líneas de facturas, de presupuestos
+    y de asientos, valores de bienes en el extranjero…). Nunca salen secretos (SECRET_COLUMNS)."""
     out = {}
     for t in _owned_tables():
         if t.name in SKIP_TABLES:
             continue
         rows = db.session.execute(t.select().where(t.c.user_id == user_id)).mappings().all()
         out[t.name] = [{k: _plain(v) for k, v in r.items() if k not in SECRET_COLUMNS} for r in rows]
-    for child, parent, fk in (("invoice_lines", "invoices", "invoice_id"), ("quote_lines", "quotes", "quote_id"),
-                              ("journal_lines", "journal_entries", "entry_id")):
-        ct, pt = db.metadata.tables.get(child), db.metadata.tables.get(parent)
-        if ct is None or pt is None:
-            continue
+    for ct, parent, fk in _child_tables():
         ids = [r["id"] for r in out.get(parent, [])]
         rows = db.session.execute(ct.select().where(ct.c[fk].in_(ids))).mappings().all() if ids else []
-        out[child] = [{k: _plain(v) for k, v in r.items()} for r in rows]
+        out[ct.name] = [{k: _plain(v) for k, v in r.items() if k not in SECRET_COLUMNS} for r in rows]
     return out
 
 
@@ -46,21 +57,38 @@ def _plain(v):
     return v.isoformat() if hasattr(v, "isoformat") else str(v)
 
 
-def retention_blockers(user_id: int) -> list[str]:
-    """Motivos legales que impiden borrar la cuenta (vacío = se puede borrar)."""
+FISCAL_YEARS = 6   # art. 30 Código de Comercio (cubre los 4 años de prescripción de los arts. 66 y 70 LGT)
+LABOUR_YEARS = 4   # art. 21 LISOS y art. 34.9 ET
+
+
+def retention_blockers(user_id: int, today=None) -> list[str]:
+    """Motivos legales que impiden borrar la cuenta (vacío = se puede borrar).
+
+    Los plazos se cuentan por ejercicios completos: la documentación de un año deja de bloquear el borrado
+    cuando han pasado FISCAL_YEARS (o LABOUR_YEARS) años naturales enteros desde que terminó.
+    """
+    from datetime import date, datetime
+
     from .models import Invoice, Payslip, TicketBaiRecord, TimeEntry, VerifactuRecord
 
+    today = today or date.today()
+    fiscal_from = date(today.year - FISCAL_YEARS, 1, 1)
+    labour_year = today.year - LABOUR_YEARS
+    fiscal_dt = datetime(fiscal_from.year, 1, 1)
     reasons = []
-    if Invoice.query.filter_by(user_id=user_id).filter(Invoice.status != "borrador").first():
-        reasons.append("facturas emitidas o recibidas (art. 66 y 70 LGT, art. 30 Código de Comercio)")
-    if VerifactuRecord.query.filter_by(user_id=user_id).first():
-        reasons.append("registros Verifactu (RD 1007/2023: inalterables)")
-    if TicketBaiRecord.query.filter_by(user_id=user_id).first():
+    if (Invoice.query.filter_by(user_id=user_id)
+            .filter(Invoice.status != "borrador", Invoice.issue_date >= fiscal_from).first()):
+        reasons.append(f"facturas emitidas o recibidas desde {fiscal_from.year} (art. 66 y 70 LGT, art. 30 Código de "
+                       "Comercio)")
+    if VerifactuRecord.query.filter_by(user_id=user_id).filter(VerifactuRecord.created_at >= fiscal_dt).first():
+        reasons.append("registros Verifactu (RD 1007/2023: inalterables durante el plazo de conservación)")
+    if TicketBaiRecord.query.filter_by(user_id=user_id).filter(TicketBaiRecord.created_at >= fiscal_dt).first():
         reasons.append("ficheros TicketBAI o registro encadenado de facturas (normativa foral)")
-    if Payslip.query.filter_by(user_id=user_id).filter(Payslip.status != "borrador").first():
-        reasons.append("nóminas y seguros sociales (4 años, art. 21 LISOS)")
-    if TimeEntry.query.filter_by(user_id=user_id).first():
-        reasons.append("registro de jornada (4 años, art. 34.9 ET)")
+    if (Payslip.query.filter_by(user_id=user_id)
+            .filter(Payslip.status != "borrador", Payslip.year >= labour_year).first()):
+        reasons.append(f"nóminas y seguros sociales desde {labour_year} (4 años, art. 21 LISOS)")
+    if TimeEntry.query.filter_by(user_id=user_id).filter(TimeEntry.day >= date(labour_year, 1, 1)).first():
+        reasons.append(f"registro de jornada desde {labour_year} (4 años, art. 34.9 ET)")
     return reasons
 
 
@@ -71,6 +99,7 @@ def delete_all(user_id: int) -> None:
     audit = db.metadata.tables.get("audit_log")
     for t in reversed(_owned_tables()):  # hijos antes que padres
         if t is audit:
-            db.session.execute(t.update().where(t.c.user_id == user_id).values(user_id=None))
+            # Se conserva solo el tipo de evento y su fecha, sin vínculo con la persona (ni detalle ni IP)
+            db.session.execute(t.update().where(t.c.user_id == user_id).values(user_id=None, detail=None, ip=None))
         else:
             db.session.execute(t.delete().where(t.c.user_id == user_id))

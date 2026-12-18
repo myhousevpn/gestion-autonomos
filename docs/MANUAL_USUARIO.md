@@ -867,6 +867,9 @@ En **Usuarios** el administrador puede:
 - **Crear** un usuario con una contraseña temporal. El usuario deberá cambiarla y configurar su 2FA al entrar.
 - Cambiar el **rol** (administrador o usuario). Cada usuario solo ve sus propios datos; el administrador además gestiona cuentas.
 - **Desactivar** o reactivar una cuenta (impide el acceso sin borrar nada).
+- Antes de cualquiera de estas acciones, **confirmar su propio código 2FA** (vale 10 minutos): así una sesión de administrador abierta en un equipo desatendido no basta para tomar el control de otras cuentas.
+- **Autorizar el certificado** (icono de la insignia): permite a ese usuario pasar Verifactu a producción y remitir a Hacienda con el certificado de la instalación. Hazlo solo si te ha otorgado su apoderamiento o actúas como colaborador social.
+- Ver las **bajas solicitadas** por los usuarios (aparecen marcadas en la lista) para atenderlas en el plazo de un mes.
 - **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso. Al hacerlo se cierran las sesiones abiertas de ese usuario y, con la contraseña, se revocan sus tokens del asistente de IA. La contraseña temporal se muestra una sola vez.
 - **Eliminar** un usuario. Solo es posible si no tiene documentación dentro del plazo legal de conservación: facturas y registros de facturación de los últimos 6 años, o nóminas y registro de jornada de los últimos 4. En ese caso se borran todos sus datos y archivos. Si la tiene, desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando venzan los plazos.
 
@@ -880,9 +883,11 @@ Si faltan los datos del titular del servicio (aviso legal y privacidad), el admi
 
 - **Acceso y portabilidad**: en **Ajustes → Seguridad → Exportar mis datos** introduce tu código 2FA y descarga un ZIP con todos tus datos en JSON, todos tus documentos y los libros registro de cada ejercicio.
 - **Rectificación**: puedes corregir tus datos y los de tus contactos en cualquier momento (salvo facturas emitidas, que se corrigen con una rectificativa).
-- **Supresión**: pídela al titular del servicio (su contacto está en el aviso legal). Si tu cuenta no contiene documentación sujeta a conservación legal se elimina por completo; si la contiene, se desactiva y los datos quedan bloqueados hasta que vencen los plazos.
+- **Supresión**: pídela en **Ajustes → Seguridad → Darme de baja** (con tu código 2FA) o escribiendo al titular del servicio (su contacto está en el aviso legal). Puedes retirar la solicitud mientras no se haya tramitado. Si tu cuenta no contiene documentación sujeta a conservación legal se elimina por completo; si la contiene, se desactiva y los datos quedan bloqueados hasta que vencen los plazos.
 - El **Aviso legal**, la **Política de privacidad y cookies** y las **Condiciones de uso** están enlazados al pie del menú lateral, en la portada y en la pantalla de inicio de sesión. La primera vez que entras (y cuando cambian) la aplicación te pide que aceptes las condiciones; la fecha queda registrada en tu cuenta. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
 - **Sesiones**: al cerrar sesión o cambiar la contraseña se cierran también las sesiones abiertas en otros dispositivos.
+- **Datos de tus trabajadores**: el número de afiliación, el IBAN, la discapacidad y la situación familiar se guardan cifrados.
+- **Tokens del asistente de IA**: se crean de solo lectura y con caducidad (90 días por defecto; puedes elegir 30 días, 1 año o sin caducidad). En el registro de actividad queda una línea por token y día con las consultas realizadas.
 
 <!-- s11 -->
 ## 12. Cumplimiento normativo

@@ -241,7 +241,7 @@ Pestaña **Tasks**:
 |---|---|---|
 | Recordatorios por e-mail | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi send-reminders` | Diaria |
 | Remisión Verifactu | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi verifactu-send` | Cada hora (planes de pago) |
-| Copia de la base de datos | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi db-backup --keep 14` | Diaria |
+| Copia de la base de datos y de los documentos | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi db-backup --keep 14 --uploads` | Diaria |
 | Plazo de conservación del registro de actividad | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi purge-audit` | Diaria (también se aplica sola al iniciar sesión) |
 | Mantenimiento de SQLite | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi db-maintenance` | Semanal |
 
@@ -366,7 +366,13 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 - **Rate limiting** (10/min en login y 2FA, 120/min en MCP) + **bloqueo** de cuenta 15 min tras 8 fallos.
 - **Subidas**: tipo real por *magic bytes* (PDF, PNG, JPG, WEBP), nombre aleatorio, fuera de `/static`, servidas solo al propietario.
 - Cabeceras: CSP sin orígenes externos, HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Cache-Control: no-store`.
-- **Auditoría** de accesos y acciones sensibles (*Usuarios → Auditoría*).
+- **Auditoría** de accesos y acciones sensibles (*Usuarios → Auditoría*): el administrador ve el detalle de los eventos de seguridad y solo el tipo y la fecha de las operaciones de negocio de otros usuarios. Las IP se borran al año y los eventos a los cinco años.
+- **Sesiones revocables**: cerrar sesión, cambiar la contraseña o un restablecimiento del administrador invalidan todas las sesiones abiertas de ese usuario.
+- **Administración con 2FA**: crear, desactivar, restablecer o eliminar cuentas exige que el administrador confirme su código 2FA (válido 10 minutos).
+- **Datos sensibles cifrados en reposo** (afiliación, IBAN, discapacidad y situación familiar de los trabajadores) con `DATA_ENCRYPTION_KEY` o, si no se define, una clave derivada de `SECRET_KEY`.
+- **Tokens del asistente de IA**: de solo lectura y con caducidad por defecto (90 días), revocables, con sus consultas anotadas en el registro de actividad; se revocan al restablecer la contraseña.
+- **Facturas inalterables**: numeración sin repeticiones, PDF archivado al emitir y registros Verifactu/TicketBAI que no se pueden modificar ni borrar.
+- `SECRET_KEY` propia y de al menos 32 caracteres (la app no arranca con la del ejemplo); `flask --app wsgi check-production` repasa el resto.
 
 ---
 
@@ -427,17 +433,17 @@ y pulsa **Reload** en la pestaña Web.
 - [ ] Registro de actividades de tratamiento, como responsable de las cuentas y como encargado de los datos de los usuarios (art. 30).
 - [ ] Valora si necesitas evaluación de impacto o delegado de protección de datos: se tratan datos de salud de trabajadores (bajas, discapacidad).
 - [ ] Procedimiento de brechas de seguridad: 72 horas para notificar a la AEPD y aviso a los usuarios afectados.
-- [ ] Cómo atiendes las solicitudes de baja y de derechos, con respuesta en un mes. Una cuenta con documentación sujeta a conservación legal se desactiva (datos bloqueados) y se elimina cuando vencen los plazos; el botón «Eliminar» de *Usuarios* ya lo comprueba.
+- [ ] Cómo atiendes las solicitudes de baja y de derechos, con respuesta en un mes. Las bajas que los usuarios piden desde *Ajustes → Seguridad* aparecen en *Usuarios* y en `check-production`. Una cuenta con documentación sujeta a conservación legal se desactiva (datos bloqueados) y se elimina cuando vencen los plazos; el botón «Eliminar» de *Usuarios* ya lo comprueba.
 - [ ] Si activas los recordatorios por correo, el proveedor de correo es otro encargado: firma su contrato.
 
 **Copias y operación**
-- [ ] Tarea diaria `db-backup` y una copia periódica **fuera del servidor**, cifrada, de `instance/backups/`, `instance/uploads/` y del `.env` (sin su `SECRET_KEY` no se recuperan los 2FA).
+- [ ] Tarea diaria `db-backup --uploads` (base de datos y documentos subidos) y una copia periódica **fuera del servidor**, cifrada, de `instance/backups/` y del `.env`. Sin su `SECRET_KEY` (y `DATA_ENCRYPTION_KEY`, si la usas) no se recuperan los 2FA ni los datos cifrados de los trabajadores.
 - [ ] Prueba a restaurar una copia antes de tener datos reales.
 - [ ] Tras cada actualización: `flask --app wsgi db upgrade` y `flask --app wsgi check-production`.
 
 **Verifactu y TicketBAI**
 - [ ] Declaración responsable revisada, fechada y suscrita por el productor (`VERIFACTU_DECLARATION_DATE`, `VERIFACTU_DECLARATION_PLACE`), visible en *Ajustes → Verifactu*.
-- [ ] Pruebas completas en la preproducción de la AEAT antes de permitir el entorno de producción; apoderamiento o colaboración social de cada usuario para remitir con el certificado de la instalación.
+- [ ] Pruebas completas en la preproducción de la AEAT antes de permitir el entorno de producción. Autoriza en *Usuarios* (icono de la insignia) solo a quien te haya otorgado su apoderamiento o para quien actúes como colaborador social: sin esa autorización nadie puede pasar a producción ni remitir con el certificado de la instalación.
 - [ ] La fecha de obligatoriedad (6 de octubre de 2028) viene del Real Decreto-ley 43/2026, pendiente de convalidación: si no se convalidara, vuelven las fechas anteriores (1 de enero y 1 de julio de 2027). Confírmalo.
 - [ ] TicketBAI exige registrar el software en cada Diputación Foral y su licencia: sin ella, no lo ofrezcas a usuarios del País Vasco.
 

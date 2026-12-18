@@ -268,6 +268,22 @@ def _register_errors(app: Flask) -> None:
                                        "No se ha guardado nada a medias: vuelve atrás y repítela."), 503
         return resp[0], 503, {"Retry-After": "5"}
 
+    from sqlalchemy.exc import IntegrityError
+
+    @app.errorhandler(IntegrityError)
+    def conflict(e):
+        """Dos operaciones a la vez sobre lo mismo (p. ej. dos facturas emitidas en el mismo instante): la base de
+        datos impide el duplicado y la segunda se repite sin más; no se guarda nada a medias."""
+        db.session.rollback()
+        app.logger.warning("Conflicto de integridad en %s %s: %s", request.method, request.path,
+                           str(getattr(e, "orig", e))[:200])
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32000, "message": "Otra operación ha coincidido con esta: repítela."}}, 409
+        return render_template("errors/error.html", code=409, title="Operación simultánea",
+                               message="Otra operación ha coincidido con la tuya y no se ha guardado nada. "
+                                       "Vuelve atrás y repítela."), 409
+
     @app.errorhandler(500)
     def server_error(e):
         db.session.rollback()

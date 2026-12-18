@@ -208,7 +208,13 @@ def run(u, env, P):
                 fill(X, {"email": "dani@uat.es", "password": "mala-mala-123"})
                 X.click("form button.btn-primary")
                 X.wait_for_load_state()
-            r = expect_flash(X, "bloqueada")
+            # El aviso es el mismo para cualquier fallo (no revela qué cuentas existen ni cuáles están bloqueadas):
+            # el bloqueo se comprueba en la base de datos y en que la contraseña correcta ya no entra.
+            r = expect_flash(X, "la cuenta se bloquea")
+            from app.models import User as _User
+
+            need(env.q(lambda db: _User.query.filter_by(email="dani@uat.es").first().is_locked()),
+                 "La cuenta no ha quedado bloqueada")
             env.go(A, "/admin/usuarios")
             A.locator("tbody tr:has-text('dani@uat.es') form[action$='/eliminar'] button").click()
             A.wait_for_load_state("networkidle")
@@ -307,6 +313,7 @@ def _new_token(env, page) -> str:
     env.go(page, "/ajustes/?tab=mcp")
     f = page.locator("form[action$='/mcp/tokens']")
     f.locator("[name='name']").fill("Claude Desktop (puente)")
+    f.locator("[name='can_write']").set_checked(True)  # por defecto los tokens son de solo lectura
     f.locator("button").click()
     page.wait_for_load_state("networkidle")
     return page.locator("#newTok").input_value()

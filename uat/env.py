@@ -162,7 +162,19 @@ class Env:
     def go(self, page, path: str):
         page.goto(self.base + path)
         page.wait_for_load_state("networkidle")
+        if path.startswith("/admin/usuarios"):
+            self.admin_confirm(page)
         return page
+
+    def admin_confirm(self, page):
+        """Gestionar cuentas pide el código 2FA del administrador (vale 10 minutos): se confirma si hace falta."""
+        form = page.locator("form[action$='/admin/confirmar']")
+        if form.count() == 0:
+            return
+        email = (form.get_attribute("data-admin") or "").strip()
+        form.locator("input[name=code]").fill(self.totp(email))
+        form.locator("button").click()
+        page.wait_for_load_state("networkidle")
 
     def file(self, name: str, content: bytes) -> str:
         p = self.files / name

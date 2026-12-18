@@ -394,3 +394,34 @@ def test_user_can_request_account_deletion(app, auth_client, user):
     auth_client.post("/ajustes/seguridad/solicitar-baja", data={"cancel": "1"})
     db.session.refresh(user)
     assert user.deletion_requested_at is None
+
+
+def test_ticketbai_production_needs_license_and_authorisation(app, auth_client, user):
+    from app.models import UserSettings
+
+    p = TaxProfile.query.filter_by(user_id=user.id).first()
+    p.territorio, p.comunidad_autonoma = "bizkaia", "PV"
+    db.session.commit()
+    s = UserSettings.query.filter_by(user_id=user.id).first()
+    r = auth_client.post("/foral/", data={"territorio": "bizkaia", "entorno": "produccion"}, follow_redirects=True)
+    db.session.refresh(s)
+    assert s.ticketbai_environment == "pruebas" and "licencia" in r.data.decode()
+    auth_client.post("/foral/", data={"territorio": "bizkaia", "entorno": "produccion", "licencia": "TBAIBI00000000PRUEBA"})
+    db.session.refresh(s)
+    assert s.ticketbai_environment == "pruebas"            # falta la autorización del administrador
+    user.can_use_certificate = True
+    db.session.commit()
+    auth_client.post("/foral/", data={"territorio": "bizkaia", "entorno": "produccion", "licencia": "TBAIBI00000000PRUEBA"})
+    db.session.refresh(s)
+    assert s.ticketbai_environment == "produccion"
+
+
+def test_simultaneous_writes_get_a_clear_message(app):
+    from sqlalchemy.exc import IntegrityError
+
+    @app.route("/_choque")            # la ruta se añade antes de la primera petición
+    def _choque():
+        raise IntegrityError("INSERT", {}, Exception("UNIQUE constraint failed"))
+
+    r = app.test_client().get("/_choque")
+    assert r.status_code == 409 and "Operación simultánea" in r.data.decode()

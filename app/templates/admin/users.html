@@ -13,7 +13,7 @@
 {% endif %}
 {% if not confirmed %}
 <div class="card mb-3 border-warning"><div class="card-body">
-  <form method="post" action="{{ url_for('admin.confirm') }}" class="row g-2 align-items-end">
+  <form method="post" action="{{ url_for('admin.confirm') }}" class="row g-2 align-items-end" data-admin="{{ current_user.email }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="col-md-7"><strong><i class="bi bi-shield-lock"></i> Confirma que eres tú</strong>
       <div class="small text-muted">Crear cuentas, restablecer accesos o eliminar usuarios pide tu código 2FA. Vale durante 10 minutos.</div></div>

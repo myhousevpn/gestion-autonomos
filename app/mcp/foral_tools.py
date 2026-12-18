@@ -72,6 +72,10 @@ def configurar_territorio(user, args):
     if "entorno" in args:
         if args["entorno"] not in ("pruebas", "produccion"):
             raise ToolError("Entorno: pruebas o produccion.")
+        if args["entorno"] == "produccion" and settings.ticketbai_environment != "produccion":
+            blocked = service.production_blocker(user.id, settings.ticketbai_license)
+            if blocked:
+                raise ToolError(blocked)
         settings.ticketbai_environment = args["entorno"]
     return service.status(user.id)
 

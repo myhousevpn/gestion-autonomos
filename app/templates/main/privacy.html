@@ -51,8 +51,10 @@
   <li>Acceso con contraseña (guardada con el algoritmo Argon2id) y doble factor obligatorio; bloqueo temporal tras intentos fallidos.</li>
   <li>Conexión cifrada (HTTPS) y sesión que caduca a las 8 horas.</li>
   <li>Cada usuario solo puede acceder a sus propios datos. El administrador de la instalación gestiona las cuentas y no dispone de pantallas para ver las facturas, las nóminas ni los demás datos de negocio de los usuarios; en el registro de actividad ve el detalle de los eventos de seguridad y, de las operaciones de negocio, solo el tipo y la fecha.</li>
-  <li>El administrador puede restablecer la contraseña y el doble factor de una cuenta a petición de su titular; cada restablecimiento queda registrado y obliga al usuario a fijar una contraseña nueva.</li>
+  <li>El administrador puede restablecer la contraseña y el doble factor de una cuenta a petición de su titular, confirmando antes su propio código de doble factor; cada restablecimiento queda registrado y obliga al usuario a fijar una contraseña nueva.</li>
   <li>Quien mantiene el servidor tiene acceso técnico a la base de datos, necesario para las copias de seguridad y el mantenimiento, y está sujeto a deber de confidencialidad.</li>
+  <li>Los datos más sensibles de los trabajadores (número de afiliación, IBAN, grado de discapacidad y situación familiar) se guardan cifrados en la base de datos y, por tanto, también en sus copias.</li>
+  <li>Los tokens del asistente de IA caducan (90 días por defecto), se pueden revocar en cualquier momento y sus consultas quedan anotadas en el registro de actividad.</li>
   <li>Los documentos subidos se guardan fuera de la zona pública del servidor y se hacen copias de seguridad periódicas.</li>
   <li>Las violaciones de seguridad que afecten a datos personales se comunican a la Agencia Española de Protección de Datos y a los afectados cuando lo exigen los arts. 33 y 34 RGPD.</li>
 </ul>
@@ -60,7 +62,7 @@
 <h2>7. Tus derechos</h2>
 <p>Puedes ejercer los derechos de acceso, rectificación, supresión, limitación del tratamiento, oposición y portabilidad:</p>
 <ul>
-  <li><strong>Desde la propia aplicación:</strong> rectifica tus datos en <em>Ajustes</em> y descarga una copia completa en <em>Ajustes → Seguridad → Exportar mis datos</em> (portabilidad, art. 20 RGPD).</li>
+  <li><strong>Desde la propia aplicación:</strong> rectifica tus datos en <em>Ajustes</em>, descarga una copia completa en <em>Ajustes → Seguridad → Exportar mis datos</em> (portabilidad, art. 20 RGPD) y pide la baja de tu cuenta en <em>Ajustes → Seguridad → Darme de baja</em> (supresión, art. 17 RGPD).</li>
   <li><strong>Escribiendo al responsable</strong>{% if op.email %} a <a href="mailto:{{ op.email }}">{{ op.email }}</a>{% endif %}, indicando el derecho que ejerces. Se responde en el plazo de un mes. La supresión está limitada por las obligaciones de conservación del apartado 3 (art. 17.3.b RGPD).</li>
   <li>Si eres cliente, proveedor o trabajador de un usuario de la aplicación, dirígete a ese usuario: es el responsable de tus datos.</li>
 </ul>

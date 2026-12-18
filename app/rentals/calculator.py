@@ -60,6 +60,51 @@ def imputation_rate(prop: Property) -> Decimal:
     return Decimal("1.1") if prop.cadastral_revised or not _d(prop.cadastral_value) else Decimal("2")
 
 
+# Escala de imputación de rentas inmobiliarias desde el 1-1-2027 (art. 85.1 LIRPF, RDL 29/2026): se aplica a la
+# SUMA de los valores catastrales (cada uno en proporción a los días a disposición), no inmueble a inmueble.
+#   (hasta, cuota acumulada hasta ahí, % del tramo siguiente)
+IMPUTATION_SCALE_2027 = ((Decimal("0"), Decimal("0"), Decimal("1.1")),
+                         (Decimal("100000"), Decimal("1100"), Decimal("1.5")),
+                         (Decimal("500000"), Decimal("7100"), Decimal("2")),
+                         (Decimal("1000000"), Decimal("17100"), Decimal("3")))
+
+
+def scale_imputation(total: Decimal) -> Decimal:
+    """Renta imputada que corresponde a una suma de valores catastrales, según la escala de 2027."""
+    total = max(_d(total), ZERO)
+    for start, quota, pct in reversed(IMPUTATION_SCALE_2027):
+        if total >= start:
+            return quota + (total - start) * pct / HUNDRED
+    return ZERO
+
+
+def effective_imputation_rate(user_id: int, year: int) -> Decimal | None:
+    """Porcentaje medio efectivo de imputación del año (desde 2027), en %; None si no hay nada que imputar.
+
+    Es la renta imputada por la escala dividida entre la suma de valores catastrales. En la suma entran los
+    inmuebles a disposición (por sus días sin alquilar) y, para el mínimo de los alquileres a parientes, también
+    los alquilados a parientes (art. 24 LIRPF). Solo se conocen los inmuebles registrados en la app.
+    """
+    dy = Decimal(days_in_year(year))
+    total = ZERO
+    for prop in Property.query.filter_by(user_id=user_id).all():
+        if not prop.urban:
+            continue
+        factor = _d(prop.ownership_pct) / HUNDRED
+        owned = owned_days(prop, year)
+        rented = rented_days(prop, year)
+        related: set[int] = set()
+        for lease in prop.leases:
+            if lease.related_party:
+                related |= lease_days(lease, year, owned)
+        days = len(owned) - len(rented) + len(related)
+        if days > 0:
+            total += imputation_base(prop) * Decimal(days) / dy * factor
+    if total <= 0:
+        return None
+    return scale_imputation(total) / total * HUNDRED
+
+
 def imputation_base(prop: Property) -> Decimal:
     """Valor catastral; si no tiene, el 50 % del valor de adquisición (art. 85 LIRPF)."""
     cv = _d(prop.cadastral_value)
@@ -346,6 +391,11 @@ def compute(prop: Property, year: int) -> RentalYear:
     # Reducción por contrato y rendimiento mínimo entre parientes -------------
     rate = imputation_rate(prop)
     ibase = imputation_base(prop)
+    scale_2027 = year >= 2027
+    if scale_2027:
+        # Desde 2027 el porcentaje ya no depende de si el valor catastral está revisado: es el medio efectivo
+        # de la escala sobre la suma de valores catastrales de todos los inmuebles a disposición.
+        rate = effective_imputation_rate(prop.user_id, year) or IMPUTATION_SCALE_2027[0][2]
     total_income = sum(by_lease.values(), ZERO)
     for lease in prop.leases:
         ld = lease_days(lease, year, owned)
@@ -390,10 +440,17 @@ def compute(prop: Property, year: int) -> RentalYear:
         r.imputed_days = len(owned) - len(rented)
         if r.imputed_days > 0:
             r.imputed_income = money(ibase * rate / HUNDRED * r.imputed_days / dy * factor)
-            if year >= 2027:
-                r.warnings.append("Desde 2027 la imputación de rentas usa una nueva escala (RDL 29/2026): revisa el "
-                                  "porcentaje en el programa Renta WEB.")
-            if not _d(prop.cadastral_value):
+            if scale_2027:
+                r.warnings.append("Desde 2027 la renta imputada se calcula con una escala sobre la SUMA de los valores "
+                                  "catastrales de todos tus inmuebles a disposición (1,1 % hasta 100.000 €, 1,5 % "
+                                  "hasta 500.000 €, 2 % hasta 1.000.000 € y 3 % en adelante; art. 85 LIRPF, RDL "
+                                  f"29/2026). Con los inmuebles registrados aquí sale un {fmt_num(rate)} % efectivo: "
+                                  "si tienes otros inmuebles a tu disposición que no están en la app (segunda "
+                                  "residencia, garajes…), el porcentaje real será mayor. Compruébalo en Renta WEB.")
+            if not _d(prop.cadastral_value) and scale_2027:
+                r.warnings.append("Sin valor catastral, la imputación se calcula sobre el 50 % del valor de "
+                                  "adquisición.")
+            elif not _d(prop.cadastral_value):
                 r.warnings.append("Sin valor catastral, la imputación se calcula al 1,1 % sobre el 50 % del valor de "
                                   "adquisición.")
     return r

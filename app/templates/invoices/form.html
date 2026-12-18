@@ -306,10 +306,13 @@
       const odd = [...document.querySelectorAll('.vat-select')].some(s => std && s.value !== std);
       document.getElementById('ossReduced').style.display = odd ? '' : 'none';
     } else { document.getElementById('ossReduced').style.display = 'none'; }
+    // Facturas que emites sin cuota: exentas, no sujetas e inversión del sujeto pasivo (el IVA lo liquida el cliente)
+    const noVat = !selfAssessed && ['intracomunitaria', 'exportacion', 'exenta', 'no_sujeta', 'isp'].includes(kindSel.value);
     tbody.querySelectorAll('tr').forEach(tr => {
       const q = parse(tr.querySelector('[name=line_qty]').value), p = parse(tr.querySelector('[name=line_price]').value);
-      const d = parse(tr.querySelector('[name=line_discount]').value), rate = parse(tr.querySelector('[name=line_vat]').value);
-      const sr = parse(tr.querySelector('[name=line_surcharge]').value);
+      const d = parse(tr.querySelector('[name=line_discount]').value);
+      const rate = noVat ? 0 : parse(tr.querySelector('[name=line_vat]').value);
+      const sr = noVat ? 0 : parse(tr.querySelector('[name=line_surcharge]').value);
       const lb = r2(q * p * (100 - d) / 100);
       tr.querySelector('.line-total').textContent = fmtEur(lb);
       base += lb; vat[rate] = (vat[rate] || 0) + r2(lb * rate / 100); re += r2(lb * sr / 100);

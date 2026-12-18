@@ -31,10 +31,20 @@ def create_app(config_name: str | None = None) -> Flask:
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
     app = Flask(__name__, instance_path=str(INSTANCE_DIR), instance_relative_config=False)
     app.config.from_object(get_config(config_name))
+    if not app.debug and not app.testing:
+        logging.basicConfig(level=logging.INFO)  # antes de inicializar nada: así se ve también el arranque
 
-    if not app.config["SECRET_KEY"]:
+    key = app.config["SECRET_KEY"]
+    if not key:
         raise RuntimeError(
             "SECRET_KEY no está configurada. Copia .env.example a .env y define una clave aleatoria."
+        )
+    # Con la clave firma la app las sesiones y cifra los secretos del 2FA: la del ejemplo es pública y una corta
+    # se puede adivinar; con cualquiera de las dos, un tercero podría fabricarse una sesión de administrador.
+    if not app.testing and (len(key) < 32 or "cambia-esto" in key):
+        raise RuntimeError(
+            "SECRET_KEY es la del ejemplo o tiene menos de 32 caracteres. Genera una propia con:\n"
+            '  python -c "import secrets; print(secrets.token_urlsafe(64))"\ny ponla en el fichero .env.'
         )
 
     os.makedirs(app.instance_path, exist_ok=True)
@@ -45,7 +55,8 @@ def create_app(config_name: str | None = None) -> Flask:
     from .extensions import _enable_sqlite_fk
 
     _enable_sqlite_fk(app)
-    migrate.init_app(app, db, render_as_batch=True)
+    # Ruta absoluta: «flask db upgrade» funciona desde cualquier carpeta (tareas programadas, consola web…)
+    migrate.init_app(app, db, directory=str(Path(__file__).resolve().parent.parent / "migrations"), render_as_batch=True)
     csrf.init_app(app)
     login_manager.init_app(app)
     limiter.init_app(app)
@@ -54,8 +65,16 @@ def create_app(config_name: str | None = None) -> Flask:
 
     @login_manager.user_loader
     def load_user(user_id: str):
-        user = db.session.get(User, int(user_id))
-        return user if user and user.is_active else None
+        import hmac
+
+        uid, _, nonce = str(user_id).partition(".")
+        if not uid.isdigit():
+            return None
+        user = db.session.get(User, int(uid))
+        if not user or not user.is_active:
+            return None
+        # sesión emitida antes de cerrar sesión, cambiar la contraseña o restablecer el 2FA: ya no vale
+        return user if hmac.compare_digest(nonce, user.session_nonce or "") else None
 
     # --- Blueprints -----------------------------------------------------------
     from .admin.routes import bp as admin_bp
@@ -103,9 +122,6 @@ def create_app(config_name: str | None = None) -> Flask:
     _register_guards(app)
     _register_errors(app)
 
-    if not app.debug and not app.testing:
-        logging.basicConfig(level=logging.INFO)
-
     return app
 
 
@@ -140,7 +156,13 @@ def _register_context(app: Flask) -> None:
             from .models import ForeignAsset
 
             has_foreign = ForeignAsset.query.filter_by(user_id=current_user.id).first() is not None
+        legal_missing = []
+        if current_user.is_authenticated and current_user.is_admin:
+            from .legal.operator import missing as _legal_missing
+
+            legal_missing = _legal_missing()
         return {
+            "legal_missing": legal_missing,
             "impuesto_indirecto": tax_for_profile(profile),
             "tiene_bienes_extranjero": has_foreign,
             "brand": settings,
@@ -151,9 +173,31 @@ def _register_context(app: Flask) -> None:
 
 
 def _register_guards(app: Flask) -> None:
-    """Enforce password change and profile completion after login."""
+    """Tras iniciar sesión: cambio de contraseña obligatorio y aceptación de las condiciones vigentes."""
 
-    open_endpoints = {"static", "auth.logout", "auth.change_password", "mcp.endpoint", "mcp.info"}
+    open_endpoints = {"static", "main.favicon", "auth.logout", "auth.change_password", "mcp.endpoint", "mcp.info"}
+
+    from .legal.operator import LEGAL_VERSION
+
+    # Los textos legales se pueden leer siempre; el resto exige haber aceptado la versión vigente.
+    legal_endpoints = {"main.accept_terms", "main.terms", "main.privacy", "main.legal_notice"}
+
+    @app.before_request
+    def _sane_date_params():
+        """Un ejercicio «99999» o un mes «abc» en la URL no son un error del servidor: petición no válida."""
+        from flask import abort
+
+        if request.endpoint in (None, "static", "mcp.endpoint"):
+            return None
+        values = request.values
+        for key, low, high in (("ejercicio", 2000, 2100), ("anio", 2000, 2100), ("mes", 1, 12)):
+            raw = (values.get(key) or "").strip()
+            # Solo los números fuera de rango (un texto cualquiera ya lo ignora cada pantalla y usa la fecha de hoy)
+            if raw.lstrip("+-").isdigit() and raw.isascii() and len(raw) < 12 and not low <= int(raw) <= high:
+                abort(400)
+            if len(raw) >= 12 and raw.lstrip("+-").isdigit():
+                abort(400)
+        return None
 
     @app.before_request
     def _force_flows():
@@ -164,6 +208,8 @@ def _register_guards(app: Flask) -> None:
         if current_user.must_change_password:
             return redirect(url_for("auth.change_password"))
         session.permanent = True
+        if request.endpoint not in legal_endpoints and current_user.terms_version != LEGAL_VERSION:
+            return redirect(url_for("main.accept_terms"))
         return None
 
 
@@ -186,11 +232,17 @@ def _register_errors(app: Flask) -> None:
     @app.errorhandler(413)
     def too_large(e):
         mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32600, "message": f"Petición demasiado grande (máximo {mb} MB)."}}, 413
         return render_template("errors/error.html", code=413, title="Fichero demasiado grande",
                                message=f"El tamaño máximo permitido es {mb} MB."), 413
 
     @app.errorhandler(429)
     def too_many(e):
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None,
+                    "error": {"code": -32000, "message": "Demasiadas peticiones: espera un minuto y reintenta."}}, 429
         return render_template("errors/error.html", code=429, title="Demasiados intentos",
                                message="Por seguridad, espera un minuto antes de volver a intentarlo."), 429
 
@@ -219,5 +271,7 @@ def _register_errors(app: Flask) -> None:
     @app.errorhandler(500)
     def server_error(e):
         db.session.rollback()
+        if request.path.startswith("/mcp"):
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": "Error interno."}}, 500
         return render_template("errors/error.html", code=500, title="Error interno",
                                message="Ha ocurrido un error inesperado. Inténtalo de nuevo."), 500

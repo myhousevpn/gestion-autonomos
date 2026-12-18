@@ -72,7 +72,13 @@ def apply_bio(p: TaxProfile, data: dict, *, bools_present: bool = True) -> list[
     if data.get("regimen_irpf") in {"directa_simplificada", "directa_normal", "modulos"}:
         p.regimen_irpf = data["regimen_irpf"]
     if data.get("comunidad_autonoma") in CCAA:
+        from ..ticketbai.service import keep_territory, territory_snapshot
+
+        before = territory_snapshot(p)
         p.comunidad_autonoma = data["comunidad_autonoma"]
+        blocked = keep_territory(p, before)
+        if blocked:
+            errors.append(blocked)
     for f in MONEY_FIELDS:
         if f in data:
             raw = data.get(f)

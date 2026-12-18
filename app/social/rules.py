@@ -53,7 +53,11 @@ class YearRules:
 
 YEARS = {
     2025: YearRules(2025, D("31.40"), D("0.80"), D("4909.50"), D("87.60"), D("1000.00"), tuple(_TABLE_2025_2026)),
-    2026: YearRules(2026, D("31.50"), D("0.90"), D("5101.20"), D("88.64"), D("1424.00"), tuple(_TABLE_2025_2026)),
+    2026: YearRules(2026, D("31.50"), D("0.90"), D("5101.20"), D("88.64"), D("1424.40"), tuple(_TABLE_2025_2026)),
+    # 2027: el MEI sube al 1 % por ley (DT 43.ª LGSS): tipo total 31,60 % y tarifa plana de 80 € + MEI. La tabla de
+    # rendimientos y la base máxima de 2027 no se han publicado: se mantienen las de 2026 y se marca como no oficial.
+    2027: YearRules(2027, D("31.60"), D("1.00"), D("5101.20"), D("89.61"), D("1500.33"), tuple(_TABLE_2025_2026),
+                    official=False),
 }
 
 TRAMO_NAMES = ([f"Tabla reducida · tramo {i}" for i in range(1, 4)]

@@ -11,7 +11,7 @@
     if (v.includes(',') && v.includes('.')) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(',', '.');
     const n = parseFloat(v); return isNaN(n) ? 0 : n; };
   const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
-  const noVat = ['intracomunitaria', 'exportacion', 'exenta', 'no_sujeta'];
+  const noVat = ['intracomunitaria', 'exportacion', 'exenta', 'no_sujeta', 'isp'];
   const $ = id => document.getElementById(id);
   const kindSel = $('operationKind'), taxSel = $('taxKind'), ossSel = $('ossCountry'), contactSel = $('contactSelect');
   const curTax = () => (taxSel && taxSel.value) || TAX.home || 'IVA';

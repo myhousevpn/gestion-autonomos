@@ -174,21 +174,42 @@ RDL_43_2026_NOTE = ("Real Decreto-ley 43/2026 (BOE de 25-11-2026), en vigor y pe
                     "Congreso: si se derogara, vuelven las reglas anteriores.")
 
 
-def dificil_justificacion(year: int, quarter: int | None = None, default_pct=5, default_max=2000) -> tuple[Decimal, Decimal]:
+def dificil_justificacion(year: int, quarter: int | None = None, default_pct=5, default_max=2000,
+                          ceuta: bool = False) -> tuple[Decimal, Decimal]:
     """(porcentaje, máximo anual) de provisiones y gastos de difícil justificación (estimación directa simplificada).
 
     2026: 10 % y 3.000 € (DA 67.ª LIRPF, RDL 43/2026), también en el pago fraccionado del 4.º trimestre. Los
     trimestres 1.º a 3.º de 2026 ya vencidos se calcularon con las reglas anteriores (5 %, 2.000 €).
+    Actividades desarrolladas en Ceuta, 2026: 15 % (el 10 % de la DA 64.ª LIRPF más los 5 puntos de la DA 67.ª),
+    con el mismo máximo de 3.000 €.
     """
     if year == 2026 and (quarter is None or quarter == 4):
-        return D("10"), D("3000")
+        return (D("15") if ceuta else D("10")), D("3000")
     return D(default_pct), D(default_max)
 
 
-def irpf_pf_rate(year: int, incn_prev) -> Decimal:
-    """Porcentaje del modelo 130: 20 %; desde 2027, 19 % con cifra de negocios anterior < 250.000 €."""
-    if year >= 2027 and incn_prev is not None and D(incn_prev) < D("250000"):
-        return D("19")
+def pf_reference_year(year: int) -> int:
+    """Ejercicio de referencia para el 19 % y la exención del 130: el último cuyo plazo de declaración de la Renta
+    terminó antes del 1 de abril del año del pago fraccionado (para 2027, el ejercicio 2025)."""
+    return year - 2
+
+
+def irpf_pf_rate(year: int, incn_prev, started=None) -> Decimal:
+    """Porcentaje del modelo 130: 20 %; desde 2027, 19 % si la cifra de negocios del ejercicio de referencia fue
+    inferior a 250.000 € o si en ese ejercicio todavía no se ejercía la actividad (art. 101.11.a LIRPF)."""
+    if year >= 2027:
+        if started is not None and started.year > pf_reference_year(year):
+            return D("19")  # actividad iniciada después del ejercicio de referencia
+        if incn_prev is not None:
+            incn = D(incn_prev)
+            if started is not None and started.year == pf_reference_year(year):
+                # actividad iniciada durante el ejercicio de referencia: la cifra de negocios se eleva al año
+                from datetime import date as _date
+
+                days = (_date(started.year, 12, 31) - started).days + 1
+                incn = incn * D(366 if started.year % 4 == 0 else 365) / D(days)
+            if incn < D("250000"):
+                return D("19")
     return D("20")
 
 

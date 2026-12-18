@@ -5,12 +5,14 @@
 * Indemnización (art. 49, 53 y 56 ET): fin de contrato temporal 12 días/año; despido objetivo 20 días/año con un
   máximo de 12 mensualidades; despido improcedente 33 días/año con un máximo de 24 mensualidades. Los periodos
   inferiores al año se prorratean por meses y la fracción de mes cuenta como mes completo.
-  Exenta de IRPF en la cuantía obligatoria del ET, con el límite de 180.000 € (art. 7.e LIRPF), y no cotiza
+  Las de despido están exentas de IRPF en la cuantía obligatoria del ET, con el límite de 180.000 € (art. 7.e
+  LIRPF). La de fin de contrato temporal NO lo está (no es un despido): tributa y lleva retención. Ninguna cotiza
   (art. 147.2.c LGSS).
 * Falta de preaviso: el salario de los días no preavisados (art. 49.1.c y 53.1.c ET).
 
-Los contratos anteriores al 12/02/2012 tienen un régimen transitorio de 45 días/año (DT 11.ª ET): la app lo avisa y
-calcula con el régimen actual; en esos casos revisa el importe con el convenio o un graduado social.
+Despido improcedente de contratos anteriores al 12/02/2012 (DT 11.ª ET): 45 días por año por el tiempo anterior a
+esa fecha y 33 por el posterior, con un máximo de 720 días de salario; si el primer tramo ya supera los 720 días,
+ese importe es el máximo, sin pasar de 42 mensualidades.
 """
 from __future__ import annotations
 
@@ -33,17 +35,50 @@ PREAVISO = {"fin_contrato": 15, "despido_objetivo": 15, "dimision": 0}
 EXENCION_MAX = D("180000")
 
 
+def _add_months(d: date, months: int) -> date:
+    import calendar
+
+    y, m = divmod(d.month - 1 + months, 12)
+    y, m = d.year + y, m + 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
 def _months_between(start: date, end: date) -> int:
-    """Meses de servicio, contando la fracción de mes como mes completo."""
-    months = (end.year - start.year) * 12 + (end.month - start.month)
-    if end.day >= start.day - 1 or months == 0:
+    """Meses de servicio entre dos fechas (ambas incluidas), contando la fracción de mes como mes completo.
+
+    Del 15-3-2020 al 14-3-2026 son exactamente 72 meses; un día más, 73."""
+    stop = date.fromordinal(end.toordinal() + 1)  # primer día que ya no se trabaja
+    months = (stop.year - start.year) * 12 + (stop.month - start.month)
+    if stop.day < start.day:
+        months -= 1
+    if _add_months(start, months) < stop:
         months += 1
     return max(months, 1)
 
 
+REFORMA_2012 = date(2012, 2, 12)  # entrada en vigor del RDL 3/2012 (DT 11.ª ET)
+
+
+def _improcedente_days(start: date, end: date) -> tuple[D, str]:
+    """Días de salario de la indemnización por despido improcedente y cómo se han calculado."""
+    if start >= REFORMA_2012:
+        meses = _months_between(start, end)
+        dias = D(33) * D(meses) / D(12)
+        return min(dias, D(720)), f"33 días/año, {meses} meses"
+    m1 = _months_between(start, date(2012, 2, 11))
+    m2 = _months_between(REFORMA_2012, end) if end >= REFORMA_2012 else 0
+    d1, d2 = D(45) * D(m1) / D(12), D(33) * D(m2) / D(12)
+    if d1 > 720:
+        dias = min(d1, D(42 * 30))
+    else:
+        dias = min(d1 + d2, D(720))
+    return dias, f"45 días/año hasta el 11/02/2012 ({m1} meses) y 33 después ({m2} meses), DT 11.ª ET"
+
+
 def daily_salary(contract) -> D:
+    """Salario diario con toda la precisión (se redondea el importe final, no el salario)."""
     anual = dec(contract.salario_bruto_anual) + dec(contract.complementos_mes) * 12
-    return (anual / D(365)).quantize(D("0.0001"))
+    return anual / D(365)
 
 
 def vacation_days_pending(contract, end: date, enjoyed: D) -> D:
@@ -113,24 +148,39 @@ def compute(contract, end: date, cause: str, vacaciones_disfrutadas=0, preaviso_
             dias_ano = 0
             avisos.append("Los contratos de sustitución y de formación en alternancia no tienen indemnización al "
                           "terminar (art. 49.1.c ET).")
-        bruto = diario * D(dias_ano) * D(meses) / D(12)
-        if tope_meses:
-            tope = diario * D(365) / D(12) * D(tope_meses)
-            if bruto > tope:
-                avisos.append(f"Indemnización limitada a {tope_meses} mensualidades.")
-                bruto = tope
+        detalle = f"{dias_ano} días/año, {meses} meses"
+        if cause == "despido_improcedente":
+            dias, detalle = _improcedente_days(contract.start_date, end)
+            bruto = diario * dias
+            if dias in (D(720), D(42 * 30)):
+                avisos.append("Indemnización limitada al máximo legal (720 días de salario; 42 mensualidades si el "
+                              "tramo anterior a 2012 ya lo superaba).")
+        else:
+            bruto = diario * D(dias_ano) * D(meses) / D(12)
+            if tope_meses:
+                tope = diario * D(365) / D(12) * D(tope_meses)
+                if bruto > tope:
+                    avisos.append(f"Indemnización limitada a {tope_meses} mensualidades.")
+                    bruto = tope
         indem = r2(bruto)
-        exenta = min(indem, EXENCION_MAX)
-        if indem:
-            lineas.append({"concepto": f"Indemnización: {label.lower()} ({dias_ano} días/año, {meses} meses)",
-                           "importe": exenta, "cotiza": False, "tributa": False, "indemnizacion": True,
-                           "nota": "Exenta de IRPF (art. 7.e LIRPF) y de cotización (art. 147.2 LGSS)"})
-            if indem > exenta:
-                lineas.append({"concepto": "Indemnización: exceso sobre el límite exento", "importe": r2(indem - exenta),
-                               "cotiza": False, "tributa": True, "indemnizacion": True})
-        if contract.start_date < date(2012, 2, 12) and cause == "despido_improcedente":
-            avisos.append("Contrato anterior al 12/02/2012: el tramo previo se indemniza a 45 días/año (DT 11.ª ET). "
-                          "Recalcula ese tramo antes de pagar.")
+        if cause == "fin_contrato":
+            # No es un despido: la exención del art. 7.e LIRPF no se aplica. Tributa como rendimiento del trabajo.
+            exenta = D("0")
+            if indem:
+                lineas.append({"concepto": f"Indemnización: {label.lower()} ({detalle})",
+                               "importe": indem, "cotiza": False, "tributa": True, "indemnizacion": True,
+                               "nota": "Sujeta a IRPF y a retención (no es un despido: el art. 7.e LIRPF no se "
+                                       "aplica); no cotiza (art. 147.2.c LGSS)"})
+        else:
+            exenta = min(indem, EXENCION_MAX)
+            if indem:
+                lineas.append({"concepto": f"Indemnización: {label.lower()} ({detalle})",
+                               "importe": exenta, "cotiza": False, "tributa": False, "indemnizacion": True,
+                               "nota": "Exenta de IRPF (art. 7.e LIRPF) y de cotización (art. 147.2 LGSS)"})
+                if indem > exenta:
+                    lineas.append({"concepto": "Indemnización: exceso sobre el límite exento",
+                                   "importe": r2(indem - exenta), "cotiza": False, "tributa": True,
+                                   "indemnizacion": True})
     if cause == "despido_improcedente":
         avisos.append("La exención del despido improcedente exige reconocerlo en conciliación (SMAC) o sentencia.")
     corto = contract.tipo in TEMPORAL and (end - contract.start_date).days + 1 <= 30

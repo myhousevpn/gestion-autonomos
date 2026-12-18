@@ -98,7 +98,18 @@ class Nomina:
                 "retencion": self.retencion, "avisos": self.avisos, "fuentes": self.fuentes}
 
 
+# Contratos de duración determinada (indemnización de fin de contrato, tipo mínimo de IRPF…)
 TEMPORAL = {"temporal_produccion", "sustitucion", "formacion_alternancia", "practica_profesional"}
+# De ellos, solo el temporal por circunstancias de la producción cotiza por desempleo al tipo de duración
+# determinada (6,70 % + 1,60 %). Los formativos, los de sustitución y relevo y los celebrados con personas con
+# discapacidad (≥ 33 %) cotizan al tipo general de los indefinidos (5,50 % + 1,55 %): orden anual de cotización.
+DESEMPLEO_DURACION_DETERMINADA = {"temporal_produccion"}
+
+
+def unemployment_is_temporary(contract, employee=None) -> bool:
+    if contract.tipo not in DESEMPLEO_DURACION_DETERMINADA:
+        return False
+    return not (employee is not None and (getattr(employee, "discapacidad", "") or "") in {"33", "33mov", "65"})
 
 
 def month_bounds(year: int, month: int) -> tuple[date, date]:
@@ -255,6 +266,7 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
     n.fuentes = list(p.fuentes) + ["estatuto-trabajadores", "recibo-salarios", "reglamento-irpf"]
     n.avisos.extend(p.avisos)
     temporal = contract.tipo in TEMPORAL
+    desempleo_temporal = unemployment_is_temporary(contract, employee)
     group = int(contract.grupo_cotizacion or 7)
     dim = calendar.monthrange(year, month)[1]
     frac = D(n.days) / D(30)
@@ -364,7 +376,10 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
     if rem < bmin and n.days and not solo_liquidacion:
         n.avisos.append(f"La remuneración ({es(rem)} €) está por debajo de la base mínima del grupo {group} ({es(bmin)} €): "
                         "se cotiza por la mínima. Revisa que el salario cumple el convenio y el SMI.")
-    n.bccp = (min(max(rem + he + hefm, min(p.tope_min_atep * frac, bmax)), bmax)
+    # Tope mínimo de contingencias profesionales: a tiempo parcial es el de las horas trabajadas (base mínima por
+    # hora), no el mensual de la jornada completa.
+    min_atep = bmin if contract.jornada == "parcial" else min(p.tope_min_atep * frac, bmax)
+    n.bccp = (min(max(rem + he + hefm, min_atep), bmax)
               if (n.days or solo_liquidacion) else ZERO)
     n.add("Remuneración mensual", r2(cotizable), "base", nota="Devengos que cotizan, sin horas extra ni pagas extra")
     if prorrata:
@@ -373,7 +388,7 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
     n.add("Base de contingencias profesionales (AT/EP, desempleo, FP, FOGASA)", n.bccp, "base")
 
     # ---------------------------------------------------------------- cuotas
-    des = p.desempleo_temporal if temporal else p.desempleo_indefinido
+    des = p.desempleo_temporal if desempleo_temporal else p.desempleo_indefinido
     w = [("Contingencias comunes", p.cc[1], n.bccc), ("MEI (mecanismo de equidad intergeneracional)", p.mei[1], n.bccc),
          ("Desempleo", des[1], n.bccp), ("Formación profesional", p.fp[1], n.bccp)]
     for concepto, pct, base in w:
@@ -440,10 +455,10 @@ def compute(contract, employee, year: int, month: int, variables: dict | None = 
                         "fijo»). Hasta entonces no se retiene nada.")
     else:
         retrib = annual_gross(contract, year)
-        cot = r2(min(retrib, p.base_max_mes * 12) * worker_ss_rate(p, temporal) / 100)
-        months = (min(contract.extinction_date or contract.end_date or date(year, 12, 31), date(year, 12, 31))
-                  - max(contract.start_date, date(year, 1, 1))).days
-        inferior = temporal and months < 365 and (contract.end_date or contract.extinction_date) is not None
+        cot = r2(min(retrib, p.base_max_mes * 12) * worker_ss_rate(p, desempleo_temporal) / 100)
+        # «Duración inferior al año» es la del contrato entero, no la parte que cae en este año natural
+        fin = contract.end_date or contract.extinction_date
+        inferior = temporal and fin is not None and (fin - contract.start_date).days + 1 < 365
         prev = previous or {}
         res = irpf.calcular(year, retrib, cot, perceptor_from(employee), contrato_inferior_anio=inferior,
                             percibido=dec(prev.get("percibido")), retenido=dec(prev.get("retenido")))

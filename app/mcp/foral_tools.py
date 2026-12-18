@@ -45,6 +45,9 @@ def configurar_territorio(user, args):
         t = args["territorio"]
         if t not in TERRS:
             raise ToolError(f"Territorio: {', '.join(TERRS)}")
+        blocker = service.territory_change_blocker(user.id, t)
+        if blocker:
+            raise ToolError(blocker)
         profile.territorio = t
         if t in ("araba", "bizkaia", "gipuzkoa"):
             profile.comunidad_autonoma = "PV"
@@ -55,7 +58,11 @@ def configurar_territorio(user, args):
 
         if args["comunidad_autonoma"] not in CCAA:
             raise ToolError(f"Comunidad: {', '.join(CCAA)}")
+        before = service.territory_snapshot(profile)
         profile.comunidad_autonoma = args["comunidad_autonoma"]
+        blocked = service.keep_territory(profile, before)
+        if blocked:
+            raise ToolError(blocked)
     if "rendimiento_penultimo" in args:
         profile.rendimiento_penultimo = args["rendimiento_penultimo"]
     if "licencia_ticketbai" in args:

@@ -5,6 +5,8 @@
     flask send-reminders          Envía avisos por e-mail de plazos próximos (tarea programada diaria)
     flask verifactu-send          Remite a la AEAT los registros Verifactu pendientes (tarea programada)
     flask seed-demo EMAIL         Carga datos de ejemplo en la cuenta indicada (solo para probar)
+    flask check-production        Comprueba que la instalación está lista para producción
+    flask purge-audit             Aplica el plazo de conservación del registro de actividad
 """
 from __future__ import annotations
 
@@ -35,8 +37,14 @@ def register_cli(app):
 
     @app.cli.command("init-db")
     def init_db():
-        """Create all tables."""
+        """Crea todas las tablas y anota la versión del esquema (para que «flask db upgrade» funcione después)."""
+        from flask_migrate import stamp
+        from sqlalchemy import inspect
+
+        if "alembic_version" in inspect(db.engine).get_table_names():
+            raise click.ClickException("La base de datos ya está creada: para actualizarla usa «flask --app wsgi db upgrade».")
         db.create_all()
+        stamp()  # sin esto, la siguiente «db upgrade» intentaría crear tablas que ya existen
         click.echo("Tablas creadas.")
 
     @app.cli.command("db-backup")
@@ -49,7 +57,9 @@ def register_cli(app):
         from .sqlite_tuning import backup
 
         if db.engine.dialect.name != "sqlite":
-            raise click.ClickException("Solo para SQLite: usa las copias de tu servidor de base de datos.")
+            # No es un error (la tarea programada sigue con lo siguiente): con MySQL las copias las hace el servidor
+            click.echo("Solo para SQLite: con MySQL usa las copias de tu servidor de base de datos.")
+            return
         dest_dir = Path(folder or Path(app.instance_path) / "backups")
         path = backup(db.engine, dest_dir / f"app-{datetime.now():%Y%m%d-%H%M%S}.db")
         old = sorted(dest_dir.glob("app-*.db"))[:-keep] if keep > 0 else []
@@ -63,7 +73,8 @@ def register_cli(app):
         from .sqlite_tuning import maintenance
 
         if db.engine.dialect.name != "sqlite":
-            raise click.ClickException("Solo para SQLite.")
+            click.echo("Solo para SQLite: nada que hacer.")
+            return
         info = app.extensions.get("sqlite_tuning", {})
         click.echo(f"Modo: {info.get('journal_mode')} ({info.get('reason')}); busy_timeout "
                    f"{info.get('busy_timeout_ms')} ms; synchronous {info.get('synchronous')}.")
@@ -73,6 +84,104 @@ def register_cli(app):
             click.echo(f"WAL volcado: {out['checkpoint']['checkpointed']} de {out['checkpoint']['log_frames']} páginas.")
         if out["integrity_check"] != "ok" or out["foreign_key_errors"]:
             raise click.ClickException("La base de datos tiene problemas: restaura la última copia de seguridad.")
+
+    @app.cli.command("purge-audit")
+    def purge_audit():
+        """Aplica el plazo de conservación del registro de actividad (también se hace sola al iniciar sesión)."""
+        from .security import purge_audit_log
+
+        anon, gone = purge_audit_log(force=True)
+        db.session.commit()
+        click.echo(f"Registro de actividad: {anon} eventos sin IP, {gone} eventos eliminados.")
+
+    @app.cli.command("check-production")
+    def check_production():
+        """Lista de comprobación antes de abrir la app al público: configuración, base de datos y textos legales."""
+        import os
+        import stat
+        from pathlib import Path
+
+        from sqlalchemy import inspect, text
+
+        from .legal.operator import missing
+
+        cfg = app.config
+        errors: list[str] = []
+        warnings: list[str] = []
+        ok: list[str] = []
+
+        def check(cond, good, bad, fatal=True):
+            (ok if cond else errors if fatal else warnings).append(good if cond else bad)
+
+        key = cfg["SECRET_KEY"]
+        check(len(key) >= 32 and "cambia-esto" not in key, "SECRET_KEY larga y propia.",
+              "SECRET_KEY es corta o es la del ejemplo: genera una con "
+              "python -c \"import secrets; print(secrets.token_urlsafe(64))\".")
+        check(not app.debug and cfg.get("ENV_NAME", "production") == "production", "Modo producción (sin depuración).",
+              "FLASK_ENV no es «production»: el modo de desarrollo muestra trazas y relaja las cookies.")
+        check(cfg["SESSION_COOKIE_SECURE"], "Cookie de sesión solo por HTTPS.",
+              "SESSION_COOKIE_SECURE está desactivado: la sesión viajaría sin cifrar.")
+        base = cfg["PUBLIC_BASE_URL"]
+        check(base.startswith("https://"), f"PUBLIC_BASE_URL con HTTPS ({base}).",
+              "PUBLIC_BASE_URL vacía o sin https://: los enlaces del asistente de IA y del calendario saldrían mal.")
+        lack = missing()
+        check(not lack, "Datos del titular configurados (aviso legal y privacidad).",
+              "Faltan datos del titular para el aviso legal (art. 10 LSSI) y la política de privacidad (art. 13 RGPD): "
+              + ", ".join(lack) + ".")
+        check(bool(cfg.get("HOSTING_PROVIDER")), "Proveedor de alojamiento indicado en la política de privacidad.",
+              "HOSTING_PROVIDER y HOSTING_LOCATION vacíos: indica quién aloja los datos y dónde (art. 13.1.e-f RGPD).",
+              fatal=False)
+
+        try:
+            db.session.execute(text("SELECT 1"))
+            insp = inspect(db.engine)
+            tables = set(insp.get_table_names())
+            lacking = [t.name for t in db.metadata.sorted_tables if t.name not in tables]
+            missing_cols = [f"{t.name}.{c.name}" for t in db.metadata.sorted_tables if t.name in tables
+                            for c in t.columns if c.name not in {x["name"] for x in insp.get_columns(t.name)}]
+            check(not lacking and not missing_cols, "Esquema de la base de datos al día.",
+                  "La base de datos no está al día (ejecuta «flask --app wsgi db upgrade»): faltan "
+                  + ", ".join(lacking + missing_cols) + ".")
+            if not lacking and not missing_cols:
+                check(User.query.filter_by(role="admin").count() > 0, "Hay al menos un administrador.",
+                      "No hay ningún administrador: créalo con «flask --app wsgi create-admin».")
+        except Exception as exc:  # noqa: BLE001 - se informa al operador
+            db.session.rollback()
+            errors.append("No se puede usar la base de datos: " + str(exc).splitlines()[0])
+
+        if db.engine.dialect.name == "sqlite":
+            info = app.extensions.get("sqlite_tuning", {})
+            ok.append(f"SQLite en modo {info.get('journal_mode')} ({info.get('reason')}).")
+            backups = Path(app.instance_path) / "backups"
+            recent = sorted(backups.glob("app-*.db")) if backups.exists() else []
+            check(bool(recent), f"Hay copias de seguridad ({len(recent)}; la última, {recent[-1].name if recent else ''}).",
+                  "No hay copias de seguridad: programa «flask --app wsgi db-backup» a diario.", fatal=False)
+
+        env_file = Path(app.root_path).parent / ".env"
+        if env_file.exists() and os.name == "posix":
+            mode = stat.S_IMODE(env_file.stat().st_mode)
+            check(not mode & 0o077, "El fichero .env solo lo puede leer su propietario.",
+                  f"El fichero .env tiene permisos {oct(mode)[2:]}: ejecuta «chmod 600 .env».", fatal=False)
+        upload = Path(cfg["UPLOAD_FOLDER"])
+        check(upload.exists() and os.access(upload, os.W_OK), "Carpeta de documentos subidos escribible.",
+              f"No se puede escribir en la carpeta de documentos ({upload}).")
+        static = Path(app.static_folder).resolve()
+        check(static not in upload.resolve().parents and upload.resolve() != static,
+              "Los documentos subidos están fuera de la zona pública.",
+              "UPLOAD_FOLDER está dentro de /static: cualquiera podría descargar los documentos.")
+        check(bool(cfg["MAIL_SERVER"]), "Correo configurado para los recordatorios.",
+              "MAIL_SERVER vacío: no se enviarán recordatorios por correo (opcional).", fatal=False)
+
+        for line in ok:
+            click.secho("  ✔ " + line, fg="green")
+        for line in warnings:
+            click.secho("  ! " + line, fg="yellow")
+        for line in errors:
+            click.secho("  ✘ " + line, fg="red")
+        click.echo(f"\n{len(ok)} correctas, {len(warnings)} avisos, {len(errors)} errores.")
+        if errors:
+            raise click.ClickException("La instalación NO está lista para producción: corrige los errores marcados con ✘.")
+        click.echo("Lista para producción." + (" Revisa los avisos." if warnings else ""))
 
     @app.cli.command("create-admin")
     @click.option("--email", prompt=True)
@@ -106,7 +215,10 @@ def register_cli(app):
         if not cfg["MAIL_SERVER"]:
             click.echo("MAIL_SERVER no configurado: no se envían correos.")
             return
-        sent = 0
+        if not (cfg["MAIL_FROM"] or cfg["MAIL_USERNAME"]):
+            click.echo("MAIL_FROM no configurado: no se envían correos sin remitente.")
+            return
+        sent = failed = 0
         for s in UserSettings.query.filter_by(email_reminders=True).all():
             user = db.session.get(User, s.user_id)
             if not user or not user.is_active:
@@ -129,14 +241,18 @@ def register_cli(app):
             msg["From"] = cfg["MAIL_FROM"] or cfg["MAIL_USERNAME"]
             msg["To"] = user.email
             msg.set_content("\n".join(body))
-            with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=30) as smtp:
-                if cfg["MAIL_USE_TLS"]:
-                    smtp.starttls()
-                if cfg["MAIL_USERNAME"]:
-                    smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
-                smtp.send_message(msg)
-            sent += 1
-        click.echo(f"Recordatorios enviados: {sent}")
+            try:
+                with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=30) as smtp:
+                    if cfg["MAIL_USE_TLS"]:
+                        smtp.starttls()
+                    if cfg["MAIL_USERNAME"]:
+                        smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                    smtp.send_message(msg)
+                sent += 1
+            except (smtplib.SMTPException, OSError) as exc:  # un buzón que falla no deja sin aviso a los demás
+                failed += 1
+                click.echo(f"No se pudo enviar el recordatorio del usuario {user.id}: {exc}", err=True)
+        click.echo(f"Recordatorios enviados: {sent}" + (f"; fallidos: {failed}" if failed else ""))
 
     @app.cli.command("verifactu-send")
     def verifactu_send():

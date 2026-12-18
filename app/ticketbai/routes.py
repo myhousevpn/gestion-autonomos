@@ -23,8 +23,11 @@ def index():
     if request.method == "POST":
         f = request.form
         t = f.get("territorio", "comun")
+        blocker = service.territory_change_blocker(current_user.id, t) if t in TERRITORIOS else None
         if t not in TERRITORIOS:
             flash("Territorio no válido.", "danger")
+        elif blocker:
+            flash(blocker, "danger")
         else:
             profile.territorio = t
             if t in ("araba", "bizkaia", "gipuzkoa"):

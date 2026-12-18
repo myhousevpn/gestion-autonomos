@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 from ..auth.routes import ensure_user_rows
 from ..extensions import db
 from ..models import AuditLog, RecoveryCode, User
-from ..security import admin_required, audit, hash_password
+from ..security import admin_required, audit, hash_password, pop_secret, stash_secret
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -30,7 +30,8 @@ def _temp_password() -> str:
 @login_required
 @admin_required
 def users():
-    return render_template("admin/users.html", users=User.query.order_by(User.created_at).all())
+    return render_template("admin/users.html", users=User.query.order_by(User.created_at).all(),
+                           temp_password=pop_secret("_temp_password"))
 
 
 @bp.route("/usuarios/nuevo", methods=["POST"])
@@ -53,7 +54,7 @@ def create_user():
     ensure_user_rows(user)
     audit("user_created", f"{email} ({role})")
     db.session.commit()
-    flash(f"Usuario creado. Contraseña temporal (cópiala ahora, no se volverá a mostrar): {temp}", "success")
+    stash_secret("_temp_password", {"email": email, "password": temp, "new": True})
     return redirect(url_for("admin.users"))
 
 
@@ -84,6 +85,7 @@ def change_role(user_id):
 def toggle_active(user_id):
     user = _get_other_user(user_id)
     user.is_active_flag = not user.is_active_flag
+    user.revoke_sessions()
     audit("user_active", f"{user.email} -> {user.is_active_flag}")
     db.session.commit()
     flash("Usuario " + ("activado." if user.is_active_flag else "desactivado."), "success")
@@ -99,6 +101,7 @@ def reset_2fa(user_id):
     user.totp_confirmed = False
     user.totp_last_counter = None
     RecoveryCode.query.filter_by(user_id=user.id).delete()
+    user.revoke_sessions()
     audit("user_reset_2fa", user.email)
     db.session.commit()
     flash("2FA restablecido: el usuario deberá configurarlo de nuevo en su próximo acceso.", "success")
@@ -115,9 +118,14 @@ def reset_password(user_id):
     user.must_change_password = True
     user.failed_logins = 0
     user.locked_until = None
+    # Se restablece porque la cuenta puede estar comprometida: fuera sesiones abiertas y tokens del asistente de IA
+    user.revoke_sessions()
+    from ..models import ApiToken, utcnow
+
+    ApiToken.query.filter_by(user_id=user.id, revoked_at=None).update({"revoked_at": utcnow()})
     audit("user_reset_password", user.email)
     db.session.commit()
-    flash(f"Contraseña temporal para {user.email}: {temp}", "success")
+    stash_secret("_temp_password", {"email": user.email, "password": temp, "new": False})
     return redirect(url_for("admin.users"))
 
 
@@ -135,8 +143,9 @@ def delete_user(user_id):
     user = _get_other_user(user_id)
     blockers = retention_blockers(user.id)
     if blockers:
-        flash("No se puede eliminar: tiene " + "; ".join(blockers) + ". La ley obliga a conservarlos. Puedes "
-              "desactivarlo; antes, ofrécele «Exportar mis datos».", "warning")
+        flash("No se puede eliminar todavía: tiene " + "; ".join(blockers) + ". La ley obliga a conservarlos. "
+              "Desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando "
+              "venzan esos plazos; antes, ofrécele «Exportar mis datos».", "warning")
         return redirect(url_for("admin.users"))
     email = user.email
     folder = current_app.config["UPLOAD_FOLDER"] + f"/{user.id}"
@@ -149,10 +158,20 @@ def delete_user(user_id):
     return redirect(url_for("admin.users"))
 
 
+# Eventos de seguridad y de administración: el administrador ve su detalle. De los eventos de negocio de otros
+# usuarios (facturas, asientos, inquilinos, documentos…) solo ve el tipo y la fecha: su detalle es del usuario.
+SECURITY_ACTIONS = {
+    "login", "login_failed", "logout", "account_locked", "2fa_enabled", "2fa_failed", "2fa_reset_self",
+    "recovery_code_used", "recovery_codes_regenerated", "password_changed", "setup_admin", "terms_accepted",
+    "user_created", "user_role", "user_active", "user_reset_2fa", "user_reset_password", "user_deleted",
+    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled",
+}
+
+
 @bp.route("/auditoria")
 @login_required
 @admin_required
 def audit_log():
     logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(300).all()
     users = {u.id: u for u in User.query.all()}
-    return render_template("admin/audit.html", logs=logs, users=users)
+    return render_template("admin/audit.html", logs=logs, users=users, security_actions=SECURITY_ACTIONS)

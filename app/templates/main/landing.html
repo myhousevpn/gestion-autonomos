@@ -6,7 +6,7 @@
     <div class="col-lg-6">
       <span class="gp-chip mb-3"><i class="bi bi-briefcase"></i> Para autónomos y microempresas en España</span>
       <h1 class="mb-3">Tu papeleo con Hacienda, <mark>ordenado y al día</mark>.</h1>
-      <p class="lead mb-4">Facturas legales, gastos, modelos de la AEAT, contabilidad y nóminas en un solo sitio. La app te dice cada día
+      <p class="lead mb-4">Facturas, gastos, modelos de la AEAT, contabilidad y nóminas en un solo sitio. La app te dice cada día
         qué te toca hacer y te explica por qué, con la norma oficial enlazada.</p>
       <div class="d-flex flex-wrap gap-2 mb-4">
         <a class="btn btn-gold landing-cta" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>
@@ -14,7 +14,7 @@
       </div>
       <div class="landing-trust">
         <span><i class="bi bi-check-circle-fill"></i> Verifactu</span>
-        <span><i class="bi bi-check-circle-fill"></i> TicketBAI</span>
+        <span><i class="bi bi-check-circle-fill"></i> País Vasco y Navarra</span>
         <span><i class="bi bi-check-circle-fill"></i> Doble factor (2FA)</span>
         <span><i class="bi bi-check-circle-fill"></i> Fuentes oficiales enlazadas</span>
       </div>
@@ -46,13 +46,13 @@
   <p class="gp-subtitle">Sin hojas de cálculo ni carpetas sueltas. Cada pantalla explica qué hacer en lenguaje sencillo.</p>
   <div class="row g-3">
     {% for icon, title, text in [
-      ('receipt', 'Facturas legales', 'Numeración correlativa, todas las menciones obligatorias, rectificativas y PDF con tu logo. Verifactu con QR cuando lo actives.'),
+      ('receipt', 'Facturas en regla', 'Con el contenido del Reglamento de facturación: numeración correlativa, menciones de exención e inversión del sujeto pasivo, rectificativas y PDF con tu logo. Verifactu con QR cuando lo actives.'),
       ('camera', 'Gastos con foto', 'Sube el ticket, la app te dice si desgrava y en qué porcentaje, y lo lleva al IVA y al IRPF.'),
       ('file-earmark-text', 'Modelos de la AEAT', '303, 130, 111, 115, 390, 347, 190, 200… calculados con tus datos y con el fichero listo para la sede.'),
       ('journal-bookmark', 'Contabilidad PGC', 'Libro diario, mayor, balance y cuenta de resultados que se hacen solos a partir de tus facturas.'),
-      ('person-badge', 'Contratos y nóminas', 'Contratos con su código del SEPE, nóminas con el cálculo oficial del IRPF, seguros sociales, jornada y finiquitos.'),
+      ('person-badge', 'Contratos y nóminas', 'Contratos con su código del SEPE, nóminas con el procedimiento general de retenciones del Reglamento del IRPF, seguros sociales, jornada y finiquitos.'),
       ('buildings', 'Inmuebles en alquiler', 'Rentas, gastos, amortización y la reducción por vivienda para tu declaración de la renta.'),
-      ('geo-alt', 'País Vasco y Navarra', 'TicketBAI firmado y encadenado, modelos y plazos de tu Hacienda Foral.'),
+      ('geo-alt', 'País Vasco y Navarra', 'Ficheros TicketBAI firmados y encadenados (requiere la licencia del software y tu certificado), modelos y plazos de tu Hacienda Foral.'),
       ('signpost-2', 'Trámites con enlace', 'Cada trámite (Hacienda, Seguridad Social, SEPE, Registro Mercantil) con el paso a paso y su enlace oficial.'),
     ] %}
     <div class="col-sm-6 col-lg-3">
@@ -90,7 +90,7 @@
   <section class="landing-section">
     <h2 class="gp-title">Y si quieres, hazlo hablando con tu IA</h2>
     <p class="gp-subtitle">Conecta Claude u otro asistente compatible con MCP y pídeselo con tus palabras. Usa tus datos, aplica las mismas
-      reglas legales que la web y te pide permiso antes de cualquier paso irreversible.</p>
+      reglas que la web, y la app le indica que te pida confirmación antes de emitir, enviar o presentar. Revisa siempre lo que propone.</p>
     <div class="row g-4 align-items-center">
       <div class="col-lg-6">
         <div class="mock-chat">
@@ -101,13 +101,13 @@
           <div class="tool">→ calcular_modelo · descargar_nomina_pdf</div>
           <div class="ai">Hecho. El 303 sale a ingresar; te enseño el resumen antes de preparar la presentación.</div>
         </div>
-        <p class="small mt-2 mb-0" style="color: rgba(255,255,255,.45)">Conversación de ejemplo.</p>
+        <p class="small mt-2 mb-0" style="color: rgba(255,255,255,.65)">Conversación de ejemplo.</p>
       </div>
       <div class="col-lg-6">
         <div class="row g-3">
           {% for icon, title, text in [
             ('lightning', 'Todo lo de la web', 'Facturas, gastos, modelos, contabilidad, nóminas, alquileres y trámites.'),
-            ('hand-thumbs-up', 'Siempre con tu permiso', 'Emitir, enviar o presentar requiere tu «sí» explícito.'),
+            ('hand-thumbs-up', 'Pensado para pedir tu permiso', 'La app indica al asistente que te pida confirmación antes de emitir, enviar o presentar.'),
             ('key', 'Tu llave, tus reglas', 'Tokens de solo lectura o de escritura que puedes revocar cuando quieras.'),
             ('bank', 'Con la norma en la mano', 'Te cita la fuente oficial de cada regla o importe.'),
           ] %}
@@ -125,9 +125,9 @@
   <div class="row g-3">
     {% for icon, title, text in [
       ('shield-lock', 'Doble factor obligatorio', 'Contraseña y código de tu app de autenticación en cada acceso.'),
-      ('patch-check', 'Facturación conforme', 'Reglamento de facturación, Verifactu en territorio común y TicketBAI en el País Vasco.'),
+      ('patch-check', 'Reglas de facturación', 'Reglamento de facturación, registros Verifactu en territorio común y ficheros TicketBAI en el País Vasco.'),
       ('bank', 'Fuentes oficiales', 'BOE, AEAT, Seguridad Social, SEPE y Haciendas Forales enlazados en cada cálculo.'),
-      ('person-lock', 'Privacidad (RGPD)', 'Exporta todos tus datos cuando quieras; se conserva solo lo que la ley obliga a guardar.'),
+      ('person-lock', 'Privacidad (RGPD)', 'Exporta todos tus datos cuando quieras. Sin publicidad, sin cookies de seguimiento y sin ceder tus datos a terceros.'),
     ] %}
     <div class="col-sm-6 col-lg-3">
       <div class="gp-entry"><div class="gp-icon"><i class="bi bi-{{ icon }}"></i></div><h3>{{ title }}</h3><p>{{ text }}</p></div>
@@ -138,6 +138,7 @@
 
 <section class="landing-section pt-0">
   <div class="gp-panel text-center py-5">
+    <img src="{{ url_for('static', filename='img/logo-192.png') }}" alt="" width="84" height="84" class="mb-3">
     <h2 class="fw-bold mb-2" style="letter-spacing:-.6px">¿Empezamos?</h2>
     <p class="text-muted mb-4">Entra con tu correo y tu código de doble factor.</p>
     <a class="btn btn-gold landing-cta" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>

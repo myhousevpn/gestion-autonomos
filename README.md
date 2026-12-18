@@ -1,3 +1,5 @@
+<img src="app/static/img/logo-192.png" alt="Logotipo de Gestión Autónomos" width="96" align="right">
+
 # Gestión Autónomos (Flask)
 
 Aplicación web para la **gestión fiscal completa de autónomos y pequeñas sociedades (microempresas) en España**: facturación, gastos, modelos de la AEAT, calendario de plazos, dashboards, Verifactu y servidor MCP para conectar asistentes de IA. Segura (2FA obligatorio), multiusuario, 100 % responsive y lista para desplegar en **PythonAnywhere**.
@@ -25,6 +27,7 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
 10. [Tests](#tests)
 11. [Pruebas de aceptación (UAT)](#pruebas-de-aceptación-uat)
 12. [Actualizar la aplicación](#actualizar-la-aplicación)
+13. [Antes de abrir al público](#antes-de-abrir-al-público)
 
 ---
 
@@ -196,17 +199,25 @@ SECRET_KEY=<la clave generada>
 FLASK_ENV=production
 DATABASE_URL=sqlite:////home/TU_USUARIO/gestion-autonomos/instance/app.db
 PUBLIC_BASE_URL=https://TU_USUARIO.pythonanywhere.com
-PRIVACY_CONTROLLER=Tu nombre o empresa, NIF y domicilio
-PRIVACY_CONTACT=email de contacto para protección de datos
+# Titular del servicio: obligatorio para el aviso legal (art. 10 LSSI) y la política de privacidad (art. 13 RGPD)
+OPERATOR_NAME=Tu nombre y apellidos o razón social
+OPERATOR_NIF=Tu NIF
+OPERATOR_ADDRESS=Calle, código postal y municipio
+OPERATOR_EMAIL=correo de contacto
+HOSTING_PROVIDER=PythonAnywhere (PythonAnywhere LLP, Reino Unido; grupo Anaconda, Inc., EE. UU.)
+HOSTING_LOCATION=Unión Europea (Fráncfort, Alemania)
+ALLOW_WEB_SETUP=0
 ```
+`SECRET_KEY` tiene que ser propia y de al menos 32 caracteres: con la del ejemplo la app no arranca. `ALLOW_WEB_SETUP=0` evita que alguien se adelante a crear el administrador desde la web (lo creas tú en el paso 4). El resto de variables (delegado de protección de datos, datos registrales, plazos del registro de actividad, zona horaria…) están explicadas en `.env.example`.
 Para **TicketBAI** (solo si hay usuarios en el País Vasco): `TICKETBAI_CERT_PEM` y `TICKETBAI_KEY_PEM` con la ruta del certificado de firma en PEM (si faltan se usan los de Verifactu). Si una Diputación cambia el hash de su política de firma, se puede sobrescribir con `TICKETBAI_POLICY_HASH_ARABA`, `..._BIZKAIA` o `..._GIPUZKOA`.
-Si distribuyes la app a terceros, rellena también `VERIFACTU_PRODUCER_NAME`, `VERIFACTU_PRODUCER_NIF` y `VERIFACTU_PRODUCER_ADDRESS` (declaración responsable del productor del software).
+El productor del sistema de facturación que figura en la declaración responsable de Verifactu es el titular (`OPERATOR_*`), salvo que indiques otro con `VERIFACTU_PRODUCER_NAME`, `VERIFACTU_PRODUCER_NIF` y `VERIFACTU_PRODUCER_ADDRESS`. Fecha y lugar de la declaración: `VERIFACTU_DECLARATION_DATE` y `VERIFACTU_DECLARATION_PLACE`.
 Con MySQL (pestaña *Databases*): `DATABASE_URL=mysql+mysqldb://TU_USUARIO:PASS@TU_USUARIO.mysql.pythonanywhere-services.com/TU_USUARIO$gestion` y descomenta `mysqlclient` en `requirements.txt`.
 
 ### 4. Base de datos y administrador
 ```bash
 flask --app wsgi db upgrade
 flask --app wsgi create-admin
+flask --app wsgi check-production     # repasa configuración, base de datos y datos legales
 ```
 
 ### 5. Web app
@@ -231,6 +242,7 @@ Pestaña **Tasks**:
 | Recordatorios por e-mail | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi send-reminders` | Diaria |
 | Remisión Verifactu | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi verifactu-send` | Cada hora (planes de pago) |
 | Copia de la base de datos | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi db-backup --keep 14` | Diaria |
+| Plazo de conservación del registro de actividad | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi purge-audit` | Diaria (también se aplica sola al iniciar sesión) |
 | Mantenimiento de SQLite | `cd ~/gestion-autonomos && ~/.virtualenvs/gestion/bin/flask --app wsgi db-maintenance` | Semanal |
 
 > En cuentas gratuitas, PythonAnywhere solo permite conexiones salientes a una lista blanca de dominios: el envío de correos SMTP y la remisión a la AEAT requieren normalmente un plan de pago. El resto de la app funciona igual.
@@ -277,8 +289,9 @@ Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
 
 - **Fecha de obligatoriedad vigente**: 6 de octubre de 2028 para sociedades y autónomos (Real Decreto-ley 43/2026, BOE 25/11/2026). Activarlo antes es voluntario.
 - **Activación**: *Ajustes → Verifactu → Activar* (entorno de pruebas o producción, confirmación escrita). Irreversible durante el ejercicio.
-- Desde ese momento cada factura emitida genera un `RegistroAlta` encadenado; anular genera un `RegistroAnulacion`. El PDF incluye el QR y la leyenda «VERI*FACTU».
-- **Remisión a la AEAT**: requiere certificado electrónico en PEM (`VERIFACTU_CERT_PEM`, `VERIFACTU_KEY_PEM`). Sin certificado, los registros se generan, encadenan y conservan (estado «pendiente»).
+- Desde ese momento cada factura emitida genera un `RegistroAlta` encadenado; anular genera un `RegistroAnulacion`. El PDF incluye el QR.
+- **Pruebas y producción**: en pruebas se usa la preproducción de la AEAT y la factura lo indica («ENTORNO DE PRUEBAS», sin validez como factura verificable). La leyenda «VERI*FACTU» solo aparece en **producción**, que exige que la instalación tenga el certificado electrónico (`VERIFACTU_CERT_PEM`, `VERIFACTU_KEY_PEM`) y los datos del productor: una factura verificable tiene que remitirse de verdad a la AEAT. De pruebas se pasa a producción en *Ajustes → Verifactu*; la cadena de producción empieza de cero.
+- **Remisión a la AEAT**: con el certificado de la instalación, a mano o con la tarea `flask verifactu-send`. Remitir en nombre de cada usuario requiere el apoderamiento o la colaboración social que exija la AEAT.
 - País Vasco (TicketBAI/BATUZ) y Navarra tienen sistemas propios: no aplica Verifactu.
 
 ---
@@ -398,6 +411,38 @@ workon gestion && pip install -r requirements.txt
 flask --app wsgi db upgrade
 ```
 y pulsa **Reload** en la pestaña Web.
+
+---
+
+## Antes de abrir al público
+
+`flask --app wsgi check-production` comprueba lo que depende de la configuración (clave secreta, HTTPS, base de datos al día, datos del titular, copias, permisos del `.env`). Lo que sigue no se resuelve con código: es responsabilidad de quien aloja la aplicación.
+
+**Datos legales**
+- [ ] `OPERATOR_NAME`, `OPERATOR_NIF`, `OPERATOR_ADDRESS` y `OPERATOR_EMAIL` rellenos: aparecen en `/aviso-legal`, `/privacidad` y `/condiciones`. Si prestas el servicio como profesional colegiado, añade `OPERATOR_PROFESSIONAL`; indica el precio o la gratuidad con `OPERATOR_PRICING`.
+- [ ] Lee los tres textos tal como quedan publicados y adáptalos a tu caso con tu asesor: son un punto de partida correcto, no un dictamen.
+- [ ] `HOSTING_PROVIDER` y `HOSTING_LOCATION` reflejan dónde están los datos. En PythonAnywhere usa la región europea (`eu.pythonanywhere.com`) y firma su contrato de encargo del tratamiento (DPA).
+
+**Protección de datos (RGPD)**
+- [ ] Registro de actividades de tratamiento, como responsable de las cuentas y como encargado de los datos de los usuarios (art. 30).
+- [ ] Valora si necesitas evaluación de impacto o delegado de protección de datos: se tratan datos de salud de trabajadores (bajas, discapacidad).
+- [ ] Procedimiento de brechas de seguridad: 72 horas para notificar a la AEPD y aviso a los usuarios afectados.
+- [ ] Cómo atiendes las solicitudes de baja y de derechos, con respuesta en un mes. Una cuenta con documentación sujeta a conservación legal se desactiva (datos bloqueados) y se elimina cuando vencen los plazos; el botón «Eliminar» de *Usuarios* ya lo comprueba.
+- [ ] Si activas los recordatorios por correo, el proveedor de correo es otro encargado: firma su contrato.
+
+**Copias y operación**
+- [ ] Tarea diaria `db-backup` y una copia periódica **fuera del servidor**, cifrada, de `instance/backups/`, `instance/uploads/` y del `.env` (sin su `SECRET_KEY` no se recuperan los 2FA).
+- [ ] Prueba a restaurar una copia antes de tener datos reales.
+- [ ] Tras cada actualización: `flask --app wsgi db upgrade` y `flask --app wsgi check-production`.
+
+**Verifactu y TicketBAI**
+- [ ] Declaración responsable revisada, fechada y suscrita por el productor (`VERIFACTU_DECLARATION_DATE`, `VERIFACTU_DECLARATION_PLACE`), visible en *Ajustes → Verifactu*.
+- [ ] Pruebas completas en la preproducción de la AEAT antes de permitir el entorno de producción; apoderamiento o colaboración social de cada usuario para remitir con el certificado de la instalación.
+- [ ] La fecha de obligatoriedad (6 de octubre de 2028) viene del Real Decreto-ley 43/2026, pendiente de convalidación: si no se convalidara, vuelven las fechas anteriores (1 de enero y 1 de julio de 2027). Confírmalo.
+- [ ] TicketBAI exige registrar el software en cada Diputación Foral y su licencia: sin ella, no lo ofrezcas a usuarios del País Vasco.
+
+**Normativa que cambia**
+- [ ] Los parámetros de 2027 que aún no están publicados (orden de cotización, tabla de autónomos) se aplican con los últimos valores y un aviso de «provisional». Cuando se publiquen, actualiza `app/labor/params.py` y `app/social/rules.py`.
 
 ---
 

@@ -268,7 +268,7 @@ Si todo es correcto, se asigna el número definitivo y la factura queda **bloque
 
 ### 4.2 Descargar y enviar el PDF
 
-En la ficha de la factura pulsa **PDF**. El PDF incluye tu logo, tus datos y los del cliente, el desglose de IVA por tipos, la retención, el total, las menciones legales y, con Verifactu activo, el código QR y la leyenda «VERI*FACTU». Una copia del PDF emitido se archiva automáticamente en **Documentos**.
+En la ficha de la factura pulsa **PDF**. El PDF incluye tu logo, tus datos y los del cliente, el desglose de IVA por tipos, la retención, el total, las menciones legales y, con Verifactu activo, el código QR (con la leyenda «VERI*FACTU» en el entorno de producción, o «ENTORNO DE PRUEBAS» si aún estás probando). El PDF de una factura emitida es siempre el mismo: se archiva al emitirla y no cambia aunque después modifiques tu perfil o tu logotipo. Una copia del PDF emitido se archiva automáticamente en **Documentos**.
 
 ### 4.3 Cobro, duplicado y consulta
 
@@ -486,7 +486,7 @@ Cada fichero usa el diseño de registro oficial del ejercicio que declaras (por 
 ### 6.4 Notas por modelo
 
 - **303**: el IVA a compensar de trimestres anteriores se propone automáticamente, encadenando el saldo pendiente (casilla 87) de cada trimestre. En el 4T, un resultado negativo se solicita como devolución (necesitas el IBAN en el perfil). Si domicilias, el plazo acaba 5 días antes.
-- **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Resta los pagos de los trimestres anteriores y los resultados negativos pendientes. En estimación directa simplificada añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año); para 2026 el Real Decreto-ley 43/2026 lo sube al **10 % con un máximo de 3.000 €**, también en el pago del 4.º trimestre. Desde 2027 el porcentaje del 130 baja al **19 %** si tu cifra de negocios del año anterior es inferior a 250.000 €, y no tienes que presentarlo si fue inferior a 85.000 € y tu última Renta salió a devolver al menos lo que pagaste a cuenta (indícalo en **Mi perfil**). El RDL está pendiente de convalidación: si se derogara, la app volverá a las reglas anteriores. Los bienes de inversión se amortizan: indica la amortización acumulada.
+- **130**: se calcula con los ingresos y gastos acumulados desde el 1 de enero. Sigue el encadenamiento oficial: la casilla 05 resta los pagos previos positivos (casilla 07) de los trimestres anteriores; si las retenciones superan lo que tocaría pagar, la casilla 12 es cero y ese exceso no pasa a los trimestres siguientes (lo recuperas en la Renta); la minoración de la casilla 13 se aplica íntegra cada trimestre y, si deja el resultado en negativo, ese importe se descuenta en los trimestres siguientes del mismo año (casilla 15). En estimación directa simplificada añade el 5 % de gastos de difícil justificación (máximo 2.000 € al año); para 2026 el Real Decreto-ley 43/2026 lo sube al **10 % con un máximo de 3.000 €**, también en el pago del 4.º trimestre. Desde 2027 el porcentaje del 130 baja al **19 %** si la cifra de negocios de tu última Renta presentada antes del 1 de abril (para 2027, la del ejercicio 2025) fue inferior a 250.000 €, y no tienes que presentarlo si fue inferior a 85.000 € y esa Renta salió a devolver al menos lo que pagaste a cuenta (indícalo en **Mi perfil**). El RDL está pendiente de convalidación: si se derogara, la app volverá a las reglas anteriores. Los bienes de inversión se amortizan: indica la amortización acumulada.
 - **131**: indica el rendimiento neto previo anual calculado con los módulos de tu actividad y el personal asalariado; la app aplica el porcentaje (2 %, 3 % o 4 %), las retenciones, la minoración y los negativos de trimestres anteriores con la numeración oficial de casillas. Si te corresponde la minoración (rendimiento neto del año anterior ≤ 12.000 €), presenta ese trimestre en el formulario copiando las casillas.
 - **390**: se genera con todas las facturas del año, la clave de actividad del perfil y el resultado del 303 del 4T.
 - **111 y 190**: recogen las retenciones que **tú** practicas (a profesionales, empleados…).
@@ -575,7 +575,7 @@ Solo para la vivienda habitual del inquilino; no se aplica a locales, alquileres
 |---|---|
 | Antes del 26-05-2023 | 60 % |
 | Del 26-05-2023 al 30-11-2026 | 90 % (nuevo contrato en zona tensionada con la renta rebajada más de un 5 %); 70 % (primer alquiler en zona tensionada a joven de 18 a 35 años, o alquiler social); 60 % (rehabilitación en los 2 años anteriores); 50 % en los demás casos |
-| Desde el 01-12-2026 (RDL 29/2026) | Renta rebajada más de un 5 %: 100 % (mismo inquilino tras el plazo mínimo, o renta bajo el índice de referencia) o 95/90/85/70 % según zona y edad. Renta igual o menor: 50 %. Renta subida: del 40 % al 15 %. Primer alquiler: 100 % bajo el índice, 95/90/85 % según zona y edad, 50 % si iguala o supera el límite. Alquiler social: 70 %. Rehabilitación: 60 %. Prórroga tácita: 80 %. Los grandes tenedores no tienen las reducciones por rebaja, primer alquiler ni prórroga |
+| Desde el 01-12-2026 (RDL 29/2026) | Renta rebajada más de un 5 %: 100 % (mismo inquilino tras el plazo mínimo, o renta bajo el índice de referencia) o 95/90/85/70 % según zona y edad. Renta igual o menor: 50 %. Renta subida: del 40 % al 15 %. Primer alquiler: 100 % bajo el índice; si no está por debajo, 95/90/85 % según zona tensionada y edad del inquilino, y 50 % en los demás casos (se aplica la mayor). Alquiler social: 70 %. Rehabilitación: 60 %. Prórroga tácita: 80 %. Los grandes tenedores no tienen las reducciones por rebaja, primer alquiler ni prórroga |
 
 Si en el contrato hay **prórroga tácita** desde una fecha posterior al 01-12-2026, la app pondera por días el porcentaje del contrato y el 80 % de la prórroga. Si tu asesor te indica otro porcentaje, puedes fijarlo a mano en el contrato.
 
@@ -864,19 +864,22 @@ En **Usuarios** el administrador puede:
 - **Crear** un usuario con una contraseña temporal. El usuario deberá cambiarla y configurar su 2FA al entrar.
 - Cambiar el **rol** (administrador o usuario). Cada usuario solo ve sus propios datos; el administrador además gestiona cuentas.
 - **Desactivar** o reactivar una cuenta (impide el acceso sin borrar nada).
-- **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso.
-- **Eliminar** un usuario. Solo es posible si no tiene facturas emitidas ni registros Verifactu; en ese caso se borran todos sus datos y archivos. Si tiene facturas, la ley obliga a conservarlas: desactiva la cuenta en su lugar.
+- **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso. Al hacerlo se cierran las sesiones abiertas de ese usuario y, con la contraseña, se revocan sus tokens del asistente de IA. La contraseña temporal se muestra una sola vez.
+- **Eliminar** un usuario. Solo es posible si no tiene documentación dentro del plazo legal de conservación: facturas y registros de facturación de los últimos 6 años, o nóminas y registro de jornada de los últimos 4. En ese caso se borran todos sus datos y archivos. Si la tiene, desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando venzan los plazos.
 
 Un administrador no puede cambiar su propio rol, desactivarse ni eliminarse.
 
-**Auditoría** registra los inicios de sesión, los fallos, la emisión y anulación de facturas, las presentaciones, los cambios de seguridad y las acciones de administración y las escrituras hechas por asistentes de IA, con fecha e IP.
+**Auditoría** registra los inicios de sesión, los fallos, la emisión y anulación de facturas, las presentaciones, los cambios de seguridad y las acciones de administración y las escrituras hechas por asistentes de IA, con fecha e IP. El administrador ve el detalle de los eventos de seguridad; de las operaciones de negocio de otros usuarios solo ve el tipo y la fecha. Las direcciones IP se borran al año y los eventos a los cinco años.
+
+Si faltan los datos del titular del servicio (aviso legal y privacidad), el administrador ve un aviso en Inicio hasta que se completan en el fichero `.env`.
 
 ### 11.2 Tus derechos sobre tus datos (RGPD)
 
 - **Acceso y portabilidad**: en **Ajustes → Seguridad → Exportar mis datos** introduce tu código 2FA y descarga un ZIP con todos tus datos en JSON, todos tus documentos y los libros registro de cada ejercicio.
 - **Rectificación**: puedes corregir tus datos y los de tus contactos en cualquier momento (salvo facturas emitidas, que se corrigen con una rectificativa).
-- **Supresión**: pídela al administrador. Se atenderá respetando los plazos de conservación obligatoria de la normativa fiscal.
-- La **Política de privacidad** está enlazada al pie del menú lateral y en la pantalla de inicio de sesión. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
+- **Supresión**: pídela al titular del servicio (su contacto está en el aviso legal). Si tu cuenta no contiene documentación sujeta a conservación legal se elimina por completo; si la contiene, se desactiva y los datos quedan bloqueados hasta que vencen los plazos.
+- El **Aviso legal**, la **Política de privacidad y cookies** y las **Condiciones de uso** están enlazados al pie del menú lateral, en la portada y en la pantalla de inicio de sesión. La primera vez que entras (y cuando cambian) la aplicación te pide que aceptes las condiciones; la fecha queda registrada en tu cuenta. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
+- **Sesiones**: al cerrar sesión o cambiar la contraseña se cierran también las sesiones abiertas en otros dispositivos.
 
 <!-- s11 -->
 ## 12. Cumplimiento normativo

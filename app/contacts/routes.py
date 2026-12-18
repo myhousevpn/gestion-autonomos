@@ -8,6 +8,7 @@ from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..models import Contact, Invoice
+from ..utils import safe_next
 
 bp = Blueprint("contacts", __name__, url_prefix="/contactos")
 
@@ -110,11 +111,11 @@ def form(contact_id=None):
             db.session.add(c)
             db.session.commit()
             flash("Contacto guardado.", "success")
-            nxt = request.form.get("next")
-            if nxt and nxt.startswith("/") and not nxt.startswith("//"):
+            nxt = safe_next(request.form.get("next"))
+            if nxt:
                 return redirect(nxt)
             return redirect(url_for("contacts.index"))
-    return render_template("contacts/form.html", c=c, eu_countries=EU_COUNTRIES, next=request.args.get("next"))
+    return render_template("contacts/form.html", c=c, eu_countries=EU_COUNTRIES, next=safe_next(request.args.get("next")))
 
 
 @bp.route("/<int:contact_id>/eliminar", methods=["POST"])

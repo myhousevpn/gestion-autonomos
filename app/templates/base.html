@@ -11,9 +11,14 @@
   <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
   <meta name="theme-color" content="#1a1a1a">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='img/site.webmanifest') }}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}app{% endblock %}{{ ' public-body' if not current_user.is_authenticated }}">
+<a class="visually-hidden-focusable skip-link" href="#contenido">Saltar al contenido</a>
 {% if current_user.is_authenticated %}
   {% set ep = request.endpoint or '' %}
   {% macro nav(endpoint, icon, label, prefix=None, args={}) -%}
@@ -27,7 +32,7 @@
       {% if brand and brand.logo_filename %}
         <img src="{{ url_for('settings.logo') }}" alt="Logo" class="brand-logo">
       {% else %}
-        <span class="brand-mark"><i class="bi bi-briefcase-fill"></i></span>
+        <span class="brand-mark brand-mark-logo"><img src="{{ url_for('static', filename='img/logo-192.png') }}" alt="" width="42" height="42"></span>
       {% endif %}
       <span class="brand-name text-truncate">{{ app_name }}</span>
       <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Cerrar"></button>
@@ -64,7 +69,7 @@
     </nav>
     <div class="sidebar-footer">
       <div class="small text-truncate"><i class="bi bi-person-circle"></i> {{ current_user.name }}</div>
-      <div class="small mt-1"><a class="text-secondary" href="{{ url_for('main.privacy') }}">Privacidad</a>{% if brand and brand.verifactu_enabled %} · <a class="text-secondary" href="{{ url_for('verifactu.declaration') }}">Declaración Verifactu</a>{% endif %}</div>
+      <div class="small mt-1"><a class="text-secondary" href="{{ url_for('main.legal_notice') }}">Aviso legal</a> · <a class="text-secondary" href="{{ url_for('main.privacy') }}">Privacidad</a> · <a class="text-secondary" href="{{ url_for('main.terms') }}">Condiciones</a></div>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-sm btn-outline-light w-100 mt-2"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
@@ -82,12 +87,23 @@
         {% block page_actions %}{% endblock %}
       </div>
     </header>
-    <main class="content">
+    <main class="content" id="contenido">
       {% if profile and not profile.complete and request.endpoint != 'settings.index' %}
         <div class="alert alert-warning d-flex align-items-center gap-2">
           <i class="bi bi-exclamation-triangle-fill"></i>
           <div>Completa tus <strong>datos fiscales</strong> (NIF, nombre y dirección) para poder emitir facturas.
             <a href="{{ url_for('settings.index', tab='perfil') }}" class="alert-link">Ir a Ajustes</a></div>
+        </div>
+      {% endif %}
+      {% if legal_missing and request.endpoint in ('main.index', 'admin.users', 'settings.index') %}
+        <div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
+          <i class="bi bi-exclamation-octagon-fill mt-1"></i>
+          <div><strong>Instalación sin terminar:</strong> faltan los datos del titular que la ley obliga a publicar en el
+            <a href="{{ url_for('main.legal_notice') }}" class="alert-link">aviso legal</a> y en la
+            <a href="{{ url_for('main.privacy') }}" class="alert-link">política de privacidad</a>
+            ({{ legal_missing | join(', ') }}). Complétalos en el fichero <code>.env</code> antes de dar acceso a otros
+            usuarios y comprueba el resultado con <code>flask --app wsgi check-production</code>. Solo tú, como
+            administrador, ves este aviso.</div>
         </div>
       {% endif %}
       {% include 'partials/_flash.html' %}
@@ -116,7 +132,7 @@
   <header class="public-header">
     <div class="public-header-inner">
       <a class="public-logo" href="{{ url_for('main.root') }}" aria-label="Inicio">
-        <span class="brand-mark"><i class="bi bi-briefcase-fill"></i></span>
+        <span class="brand-mark brand-mark-logo"><img src="{{ url_for('static', filename='img/logo-192.png') }}" alt="Gestión Autónomos" width="42" height="42"></span>
       </a>
       <a class="public-title text-decoration-none" href="{{ url_for('main.root') }}">
         <strong>Gestión Autónomos</strong>
@@ -142,17 +158,19 @@
       <a class="cta" href="{{ url_for('auth.login') }}"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>
     </nav>
   </header>
-  <main class="public-main">
+  <main class="public-main" id="contenido">
     <div class="container" style="max-width: 760px">{% include 'partials/_flash.html' %}</div>
     {% block public_content %}{% endblock %}
   </main>
   <footer class="public-footer">
     <div class="public-footer-inner">
       <div>
+        <a href="{{ url_for('main.legal_notice') }}">Aviso legal</a><span class="sep">|</span>
         <a href="{{ url_for('main.privacy') }}">Privacidad y cookies</a><span class="sep">|</span>
+        <a href="{{ url_for('main.terms') }}">Condiciones de uso</a><span class="sep">|</span>
         <a href="{{ url_for('auth.login') }}">Iniciar sesión</a>
       </div>
-      <div class="small">Gestión Autónomos no es un servicio de la AEAT, la Seguridad Social ni de ninguna administración pública. Los trámites oficiales se hacen en sus sedes electrónicas.</div>
+      <div class="small">Gestión Autónomos no es un servicio de la AEAT, la Seguridad Social ni de ninguna administración pública, ni ha sido homologada o certificada por ellas. Los trámites oficiales se hacen en sus sedes electrónicas. Los cálculos son una ayuda y no sustituyen al asesoramiento profesional.</div>
     </div>
   </footer>
 {% endif %}

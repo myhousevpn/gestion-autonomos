@@ -399,6 +399,14 @@ def set_status(s: Payslip, status: str, paid_date=None) -> Payslip:
         raise LaborError("Estado: borrador, confirmada o pagada.")
     if status == "borrador" and s.status == "pagada":
         raise LaborError("Una nómina pagada no puede volver a borrador. Anula el pago primero (estado confirmada).")
+    if status == "borrador" and s.status == "confirmada":
+        # Se puede corregir mientras no se hayan liquidado sus seguros sociales (el mes siguiente al de la nómina).
+        limit_y, limit_m = (s.year + 1, 1) if s.month == 12 else (s.year, s.month + 1)
+        today = date.today()
+        if (today.year, today.month) > (limit_y, limit_m):
+            raise LaborError("Esta nómina es de un mes ya liquidado en los seguros sociales: no puede volver a "
+                             "borrador (hay que conservarla 4 años). Si tiene un error, regularízalo en la nómina "
+                             "siguiente.")
     if status in ("confirmada", "pagada") and s.status == "borrador" and is_foral(s.user_id) \
             and s.employee.irpf_manual_pct is None:
         raise LaborError(f"Tu empresa tributa en territorio foral: antes de confirmar, escribe en la ficha de "
@@ -408,6 +416,17 @@ def set_status(s: Payslip, status: str, paid_date=None) -> Payslip:
     s.paid_date = (_date(paid_date) or date.today()) if status == "pagada" else None
     db.session.flush()
     return s
+
+
+def employee_delete_blocker(e) -> str | None:
+    """Por qué no se puede borrar un trabajador (None = se puede): su documentación se conserva 4 años."""
+    if Payslip.query.filter(Payslip.employee_id == e.id, Payslip.status != "borrador").first():
+        return ("Tiene nóminas confirmadas: no se puede borrar (hay que conservarlas 4 años, art. 21 LISOS). "
+                "Márcalo como inactivo.")
+    if TimeEntry.query.filter_by(employee_id=e.id).first():
+        return ("Tiene registro de jornada: no se puede borrar (hay que conservarlo 4 años, art. 34.9 ET). "
+                "Márcalo como inactivo.")
+    return None
 
 
 def delete_payslip(s: Payslip) -> None:

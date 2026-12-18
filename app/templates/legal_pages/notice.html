@@ -1,0 +1,34 @@
+{% extends 'legal_pages/_layout.html' %}
+{% block legal_title %}Aviso legal{% endblock %}
+{% block legal_body %}
+<p>En cumplimiento del artículo 10 de la Ley 34/2002, de 11 de julio, de servicios de la sociedad de la información y de comercio electrónico (LSSI), se informa de los datos del titular de este sitio web y de la aplicación «Gestión Autónomos» que se presta desde él.</p>
+
+<h2>1. Titular</h2>
+<div class="table-responsive"><table class="table table-sm legal-table">
+  <tr><th scope="row">Nombre o denominación social</th><td>{% if op.name %}{{ op.name }}{% else %}{{ pending('OPERATOR_NAME') }}{% endif %}</td></tr>
+  <tr><th scope="row">NIF</th><td>{% if op.nif %}{{ op.nif }}{% else %}{{ pending('OPERATOR_NIF') }}{% endif %}</td></tr>
+  <tr><th scope="row">Domicilio</th><td>{% if op.address %}{{ op.address }}{% else %}{{ pending('OPERATOR_ADDRESS') }}{% endif %}</td></tr>
+  <tr><th scope="row">Correo electrónico</th><td>{% if op.email %}<a href="mailto:{{ op.email }}">{{ op.email }}</a>{% else %}{{ pending('OPERATOR_EMAIL') }}{% endif %}</td></tr>
+  {% if op.registry %}<tr><th scope="row">Datos registrales</th><td>{{ op.registry }}</td></tr>{% endif %}
+  {% if op.professional %}<tr><th scope="row">Colegio profesional y título</th><td>{{ op.professional }}</td></tr>{% endif %}
+</table></div>
+
+<h2>2. Objeto</h2>
+<p>«Gestión Autónomos» es una aplicación web de gestión para trabajadores autónomos y microempresas en España: facturación, gastos, contabilidad, preparación de modelos tributarios, nóminas y avisos de plazos. El acceso está reservado a las personas a las que el titular ha dado de alta una cuenta; no hay registro abierto al público. {{ op.pricing or 'El servicio se presta en las condiciones económicas acordadas entre el titular y cada usuario.' }}</p>
+
+<h2>3. No es un servicio oficial</h2>
+<p>Esta aplicación <strong>no pertenece ni está vinculada</strong> a la Agencia Estatal de Administración Tributaria, a las Haciendas Forales, a la Seguridad Social, al SEPE ni a ninguna otra administración pública, y no ha sido homologada ni certificada por ellas. Las declaraciones, altas y demás trámites se presentan siempre en las sedes electrónicas oficiales. Los nombres «VERI*FACTU» y «TicketBAI» designan sistemas de las administraciones tributarias y se usan solo para describir las funciones de la aplicación.</p>
+
+<h2>4. Condiciones de uso</h2>
+<p>El uso de la aplicación se rige por las <a href="{{ url_for('main.terms') }}">Condiciones de uso</a> y el tratamiento de los datos personales por la <a href="{{ url_for('main.privacy') }}">Política de privacidad y cookies</a>. Los cálculos y avisos son una ayuda para la gestión y <strong>no sustituyen al asesoramiento profesional</strong> fiscal, laboral o contable.</p>
+
+<h2>5. Propiedad intelectual e industrial</h2>
+<p>El programa, su diseño, sus textos, el nombre y el logotipo de la aplicación pertenecen al titular o a quienes le han concedido licencia, y están protegidos por la normativa de propiedad intelectual e industrial. Los datos y documentos que cada usuario introduce son suyos.</p>
+<p>La aplicación incluye componentes de terceros con licencia libre, que se distribuyen con su aviso de licencia: Bootstrap y Bootstrap Icons (licencia MIT), Chart.js (licencia MIT) y la tipografía Inter (SIL Open Font License 1.1).</p>
+
+<h2>6. Enlaces</h2>
+<p>La aplicación enlaza a sedes electrónicas y páginas oficiales (BOE, AEAT, Seguridad Social, SEPE, Haciendas Forales y otras) para facilitar la consulta de la norma y la realización de los trámites. El titular no responde del contenido ni de la disponibilidad de esos sitios.</p>
+
+<h2>7. Legislación aplicable y jurisdicción</h2>
+<p>Este aviso legal se rige por la ley española. Para cualquier controversia, las partes se someten a los juzgados y tribunales del domicilio del titular, salvo que una norma imperativa —en particular, la de protección de consumidores y usuarios— establezca otro fuero.</p>
+{% endblock %}

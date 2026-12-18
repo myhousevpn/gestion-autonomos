@@ -90,7 +90,7 @@ class Env:
             if (d / "uploads").exists():
                 shutil.rmtree(self.out / "uploads", ignore_errors=True)
                 shutil.copytree(d / "uploads", self.out / "uploads")
-        env = dict(os.environ, DATABASE_URL=f"sqlite:///{self.db_path}", SECRET_KEY="uat-secret-key-0123456789abcdef",
+        env = dict(os.environ, DATABASE_URL=f"sqlite:///{self.db_path}", SECRET_KEY="uat-secret-key-0123456789abcdef0123456789",
                    FLASK_APP="wsgi.py", UPLOAD_FOLDER=str(self.out / "uploads"))
         os.environ.update({k: env[k] for k in ("DATABASE_URL", "SECRET_KEY", "UPLOAD_FOLDER")})
         subprocess.run(["flask", "db", "upgrade"], cwd=ROOT, env=env, check=True, capture_output=True)
@@ -152,6 +152,10 @@ class Env:
         page.wait_for_load_state("networkidle")
         if "/2fa/verificar" in page.url:
             page.fill("input[name=code]", self.totp(email))
+            page.click("form button.btn-primary")
+            page.wait_for_load_state("networkidle")
+        if "/condiciones/aceptar" in page.url:  # primer acceso: aceptar condiciones de uso y privacidad
+            page.check("input[name=accept]")
             page.click("form button.btn-primary")
             page.wait_for_load_state("networkidle")
 

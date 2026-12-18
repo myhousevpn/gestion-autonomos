@@ -117,6 +117,10 @@ def fmt_str(value, size: int, align: str = "l", sanitize: bool = True) -> str:
 
 def fmt_num(value, size: int, decimals: int = 0, signed: bool = False, pos: str = "0", neg: str = "N") -> str:
     number = Decimal(str(value or 0)).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
+    if number < 0 and not signed:
+        # Un campo sin signo no puede llevar un importe negativo: escribirlo en positivo falsearía la declaración
+        raise BoeError(f"El importe {value} es negativo y esta casilla del fichero no admite signo. Revisa el "
+                       "dato de origen (p. ej. un abono registrado como factura normal).")
     sign = neg if number < 0 else pos
     digits = size - (1 if signed else 0)
     body = str(abs(number)).replace(".", "") if decimals else str(int(abs(number)))

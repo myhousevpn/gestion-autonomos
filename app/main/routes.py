@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from functools import lru_cache
 
 from flask import Blueprint, redirect, render_template, url_for
 from flask_login import current_user, login_required
@@ -28,38 +29,94 @@ def root():
     return render_template("main/landing.html")
 
 
-@bp.route("/privacidad")
-def privacy():
+@bp.route("/favicon.ico")
+def favicon():
+    """Los navegadores lo piden en la raíz (p. ej. al abrir un PDF): se sirve el del logotipo."""
+    from flask import current_app, send_from_directory
+
+    return send_from_directory(current_app.static_folder, "img/favicon.ico", mimetype="image/x-icon", max_age=86400)
+
+
+def _legal_context() -> dict:
     from flask import current_app
 
-    return render_template("main/privacy.html", controller=current_app.config.get("PRIVACY_CONTROLLER"),
-                           contact=current_app.config.get("PRIVACY_CONTACT"))
+    from ..legal.operator import operator
+
+    cfg = current_app.config
+    return {"op": operator(), "audit_days": cfg["AUDIT_RETENTION_DAYS"], "audit_ip_days": cfg["AUDIT_IP_RETENTION_DAYS"],
+            "cookie_name": cfg.get("SESSION_COOKIE_NAME", "session"),
+            "session_hours": int(cfg["PERMANENT_SESSION_LIFETIME"].total_seconds() // 3600)}
+
+
+@bp.route("/aviso-legal")
+def legal_notice():
+    """Datos del prestador del servicio (art. 10 LSSI)."""
+    return render_template("legal_pages/notice.html", **_legal_context())
+
+
+@bp.route("/privacidad")
+def privacy():
+    """Información del art. 13 RGPD y política de cookies (art. 22.2 LSSI)."""
+    return render_template("main/privacy.html", **_legal_context())
+
+
+@bp.route("/condiciones")
+def terms():
+    """Condiciones de uso, con el encargo del tratamiento del art. 28 RGPD."""
+    return render_template("legal_pages/terms.html", **_legal_context())
+
+
+@bp.route("/condiciones/aceptar", methods=["GET", "POST"])
+@login_required
+def accept_terms():
+    """Aceptación de las condiciones y la política de privacidad: se pide en el primer acceso y en cada versión nueva."""
+    from flask import flash, request
+
+    from ..extensions import db
+    from ..legal.operator import LEGAL_VERSION
+    from ..models import utcnow
+    from ..security import audit
+
+    if current_user.terms_version == LEGAL_VERSION:
+        return redirect(url_for("main.index"))
+    if request.method == "POST":
+        if request.form.get("accept") != "1":
+            flash("Para usar la aplicación tienes que aceptar las condiciones de uso y la política de privacidad.", "warning")
+        else:
+            current_user.terms_version = LEGAL_VERSION
+            current_user.terms_accepted_at = utcnow()
+            audit("terms_accepted", f"Condiciones de uso y privacidad, versión {LEGAL_VERSION}")
+            db.session.commit()
+            return redirect(url_for("main.index"))
+    return render_template("legal_pages/accept.html", renewal=bool(current_user.terms_version), **_legal_context())
+
+
+@lru_cache(maxsize=2)
+def _manual_html(path: str, mtime: float) -> tuple[str, list]:
+    """Manual en HTML; se vuelve a generar solo cuando cambia el fichero (``mtime`` forma parte de la clave)."""
+    import re
+    from pathlib import Path
+
+    import markdown
+
+    text = re.sub(r"<!--.*?-->", "", Path(path).read_text(encoding="utf-8"))
+    md = markdown.Markdown(extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2"}})
+    html = md.convert(text)
+    html = html.replace("<table>", '<div class="table-responsive"><table class="table table-sm table-bordered">') \
+               .replace("</table>", "</table></div>")
+    return html, md.toc_tokens
 
 
 @bp.route("/manual")
 @login_required
 def manual():
     """Manual de usuario (docs/MANUAL_USUARIO.md) renderizado dentro de la app."""
-    import re
-    from functools import lru_cache
     from pathlib import Path
 
     from flask import current_app
 
     path = Path(current_app.root_path).parent / "docs" / "MANUAL_USUARIO.md"
-
-    @lru_cache(maxsize=1)
-    def _render(mtime: float) -> tuple[str, list]:
-        import markdown
-
-        text = re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8"))
-        md = markdown.Markdown(extensions=["tables", "toc", "sane_lists"], extension_configs={"toc": {"toc_depth": "2"}})
-        html = md.convert(text)
-        html = html.replace("<table>", '<div class="table-responsive"><table class="table table-sm table-bordered">') \
-                   .replace("</table>", "</table></div>")
-        return html, md.toc_tokens
-
-    html, toc = _render(path.stat().st_mtime)
+    html, toc = _manual_html(str(path), path.stat().st_mtime)
     return render_template("main/manual.html", html=html, toc=toc[0]["children"] if toc and toc[0].get("children") else toc)
 
 

@@ -189,9 +189,9 @@ def guardar_trabajador(user, args):
 
 def eliminar_trabajador(user, args):
     e = _emp(user, args.get("id"))
-    if Payslip.query.filter(Payslip.employee_id == e.id, Payslip.status != "borrador").first():
-        raise ToolError("Tiene nóminas confirmadas: hay que conservarlas 4 años. Márcalo como inactivo "
-                        "(guardar_trabajador con active=false).")
+    blocker = service.employee_delete_blocker(e)
+    if blocker:
+        raise ToolError(blocker + " (guardar_trabajador con active=false).")
     db.session.delete(e)
     return {"eliminado": True}
 

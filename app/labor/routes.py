@@ -12,6 +12,7 @@ from flask_login import current_user, login_required
 from ..accounting import engine
 from ..extensions import db
 from ..models import Employee, EmploymentContract, Payslip, TaxProfile, TimeEntry, UserSettings
+from ..utils import csv_row
 from . import pdfs, service
 from .finiquito import CAUSES
 from .params import GROUPS, params_for
@@ -126,9 +127,9 @@ def employee(eid):
 @login_required
 def employee_delete(eid):
     e = _emp(eid)
-    if Payslip.query.filter(Payslip.employee_id == e.id, Payslip.status != "borrador").first():
-        flash("Tiene nóminas confirmadas: no se puede borrar (hay que conservarlas 4 años). Márcalo como inactivo.",
-              "warning")
+    blocker = service.employee_delete_blocker(e)
+    if blocker:
+        flash(blocker, "warning")
         return redirect(url_for("labor.employee", eid=e.id))
     db.session.delete(e)
     db.session.commit()
@@ -220,7 +221,9 @@ def payslips():
 @bp.route("/nominas/generar", methods=["POST"])
 @login_required
 def payslips_generate():
-    y, m = int(request.form["anio"]), int(request.form["mes"])
+    y, m = request.form.get("anio", type=int), request.form.get("mes", type=int)
+    if not y or not m:
+        abort(400)
     try:
         rows = service.generate_month(current_user.id, y, m)
         db.session.commit()
@@ -336,9 +339,9 @@ def timesheet():
         w.writerow(["Trabajador", "Día", "Entrada", "Salida", "Pausa (min)", "Horas", "Notas", "Registrado",
                     "Anulado", "Motivo de la anulación"])
         for r in data["registros"]:
-            w.writerow([r["trabajador"], r["dia"], r["entrada"], r["salida"] or "", r["pausa_min"],
-                        str(r["horas"]).replace(".", ","), r["notas"] or "", r["registrado"] or "",
-                        r["anulado"] or "", r["motivo_anulacion"] or ""])
+            w.writerow(csv_row([r["trabajador"], r["dia"], r["entrada"], r["salida"] or "", r["pausa_min"],
+                                str(r["horas"]).replace(".", ","), r["notas"] or "", r["registrado"] or "",
+                                r["anulado"] or "", r["motivo_anulacion"] or ""]))
         return Response("﻿" + buf.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="registro-jornada-{y}-{m:02d}.csv"'})
     emps = Employee.query.filter_by(user_id=current_user.id, active=True).order_by(Employee.last_names).all()

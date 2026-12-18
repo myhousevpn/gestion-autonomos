@@ -3,6 +3,14 @@
 {% block page_title %}Usuarios{% endblock %}
 {% block page_actions %}<a href="{{ url_for('admin.audit_log') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-journal-text"></i> Auditoría</a>{% endblock %}
 {% block content %}
+{% if temp_password %}
+<div class="alert alert-success" role="alert">
+  <i class="bi bi-key-fill me-1"></i> {{ 'Usuario creado.' if temp_password.new else 'Contraseña restablecida.' }}
+  Contraseña temporal para <strong>{{ temp_password.email }}</strong> (cópiala ahora, no se volverá a mostrar):
+  <code class="user-select-all fs-6">{{ temp_password.password }}</code>
+  <div class="small mt-1">Hazla llegar al usuario por un canal seguro. Tendrá que cambiarla en su primer acceso.</div>
+</div>
+{% endif %}
 <div class="card mb-3"><div class="card-header">Nuevo usuario</div><div class="card-body">
   <form method="post" action="{{ url_for('admin.create_user') }}" class="row g-2 align-items-end">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

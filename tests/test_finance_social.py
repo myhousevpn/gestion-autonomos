@@ -14,6 +14,7 @@ from app.social import rules as srules
 from app.social.services import estimate_regularization, generate_year, get_profile, mark_paid
 from app.stats import totals_between
 from tests.conftest import make_user
+from freezegun import freeze_time
 
 PDF = b"%PDF-1.4 ticket"
 
@@ -74,7 +75,7 @@ def test_generate_year_prorates_and_flat_rate(app, user):
     p.flat_rate_months, p.kind = 0, "societario"
     db.session.commit()
     generate_year(user.id, 2026)
-    assert SocialSecurityPayment.query.filter_by(user_id=user.id, year=2026, month=6).one().base == D("1424.00")
+    assert SocialSecurityPayment.query.filter_by(user_id=user.id, year=2026, month=6).one().base == D("1424.40")  # base mínima del grupo 7 (art. 308.1.a regla 4.ª LGSS)
 
 
 def test_mark_paid_registers_deductible_expense_once(app, user):
@@ -195,6 +196,7 @@ def test_expense_to_rental_property(auth_client, user):
     assert rexp.amount == D("412.60") and rexp.category == "tributos" and rexp.allocation == "anual"
 
 
+@freeze_time("2026-06-15 10:00:00")  # usa «hoy»: se fija para que no dependa del año en que se ejecute
 def test_social_screens(auth_client, user):
     c = auth_client
     assert c.get("/seguridad-social/").status_code == 200
@@ -224,6 +226,7 @@ def test_social_screens(auth_client, user):
     assert "Mis gastos" in home and "Seguridad Social" in home
 
 
+@freeze_time("2026-06-15 10:00:00")  # usa «hoy»: se fija para que no dependa del año en que se ejecute
 def test_mcp_finance_and_social(client, app):
     u = make_user("ia@x.es")
     tok, raw = ApiToken.generate(u.id, "Grok")

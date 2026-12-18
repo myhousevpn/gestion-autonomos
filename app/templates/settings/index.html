@@ -110,15 +110,30 @@
 <div class="row g-3">
   <div class="col-lg-7"><div class="card"><div class="card-body">
     <h2 class="h5 fw-bold"><i class="bi bi-shield-check text-primary"></i> Verifactu</h2>
-    <p class="small">Al activarlo, cada factura que emitas generará un <strong>registro de facturación inalterable</strong>, encadenado con el anterior mediante una huella SHA-256, y la factura incluirá el <strong>código QR</strong> y la leyenda «VERI*FACTU» para que tu cliente pueda verificarla en la AEAT.</p>
+    <p class="small">Al activarlo, cada factura que emitas generará un <strong>registro de facturación inalterable</strong>, encadenado con el anterior mediante una huella SHA-256, y la factura incluirá el <strong>código QR</strong>. En el entorno de <strong>producción</strong> los registros se remiten a la AEAT y la factura lleva la leyenda «VERI*FACTU», para que tu cliente pueda verificarla en la sede electrónica. En el de <strong>pruebas</strong> se usa la preproducción de la AEAT: sirve para comprobar que todo funciona, pero esas facturas no son verificables y lo indican.</p>
     <p class="small text-muted">Fecha de obligatoriedad vigente: <strong>6 de octubre de 2028</strong> (RDL 43/2026). Puedes activarlo antes de forma voluntaria.</p>
     {% if settings.verifactu_enabled %}
-      <div class="alert alert-success mb-0"><i class="bi bi-check-circle-fill"></i> <strong>Verifactu activo</strong> desde el {{ settings.verifactu_enabled_at|fdatetime }} · entorno {{ settings.verifactu_environment }}. <a href="{{ url_for('verifactu.index') }}" class="alert-link">Ver registros</a></div>
+      <div class="alert alert-success {{ 'mb-0' if settings.verifactu_environment == 'produccion' }}"><i class="bi bi-check-circle-fill"></i> <strong>Verifactu activo</strong> desde el {{ settings.verifactu_enabled_at|fdatetime }} · entorno {{ 'producción' if settings.verifactu_environment == 'produccion' else 'pruebas' }}. <a href="{{ url_for('verifactu.index') }}" class="alert-link">Ver registros</a></div>
+      {% if settings.verifactu_environment != 'produccion' %}
+        <h3 class="h6 fw-bold">Pasar a producción</h3>
+        {% if verifactu_blockers %}
+          <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle-fill"></i> Todavía no se puede: en esta instalación falta {{ verifactu_blockers | join(' y ') }}. Pídeselo al administrador.</div>
+        {% else %}
+          <form method="post" action="{{ url_for('verifactu.production') }}" data-confirm="Desde ahora tus facturas llevarán la leyenda VERI*FACTU y se remitirán a la AEAT. No se puede volver a pruebas. ¿Continuar?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p class="small text-muted mb-2">Las facturas que emitas a partir de ese momento empiezan una cadena nueva, la que recibe la AEAT. Las de pruebas se conservan tal cual.</p>
+            <div class="mb-2"><label class="form-label small" for="vfProd">Escribe <strong>PRODUCCION</strong> para confirmar</label><input class="form-control form-control-sm" id="vfProd" name="confirm" autocomplete="off" style="max-width:200px"></div>
+            <button class="btn btn-success"><i class="bi bi-cloud-check"></i> Pasar a producción</button>
+          </form>
+        {% endif %}
+      {% endif %}
     {% else %}
       <form method="post" action="{{ url_for('verifactu.enable') }}" data-confirm="La activación de Verifactu es irreversible durante el ejercicio. ¿Activar?">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="mb-2"><label class="form-label small">Entorno</label><select class="form-select form-select-sm" name="environment" style="max-width:320px">
-          <option value="pruebas">Pruebas (preproducción AEAT — recomendado para empezar)</option><option value="produccion">Producción</option></select></div>
+          <option value="pruebas">Pruebas (preproducción AEAT; las facturas no son verificables)</option>
+          <option value="produccion" {{ 'disabled' if verifactu_blockers }}>Producción (facturas verificables){{ ' — falta configuración del administrador' if verifactu_blockers }}</option></select>
+          {% if verifactu_blockers %}<div class="form-text">Para producción falta {{ verifactu_blockers | join(' y ') }}.</div>{% endif %}</div>
         <div class="mb-2"><label class="form-label small">Escribe <strong>ACTIVAR</strong> para confirmar</label><input class="form-control form-control-sm" name="confirm" autocomplete="off" style="max-width:200px"></div>
         <button class="btn btn-success btn-lg"><i class="bi bi-power"></i> Activar Verifactu</button>
       </form>
@@ -132,8 +147,9 @@
       <li>Bloqueo a nivel de base de datos: los registros no se pueden modificar ni borrar.</li>
       <li>QR con la URL oficial de cotejo de la AEAT en el PDF de la factura.</li>
       <li>XML RegistroAlta / RegistroAnulación y sobre SOAP de remisión.</li>
-      <li>Remisión automática si configuras certificado: {{ '✅ configurado' if cert_ok else '⚠️ no configurado' }}.</li>
+      <li>Remisión a la AEAT con el certificado de la instalación: {{ '✅ configurado' if cert_ok else '⚠️ no configurado (solo entorno de pruebas)' }}.</li>
     </ul>
+    <p class="mt-2 mb-0"><a href="{{ url_for('verifactu.declaration') }}"><i class="bi bi-file-earmark-check"></i> Declaración responsable del sistema</a></p>
   </div></div></div>
 </div>
 
@@ -182,15 +198,16 @@
       <h2 class="h5 fw-bold"><i class="bi bi-robot text-primary"></i> Conecta tu asistente de IA</h2>
       <p class="small">Esta app incluye un <strong>servidor MCP</strong> (Model Context Protocol). Con él, Claude, ChatGPT u otros asistentes pueden consultar tus facturas, responder preguntas sobre ingresos y gastos, avisarte de los próximos modelos y registrar gastos — siempre con tu token personal.</p>
       <label class="form-label small fw-semibold">URL del servidor MCP</label>
-      <div class="input-group input-group-sm mb-3"><input class="form-control" value="{{ mcp_url }}" readonly id="mcpUrl"><button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('mcpUrl').value)"><i class="bi bi-clipboard"></i></button></div>
+      <div class="input-group input-group-sm mb-3"><input class="form-control" value="{{ mcp_url }}" readonly id="mcpUrl"><button class="btn btn-outline-secondary" type="button" aria-label="Copiar la URL" title="Copiar" onclick="navigator.clipboard.writeText(document.getElementById('mcpUrl').value)"><i class="bi bi-clipboard"></i></button></div>
       {% if new_token %}
         <div class="alert alert-success small"><strong>Token creado.</strong> Cópialo ahora: no se volverá a mostrar.
-          <div class="input-group input-group-sm mt-2"><input class="form-control font-monospace" value="{{ new_token }}" readonly id="newTok"><button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('newTok').value)"><i class="bi bi-clipboard"></i></button></div></div>
+          <div class="input-group input-group-sm mt-2"><input class="form-control font-monospace" value="{{ new_token }}" readonly id="newTok"><button class="btn btn-outline-secondary" type="button" aria-label="Copiar el token" title="Copiar" onclick="navigator.clipboard.writeText(document.getElementById('newTok').value)"><i class="bi bi-clipboard"></i></button></div></div>
       {% endif %}
+      <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle-fill"></i> <strong>Antes de conectar un asistente:</strong> los datos que consulte —incluidos los de tus clientes, proveedores y trabajadores, como salarios, IBAN o grado de discapacidad— se envían al proveedor de ese asistente, que puede estar fuera del Espacio Económico Europeo. Tú eliges ese proveedor y respondes de esa comunicación: revisa sus condiciones y, si trata datos de tus trabajadores, que te ofrezca un contrato de encargo del tratamiento. Empieza con un token de <strong>solo lectura</strong> y revoca los que no uses.</div>
       <form method="post" action="{{ url_for('settings.create_token') }}" class="row g-2 align-items-end">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="col-sm-6"><label class="form-label small">Nombre del token</label><input class="form-control form-control-sm" name="name" placeholder="Claude Desktop" required></div>
-        <div class="col-sm-3"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="can_write" id="cw" checked><label class="form-check-label" for="cw">Permitir escritura</label></div></div>
+        <div class="col-sm-6"><label class="form-label small" for="tokName">Nombre del token</label><input class="form-control form-control-sm" id="tokName" name="name" placeholder="Claude Desktop" required></div>
+        <div class="col-sm-3"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="can_write" id="cw"><label class="form-check-label" for="cw" title="Con escritura, el asistente puede crear y modificar datos (facturas, gastos, nóminas…)">Permitir escritura</label></div></div>
         <div class="col-sm-3"><button class="btn btn-sm btn-primary w-100">Crear token</button></div>
       </form>
     </div></div>

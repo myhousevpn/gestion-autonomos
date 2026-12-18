@@ -158,12 +158,23 @@ def calcular(year: int, retrib: D, cotizaciones: D, p: Perceptor, contrato_infer
     def result(**kw):
         return ResultadoRetencion(retrib=retrib, cotizaciones=cotizaciones, minimo=minimo, pasos=pasos, **kw)
 
+    # Tipos mínimos del art. 86.2 RIRPF: 2 % y 15 %; 0,8 % y 6 % en Ceuta y Melilla (deducción del art. 68.4 LIRPF)
+    min_temporal = D("0.80") if p.ceuta_melilla else D("2.00")
+    min_especial = D("6.00") if p.ceuta_melilla else D("15.00")
+
     if retrib <= limite + pension + desem:
         pasos.append((f"No se retiene: la retribución no supera el límite excluyente de la situación {sit} "
                       f"con {nd} descendiente(s) (art. 81 RIRPF)", limite))
-        tipo = D("15.00") if especial_15 else ZERO
-        if tipo:
-            pasos.append(("Tipo mínimo del 15 % (relaciones especiales)", tipo))
+        # Los límites excluyentes no se aplican cuando corresponde un tipo mínimo del art. 86.2 (art. 81.3 RIRPF):
+        # contratos de duración inferior al año y relaciones laborales especiales retienen siempre ese mínimo.
+        tipo = ZERO
+        if especial_15:
+            tipo = min_especial
+            pasos.append((f"Tipo mínimo del {min_especial.normalize():f} % (relaciones especiales)", tipo))
+        elif contrato_inferior_anio:
+            tipo = min_temporal
+            pasos.append((f"Tipo mínimo del {min_temporal.normalize():f} % (contrato de duración inferior al año, "
+                          "arts. 81.3 y 86.2 RIRPF)", tipo))
         return result(tipo=tipo, importe_anual=r2(retrib * tipo / 100), base=ZERO, cuota=ZERO, excluido=not tipo)
 
     otros = D("2000.00") + (D("2000.00") if p.movilidad_geografica else ZERO)
@@ -223,12 +234,13 @@ def calcular(year: int, retrib: D, cotizaciones: D, p: Perceptor, contrato_infer
         pasos.append((f"Regularización (art. 87.5): ({dif} − {retenido} ya retenidos) / ({retrib} − {percibido} ya pagados)",
                       tipo_reg))
         tipo, regularizado = tipo_reg, True
-    if especial_15 and tipo < 15:
-        tipo = D("15.00")
-        pasos.append(("Tipo mínimo del 15 % (relaciones especiales)", tipo))
-    if contrato_inferior_anio and tipo < 2:
-        tipo = D("2.00")
-        pasos.append(("Tipo mínimo del 2 % (contrato de duración inferior al año, art. 86.2 RIRPF)", tipo))
+    if especial_15 and tipo < min_especial:
+        tipo = min_especial
+        pasos.append((f"Tipo mínimo del {min_especial.normalize():f} % (relaciones especiales)", tipo))
+    if contrato_inferior_anio and tipo < min_temporal:
+        tipo = min_temporal
+        pasos.append((f"Tipo mínimo del {min_temporal.normalize():f} % (contrato de duración inferior al año, "
+                      "art. 86.2 RIRPF)", tipo))
     pasos.append(("Tipo de retención", tipo))
     return result(tipo=tipo, importe_anual=r2(retrib * tipo / 100), base=base, cuota=cuota,
                   regularizado=regularizado)

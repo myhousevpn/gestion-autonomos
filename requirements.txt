@@ -30,3 +30,5 @@ lxml>=5
 
 # Desarrollo / tests
 pytest>=8
+pypdf>=4                   # lee los PDF generados en los tests
+freezegun>=1.4             # fija la fecha en los tests que dependen de «hoy»

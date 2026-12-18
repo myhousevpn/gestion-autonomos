@@ -9,15 +9,18 @@ from flask import (Blueprint, abort, current_app, flash, redirect, render_templa
 from flask_login import current_user, login_required
 
 from ..documents.storage import detect_type, user_dir
-from ..extensions import db
+from ..extensions import db, limiter
 from ..fiscal.ccaa import CCAA
 from ..models import ApiToken, Invoice, InvoiceSeries, TaxProfile, UserSettings, utcnow
-from ..security import audit, generate_recovery_codes, verify_password, verify_totp
+from ..security import (audit, generate_recovery_codes, pop_secret, stash_secret, step_up_failed, verify_password,
+                        verify_totp)
 from ..utils import parse_date, parse_decimal
 from ..verifactu import sender
+from ..verifactu.service import production_blockers
 
 bp = Blueprint("settings", __name__, url_prefix="/ajustes")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+NUMBER_FORMAT = re.compile(r"(?:[A-Za-z0-9/_.\- ]|\{(?:serie|year|yy)\}|\{num(?::0[1-9]d)?\})+")
 # Claves de actividad del modelo 303 (4T) / 390
 ACTIVITY_KEYS = {
     "A01": "A01 — Arrendadores de bienes inmuebles", "A02": "A02 — Ganadería independiente",
@@ -27,7 +30,31 @@ ACTIVITY_KEYS = {
     "B04": "B04 — Producción de mejillón en batea", "B05": "B05 — Actividad pesquera",
     "C": "C — Actividades no iniciadas",
 }
+STEP_UP_LIMIT = "5/minute;20/hour"  # operaciones que piden de nuevo el código 2FA o la contraseña
 TABS = ["perfil", "apariencia", "series", "verifactu", "seguridad", "mcp"]
+
+
+def _clean_logo(data: bytes) -> bytes | None:
+    """Valida el logotipo y lo guarda recodificado en PNG de como mucho 1.200 px.
+
+    Una imagen diminuta en bytes puede declarar dimensiones enormes y agotar la memoria cada vez que se genera
+    una factura: se comprueba el tamaño antes de decodificarla y se descarta todo lo que no sea imagen."""
+    import io
+
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data)) as probe:
+            if probe.width > 4000 or probe.height > 4000 or probe.width * probe.height > 12_000_000:
+                return None
+        with Image.open(io.BytesIO(data)) as img:
+            img = img.convert("RGBA")
+            img.thumbnail((1200, 1200))
+            out = io.BytesIO()
+            img.save(out, format="PNG", optimize=True)
+            return out.getvalue()
+    except Exception:  # noqa: BLE001 - cualquier fichero que Pillow no entienda no es un logotipo válido
+        return None
 
 
 def logo_file(user_id: int) -> Path | None:
@@ -48,20 +75,24 @@ def index():
     settings = UserSettings.query.filter_by(user_id=current_user.id).first()
     series = InvoiceSeries.query.filter_by(user_id=current_user.id).order_by(InvoiceSeries.code).all()
     tokens = ApiToken.query.filter_by(user_id=current_user.id).order_by(ApiToken.created_at.desc()).all()
-    new_token = session.pop("_new_token", None)
-    new_codes = session.pop("_new_codes", None)
+    new_token = pop_secret("_new_token")
+    new_codes = pop_secret("_new_codes")
     base = current_app.config["PUBLIC_BASE_URL"] or request.host_url.rstrip("/")
     return render_template("settings/index.html", tab=tab, profile=profile, settings=settings, series=series,
                            tokens=tokens, new_token=new_token, new_codes=new_codes, ccaa=CCAA,
                            activity_keys=ACTIVITY_KEYS,
-                           mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured())
+                           mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured(),
+                           verifactu_blockers=production_blockers())
 
 
 def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
     """Aplica los datos fiscales (formulario de Ajustes o MCP). Devuelve avisos.
 
     Con ``partial`` solo se tocan los campos presentes en ``f`` (uso desde el MCP)."""
+    from ..ticketbai.service import keep_territory, territory_snapshot
+
     warnings: list[str] = []
+    territory_before = territory_snapshot(p)
     has = (lambda k: k in f) if partial else (lambda k: True)
     for field in ("nif", "nombre_fiscal", "nombre_comercial", "apellidos", "nombre_pila", "direccion", "codigo_postal",
                   "municipio", "provincia", "telefono", "email_facturacion", "iban", "epigrafe_iae", "actividad"):
@@ -95,6 +126,9 @@ def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
 
         if not validate_spanish_nif(p.nif):
             warnings.append("Atención: el NIF no supera la validación de la letra de control. Revísalo.")
+    blocked = keep_territory(p, territory_before)
+    if blocked:
+        warnings.append(blocked + " Se han mantenido la comunidad autónoma y el código postal anteriores.")
     return warnings
 
 
@@ -135,13 +169,17 @@ def apply_appearance(user_id: int, s: UserSettings, form, logo: bytes | None = N
         elif len(logo) > current_app.config["LOGO_MAX_BYTES"]:
             errors.append("El logo no puede superar 2 MB.")
         else:
-            folder = user_dir(user_id) / "branding"
-            folder.mkdir(exist_ok=True)
-            for old in folder.glob("logo.*"):
-                old.unlink()
-            name = f"logo.{detected[1]}"
-            (folder / name).write_bytes(logo)
-            s.logo_filename = name
+            clean = _clean_logo(logo)
+            if clean is None:
+                errors.append("No se ha podido leer la imagen del logo o es demasiado grande (máximo 4.000 px de "
+                              "lado). Súbela en PNG o JPG.")
+            else:
+                folder = user_dir(user_id) / "branding"
+                folder.mkdir(exist_ok=True)
+                for old in folder.glob("logo.*"):
+                    old.unlink()
+                (folder / "logo.png").write_bytes(clean)
+                s.logo_filename = "logo.png"
     if form.get("remove_logo"):
         s.logo_filename = None
     return errors
@@ -179,19 +217,28 @@ def apply_series(user_id: int, s: InvoiceSeries, form) -> tuple[list[str], list[
         return ["Ya existe una serie con ese código."], []
     has_invoices = bool(s.id) and Invoice.query.filter(Invoice.series_id == s.id,
                                                        Invoice.status != "borrador").first() is not None
-    fmt = form.get("number_format") or s.number_format or "{serie}{year}-{num:04d}"
-    try:
-        fmt.format(serie=code, year=2026, yy="26", num=1)
-    except (KeyError, ValueError, IndexError):
-        return ["Formato de numeración no válido. Usa {serie}, {year}, {yy} y {num:04d}."], []
+    fmt = (form.get("number_format") or s.number_format or "{serie}{year}-{num:04d}").strip()
+    reset_yearly = form.get("reset_yearly") == "on"
+    is_rectificative = form.get("is_rectificative") == "on"
+    # Solo texto llano y los marcadores {serie}, {year}, {yy} y {num} (con ceros a la izquierda): nada de
+    # atributos ni anchos arbitrarios, que permitirían números repetidos o cadenas gigantescas.
+    if has_invoices:
+        pass  # el formato de una serie con facturas ya no cambia (ver más abajo): no se vuelve a validar
+    elif (len(fmt) > 40 or not NUMBER_FORMAT.fullmatch(fmt) or len(re.findall(r"\{num", fmt)) != 1):
+        return ["Formato de numeración no válido. Usa letras, números, guiones o barras y los marcadores {serie}, "
+                "{year}, {yy} y {num:04d}; {num} es obligatorio y solo puede aparecer una vez."], []
+    if not has_invoices and reset_yearly and "{year}" not in fmt and "{yy}" not in fmt:
+        return ["Si la numeración se reinicia cada año, el formato debe incluir {year} o {yy}: de lo contrario "
+                "se repetirían los números de un año a otro."], []
     warnings = []
-    if has_invoices and (code != s.code or fmt != s.number_format):
-        warnings.append("La serie ya tiene facturas emitidas: no se puede cambiar su código ni su formato.")
+    if has_invoices and (code != s.code or fmt != s.number_format or reset_yearly != s.reset_yearly
+                         or is_rectificative != s.is_rectificative):
+        warnings.append("La serie ya tiene facturas emitidas: no se puede cambiar su código, su formato, el reinicio "
+                        "anual ni su tipo. Crea una serie nueva.")
     else:
         s.code, s.number_format = code, fmt
+        s.reset_yearly, s.is_rectificative = reset_yearly, is_rectificative
     s.description = (form.get("description") or "").strip()[:150]
-    s.reset_yearly = form.get("reset_yearly") == "on"
-    s.is_rectificative = form.get("is_rectificative") == "on"
     s.is_simplified = form.get("is_simplified") == "on"
     s.active = form.get("active") == "on"
     if form.get("is_default") == "on":
@@ -225,11 +272,12 @@ def save_series():
 # ---------------------------------------------------------------------------
 @bp.route("/seguridad/codigos", methods=["POST"])
 @login_required
+@limiter.limit(STEP_UP_LIMIT, methods=["POST"])
 def regenerate_codes():
     if not verify_totp(current_user, request.form.get("code", "")):
         flash("Código 2FA incorrecto.", "danger")
-        return redirect(url_for("settings.index", tab="seguridad"))
-    session["_new_codes"] = generate_recovery_codes(current_user)
+        return step_up_failed() or redirect(url_for("settings.index", tab="seguridad"))
+    stash_secret("_new_codes", generate_recovery_codes(current_user))
     audit("recovery_codes_regenerated", "")
     db.session.commit()
     return redirect(url_for("settings.index", tab="seguridad"))
@@ -237,15 +285,17 @@ def regenerate_codes():
 
 @bp.route("/seguridad/reconfigurar-2fa", methods=["POST"])
 @login_required
+@limiter.limit(STEP_UP_LIMIT, methods=["POST"])
 def reset_own_2fa():
     if not verify_password(current_user, request.form.get("password", "")) or \
             not verify_totp(current_user, request.form.get("code", "")):
         flash("Contraseña o código 2FA incorrectos.", "danger")
-        return redirect(url_for("settings.index", tab="seguridad"))
+        return step_up_failed() or redirect(url_for("settings.index", tab="seguridad"))
     current_user.totp_secret_enc = None
     current_user.totp_confirmed = False
     current_user.totp_last_counter = None
     audit("2fa_reset_self", "")
+    current_user.revoke_sessions()
     db.session.commit()
     from flask_login import logout_user
 
@@ -257,6 +307,7 @@ def reset_own_2fa():
 
 @bp.route("/seguridad/exportar-datos", methods=["POST"])
 @login_required
+@limiter.limit(STEP_UP_LIMIT, methods=["POST"])
 def export_data():
     """Portabilidad (art. 20 RGPD): ZIP con todos tus datos y documentos. Requiere código 2FA."""
     import io
@@ -272,7 +323,7 @@ def export_data():
 
     if not verify_totp(current_user, request.form.get("code", "")):
         flash("Código 2FA incorrecto.", "danger")
-        return redirect(url_for("settings.index", tab="seguridad"))
+        return step_up_failed() or redirect(url_for("settings.index", tab="seguridad"))
     db.session.commit()  # persist TOTP counter (anti-replay)
 
     from ..account_data import export_rows
@@ -282,7 +333,12 @@ def export_data():
         data = {
             "exportado": _dt.now().isoformat(timespec="seconds"),
             "usuario": {"email": current_user.email, "nombre": current_user.name, "rol": current_user.role,
-                        "alta": current_user.created_at.isoformat()},
+                        "alta": current_user.created_at.isoformat(),
+                        "ultimo_acceso": current_user.last_login_at.isoformat() if current_user.last_login_at else None,
+                        "condiciones_aceptadas": {
+                            "version": current_user.terms_version,
+                            "fecha": current_user.terms_accepted_at.isoformat() if current_user.terms_accepted_at
+                            else None}},
             "tablas": export_rows(current_user.id),
         }
         z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=1, default=str))
@@ -290,6 +346,9 @@ def export_data():
             path = document_path(doc)
             if path.exists():
                 z.write(path, f"documentos/{doc.id}_{doc.original_name}")
+        logo = logo_file(current_user.id)
+        if logo:
+            z.write(logo, f"logotipo/{logo.name}")
         years = sorted({inv.year for inv in Invoice.query.filter_by(user_id=current_user.id) if inv.year})
         for y in years:
             libros = build_workbook(current_user.id, y)
@@ -297,7 +356,10 @@ def export_data():
         z.writestr("LEEME.txt", "Exportación de tus datos (art. 20 RGPD).\n"
                    "datos.json: todos tus registros en JSON, tabla a tabla (facturas, gastos, contabilidad, "
                    "inmuebles, Seguridad Social, trabajadores, nóminas, jornada, TicketBAI, Verifactu…).\n"
+                   "También incluye los datos de tu cuenta, la fecha en que aceptaste las condiciones, tus tokens "
+                   "de acceso (sin el secreto) y el registro de actividad de tu cuenta.\n"
                    "documentos/: facturas y justificantes originales.\n"
+                   "logotipo/: el logotipo que subiste para tus facturas, si lo hay.\n"
                    "libros_registro/: libros de facturas expedidas y recibidas por ejercicio (formato AEAT).\n")
     audit("data_export", "Exportación completa de datos")
     db.session.commit()
@@ -319,7 +381,7 @@ def create_token():
     db.session.add(token)
     audit("mcp_token_created", name)
     db.session.commit()
-    session["_new_token"] = raw
+    stash_secret("_new_token", raw)
     return redirect(url_for("settings.index", tab="mcp"))
 
 

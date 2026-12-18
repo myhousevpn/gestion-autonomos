@@ -97,6 +97,13 @@ def run_migrations_online():
     connectable = get_engine()
 
     with connectable.connect() as connection:
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
+            # En SQLite, modificar una tabla es recrearla (CREATE nueva, copiar, DROP de la vieja). Con las claves
+            # foráneas activas ese DROP borra en cascada las filas hijas (o falla): se desactivan durante la
+            # migración, como indica la documentación de SQLite, y se comprueba la integridad al terminar.
+            # Se hace en la conexión del controlador porque el PRAGMA no tiene efecto dentro de una transacción.
+            connection.connection.driver_connection.execute("PRAGMA foreign_keys=OFF")
         context.configure(
             connection=connection,
             target_metadata=get_metadata(),
@@ -105,6 +112,15 @@ def run_migrations_online():
 
         with context.begin_transaction():
             context.run_migrations()
+            if sqlite:
+                from sqlalchemy import text
+
+                broken = connection.execute(text("PRAGMA foreign_key_check")).fetchall()
+                if broken:
+                    raise RuntimeError(f"La migración deja {len(broken)} referencias rotas (p. ej. {broken[0]}): "
+                                       "se deshace.")
+        if sqlite:
+            connection.connection.driver_connection.execute("PRAGMA foreign_keys=ON")
 
 
 if context.is_offline_mode():

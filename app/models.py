@@ -57,6 +57,14 @@ class User(UserMixin, db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     last_login_at = db.Column(db.DateTime)
 
+    # Aceptación de las condiciones de uso y la política de privacidad (versión: legal.operator.LEGAL_VERSION)
+    terms_version = db.Column(db.String(20))
+    terms_accepted_at = db.Column(db.DateTime)
+
+    # Las sesiones son cookies firmadas, sin estado en el servidor: este valor va dentro de cada una y, al
+    # cambiarlo (cerrar sesión, cambiar la contraseña, restablecer el 2FA…), todas las anteriores dejan de valer.
+    session_nonce = db.Column(db.String(32))
+
     profile = db.relationship("TaxProfile", uselist=False, back_populates="user", cascade="all, delete-orphan")
     settings = db.relationship("UserSettings", uselist=False, back_populates="user", cascade="all, delete-orphan")
     recovery_codes = db.relationship("RecoveryCode", back_populates="user", cascade="all, delete-orphan")
@@ -71,6 +79,15 @@ class User(UserMixin, db.Model):
 
     def is_locked(self) -> bool:
         return bool(self.locked_until and self.locked_until > utcnow())
+
+    def get_id(self) -> str:  # lo que Flask-Login guarda en la cookie de sesión
+        return f"{self.id}.{self.session_nonce or ''}"
+
+    def revoke_sessions(self) -> None:
+        """Invalida todas las sesiones abiertas de este usuario, en cualquier dispositivo."""
+        import secrets
+
+        self.session_nonce = secrets.token_hex(8)
 
 
 class RecoveryCode(db.Model):
@@ -470,9 +487,11 @@ class Invoice(db.Model):
 
     series = db.relationship("InvoiceSeries")
     contact = db.relationship("Contact")
+    # selectin: las líneas y los documentos de todas las facturas de un listado se cargan en una sola consulta
+    # (antes, una por factura: los modelos y los libros registro hacían cientos de consultas)
     lines = db.relationship("InvoiceLine", back_populates="invoice", cascade="all, delete-orphan",
-                            order_by="InvoiceLine.position")
-    documents = db.relationship("Document", back_populates="invoice")
+                            order_by="InvoiceLine.position", lazy="selectin")
+    documents = db.relationship("Document", back_populates="invoice", lazy="selectin")
     rectified_invoice = db.relationship("Invoice", remote_side=[id])
     verifactu_records = db.relationship("VerifactuRecord", back_populates="invoice",
                                         order_by="VerifactuRecord.id")
@@ -1148,7 +1167,7 @@ class JournalEntry(db.Model):
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
 
     lines = db.relationship("JournalLine", back_populates="entry", cascade="all, delete-orphan",
-                            order_by="JournalLine.position")
+                            order_by="JournalLine.position", lazy="selectin")
 
     __table_args__ = (db.Index("ix_journal_user_year_date", "user_id", "year", "date"),
                       db.Index("ix_journal_user_source", "user_id", "source"))

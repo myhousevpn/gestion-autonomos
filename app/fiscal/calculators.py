@@ -141,22 +141,46 @@ def _pending_after(user_id: int, year: int, period: str) -> Decimal:
         except (ValueError, TypeError):
             pass
         return pending
-    if f is None and period.endswith("T") and period != "4T" or (f is not None and f.status != "presentado"):
-        prev = calc_303(user_id, year, period, {})
-        return (abs(prev.result) if prev.result_type == "compensar" else ZERO) + prev.box("87")
-    return ZERO
+    if not period.endswith("T"):
+        return ZERO
+    if period == "4T" and f is None and not _has_invoices(user_id, year):
+        return ZERO  # año sin actividad en la app: no hay nada que arrastrar (y aquí se corta la cadena hacia atrás)
+    prev = calc_303(user_id, year, period, {})
+    return (abs(prev.result) if prev.result_type == "compensar" else ZERO) + prev.box("87")
+
+
+def _has_invoices(user_id: int, year: int) -> bool:
+    return Invoice.query.filter(Invoice.user_id == user_id, Invoice.issue_date >= date(year, 1, 1),
+                                Invoice.issue_date <= date(year, 12, 31), Invoice.status != "borrador").first() is not None
+
+
+def _box_of_last_303(user_id: int, year: int, calc, code: str) -> Decimal:
+    """Casilla del último 303 del año: la presentada si consta, y si no la calculada."""
+    import json as _json
+
+    f = TaxFiling.query.filter_by(user_id=user_id, model="303", year=year, period=calc.period,
+                                  status="presentado").first()
+    if f:
+        try:
+            boxes = {b["code"]: b["value"] for b in _json.loads(f.data_json or "{}").get("boxes", [])}
+            if code in boxes:
+                return Decimal(str(boxes[code]))
+        except (ValueError, TypeError):
+            pass
+    return calc.box(code)
 
 
 def _previous_303_to_compensate(user_id: int, year: int, period: str) -> Decimal:
-    """Suggest the quota pending from previous 303 returns (same year; 1T looks at last year's 4T filing)."""
+    """Cuotas a compensar que vienen de los 303 anteriores (casilla 110).
+
+    El saldo es el resultado «a compensar» del periodo anterior más lo que le quedó sin aplicar (su casilla 87).
+    El 1T lo toma del 4T del año anterior: el saldo no se pierde al cambiar de ejercicio.
+    """
     if not period.endswith("T"):
         return ZERO
     q = int(period[0])
     if q == 1:
-        f = TaxFiling.query.filter_by(user_id=user_id, model="303", year=year - 1, period="4T").first()
-        if f and f.status == "presentado" and f.result_type == "compensar":
-            return abs(Decimal(f.result_amount or 0))
-        return ZERO
+        return _pending_after(user_id, year - 1, "4T")
     return _pending_after(user_id, year, f"{q - 1}T")
 
 
@@ -233,10 +257,18 @@ def iva_breakdown(user_id: int, start: date, end: date) -> dict:
                 # ISP interior o servicio prestado por un empresario no establecido en la UE (art. 84.Uno.2º LIVA)
                 add("isp_base", inv.base_total); add("isp_cuota", inv.vat_total)
             sub = "inv" if inv.is_investment_good else "corr"
+            # Abono o factura rectificativa de un proveedor: corrige una deducción ya practicada y va, con su
+            # signo, a «Rectificación de deducciones» (casillas 40-41 del 303 y 639-62 del 390), no a las de
+            # cuotas soportadas, que no admiten importes negativos.
+            rect = (inv.invoice_type or "").startswith("R") or D(inv.base_total) < 0
             for g in inv.vat_breakdown():
                 rate = D(g["rate"]).normalize()
-                add(f"ded_int_{sub}_base_{rate}", D(g["base"]) * pct)
-                add(f"ded_int_{sub}_cuota_{rate}", D(g["vat"]) * pct)
+                if rect:
+                    add("ded_rect_base", D(g["base"]) * pct)
+                    add("ded_rect_cuota", D(g["vat"]) * pct)
+                else:
+                    add(f"ded_int_{sub}_base_{rate}", D(g["base"]) * pct)
+                    add(f"ded_int_{sub}_cuota_{rate}", D(g["vat"]) * pct)
             if not inv.deductible or pct < 1:
                 add("no_deducible_base", D(inv.base_total) * (1 - pct))
     return {k: money(v) for k, v in agg.items()}
@@ -309,6 +341,9 @@ def calc_303(user_id: int, year: int, period: str, inputs: dict | None = None) -
                        _sum(a, "ded_aic_bienes_cuota_") + _sum(a, "ded_aic_serv_cuota_"), S2)
     r.add("38", "Adquisiciones intracomunitarias de bienes de inversión — base", _sum(a, "ded_aic_inv_base_"), S2)
     deducible += r.add("39", "Adquisiciones intracomunitarias de bienes de inversión — cuota", _sum(a, "ded_aic_inv_cuota_"), S2)
+    if get("ded_rect_base") or get("ded_rect_cuota"):
+        r.add("40", "Rectificación de deducciones — base", get("ded_rect_base"), S2)
+        deducible += r.add("41", "Rectificación de deducciones — cuota", get("ded_rect_cuota"), S2)
     r.add("45", "Total a deducir", deducible, S2)
     if get("imp_sin_dua"):
         r.warnings.append("Hay compras de bienes fuera de la UE sin DUA: el IVA de importación solo se deduce con el "
@@ -438,7 +473,11 @@ def calc_390(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
                "Adquisiciones intracomunitarias de bienes de inversión", ("58", "59"))
     d5 = drows(R390_DED_AIC_SERV, "ded_aic_serv_base_", "ded_aic_serv_cuota_",
                "Adquisiciones intracomunitarias de servicios", ("597", "598"))
-    c64 = r.add("64", "Suma de deducciones", d1 + d2 + d_imp1 + d_imp2 + d3 + d4 + d5, S5d)
+    d_rect = ZERO
+    if get("ded_rect_base") or get("ded_rect_cuota"):
+        r.add("639", "Rectificación de deducciones — base", get("ded_rect_base"), S5d)
+        d_rect = r.add("62", "Rectificación de deducciones — cuota", get("ded_rect_cuota"), S5d)
+    c64 = r.add("64", "Suma de deducciones", d1 + d2 + d_imp1 + d_imp2 + d3 + d4 + d5 + d_rect, S5d)
     c65 = r.add("65", "Resultado régimen general (47 − 64)", c47 - c64, S5d)
 
     c84 = r.add("84", "Suma de resultados", c65, S7)
@@ -460,8 +499,8 @@ def calc_390(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     last_amount, last_type = q_result(quarters[-1])
     r.add("97", "Resultado del último periodo: a compensar", abs(last_amount) if last_type == "compensar" else ZERO, S9)
     r.add("98", "Resultado del último periodo: a devolver", abs(last_amount) if last_type == "devolver" else ZERO, S9)
-    r.add("662", "Cuotas pendientes de compensación al término del ejercicio",
-          abs(last_amount) if last_type == "compensar" else ZERO, S9)
+    r.add("662", "Cuotas pendientes de compensación generadas en el ejercicio y distintas de las de la casilla 97",
+          _box_of_last_303(user_id, year, quarters[-1], "87"), S9)
 
     v99 = r.add("99", "Operaciones en régimen general", get("vol_rg"), S10)
     v103 = r.add("103", "Entregas intracomunitarias de bienes y servicios", get("vol_intracom"), S10)
@@ -532,6 +571,25 @@ def _filed_result(user_id: int, model: str, year: int, period: str) -> Decimal |
     return Decimal(f.result_amount) if f and f.result_amount is not None else None
 
 
+def _filed_boxes(user_id: int, model: str, year: int, period: str) -> dict[str, Decimal]:
+    """Casillas de un modelo ya presentado (vacío si no consta o no se guardaron)."""
+    import json as _json
+
+    f = TaxFiling.query.filter_by(user_id=user_id, model=model, year=year, period=period, status="presentado").first()
+    if not f or not f.data_json:
+        return {}
+    out = {}
+    try:
+        for b in _json.loads(f.data_json).get("boxes", []):
+            try:
+                out[str(b["code"])] = Decimal(str(b["value"]))
+            except (ArithmeticError, ValueError, TypeError, KeyError):
+                continue
+    except (ValueError, TypeError, AttributeError):
+        return {}
+    return out
+
+
 def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -> CalcResult:
     """Modelo 130. Los trimestres anteriores se recalculan en orden (o se toma el importe ya presentado)
     para obtener las casillas 05 (pagos anteriores) y 15 (resultados negativos pendientes)."""
@@ -543,7 +601,9 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
     rna = Decimal(profile.rendimiento_neto_anterior) if profile and profile.rendimiento_neto_anterior is not None else None
     cfg = current_app.config
     incn_prev = profile.cifra_negocios_anterior if profile else None
-    pf_rate = soc.irpf_pf_rate(year, incn_prev)
+    started = profile.fecha_alta if profile else None
+    pf_rate = soc.irpf_pf_rate(year, incn_prev, started)
+    ceuta = profile is not None and profile.comunidad_autonoma == "CE"
     # Ceuta y Melilla: los pagos a cuenta de rendimientos con derecho a la deducción del art. 68.4 LIRPF se reducen
     # un 60 % (art. 110 RIRPF, en la redacción del RD 1461/2018): 20 % → 8 %.
     cm_default = "1" if profile is not None and profile.comunidad_autonoma in {"CE", "ML"} else "0"
@@ -551,7 +611,10 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
     if ceuta_melilla:
         pf_rate = (Decimal(pf_rate) * Decimal("0.4")).normalize()
 
-    paid_before = ZERO       # suma de resultados positivos de trimestres anteriores (casilla 05)
+    # Encadenamiento entre trimestres según las instrucciones del modelo:
+    #   05 = casillas 07 positivas de los trimestres anteriores, menos sus casillas 16;
+    #   15 = resultados negativos (casilla 19) de los trimestres anteriores, hasta el importe positivo de la 14.
+    paid_before = ZERO       # casilla 05
     negatives_pending = ZERO  # resultados negativos aún no aplicados (casilla 15)
     r = None
     investments = ZERO
@@ -564,7 +627,7 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
         expenses += amortization
         dj = ZERO
         dj_pct, dj_max = soc.dificil_justificacion(year, q, cfg["DIFICIL_JUSTIFICACION_PCT"],
-                                                   cfg["DIFICIL_JUSTIFICACION_MAX"])
+                                                   cfg["DIFICIL_JUSTIFICACION_MAX"], ceuta=ceuta)
         if simplified and apply_dj and income - expenses > 0:
             dj = money(min((income - expenses) * dj_pct / 100, dj_max))
         r = CalcResult("130", year, f"{q}T", inputs=dict(q_inputs))
@@ -577,12 +640,13 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
         c05 = r.add("05", "Pagos fraccionados de trimestres anteriores", paid_before, S1)
         c06 = r.add("06", "Retenciones e ingresos a cuenta", withholdings, S1)
         c07 = r.add("07", "Pago fraccionado previo (04 − 05 − 06)", c04 - c05 - c06, S1)
-        c12 = r.add("12", "Suma de pagos fraccionados previos (07 + 11)", c07, S2)
+        # 12: si 07 + 11 sale negativo se consigna cero (las retenciones que sobran no generan saldo a favor)
+        c12 = r.add("12", "Suma de pagos fraccionados previos (07 + 11; si es negativa, cero)", max(c07, ZERO), S2)
         minor = ZERO
-        if rna is not None and c12 > 0:
+        if rna is not None:
             for limit, amount in MINORACION:
                 if rna <= limit:
-                    minor = min(amount, c12)
+                    minor = amount  # íntegra: si supera la casilla 12, la 14 queda negativa y se arrastra
                     break
         c13 = r.add("13", "Minoración por aplicación de la deducción del art. 110.3.c) RIRPF", minor, S2)
         c14 = r.add("14", "Diferencia (12 − 13)", c12 - c13, S2)
@@ -595,13 +659,17 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
                     _d(q_inputs, "complementaria", ZERO), S2)
         c19 = r.add("19", "Resultado de la declaración (17 − 18)", c17 - c18, S2)
         if not is_target:
+            # Si ese trimestre ya se presentó, cuenta lo que se declaró entonces (casillas 07, 16 y 19 guardadas)
+            filed = _filed_boxes(user_id, "130", year, f"{q}T")
+            q07 = filed.get("07", c07)
+            q16 = filed.get("16", c16)
             actual = _filed_result(user_id, "130", year, f"{q}T")
-            result_q = actual if actual is not None else c19
-            negatives_pending -= applied
-            if result_q > 0:
-                paid_before += result_q
-            elif result_q < 0:
-                negatives_pending += abs(result_q)
+            q19 = actual if actual is not None else c19
+            negatives_pending -= filed.get("15", applied)
+            paid_before += max(q07, ZERO) - q16
+            if q19 < 0:
+                negatives_pending += abs(q19)
+            negatives_pending = max(negatives_pending, ZERO)
     r.inputs.update({"amortizaciones": _d(inputs, "amortizaciones", ZERO), "dificil_justificacion": "1" if apply_dj else "0",
                      "ceuta_melilla": "1" if ceuta_melilla else "0"})
     if ceuta_melilla:
@@ -615,23 +683,34 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
         r.warnings.append(f"Tienes {investments:.2f} € en bienes de inversión: no son gasto directo, sino que se "
                           "amortizan. Indica la amortización acumulada en el campo «Amortizaciones».")
     if r.result_type == "negativa":
-        r.warnings.append("Resultado negativo: no se devuelve; se declara como «negativa» y se descuenta en los "
-                          "siguientes trimestres del mismo año (casilla 15).")
+        r.warnings.append("Resultado negativo (por la minoración de la casilla 13): no se devuelve; se declara como "
+                          "«negativa» y se descuenta en los siguientes trimestres del mismo año (casilla 15).")
+    if r.box("07") < 0:
+        r.warnings.append("Te han retenido más de lo que correspondería pagar a cuenta: la casilla 12 es cero y este "
+                          "trimestre no pagas. Ese exceso no se arrastra a los trimestres siguientes: lo recuperas en "
+                          "la declaración de la Renta.")
     if profile and profile.rendimiento_neto_anterior is None:
         r.warnings.append("Indica en tu perfil fiscal el rendimiento neto del año anterior para aplicar la "
                           "minoración de la casilla 13 si te corresponde (≤ 12.000 €).")
     if year == 2026 and target_q == 4 and simplified and apply_dj:
-        r.warnings.append("4.º trimestre de 2026: los gastos de difícil justificación son del 10 % con un máximo de "
-                          "3.000 € (antes 5 % y 2.000 €). " + soc.RDL_43_2026_NOTE)
+        r.warnings.append(f"4.º trimestre de 2026: los gastos de difícil justificación son del {15 if ceuta else 10} % "
+                          "con un máximo de 3.000 € (antes 5 % y 2.000 €)" +
+                          (" por desarrollar la actividad en Ceuta" if ceuta else "") + ". " + soc.RDL_43_2026_NOTE)
     if year >= 2027:
-        if pf_rate == 19:
-            r.warnings.append("Desde 2027 el pago fraccionado es del 19 % porque tu cifra de negocios del año anterior "
-                              "fue inferior a 250.000 € (art. 101.11 LIRPF). " + soc.RDL_43_2026_NOTE)
+        ref = soc.pf_reference_year(year)
+        if pf_rate == 19 and started is not None and started.year > ref:
+            r.warnings.append(f"El pago fraccionado es del 19 % porque en {ref}, el ejercicio de referencia, todavía "
+                              "no ejercías la actividad (art. 101.11 LIRPF). " + soc.RDL_43_2026_NOTE)
+        elif pf_rate == 19:
+            r.warnings.append(f"El pago fraccionado es del 19 % porque tu cifra de negocios de {ref} (la de tu última "
+                              "Renta presentada antes del 1 de abril) fue inferior a 250.000 € (art. 101.11 LIRPF). "
+                              + soc.RDL_43_2026_NOTE)
         elif incn_prev is None:
-            r.warnings.append("Desde 2027 el pago fraccionado baja al 19 % si tu cifra de negocios del año anterior fue "
-                              "inferior a 250.000 €: indícala en Mi perfil.")
+            r.warnings.append(f"Desde 2027 el pago fraccionado baja al 19 % si tu cifra de negocios de {ref} (la de tu "
+                              "última Renta presentada antes del 1 de abril) fue inferior a 250.000 €: indícala en "
+                              "Mi perfil.")
         if profile and soc.irpf_pf_exempt(year, incn_prev, profile.renta_anterior_a_devolver):
-            r.warnings.append("No estás obligado a este pago fraccionado: tu cifra de negocios del año anterior fue "
+            r.warnings.append(f"No estás obligado a este pago fraccionado: tu cifra de negocios de {ref} fue "
                               "inferior a 85.000 € y tu última Renta salió a devolver al menos lo pagado a cuenta "
                               "(art. 109.2 RIRPF). " + soc.RDL_43_2026_NOTE)
     r.summary = f"Beneficio acumulado {r.box('03'):.2f} € × {pf_rate:g} % = {r.box('04'):.2f} €"
@@ -710,9 +789,24 @@ def calc_131(user_id: int, year: int, period: str, inputs: dict | None = None) -
 # ---------------------------------------------------------------------------
 # 111 / 190 — retenciones de profesionales (y trabajo)
 # ---------------------------------------------------------------------------
+def _withheld_invoices(user_id: int, start: date, end: date) -> list[Invoice]:
+    """Facturas recibidas con retención que corresponden al periodo.
+
+    La obligación de retener e ingresar nace cuando se PAGA la renta (art. 78.1 RIRPF), no con la fecha de la
+    factura: una factura de diciembre pagada en enero va al 111/115 del primer trimestre y al 190/180 del año
+    siguiente. Si no consta la fecha de pago se toma la de la factura.
+    """
+    from sqlalchemy import func
+
+    when = func.coalesce(Invoice.paid_date, Invoice.issue_date)
+    return (Invoice.query.filter(Invoice.user_id == user_id, Invoice.direction == "recibida",
+                                 Invoice.status != "borrador", Invoice.irpf_total != 0, when >= start, when <= end)
+            .order_by(when, Invoice.id).all())
+
+
 def _withholding_rows(user_id: int, start: date, end: date, rental: bool) -> list[dict]:
     rows: dict[tuple, dict] = {}
-    for inv in _invoices(user_id, "recibida", start, end):
+    for inv in _withheld_invoices(user_id, start, end):
         if Decimal(inv.irpf_total) == 0:
             continue
         is_rental = inv.category == "alquiler"
@@ -1008,7 +1102,8 @@ def calc_100(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     dj = ZERO
     cfg = current_app.config
     dj_pct, dj_max = soc.dificil_justificacion(year, None, cfg["DIFICIL_JUSTIFICACION_PCT"],
-                                               cfg["DIFICIL_JUSTIFICACION_MAX"])
+                                               cfg["DIFICIL_JUSTIFICACION_MAX"],
+                                               ceuta=profile is not None and profile.comunidad_autonoma == "CE")
     if (profile is None or profile.regimen_irpf == "directa_simplificada") and previo > 0:
         dj = min(previo * dj_pct / 100, dj_max)
     r.add("DJ", f"Provisiones y gastos de difícil justificación ({dj_pct:g} %, máx. {dj_max:,.0f} €)".replace(",", "."),

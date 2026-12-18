@@ -8,7 +8,7 @@ from ..extensions import db
 from ..models import UserSettings, VerifactuRecord
 from ..security import audit, qr_svg
 from . import sender
-from .service import VerifactuError, activate, verify_chain
+from .service import VerifactuError, activate, go_live, production_blockers, verify_chain
 
 bp = Blueprint("verifactu", __name__, url_prefix="/verifactu")
 
@@ -42,6 +42,25 @@ def enable():
     return redirect(url_for("verifactu.index"))
 
 
+@bp.route("/produccion", methods=["POST"])
+@login_required
+def production():
+    """De pruebas a producción: desde aquí las facturas llevan la leyenda VERI*FACTU y se remiten a la AEAT."""
+    if request.form.get("confirm") != "PRODUCCION":
+        flash("Escribe PRODUCCION para confirmar el paso al entorno de producción.", "warning")
+        return redirect(url_for("settings.index", tab="verifactu"))
+    try:
+        go_live(current_user.id)
+    except VerifactuError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("settings.index", tab="verifactu"))
+    audit("verifactu_enabled", "produccion (desde pruebas)")
+    db.session.commit()
+    flash("Verifactu en producción: las facturas que emitas a partir de ahora son verificables en la sede de la AEAT.",
+          "success")
+    return redirect(url_for("verifactu.index"))
+
+
 @bp.route("/declaracion-responsable")
 @login_required
 def declaration():
@@ -54,10 +73,11 @@ def declaration():
     profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
     name, nif = producer(profile)
     cfg = current_app.config
+    configured = bool(cfg.get("VERIFACTU_PRODUCER_NIF") or cfg.get("OPERATOR_NIF"))
+    address = (cfg.get("VERIFACTU_PRODUCER_ADDRESS") or (cfg.get("OPERATOR_ADDRESS") if configured else "") or
+               ", ".join(filter(None, [profile.direccion, profile.codigo_postal, profile.municipio])))
     return render_template("verifactu/declaration.html", producer_name=name, producer_nif=nif,
-                           producer_address=cfg.get("VERIFACTU_PRODUCER_ADDRESS") or
-                           ", ".join(filter(None, [profile.direccion, profile.codigo_postal, profile.municipio])),
-                           own_development=not cfg.get("VERIFACTU_PRODUCER_NIF"), cfg=cfg)
+                           producer_address=address, own_development=not configured, cfg=cfg)
 
 
 @bp.route("/registro/<int:record_id>")

@@ -167,7 +167,7 @@ def index():
     totals = q.with_entities(db.func.coalesce(db.func.sum(Invoice.base_total), 0),
                              db.func.coalesce(db.func.sum(Invoice.vat_total), 0),
                              db.func.coalesce(db.func.sum(Invoice.total), 0)).first()
-    page = q.order_by(Invoice.issue_date.desc(), Invoice.id.desc()).paginate(
+    page = q.options(db.selectinload(Invoice.documents)).order_by(Invoice.issue_date.desc(), Invoice.id.desc()).paginate(
         page=request.args.get("page", 1, type=int), per_page=PER_PAGE, error_out=False)
     contacts = Contact.query.filter_by(user_id=current_user.id).order_by(Contact.name).all()
     base_q = Invoice.query.filter_by(user_id=current_user.id, direction=direction, status=open_status)

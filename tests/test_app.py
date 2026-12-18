@@ -16,7 +16,7 @@ from app.models import (ApiToken, Contact, Document, Invoice, InvoiceLine, Invoi
                         VerifactuImmutableError, VerifactuRecord)
 from app.verifactu.service import hash_alta, verify_chain
 
-from .conftest import PASSWORD, login, make_user
+from .conftest import PASSWORD, admin_confirm, login, make_user
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
 
@@ -77,10 +77,14 @@ def test_secret_encrypted_at_rest(client, user, app):
 def test_admin_can_create_users(client, app):
     admin = make_user("admin@x.es", role="admin")
     login(client, admin, app)
-    r = client.post("/admin/usuarios/nuevo", data={"name": "Luis", "email": "luis@x.es", "role": "user"})
-    assert r.status_code == 302
     from app.models import User
 
+    # sin confirmar el código 2FA, gestionar cuentas no hace nada
+    client.post("/admin/usuarios/nuevo", data={"name": "Luis", "email": "luis@x.es", "role": "user"})
+    assert User.query.filter_by(email="luis@x.es").first() is None
+    admin_confirm(client, admin)
+    r = client.post("/admin/usuarios/nuevo", data={"name": "Luis", "email": "luis@x.es", "role": "user"})
+    assert r.status_code == 302
     u = User.query.filter_by(email="luis@x.es").first()
     assert u and u.must_change_password and not u.totp_confirmed
 
@@ -405,6 +409,11 @@ def test_verifactu_production_needs_certificate_and_starts_new_chain(app, auth_c
     assert s.verifactu_environment == "pruebas"  # sigue faltando el certificado
     app.config.update(VERIFACTU_CERT_PEM="/x/cert.pem", VERIFACTU_KEY_PEM="/x/key.pem", OPERATOR_NIF="B12345674",
                       OPERATOR_NAME="Gestoría Ejemplo SL")
+    auth_client.post("/verifactu/produccion", data={"confirm": "PRODUCCION"})
+    db.session.refresh(s)
+    assert s.verifactu_environment == "pruebas"  # falta que el administrador autorice el uso del certificado
+    user.can_use_certificate = True
+    db.session.commit()
     auth_client.post("/verifactu/produccion", data={"confirm": "PRODUCCION"})
     db.session.refresh(s)
     assert s.verifactu_environment == "produccion"

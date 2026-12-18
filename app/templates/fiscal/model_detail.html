@@ -88,7 +88,7 @@
         {% if model.code == '130' %}
           <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_ceuta_melilla" value="0">
             <input class="form-check-input" type="checkbox" name="inp_ceuta_melilla" value="1" id="cm" {{ 'checked' if result.inputs.get('ceuta_melilla') == '1' }}>
-            <label class="form-check-label small" for="cm">Rendimientos con derecho a la deducción de Ceuta o Melilla (pago fraccionado reducido un 60 %)</label></div></div>
+            <label class="form-check-label small" for="cm">Rendimientos con derecho a la deducción de Ceuta o Melilla, o residencia en La Palma en 2026 (pago fraccionado reducido un 60 %)</label></div></div>
           <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input type="hidden" name="inp_dificil_justificacion" value="0">
             <input class="form-check-input" type="checkbox" name="inp_dificil_justificacion" value="1" id="dj" {{ 'checked' if result.inputs.get('dificil_justificacion') == '1' }}>
             <label class="form-check-label small" for="dj">Aplicar gastos de difícil justificación (solo estimación directa simplificada: {{ '10 %, máx. 3.000 €/año en 2026' if year == 2026 and period == '4T' else '5 %, máx. 2.000 €/año' }})</label></div></div>
@@ -182,6 +182,7 @@
         {% if boe.supported %}
           <a class="btn btn-primary w-100 mb-2" href="{{ url_for('fiscal.export', code=model.code, fmt='boe', **qs) }}{% for k, v in result.inputs.items() %}&inp_{{ k }}={{ v }}{% endfor %}"><i class="bi bi-download"></i> Descargar fichero ({{ 'formato BOE, 500 posiciones' if boe.informative else 'formato BOE' }})</a>
           <div class="text-muted mb-2">{{ boe.design }}</div>
+          {% if boe.design_note %}<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle"></i> {{ boe.design_note }}</div>{% endif %}
           {% if boe.informative %}
           <ol class="ps-3 mb-0">
             <li>Pulsa <a href="{{ model.url }}" target="_blank" rel="noopener">Abrir en la AEAT</a> y elige <strong>«Presentación mediante fichero»</strong>.</li>

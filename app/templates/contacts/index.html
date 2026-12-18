@@ -11,7 +11,7 @@
     <a class="btn btn-sm {{ 'btn-primary' if kind == 'proveedor' else 'btn-outline-primary' }}" href="{{ url_for('contacts.index', tipo='proveedor') }}">Proveedores</a>
   </div>
   <form class="ms-auto" method="get"><input type="hidden" name="tipo" value="{{ kind or '' }}">
-    <input class="form-control form-control-sm" name="q" value="{{ term }}" placeholder="Buscar por nombre o NIF"></form>
+    <input class="form-control form-control-sm" name="q" value="{{ term }}" placeholder="Buscar por nombre o NIF" aria-label="Buscar por nombre o NIF"></form>
 </div>
 <div class="card">
 {% if contacts %}
@@ -23,9 +23,17 @@
         <td data-label="Tipo"><span class="badge text-bg-light">{{ c.kind|capitalize }}</span>{% if c.is_foreign_eu %} <span class="badge text-bg-info">UE</span>{% endif %}</td>
         <td data-label="País">{{ c.country }}</td><td data-label="Ciudad">{{ c.city or '' }}</td>
         <td data-label="Facturado" class="num">{{ (stats.get(c.id) or 0)|eur }}</td>
-        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('invoices.index', tipo='emitida' if c.kind != 'proveedor' else 'recibida', contacto=c.id) }}" title="Ver facturas"><i class="bi bi-receipt"></i></a></td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('invoices.index', tipo='emitida' if c.kind != 'proveedor' else 'recibida', contacto=c.id) }}" title="Ver facturas" aria-label="Ver las facturas de {{ c.name }}"><i class="bi bi-receipt"></i></a></td>
       </tr>{% endfor %}</tbody>
   </table></div>
+  {% if page.pages > 1 %}
+  <nav class="p-3" aria-label="Páginas"><ul class="pagination pagination-sm mb-0 flex-wrap">
+    {% for p in page.iter_pages() %}
+      {% if p %}<li class="page-item {{ 'active' if p == page.page }}"><a class="page-link" href="{{ url_with(page=p) }}">{{ p }}</a></li>
+      {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+    {% endfor %}
+  </ul></nav>
+  {% endif %}
 {% else %}
   {{ empty('people', 'Sin contactos', 'Añade tus clientes y proveedores para facturar más rápido y para que los modelos 347, 349, 111 y 115 se calculen solos.', url_for('contacts.form'), 'Añadir contacto') }}
 {% endif %}

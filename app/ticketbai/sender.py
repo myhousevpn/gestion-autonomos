@@ -82,6 +82,12 @@ def send_pending(user_id: int) -> dict:
     profile = TaxProfile.query.filter_by(user_id=user_id).first()
     territory = core.TERRITORIES[pending[0].territorio]
     env = pending[0].environment if pending[0].environment in ("pruebas", "produccion") else "pruebas"
+    if env == "produccion":
+        from ..verifactu.service import certificate_authorized
+
+        if not certificate_authorized(user_id):
+            return {"enviados": 0, "error": "El administrador no te ha autorizado a enviar a la Hacienda Foral con el "
+                                            "certificado de la instalación (hace falta tu apoderamiento)."}
     ok = ko = 0
     try:
         if territory.via == "lroe":

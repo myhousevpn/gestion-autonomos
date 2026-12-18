@@ -120,6 +120,18 @@ def deadlines(territory: str, year: int, profile=None) -> list[dict]:
             last = min(m.day_end, calendar.monthrange(y, m.month)[1])
             out.append({"modelo": m.code, "nombre": m.name, "periodo": f"Anual {year}",
                         "inicio": date(y, m.month, 1), "fin": date(y, m.month, last), "notas": m.notes})
+    from .calendar import next_business_day
+
+    for d in out:
+        # El plazo que termina en sábado, domingo o festivo nacional pasa al primer día hábil siguiente (los
+        # festivos propios de cada territorio no se tienen en cuenta: compruébalos en el calendario foral).
+        moved = next_business_day(d["fin"])
+        if moved != d["fin"]:
+            d["fin"] = moved
+            extra = "El último día cae en sábado, domingo o festivo: pasa al siguiente día hábil."
+            notes = d.get("notas")
+            d["notas"] = (list(notes) + [extra]) if isinstance(notes, (list, tuple)) else \
+                (f"{notes} {extra}".strip() if notes else extra)
     return sorted(out, key=lambda d: (d["fin"], d["modelo"]))
 
 

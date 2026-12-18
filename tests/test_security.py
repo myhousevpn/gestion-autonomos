@@ -8,7 +8,7 @@ import pytest
 
 from app.extensions import db
 from app.models import ApiToken, Contact, Document, Invoice, InvoiceLine, InvoiceSeries, TaxFiling, TaxProfile
-from tests.conftest import PASSWORD, login, make_user
+from tests.conftest import PASSWORD, admin_confirm, login, make_user
 
 
 def _issued(user, number_date=date(2026, 5, 4)):
@@ -109,6 +109,7 @@ def test_admin_password_reset_revokes_sessions_and_tokens(app, client):
     login(vc, victim, app)
     _other_browser()
     login(client, admin, app)
+    admin_confirm(client, admin)
     r = client.post(f"/admin/usuarios/{victim.id}/reset-password", follow_redirects=True)
     html = r.data.decode()
     assert "Contraseña temporal para" in html and victim.email in html
@@ -269,6 +270,8 @@ def test_territory_cannot_change_after_registered_invoices(app, auth_client, use
     from app.ticketbai.service import territory_of
 
     app.config.update(VERIFACTU_CERT_PEM="/x/c.pem", VERIFACTU_KEY_PEM="/x/k.pem", OPERATOR_NIF="B12345674")
+    user.can_use_certificate = True
+    db.session.commit()
     auth_client.post("/verifactu/activar", data={"confirm": "ACTIVAR", "environment": "produccion"})
     assert UserSettings.query.filter_by(user_id=user.id).first().verifactu_environment == "produccion"
     _issued(user, date.today())
@@ -276,3 +279,118 @@ def test_territory_cannot_change_after_registered_invoices(app, auth_client, use
     p = TaxProfile.query.filter_by(user_id=user.id).first()
     db.session.refresh(p)
     assert territory_of(p) == "comun"
+
+
+# ------------------------------------------------------------------ segunda tanda: cifrado, tokens, administración
+def test_employee_sensitive_data_is_encrypted_at_rest(app, user):
+    """IBAN, afiliación, discapacidad y situación familiar no quedan en claro en la base de datos (art. 32 RGPD)."""
+    from sqlalchemy import text
+
+    from app.account_data import export_rows
+    from app.crypto_fields import PREFIX, encrypt_pending, pending_plaintext
+    from app.labor import service
+    from app.models import Employee
+
+    e = service.save_employee(user.id, {"first_name": "Ana", "last_names": "Sol", "nif": "00000000T",
+                                        "naf": "281234567890", "iban": "ES7921000813610123456789",
+                                        "discapacidad": "33"})
+    db.session.commit()
+    raw = db.session.execute(text("SELECT naf, iban, discapacidad FROM employees")).one()
+    assert all(v.startswith(PREFIX) for v in raw) and "ES79" not in "".join(raw)
+    db.session.expire_all()
+    e = Employee.query.one()
+    assert (e.naf, e.iban, e.discapacidad) == ("281234567890", "ES7921000813610123456789", "33")
+    assert export_rows(user.id)["employees"][0]["iban"] == "ES7921000813610123456789"   # la exportación, legible
+    # datos de una instalación anterior, en claro: se leen igual y «encrypt-data» los cifra
+    db.session.execute(text("UPDATE employees SET iban = 'ES0000000000000000000001'"))
+    db.session.commit()
+    db.session.expire_all()
+    assert Employee.query.one().iban == "ES0000000000000000000001" and pending_plaintext() == 1
+    assert encrypt_pending() == 1
+    db.session.commit()
+    assert pending_plaintext() == 0
+    db.session.expire_all()
+    assert Employee.query.one().iban == "ES0000000000000000000001"
+
+
+def test_tokens_expire(app, user):
+    from datetime import timedelta
+
+    from app.models import utcnow
+
+    tok, raw = ApiToken.generate(user.id, "Claude", days=30)
+    db.session.add(tok)
+    db.session.commit()
+    assert tok.expires_at and tok.usable
+    assert _mcp(app, raw, method="ping").status_code == 200
+    tok.expires_at = utcnow() - timedelta(minutes=1)
+    db.session.commit()
+    assert tok.expired and not tok.usable
+    assert _mcp(app, raw, method="ping").status_code == 401
+
+
+def test_new_tokens_default_to_90_days_and_read_only(app, auth_client, user):
+    auth_client.post("/ajustes/mcp/tokens", data={"name": "Claude"})
+    tok = ApiToken.query.filter_by(user_id=user.id).one()
+    assert not tok.can_write and 89 <= (tok.expires_at - tok.created_at).days <= 90
+    auth_client.post("/ajustes/mcp/tokens", data={"name": "Eterno", "days": "0", "can_write": "on"})
+    tok = ApiToken.query.filter_by(name="Eterno").one()
+    assert tok.can_write and tok.expires_at is None
+
+
+def test_assistant_reads_are_logged_once_per_day(app, user):
+    from app.models import AuditLog
+
+    tok, raw = ApiToken.generate(user.id, "Claude", can_write=False)
+    db.session.add(tok)
+    db.session.commit()
+    for name in ("panel_inicio", "panel_inicio", "listar_facturas"):
+        assert not _mcp(app, raw, name=name, arguments={}).json["result"]["isError"]
+    rows = AuditLog.query.filter_by(user_id=user.id, action="mcp_consultas").all()
+    assert len(rows) == 1
+    assert "3 consultas" in rows[0].detail and "panel_inicio, listar_facturas" in rows[0].detail
+
+
+def test_admin_actions_need_2fa_confirmation(app, client):
+    admin = make_user("admin2@x.es", role="admin")
+    other = make_user("otro@x.es")
+    login(client, admin, app)
+    html = client.get("/admin/usuarios").data.decode()
+    assert "Confirma que eres tú" in html
+    r = client.post(f"/admin/usuarios/{other.id}/reset-2fa")
+    assert r.status_code == 302 and db.session.get(type(other), other.id).is_active
+    client.post(f"/admin/usuarios/{other.id}/activo")
+    db.session.refresh(other)
+    assert other.is_active                                   # sin confirmar no se desactiva
+    assert client.post("/admin/confirmar", data={"code": "000000"}).status_code == 302
+    admin_confirm(client, admin)
+    assert "Confirma que eres tú" not in client.get("/admin/usuarios").data.decode()
+    client.post(f"/admin/usuarios/{other.id}/activo")
+    db.session.refresh(other)
+    assert not other.is_active
+    # autorización del certificado (también para uno mismo)
+    client.post(f"/admin/usuarios/{admin.id}/certificado")
+    db.session.refresh(admin)
+    assert admin.can_use_certificate
+
+
+def test_user_can_request_account_deletion(app, auth_client, user):
+    import time
+
+    import pyotp
+
+    from app.models import AuditLog
+    from app.security import decrypt_secret
+
+    assert "Darme de baja" in auth_client.get("/ajustes/?tab=seguridad").data.decode()
+    auth_client.post("/ajustes/seguridad/solicitar-baja", data={"code": "000000"})
+    db.session.refresh(user)
+    assert user.deletion_requested_at is None
+    code = pyotp.TOTP(decrypt_secret(user.totp_secret_enc)).at(time.time() + 30)
+    r = auth_client.post("/ajustes/seguridad/solicitar-baja", data={"code": code}, follow_redirects=True)
+    db.session.refresh(user)
+    assert user.deletion_requested_at is not None and "Solicitud de baja registrada" in r.data.decode()
+    assert AuditLog.query.filter_by(user_id=user.id, action="account_deletion_requested").count() == 1
+    auth_client.post("/ajustes/seguridad/solicitar-baja", data={"cancel": "1"})
+    db.session.refresh(user)
+    assert user.deletion_requested_at is None

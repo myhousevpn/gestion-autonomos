@@ -65,6 +65,31 @@
     if (!row || e.target.closest("a, button, input, form, select, label")) return;
     window.location = row.dataset.href;
   });
+  // …también con el teclado: la fila recibe el foco y se abre con Intro
+  document.querySelectorAll("tr[data-href]").forEach(function (row) {
+    row.tabIndex = 0;
+    row.setAttribute("role", "link");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || e.target.tagName !== "TR" || !e.target.dataset.href) return;
+    window.location = e.target.dataset.href;
+  });
+
+  // ---------- Accesibilidad: cada etiqueta enlazada con su campo, y nombre en los botones de solo icono ----------
+  var uid = 0;
+  document.querySelectorAll("label:not([for])").forEach(function (label) {
+    if (label.querySelector("input, select, textarea")) return;          // ya lo envuelve
+    var box = label.parentElement;
+    var field = box && box.querySelector("input:not([type=hidden]), select, textarea");
+    if (!field || box.querySelectorAll("label").length !== 1) return;    // solo si la pareja es inequívoca
+    if (!field.id) field.id = "f-auto-" + (++uid);
+    label.htmlFor = field.id;
+  });
+  document.querySelectorAll("button, a.btn").forEach(function (el) {
+    if (el.getAttribute("aria-label") || el.textContent.trim()) return;  // ya tiene nombre accesible
+    var name = el.getAttribute("title") || el.dataset.bsTitle || el.dataset.bsOriginalTitle;
+    if (name) el.setAttribute("aria-label", name);
+  });
 
   // ---------- Confirm dialogs ----------
   document.addEventListener("submit", function (e) {

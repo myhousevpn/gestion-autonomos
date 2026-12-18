@@ -7,15 +7,55 @@ from __future__ import annotations
 
 import secrets
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+import time
+from functools import wraps
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from ..auth.routes import ensure_user_rows
-from ..extensions import db
+from ..extensions import db, limiter
 from ..models import AuditLog, RecoveryCode, User
-from ..security import admin_required, audit, hash_password, pop_secret, stash_secret
+from ..security import (admin_required, audit, hash_password, pop_secret, stash_secret, step_up_failed,
+                        verify_totp)
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+# Gestionar cuentas (crear, restablecer accesos, eliminar) permite tomar el control de las de los demás: además de
+# la sesión, se pide el código 2FA del administrador, válido unos minutos. Así, una sesión de administrador robada
+# o un equipo desatendido no bastan.
+ADMIN_CONFIRM_KEY = "_admin_ok"
+ADMIN_CONFIRM_SECONDS = 10 * 60
+
+
+def admin_confirmed() -> bool:
+    return time.time() - float(session.get(ADMIN_CONFIRM_KEY) or 0) < ADMIN_CONFIRM_SECONDS
+
+
+def confirmation_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not admin_confirmed():
+            flash("Por seguridad, confirma tu código 2FA antes de gestionar cuentas.", "warning")
+            return redirect(url_for("admin.users"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+@bp.route("/confirmar", methods=["POST"])
+@login_required
+@admin_required
+@limiter.limit("5/minute;20/hour", methods=["POST"])
+def confirm():
+    if not verify_totp(current_user, request.form.get("code", "")):
+        flash("Código 2FA incorrecto.", "danger")
+        return step_up_failed() or redirect(url_for("admin.users"))
+    session[ADMIN_CONFIRM_KEY] = time.time()
+    audit("admin_confirmed", "Código 2FA confirmado para gestionar cuentas")
+    db.session.commit()
+    flash("Confirmado: puedes gestionar cuentas durante 10 minutos.", "success")
+    return redirect(url_for("admin.users"))
 
 
 def _temp_password() -> str:
@@ -31,12 +71,13 @@ def _temp_password() -> str:
 @admin_required
 def users():
     return render_template("admin/users.html", users=User.query.order_by(User.created_at).all(),
-                           temp_password=pop_secret("_temp_password"))
+                           temp_password=pop_secret("_temp_password"), confirmed=admin_confirmed())
 
 
 @bp.route("/usuarios/nuevo", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def create_user():
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
@@ -68,6 +109,7 @@ def _get_other_user(user_id: int) -> User:
 @bp.route("/usuarios/<int:user_id>/rol", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def change_role(user_id):
     user = _get_other_user(user_id)
     role = request.form.get("role")
@@ -82,6 +124,7 @@ def change_role(user_id):
 @bp.route("/usuarios/<int:user_id>/activo", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def toggle_active(user_id):
     user = _get_other_user(user_id)
     user.is_active_flag = not user.is_active_flag
@@ -95,6 +138,7 @@ def toggle_active(user_id):
 @bp.route("/usuarios/<int:user_id>/reset-2fa", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def reset_2fa(user_id):
     user = _get_other_user(user_id)
     user.totp_secret_enc = None
@@ -111,6 +155,7 @@ def reset_2fa(user_id):
 @bp.route("/usuarios/<int:user_id>/reset-password", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def reset_password(user_id):
     user = _get_other_user(user_id)
     temp = _temp_password()
@@ -129,9 +174,26 @@ def reset_password(user_id):
     return redirect(url_for("admin.users"))
 
 
+@bp.route("/usuarios/<int:user_id>/certificado", methods=["POST"])
+@login_required
+@admin_required
+@confirmation_required
+def toggle_certificate(user_id):
+    """Autoriza (o deja de autorizar) a un usuario a remitir a la administración tributaria con el certificado de
+    la instalación. El administrador debe tener su apoderamiento o actuar como colaborador social."""
+    user = db.session.get(User, user_id) or abort(404)  # también vale para uno mismo
+    user.can_use_certificate = not user.can_use_certificate
+    audit("user_certificate", f"{user.email} -> {'autorizado' if user.can_use_certificate else 'sin autorización'}")
+    db.session.commit()
+    flash(f"{user.email}: " + ("autorizado a remitir con el certificado de la instalación."
+                               if user.can_use_certificate else "ya no puede remitir con el certificado."), "success")
+    return redirect(url_for("admin.users"))
+
+
 @bp.route("/usuarios/<int:user_id>/eliminar", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def delete_user(user_id):
     """Supresión (art. 17 RGPD) limitada por la obligación legal de conservar la documentación fiscal."""
     import shutil
@@ -164,7 +226,8 @@ SECURITY_ACTIONS = {
     "login", "login_failed", "logout", "account_locked", "2fa_enabled", "2fa_failed", "2fa_reset_self",
     "recovery_code_used", "recovery_codes_regenerated", "password_changed", "setup_admin", "terms_accepted",
     "user_created", "user_role", "user_active", "user_reset_2fa", "user_reset_password", "user_deleted",
-    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled",
+    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled", "admin_confirmed",
+    "user_certificate", "account_deletion_requested", "account_deletion_cancelled",
 }
 
 

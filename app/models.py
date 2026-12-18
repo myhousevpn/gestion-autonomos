@@ -15,7 +15,14 @@ from flask_login import UserMixin
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
+from .crypto_fields import EncryptedText
 from .extensions import db
+
+# Textos que pueden pasar de 64 KB (XML de registros, respuesta de la AEAT, casillas de un 347 o un 190 con cientos
+# de perceptores): en MySQL, TEXT se queda corto y en modo estricto daría error. En SQLite no cambia nada.
+from sqlalchemy.dialects import mysql as _mysql  # noqa: E402
+
+LongText = db.Text().with_variant(_mysql.MEDIUMTEXT(), "mysql")
 
 TWO = Decimal("0.01")
 
@@ -60,6 +67,12 @@ class User(UserMixin, db.Model):
     # Aceptación de las condiciones de uso y la política de privacidad (versión: legal.operator.LEGAL_VERSION)
     terms_version = db.Column(db.String(20))
     terms_accepted_at = db.Column(db.DateTime)
+
+    # El administrador autoriza a cada usuario a remitir a la administración tributaria con el certificado de la
+    # instalación (Verifactu en producción, TicketBAI): exige su apoderamiento o colaboración social.
+    can_use_certificate = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Baja solicitada por el propio usuario (art. 17 RGPD): el administrador la ve en «Usuarios»
+    deletion_requested_at = db.Column(db.DateTime)
 
     # Las sesiones son cookies firmadas, sin estado en el servidor: este valor va dentro de cada una y, al
     # cambiarlo (cerrar sesión, cambiar la contraseña, restablecer el 2FA…), todas las anteriores dejan de valer.
@@ -116,17 +129,31 @@ class ApiToken(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     last_used_at = db.Column(db.DateTime)
     revoked_at = db.Column(db.DateTime)
+    expires_at = db.Column(db.DateTime)  # None = sin caducidad
 
     user = db.relationship("User")
+
+    @property
+    def expired(self) -> bool:
+        return bool(self.expires_at and self.expires_at <= utcnow())
+
+    @property
+    def usable(self) -> bool:
+        return self.revoked_at is None and not self.expired
 
     @staticmethod
     def hash_token(raw: str) -> str:
         return hashlib.sha256(raw.encode()).hexdigest()
 
     @classmethod
-    def generate(cls, user_id: int, name: str, can_write: bool = True) -> tuple["ApiToken", str]:
+    def generate(cls, user_id: int, name: str, can_write: bool = True,
+                 days: int | None = None) -> tuple["ApiToken", str]:
+        """Crea un token. ``days`` = días de validez (None, sin caducidad)."""
+        from datetime import timedelta
+
         raw = "ga_" + secrets.token_urlsafe(32)
-        token = cls(user_id=user_id, name=name, prefix=raw[:10], token_hash=cls.hash_token(raw), can_write=can_write)
+        token = cls(user_id=user_id, name=name, prefix=raw[:10], token_hash=cls.hash_token(raw), can_write=can_write,
+                    expires_at=(utcnow() + timedelta(days=days)) if days else None)
         return token, raw
 
 
@@ -487,11 +514,12 @@ class Invoice(db.Model):
 
     series = db.relationship("InvoiceSeries")
     contact = db.relationship("Contact")
-    # selectin: las líneas y los documentos de todas las facturas de un listado se cargan en una sola consulta
-    # (antes, una por factura: los modelos y los libros registro hacían cientos de consultas)
+    # selectin: las líneas de todas las facturas de una consulta se cargan de una vez (antes, una consulta por
+    # factura: los modelos y los libros registro hacían cientos). Los documentos solo hacen falta en los listados:
+    # allí se piden con selectinload (invoices.index, dashboards).
     lines = db.relationship("InvoiceLine", back_populates="invoice", cascade="all, delete-orphan",
                             order_by="InvoiceLine.position", lazy="selectin")
-    documents = db.relationship("Document", back_populates="invoice", lazy="selectin")
+    documents = db.relationship("Document", back_populates="invoice")
     rectified_invoice = db.relationship("Invoice", remote_side=[id])
     verifactu_records = db.relationship("VerifactuRecord", back_populates="invoice",
                                         order_by="VerifactuRecord.id")
@@ -678,14 +706,14 @@ class VerifactuRecord(db.Model):
     fecha_hora_huso = db.Column(db.String(40), nullable=False)
     hash = db.Column(db.String(64), nullable=False, unique=True)
     hash_input = db.Column(db.Text, nullable=False)
-    xml_payload = db.Column(db.Text)
+    xml_payload = db.Column(LongText)
     qr_url = db.Column(db.String(500))
     environment = db.Column(db.String(20), nullable=False, default="pruebas")
 
     # Campos de remisión (sí pueden actualizarse)
     submission_status = db.Column(db.String(20), nullable=False, default="pendiente")
     # pendiente | enviado | aceptado | aceptado_errores | rechazado
-    submission_response = db.Column(db.Text)
+    submission_response = db.Column(LongText)
     submitted_at = db.Column(db.DateTime)
     csv_aeat = db.Column(db.String(64))
 
@@ -733,7 +761,7 @@ class TaxFiling(db.Model):
     status = db.Column(db.String(15), nullable=False, default="pendiente")  # pendiente | borrador | presentado
     result_amount = db.Column(db.Numeric(12, 2))
     result_type = db.Column(db.String(20))  # ingresar | devolver | compensar | cero | negativa | informativa
-    data_json = db.Column(db.Text)          # snapshot de casillas al generar el borrador
+    data_json = db.Column(LongText)         # snapshot de casillas al generar el borrador
     presented_at = db.Column(db.DateTime)
     csv_code = db.Column(db.String(64))     # Código Seguro de Verificación del justificante
     receipt_number = db.Column(db.String(64))
@@ -1233,12 +1261,12 @@ class TicketBaiRecord(db.Model):
     signature_value = db.Column(db.Text)
     tbai_id = db.Column(db.String(39), unique=True)
     qr_url = db.Column(db.String(500))
-    xml = db.Column(db.Text, nullable=False)
+    xml = db.Column(LongText, nullable=False)
     signed = db.Column(db.Boolean, nullable=False, default=False)
     environment = db.Column(db.String(20), nullable=False, default="pruebas")
 
     submission_status = db.Column(db.String(20), nullable=False, default="pendiente")
-    submission_response = db.Column(db.Text)
+    submission_response = db.Column(LongText)
     submitted_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
@@ -1277,7 +1305,8 @@ class Employee(db.Model):
     first_name = db.Column(db.String(80), nullable=False)
     last_names = db.Column(db.String(120), nullable=False)
     nif = db.Column(db.String(20), nullable=False)
-    naf = db.Column(db.String(20))  # número de afiliación a la Seguridad Social
+    # Los datos más sensibles se guardan cifrados en reposo (app/crypto_fields.py): no se puede buscar por ellos.
+    naf = db.Column(EncryptedText)  # número de afiliación a la Seguridad Social
     birth_date = db.Column(db.Date)
     email = db.Column(db.String(255))
     phone = db.Column(db.String(30))
@@ -1285,20 +1314,20 @@ class Employee(db.Model):
     postal_code = db.Column(db.String(10))
     city = db.Column(db.String(120))
     province = db.Column(db.String(120))
-    iban = db.Column(db.String(40))
+    iban = db.Column(EncryptedText)
     # Modelo 145
     situacion_familiar = db.Column(db.Integer, nullable=False, default=3)
-    nif_conyuge = db.Column(db.String(20))
-    discapacidad = db.Column(db.String(6))  # "" | 33 | 33mov | 65
+    nif_conyuge = db.Column(EncryptedText)
+    discapacidad = db.Column(EncryptedText)  # "" | 33 | 33mov | 65 (dato de salud, art. 9 RGPD)
     movilidad_geografica = db.Column(db.Boolean, nullable=False, default=False)
     prestamo_vivienda = db.Column(db.Boolean, nullable=False, default=False)
     pension_compensatoria = db.Column(db.Numeric(12, 2))
     anualidades_alimentos = db.Column(db.Numeric(12, 2))
-    descendientes = db.Column(db.Text)  # JSON: [{"anio": 2020, "entero": true, "discapacidad": ""}]
-    ascendientes = db.Column(db.Text)  # JSON: [{"anio": 1950, "convivencia": 1, "discapacidad": ""}]
+    descendientes = db.Column(EncryptedText)  # JSON: [{"anio": 2020, "entero": true, "discapacidad": ""}]
+    ascendientes = db.Column(EncryptedText)  # JSON: [{"anio": 1950, "convivencia": 1, "discapacidad": ""}]
     irpf_manual_pct = db.Column(db.Numeric(5, 2))  # tipo pedido por el trabajador o tabla foral
     modelo145_fecha = db.Column(db.Date)
-    notes = db.Column(db.Text)
+    notes = db.Column(EncryptedText)  # pueden contener datos de salud (bajas, adaptaciones del puesto)
     active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
@@ -1371,7 +1400,7 @@ class Payslip(db.Model):
     month = db.Column(db.Integer, nullable=False)
     kind = db.Column(db.String(12), nullable=False, default="mensual")  # mensual | finiquito
     variables = db.Column(db.Text)
-    result = db.Column(db.Text, nullable=False)
+    result = db.Column(LongText, nullable=False)
     gross = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
     taxable = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
     net = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))

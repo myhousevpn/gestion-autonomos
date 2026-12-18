@@ -184,6 +184,7 @@ def guide_dict() -> dict:
         "deducibles": [item(CATEGORIES[k]) for k in GENERAL],
         "amortizables": [item(c) for c in CATEGORIES.values() if c.group == "amortizable"],
         "no_deducibles": [item(c) for c in CATEGORIES.values() if c.group == "no_deducible"],
+        "iva_estancias_cortas": SHORT_LET_NOTE,
         "fuente": "Arts. 23 LIRPF y 13-14 RIRPF; Manual práctico de Renta 2025 (AEAT), cap. 4.",
     }
 
@@ -307,6 +308,39 @@ def extension_reduction(lease) -> Reduction | None:
     return Reduction(Decimal(80), "Prórroga tácita (art. 10.1 LAU) desde el "
                                   f"{start.strftime('%d/%m/%Y')}: 80 % durante la prórroga.",
                      ["Verifica que la renta de la prórroga respeta el límite del índice de referencia."])
+
+
+# IVA de los alquileres de corta estancia: los arrendamientos de apartamentos o viviendas amueblados cuya duración a
+# favor de un mismo arrendatario no supere las 30 noches no están exentos (art. 20.Uno.23.º.e' LIVA) y tributan
+# al 10 % (art. 91.Uno.2.2.º LIVA), salvo en la vivienda en la que el arrendador tiene su residencia habitual.
+# Redacción dada por el Real Decreto-ley 29/2026, aplicable desde el 1 de diciembre de 2026.
+SHORT_LET_VAT_FROM = date(2026, 12, 1)
+SHORT_LET_MAX_NIGHTS = 30
+SHORT_LET_VAT_RATE = Decimal("10")
+SHORT_LET_NOTE = ("Desde el 1 de diciembre de 2026, el alquiler de una vivienda amueblada por 30 noches o menos al mismo "
+                  "inquilino no está exento de IVA: lleva el 10 % (arts. 20.Uno.23.º.e' y 91.Uno.2.2.º LIVA, Real "
+                  "Decreto-ley 29/2026), salvo que sea la vivienda en la que tú tienes tu residencia habitual. "
+                  "Supone darse de alta en el censo (modelo 036), facturar con IVA y presentar el 303 y el 390.")
+
+
+def short_let_nights(lease) -> int | None:
+    """Noches de un contrato con fecha de fin (None si es indefinido o no tiene fechas)."""
+    if not getattr(lease, "start_date", None) or not getattr(lease, "end_date", None):
+        return None
+    return (lease.end_date - lease.start_date).days
+
+
+def short_let_vat_warning(lease, prop) -> str | None:
+    """Aviso de IVA para un alquiler de vivienda de corta estancia registrado sin IVA (None si no procede)."""
+    if getattr(prop, "use", "vivienda") != "vivienda" or lease.kind not in {"vivienda", "temporada", "turistico"}:
+        return None
+    nights = short_let_nights(lease)
+    if nights is None or nights > SHORT_LET_MAX_NIGHTS or lease.start_date < SHORT_LET_VAT_FROM:
+        return None
+    if Decimal(lease.vat_rate or 0) > 0:
+        return None
+    return (f"El contrato con {lease.tenant_name} dura {nights} noche(s) y está registrado sin IVA. " + SHORT_LET_NOTE
+            + " Si es tu caso, indica el 10 % de IVA en el contrato.")
 
 
 REDUCTION_REQUIREMENTS = (

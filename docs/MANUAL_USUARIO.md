@@ -569,7 +569,10 @@ Solo son deducibles los gastos del periodo en que el inmueble está alquilado. L
 
 **Reducción por alquiler de vivienda**
 
-Solo para la vivienda habitual del inquilino; no se aplica a locales, alquileres de temporada ni turísticos. Se aplica sobre el rendimiento neto **positivo** y solo si declaras el alquiler antes de cualquier requerimiento de Hacienda.
+Solo para la vivienda habitual del inquilino; no se aplica a locales, alquileres de temporada ni turísticos.
+
+> **IVA en estancias cortas.** Desde el 1 de diciembre de 2026, el alquiler de una vivienda amueblada por 30 noches o menos al mismo inquilino no está exento de IVA: lleva el 10 % (arts. 20.Uno.23.º.e' y 91.Uno.2.2.º de la Ley del IVA, Real Decreto-ley 29/2026), salvo que sea la vivienda en la que tú resides. Supone alta en el censo (036), facturar con IVA y presentar el 303 y el 390. La aplicación te avisa cuando registras un contrato así sin IVA.
+ Se aplica sobre el rendimiento neto **positivo** y solo si declaras el alquiler antes de cualquier requerimiento de Hacienda.
 
 | Fecha de firma del contrato | Reducción |
 |---|---|
@@ -887,7 +890,7 @@ Si faltan los datos del titular del servicio (aviso legal y privacidad), el admi
 | Norma | Cómo la cumple la aplicación |
 |---|---|
 | RD 1619/2012 (Reglamento de facturación) | Contenido obligatorio validado al emitir; numeración correlativa por serie sin huecos; serie propia de rectificativas; límites de simplificadas; menciones de exención, ISP y operaciones intracomunitarias; orden cronológico |
-| Ley 58/2003 General Tributaria (art. 29.2.j) y RD 1007/2023 (Verifactu) | Facturas emitidas inalterables; registros encadenados con huella SHA-256, QR y declaración responsable; registro de eventos |
+| Ley 58/2003 General Tributaria (art. 29.2.j) y RD 1007/2023 (Verifactu) | Facturas emitidas inalterables; registros encadenados con huella SHA-256, QR y declaración responsable; remisión a la AEAT en el entorno de producción (el sistema funciona solo como «VERI*FACTU», por lo que no lleva el registro de eventos de la modalidad no verificable) |
 | Orden HAC/1177/2024 | Especificaciones técnicas de los registros, la huella y el QR Verifactu |
 | Órdenes de aprobación de cada modelo | Ficheros en el formato de diseño de registro publicado por la AEAT (ISO-8859-1, posiciones fijas) |
 | Arts. 62 a 70 RIVA | Libros registro de facturas expedidas y recibidas en el formato electrónico común de la AEAT |

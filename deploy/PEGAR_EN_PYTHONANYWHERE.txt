@@ -84,7 +84,7 @@ PA_WSGI_DIR="${PA_WSGI_DIR:-/var/www}"
 # Tarea diaria: copia de seguridad en caliente de la base de datos (se conservan 7)
 # y recordatorios por e-mail (no hacen nada si no hay servidor de correo).
 # La hora es UTC, a una hora tranquila.
-TASK_COMMAND="cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi db-backup --keep 7; $VENV_DIR/bin/flask --app wsgi purge-audit; $VENV_DIR/bin/flask --app wsgi send-reminders"
+TASK_COMMAND="cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi db-backup --keep 7 --uploads; $VENV_DIR/bin/flask --app wsgi purge-audit; $VENV_DIR/bin/flask --app wsgi send-reminders"
 TASK_HOUR=3
 TASK_MINUTE=17
 

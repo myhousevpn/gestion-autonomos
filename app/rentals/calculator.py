@@ -405,6 +405,9 @@ def compute(prop: Property, year: int) -> RentalYear:
         lr = LeaseResult(lease=lease, days=len(ld), income=money(inc * factor))
         lr.share = money(r.net * inc / total_income) if total_income else ZERO
         base_red = rules.contract_reduction(lease, prop)
+        vat_warning = rules.short_let_vat_warning(lease, prop)
+        if vat_warning and vat_warning not in r.warnings:
+            r.warnings.append(vat_warning)
         ext = rules.extension_reduction(lease)
         lr.reasons.append(base_red.reason)
         r.warnings += [w for w in base_red.warnings if w not in r.warnings]

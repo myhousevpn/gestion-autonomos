@@ -140,7 +140,8 @@ def test_lroe_envelope_bizkaia():
 
 def test_foral_calendar_and_models():
     rows = foral.deadlines("bizkaia", 2026)
-    assert any(d["modelo"] == "303" and d["fin"] == date(2026, 4, 25) for d in rows)
+    # el 25 de abril de 2026 es sábado: el plazo pasa al lunes 27
+    assert any(d["modelo"] == "303" and d["fin"] == date(2026, 4, 27) for d in rows)
     assert any(d["modelo"] == "140" for d in rows)
     assert {m.code for m in foral.models("gipuzkoa", 2026)} >= {"300", "110", "130"}
     assert "303" in {m.code for m in foral.models("gipuzkoa", 2027)}

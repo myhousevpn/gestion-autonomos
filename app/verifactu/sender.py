@@ -47,6 +47,13 @@ def send_pending(user_id: int) -> dict:
         return {"sent": 0, "error": None}
     # Cada entorno tiene su cadena y su servicio: un envío solo lleva registros de un mismo entorno.
     env = first.environment
+    if env == "produccion":
+        from .service import certificate_authorized
+
+        if not certificate_authorized(user_id):
+            return {"sent": 0, "error": "El administrador no ha autorizado a este usuario a remitir a la AEAT con el "
+                                        "certificado de la instalación (hace falta su apoderamiento o colaboración "
+                                        "social)."}
     pending = (VerifactuRecord.query.filter_by(user_id=user_id, submission_status="pendiente", environment=env)
                .order_by(VerifactuRecord.chain_seq).limit(BATCH).all())
     profile = TaxProfile.query.filter_by(user_id=user_id).first()

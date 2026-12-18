@@ -1,6 +1,6 @@
 # Verifactu — implementación
 
-Normativa: Real Decreto 1007/2023 (Reglamento de sistemas informáticos de facturación), Orden HAC/1177/2024 (especificaciones técnicas) y Real Decreto-ley 43/2026 (aplaza la obligación al **6 de octubre de 2028** para sociedades y autónomos).
+Normativa: Real Decreto 1007/2023 (Reglamento de sistemas informáticos de facturación), Orden HAC/1177/2024 (especificaciones técnicas) y Real Decreto-ley 43/2026 (aplaza la obligación al **6 de octubre de 2028** para sociedades y autónomos; pendiente de convalidación por el Congreso: si no se convalidara, volverían el 1 de enero y el 1 de julio de 2027).
 
 ## Qué hace la app
 
@@ -52,4 +52,5 @@ y el segundo registro encadenado (`→ F7B94CFD…2A2B97`).
 ## Pendiente / a tener en cuenta
 
 - El sistema actúa como SIF «VERI*FACTU» (remisión). La modalidad «no VERI*FACTU» (firma XAdES de cada registro y registro de eventos) no está implementada, porque al remitir los registros no es necesaria.
-- La **declaración responsable** del productor del software (art. 13 RD 1007/2023) debe incluirse en el sistema antes de su uso obligatorio.
+- La **declaración responsable** del productor del software (art. 13 RD 1007/2023, art. 15 Orden HAC/1177/2024) está en *Ajustes → Verifactu → Declaración responsable del sistema*. El productor es el titular de la instalación (`OPERATOR_*`) o el indicado en `VERIFACTU_PRODUCER_*`; debe revisarla, fecharla (`VERIFACTU_DECLARATION_DATE`, `VERIFACTU_DECLARATION_PLACE`) y actualizarla en cada versión.
+- **Autorización por usuario**: el certificado de la instalación es uno solo. El administrador autoriza en *Usuarios* (icono de la insignia) a cada usuario que le haya otorgado su apoderamiento o para el que actúe como colaborador social; sin esa autorización el usuario no puede pasar a producción ni remitir registros.

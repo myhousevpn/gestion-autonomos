@@ -69,7 +69,7 @@ def _authenticate() -> tuple[User | None, ApiToken | None]:
         return None, None
     raw = header[7:].strip()
     token = ApiToken.query.filter_by(token_hash=ApiToken.hash_token(raw), revoked_at=None).first()
-    if not token or not token.user or not token.user.is_active:
+    if not token or token.expired or not token.user or not token.user.is_active:
         return None, None
     token.last_used_at = utcnow()
     return token.user, token
@@ -134,6 +134,8 @@ def _handle(msg: dict, user: User, token: ApiToken):
             if tool.write:
                 audit(f"mcp_{name}", f"token «{token.name}»", user_id=user.id)
                 db.session.commit()
+            else:
+                _log_read(user, token, name)
             text = json.dumps(data, ensure_ascii=False, default=str)
             return _rpc_result(id_, {"content": [{"type": "text", "text": text}], "structuredContent": data,
                                      "isError": False})
@@ -154,6 +156,38 @@ def _handle(msg: dict, user: User, token: ApiToken):
     if is_notification:
         return None
     return _rpc_error(id_, -32601, f"Método no soportado: {method}")
+
+
+def _log_read(user: User, token: ApiToken, tool_name: str) -> None:
+    """Deja constancia de las consultas del asistente: una línea por token y día con cuántas y de qué tipo.
+
+    Las consultas pueden incluir datos de terceros (clientes, trabajadores): el usuario debe poder saber qué se ha
+    leído con cada token (art. 5.2 RGPD) sin llenar el registro con una fila por llamada.
+    """
+    from datetime import datetime, time
+
+    from ..models import AuditLog
+
+    start = datetime.combine(utcnow().date(), time.min)
+    tag = f"token «{token.name}» (#{token.id})"
+    row = (AuditLog.query.filter(AuditLog.user_id == user.id, AuditLog.action == "mcp_consultas",
+                                 AuditLog.created_at >= start, AuditLog.detail.like(tag + "%"))
+           .order_by(AuditLog.id.desc()).first())
+    count, tools = 0, []
+    if row is not None:
+        try:
+            head, _, names = (row.detail or "").partition(" · herramientas: ")
+            count = int(head.rsplit(" ", 2)[-2])
+            tools = [t for t in names.split(", ") if t]
+        except (ValueError, IndexError):
+            count, tools = 0, []
+    if tool_name not in tools and len(tools) < 40:
+        tools.append(tool_name)
+    detail = f"{tag}: {count + 1} consultas · herramientas: {', '.join(tools)}"[:2000]
+    if row is None:
+        audit("mcp_consultas", detail, user_id=user.id)
+    else:
+        row.detail = detail
 
 
 def _check_args(tool, args) -> str | None:

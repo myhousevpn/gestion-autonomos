@@ -287,7 +287,7 @@ SQLite admite una escritura cada vez: va sobrado para un autónomo, su gestor y 
 
 Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
 
-- **Fecha de obligatoriedad vigente**: 6 de octubre de 2028 para sociedades y autónomos (Real Decreto-ley 43/2026, BOE 25/11/2026). Activarlo antes es voluntario.
+- **Fecha de obligatoriedad vigente**: 6 de octubre de 2028 para sociedades y autónomos (Real Decreto-ley 43/2026, BOE 25/11/2026, pendiente de convalidación: si no se convalidara, vuelven el 1 de enero y el 1 de julio de 2027). Activarlo antes es voluntario.
 - **Activación**: *Ajustes → Verifactu → Activar* (entorno de pruebas o producción, confirmación escrita). Irreversible durante el ejercicio.
 - Desde ese momento cada factura emitida genera un `RegistroAlta` encadenado; anular genera un `RegistroAnulacion`. El PDF incluye el QR.
 - **Pruebas y producción**: en pruebas se usa la preproducción de la AEAT y la factura lo indica («ENTORNO DE PRUEBAS», sin validez como factura verificable). La leyenda «VERI*FACTU» solo aparece en **producción**, que exige que la instalación tenga el certificado electrónico (`VERIFACTU_CERT_PEM`, `VERIFACTU_KEY_PEM`) y los datos del productor: una factura verificable tiene que remitirse de verdad a la AEAT. De pruebas se pasa a producción en *Ajustes → Verifactu*; la cadena de producción empieza de cero.

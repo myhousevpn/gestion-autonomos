@@ -29,7 +29,7 @@ import signal
 import subprocess
 import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -404,7 +404,9 @@ def _actualizar(res: dict, rama: str, solo_comprobar: bool, antes_de_instalar) -
         except (OSError, subprocess.SubprocessError) as exc2:
             c.log(f"No se pudo volver del todo a la versión anterior: {exc2}")
         res.update(ok=False, actualizada=False, error=f"Falló la actualización ({paso}); sigues con la "
-                   f"versión anterior. Detalle: {exc}")
+                   f"versión anterior. Detalle: {exc}" + (
+                       " En Windows, si un fichero estaba en uso, se reintenta sola al reiniciar el ordenador (o "
+                       "cierra Claude Desktop y vuelve a pedirla)." if c.ES_WINDOWS and paso == "dependencias" else ""))
         c.log(res["error"])
         c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultimo_error": res["error"]})
         return res

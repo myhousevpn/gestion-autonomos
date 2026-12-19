@@ -1,5 +1,4 @@
 """Instalación local: MCP local para Claude Desktop, avisos, actualizador, arranque automático e instaladores."""
-import base64
 import json
 import os
 import shutil
@@ -245,6 +244,53 @@ def test_stdio_no_mezcla_logs_con_el_protocolo(tmp_path):
     lines = [json.loads(x) for x in out.stdout.decode().splitlines()]
     assert [x["id"] for x in lines] == [1, 2]
     assert json.loads(lines[1]["result"]["content"][0]["text"])["cuenta"]["existe"] is False
+
+
+@pytest.mark.skipif(os.name == "nt", reason="el reinicio con execv es de macOS y Linux")
+def test_stdio_reinicio_con_codigo_nuevo_sin_perder_peticiones(tmp_path):
+    """Tras una actualización el servidor se reinicia (os.execv) cuando ya no tiene nada leído pendiente: las
+    peticiones que llegaron juntas se responden todas y el proceso nuevo sigue hablando por el mismo canal."""
+    env = dict(os.environ, GA_HOME=str(tmp_path / "ga"), DATABASE_URL=f"sqlite:///{tmp_path / 'a.db'}",
+               SECRET_KEY="k" * 48, UPLOAD_FOLDER=str(tmp_path / "up"), LOCAL_MODE="true")
+    subprocess.run([sys.executable, "-m", "flask", "--app", "wsgi", "db", "upgrade"], cwd=ROOT, env=env, check=True,
+                   capture_output=True)
+    lanzador = tmp_path / "lanzar.py"
+    lanzador.write_text(
+        "import sys\n"
+        f"sys.path.insert(0, {str(ROOT)!r})\n"
+        "from local import mcp_local\n"
+        "orig = mcp_local.ServidorLocal.atender\n"
+        "def atender(self, msg):\n"
+        "    r = orig(self, msg)\n"
+        "    if msg.get('id') == 2:\n"
+        "        self.reiniciar_tras_responder = True   # como tras actualizar_aplicacion\n"
+        "    return r\n"
+        "mcp_local.ServidorLocal.atender = atender\n"
+        "sys.exit(mcp_local.main())\n")
+    p = subprocess.Popen([sys.executable, str(lanzador)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL)
+    pid = p.pid
+
+    def llamada(i):
+        return json.dumps({"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                           "params": {"name": "configurar_avisos", "arguments": {}}}).encode() + b"\n"
+
+    try:
+        p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                  "params": {"protocolVersion": "2025-06-18"}}).encode() + b"\n"
+                      + llamada(2) + llamada(3) + llamada(4))
+        p.stdin.flush()
+        vistos = [json.loads(p.stdout.readline()) for _ in range(4)]
+        assert [m["id"] for m in vistos] == [1, 2, 3, 4]
+        p.stdin.write(llamada(5))
+        p.stdin.flush()
+        despues = [json.loads(p.stdout.readline()) for _ in range(2)]
+        assert despues[0]["method"] == "notifications/tools/list_changed"     # ya es el proceso nuevo
+        assert despues[1]["id"] == 5 and not despues[1]["result"]["isError"]
+        assert p.pid == pid and p.poll() is None
+    finally:
+        p.stdin.close()
+        p.wait(30)
 
 
 # ---------------------------------------------------------------------------------------------------------------

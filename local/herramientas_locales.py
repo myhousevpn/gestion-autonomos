@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import base64
 import io
-import json
-import os
 from datetime import date, datetime
 from pathlib import Path
 
@@ -285,7 +283,7 @@ def leer_archivo(user, args):
         try:
             reader = PdfReader(str(path))
         except Exception as exc:  # noqa: BLE001
-            raise ToolError(f"No se puede leer el PDF: {exc}")
+            raise ToolError(f"No se puede leer el PDF: {exc}") from None
         n = min(len(reader.pages), int(args.get("paginas_max") or 5))
         texto = "\n\n".join((reader.pages[i].extract_text() or "") for i in range(n)).strip()
         info.update(paginas=len(reader.pages), texto=texto[:60000])
@@ -302,7 +300,7 @@ def leer_archivo(user, args):
             buf = io.BytesIO()
             im.convert("RGB").save(buf, "JPEG", quality=85)
         except Exception as exc:  # noqa: BLE001
-            raise ToolError(f"No se puede abrir la imagen: {exc}")
+            raise ToolError(f"No se puede abrir la imagen: {exc}") from None
         info["_contenido"] = [{"type": "image", "data": base64.b64encode(buf.getvalue()).decode(),
                                "mimeType": "image/jpeg"}]
         return info

@@ -18,12 +18,10 @@ from __future__ import annotations
 
 import base64
 import json
-import mimetypes
 import os
 import sys
 import time
 import traceback
-from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -487,6 +485,7 @@ def main() -> int:
         if servidor.reiniciar_tras_responder and os.name != "nt" and not quedan:
             os.environ["GA_MCP_REINICIADO"] = "1"
             salida.flush()
+            os.dup2(salida.fileno(), 1)          # el proceso nuevo tiene que heredar el canal del protocolo en el fd 1
             os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
     return 0
 

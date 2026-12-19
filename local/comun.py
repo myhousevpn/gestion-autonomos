@@ -9,7 +9,7 @@ Dónde está cada cosa
         credenciales.json    token de GitHub de solo lectura (permisos 600) para descargar actualizaciones
         estado.json          versión, última comprobación, avisos ya notificados…
         instalacion.json     progreso de la instalación (lo lee la extensión de Claude Desktop)
-        logs/                gestor.log, servidor.log, instalacion.log
+        logs/                gestor.log, servidor.log, instalacion.log, salida.log (errores imprevistos)
 """
 from __future__ import annotations
 
@@ -307,8 +307,9 @@ CERROJO_GESTOR = "gestor.lock"            # lo tiene el gestor (arrancar) mientr
 CERROJO_ACTUALIZACION = "actualizando.lock"
 
 
-def lanzar_en_segundo_plano(args: list[str], log_name: str = "gestor.log") -> None:
-    """Arranca un proceso que sobrevive a quien lo lanza (Claude Desktop, la terminal del instalador…)."""
+def lanzar_en_segundo_plano(args: list[str], log_name: str = "salida.log") -> None:
+    """Arranca un proceso que sobrevive a quien lo lanza (Claude Desktop, la terminal del instalador…). Su salida va a
+    logs/salida.log (los mensajes del gestor ya los escribe log() en gestor.log: así no salen dos veces)."""
     carpeta = ga_home() / "logs"
     carpeta.mkdir(parents=True, exist_ok=True)
     out = open(carpeta / log_name, "a", encoding="utf-8")  # noqa: SIM115 — lo hereda el proceso hijo

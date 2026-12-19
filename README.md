@@ -150,7 +150,7 @@ La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. Guía co
 **Con la extensión de Claude Desktop (recomendado)**
 
 1. Instala [`local/dist/gestion-autonomos.mcpb`](local/dist/gestion-autonomos.mcpb) (doble clic) y pon en sus ajustes un **token de GitHub de solo lectura** (el repositorio es privado: *fine-grained*, solo `gestion-autonomos`, *Contents: Read-only*).
-2. Dile a Claude *«Instala Gestión Autónomos»*. Comprueba el equipo, te dice qué va a instalar y, con tu «sí», instala lo que falte (git y Python; Windows o macOS te piden permiso), descarga la app, la configura y abre el navegador para que crees tu cuenta (nombre y e-mail ya escritos; la contraseña y el 2FA los pones tú en la web).
+2. Dile a Claude *«Instala Gestión Autónomos»*. Comprueba el equipo, te dice qué va a instalar, te pide tu nombre y e-mail y, con tu «sí», instala lo que falte (git y Python; Windows o macOS te piden permiso), descarga la app, la configura y abre el navegador para que crees tu cuenta (nombre y e-mail ya escritos; la contraseña y el 2FA los pones tú en la web).
 3. Dile *«Empieza con Gestión Autónomos»*: Claude te entrevista sobre tu situación fiscal, te pregunta qué modelos crees que te tocan, lo compara con tu perfil y te dice qué tienes que hacer.
 
 **Con un script** (sin la extensión): `bash local/instalar.sh` en macOS y Linux, `powershell -ExecutionPolicy Bypass -File local\instalar.ps1` en Windows. Hacen lo mismo y añaden el MCP a la configuración de Claude Desktop. En Linux, donde Claude Desktop no tiene versión oficial, conéctalo a Claude Code: `claude mcp add gestion-autonomos -- ~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/mcp_local.py`.
@@ -158,7 +158,7 @@ La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. Guía co
 **Qué queda funcionando**
 
 - **Web local** en http://127.0.0.1:8710, que solo responde en tu ordenador.
-- **Arranque automático** al iniciar sesión (systemd de usuario, LaunchAgent de macOS o carpeta Inicio de Windows): busca **actualizaciones en GitHub** y las instala (copia previa, dependencias, migraciones y vuelta atrás si algo falla), arranca la web y la mantiene en marcha.
+- **Arranque automático** al iniciar sesión (systemd de usuario, LaunchAgent de macOS o carpeta Inicio de Windows): busca **actualizaciones en GitHub** y las instala (copia previa, dependencias, migraciones y vuelta atrás si algo falla; nunca pisa cambios o commits locales), arranca la web y la mantiene en marcha.
 - **Avisos**: cada día, una notificación del sistema con lo que vence en los próximos 2 días (configurable). Al abrir Claude, revisa los avisos y te propone hacerlo él: buscar y subir los gastos que falten, preparar el modelo y acompañarte en la Sede de la AEAT (guiado, o con su navegador si lo tiene; tú te identificas y das el «sí» antes de enviar).
 - **MCP local con acceso completo**: las herramientas de la app más las del ordenador: buscar y leer facturas en tus carpetas, adjuntarlas por su ruta, guardar en disco lo que se descarga, abrir la web y la Sede, copias, exportación completa. Prompts listos en Claude Desktop: *Empezar*, *Revisar mis avisos*, *Presentar un modelo* y *Subir mis facturas de gastos*.
 

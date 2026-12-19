@@ -114,7 +114,7 @@ Con el prompt **Presentar un modelo** o pidiéndoselo a Claude:
 | Configuración de la app (clave secreta) | `~/gestion-autonomos/.env` |
 | Configuración local: puerto, avisos, actualizaciones | `~/.gestion-autonomos/config.json` |
 | Token de GitHub (permisos 600) | `~/.gestion-autonomos/credenciales.json` |
-| Registros | `~/.gestion-autonomos/logs/` (`instalacion.log`, `gestor.log`, `servidor.log`) |
+| Registros | `~/.gestion-autonomos/logs/` (`instalacion.log`, `gestor.log`, `servidor.log`, `salida.log`) |
 | Ficheros que descarga Claude | `Documentos/Gestión Autónomos/` |
 
 **Arranque automático** (al iniciar sesión): un único proceso, `local/gestor.py arrancar`, que busca actualizaciones, arranca la web local (waitress, solo en `127.0.0.1`), la vuelve a levantar si se cae, lanza los avisos una vez al día y vuelve a buscar actualizaciones cada 24 horas.

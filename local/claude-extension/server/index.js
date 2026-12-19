@@ -148,15 +148,30 @@ async function cloudRequest(method, params) {
 let installer = null;
 let installerExit = null;
 
-// Una instalación lanzada antes de reiniciarse Claude Desktop (o la extensión, al cambiar un ajuste) sigue en marcha
-// por su cuenta: se reconoce por su PID y porque el progreso sigue «en_curso».
+// Una instalación lanzada antes de reiniciarse Claude Desktop (o la extensión, al cambiar un ajuste) puede seguir en
+// marcha por su cuenta. Se reconoce porque el progreso sigue «en_curso» y es reciente, y porque el proceso de su PID
+// existe y es el instalador (un PID antiguo puede ser hoy de otro programa, p. ej. tras reiniciar el ordenador).
+const MAX_SIN_PROGRESO_MS = 45 * 60 * 1000;
+function installerProcessAlive(pid) {
+  try { process.kill(pid, 0); } catch (e) { return false; }   // EPERM: es de otro usuario, no es nuestro instalador
+  try {
+    if (WIN) {
+      const r = spawnSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'],
+        { encoding: 'utf8', timeout: 10000, windowsHide: true });
+      return /powershell/i.test(r.stdout || '');
+    }
+    const r = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 10000 });
+    return /instalar\.sh/.test(r.stdout || '');
+  } catch (e) { return false; }
+}
 function otherInstallRunning() {
   const prog = readJson(PROGRESS);
   if (!prog || prog.estado !== 'en_curso') return false;
+  const cuando = Date.parse(prog.actualizado || '');
+  if (!cuando || Date.now() - cuando > MAX_SIN_PROGRESO_MS) return false;
   let pid = 0;
   try { pid = parseInt(fs.readFileSync(INSTALLER_PID, 'utf8'), 10); } catch (e) { return false; }
-  if (!pid) return false;
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+  return !!pid && installerProcessAlive(pid);
 }
 function installRunning() { return !!installer || otherInstallRunning(); }
 
@@ -232,8 +247,9 @@ function startInstall(args) {
   const cmd = WIN ? 'powershell.exe' : '/bin/bash';
   const argv = WIN ? ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script] : [script];
   installerExit = null;
-  // Independiente de la extensión en todos los sistemas (en Windows, fuera de su «job»): si Claude Desktop se cierra
-  // o reinicia la extensión, la instalación sigue y se puede consultar después con progreso_instalacion.
+  // Independiente de la extensión (otro grupo de procesos): si Claude Desktop se cierra o reinicia la extensión, la
+  // instalación normalmente sigue y se consulta después con progreso_instalacion. Si el sistema la corta igualmente
+  // (p. ej. un «job» de Windows que cierra todo lo de Claude Desktop), progreso_instalacion lo detecta y se repite.
   installer = spawn(cmd, argv, { cwd: HOME, env, stdio: 'ignore', windowsHide: true, detached: true });
   try { fs.writeFileSync(INSTALLER_PID, String(installer.pid || '')); } catch (e) { /* sin PID no se detecta */ }
   installer.on('error', (e) => {
@@ -242,6 +258,7 @@ function startInstall(args) {
   });
   installer.on('exit', (code) => {
     installer = null;
+    try { fs.unlinkSync(INSTALLER_PID); } catch (e) { /* nada */ }
     installerExit = { code };
     if (code === 0 && installed() && !CLOUD_URL) {
       startChild().then(() => {
@@ -430,7 +447,7 @@ let inBuf = '';
 let pendingWork = 0;
 let inputClosed = false;
 function maybeExit() {
-  // Si Claude Desktop se cierra durante la instalación, esta sigue sola (proceso independiente, «detached»).
+  // Si Claude Desktop se cierra durante la instalación, esta sigue normalmente sola (proceso «detached»).
   if (inputClosed && pendingWork === 0) {
     if (child) { try { child.stdin.end(); } catch (e) { /* nada */ } }
     setTimeout(() => process.exit(0), 50);

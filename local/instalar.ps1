@@ -188,7 +188,8 @@ $env:GIT_TERMINAL_PROMPT = '0'
 if (Test-Path (Join-Path $GaDir '.git')) {
   # Ya instalada: trae la versión nueva solo si se puede sin perder nada (rama configurada, sin commits propios ni
   # cambios a mano). Lo hace el gestor de la app (solo necesita Python, no el entorno virtual).
-  $env:GA_GITHUB_TOKEN = $Token; $env:GA_RAMA = $Rama
+  # (la rama: la de GA_RAMA si la has puesto; si no, la que ya tiene la instalación en config.json)
+  $env:GA_GITHUB_TOKEN = $Token
   $ErrorActionPreference = 'Continue'
   $salida = & $Py (Join-Path $GaDir 'local\gestor.py') 'descargar' 2>&1
   $codigo = $LASTEXITCODE
@@ -226,6 +227,11 @@ Paso 'Entorno de Python y dependencias' 3 'Instalando dependencias (2-4 minutos 
 # =============================================================================
 Set-Location $GaDir
 $VenvPy = Join-Path $GaDir '.venv\Scripts\python.exe'
+if ((Test-Path $VenvPy) -and (Test-Path (Join-Path $GaDir '.env'))) {
+  # Reinstalación: Windows no deja sustituir ficheros en uso, así que paro la web local antes de tocar las
+  # dependencias (al terminar vuelve a arrancar).
+  Ejecutar $VenvPy @((Join-Path $GaDir 'local\gestor.py'), 'parar') | Out-Null
+}
 if (-not (Python-Valido $VenvPy @())) {
   if (Test-Path '.venv') { Remove-Item -Recurse -Force '.venv' }
   if ((Ejecutar $Py @('-m', 'venv', '.venv')) -ne 0) { Fallo 'No se pudo crear el entorno virtual.' }

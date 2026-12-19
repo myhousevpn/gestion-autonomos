@@ -39,6 +39,7 @@ from local import comun as c  # noqa: E402
 SERVICIO = "gestion-autonomos"
 LAUNCHD_ID = "es.gestionautonomos.local"
 FLAG_REINICIO = "reiniciar.flag"
+ESPERA_OTRO_GESTOR = 25      # segundos que espera «arrancar» a que otro gestor suelte el cerrojo
 
 
 # =================================================================================================================
@@ -98,7 +99,7 @@ def escribir_env(puerto: int) -> str:
     url = valores_env_local(puerto)["PUBLIC_BASE_URL"]
     corregidas = 0
     for i, ln in enumerate(lineas):
-        if ln.split("=", 1)[0].strip() == "PUBLIC_BASE_URL" and ln.split("=", 1)[1].strip() != url \
+        if "=" in ln and ln.split("=", 1)[0].strip() == "PUBLIC_BASE_URL" and ln.split("=", 1)[1].strip() != url \
                 and ln.split("=", 1)[1].strip().startswith("http://127.0.0.1:"):
             lineas[i] = f"PUBLIC_BASE_URL={url}"
             corregidas += 1
@@ -223,8 +224,12 @@ def instalar_autoarranque() -> str:
         uid = str(os.getuid())
         subprocess.run(["launchctl", "bootout", f"gui/{uid}", str(path)], capture_output=True)
         path.write_text(plist_launchd(), encoding="utf-8")
-        r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(path)], capture_output=True, text=True)
-        if r.returncode != 0:
+        for intento in range(5):   # justo después de «bootout», «bootstrap» puede fallar (Input/output error)
+            r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(path)], capture_output=True, text=True)
+            if r.returncode == 0:
+                break
+            time.sleep(1 + intento)
+        else:
             subprocess.run(["launchctl", "load", "-w", str(path)], capture_output=True)
         return f"LaunchAgent de macOS: {path}"
     if _systemd_usuario_disponible():
@@ -381,9 +386,10 @@ def _actualizar(res: dict, rama: str, solo_comprobar: bool, antes_de_instalar) -
     req_cambiado = False
     paso = "código"
     try:
-        r = c.git("reset", "--hard", "--quiet", remota)
+        r = _avanzar(remota)
         if r.returncode != 0:
-            raise RuntimeError((r.stderr or "").strip()[-300:])
+            paso = "código (no se ha cambiado nada)"
+            raise RuntimeError(_motivo_avance(r))
         req_cambiado = _hash(c.APP_DIR / "requirements.txt") != req_antes
         if antes_de_instalar is not None:
             antes_de_instalar()
@@ -418,25 +424,53 @@ def _actualizar(res: dict, rama: str, solo_comprobar: bool, antes_de_instalar) -
     return res
 
 
+def _avanzar(remota: str) -> subprocess.CompletedProcess:
+    """Avance rápido (fast-forward) a la versión nueva. A diferencia de «reset --hard», git se niega si sobrescribiría
+    un fichero tuyo que no está en el repositorio (y entonces no cambia nada)."""
+    return c.git("merge", "--ff-only", "--quiet", remota)
+
+
+def _motivo_avance(r: subprocess.CompletedProcess) -> str:
+    texto = (r.stderr or r.stdout or "").strip()
+    if "untracked" in texto or "overwritten" in texto or "sobrescrit" in texto:
+        return ("la versión nueva trae ficheros que ya existen en tu carpeta y no son del repositorio; no los piso. "
+                "Muévelos a otro sitio y vuelve a intentarlo. Detalle: " + texto[-300:])
+    return texto[-300:]
+
+
+def _esperar_cerrojo(nombre: str, segundos: float):
+    cerrojo = c.Cerrojo(nombre)
+    fin = time.time() + segundos
+    while not cerrojo.adquirir():
+        if time.time() > fin:
+            return None
+        time.sleep(1)
+    return cerrojo
+
+
 def descargar() -> int:
     """Para los instaladores, al repetir la instalación: trae la última versión del código si se puede sin perder
     nada (lo demás, dependencias y base de datos, lo hace el instalador). Solo biblioteca estándar."""
+    c.sincronizar_token_github()          # el que trae el instalador pasa a ser el guardado
     rama = os.environ.get("GA_RAMA") or c.leer_config().get("rama") or "main"
-    with c.Cerrojo(c.CERROJO_ACTUALIZACION) as lock:
-        if lock is None:
-            print("Hay una actualización en curso: sigo con la versión que hay.")
-            return 0
+    lock = _esperar_cerrojo(c.CERROJO_ACTUALIZACION, 900)   # si el gestor está actualizando, se espera a que acabe
+    if lock is None:
+        print("Hay una actualización en curso desde hace mucho: sigo con la versión que hay.")
+        return 0
+    try:
         info = consultar_github(rama)
         if info["estado"] == "nueva":
-            r = c.git("reset", "--hard", "--quiet", info["remota"])
+            r = _avanzar(info["remota"])
             if r.returncode != 0:
-                print("No se pudo poner la versión nueva: " + (r.stderr or "").strip()[-300:])
+                print("No se pudo poner la versión nueva: " + _motivo_avance(r))
                 return 1
             print(f"Actualizada a la última versión ({info['remota'][:7]}).")
         elif info["estado"] == "al_dia":
             print(f"Ya tenías la última versión ({info['local'][:7]}).")
         else:
             print(info["motivo"] + " Sigo con la versión que hay.")
+    finally:
+        lock.soltar()
     return 0
 
 
@@ -488,13 +522,12 @@ def arrancar(gestionado: bool = False, tras_reinicio: bool = False) -> int:
     3. una vez al día, a la hora elegida (o al encender si ya ha pasado), lanza los avisos de plazos;
     4. cada 24 h vuelve a buscar actualizaciones; tras instalar una, se reinicia con el código nuevo.
     Solo puede haber uno: el que tiene el cerrojo del sistema «gestor.lock» (se suelta solo si el proceso muere)."""
-    cerrojo = c.Cerrojo(c.CERROJO_GESTOR)
-    fin = time.time() + (30 if tras_reinicio else 3)      # tras reiniciarse, el anterior tarda un poco en soltarlo
-    while not cerrojo.adquirir():
-        if time.time() > fin:
-            c.log("El gestor ya está en marcha.")
-            return 0
-        time.sleep(0.5)
+    # Si hay otro, se espera un poco: puede ser el anterior que aún está parando su web (tras reiniciarse, o cuando
+    # launchd o systemd lo relanzan justo después de pararlo).
+    cerrojo = _esperar_cerrojo(c.CERROJO_GESTOR, ESPERA_OTRO_GESTOR + (20 if tras_reinicio else 0))
+    if cerrojo is None:
+        c.log("El gestor ya está en marcha.")
+        return 0
     try:
         (c.ga_home() / "logs").mkdir(parents=True, exist_ok=True)
         _pidfile().write_text(str(os.getpid()))
@@ -680,12 +713,18 @@ def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool
                 _flask("db-backup", timeout=300)
             except (OSError, subprocess.SubprocessError):
                 pass
-        up = _flask("db", "upgrade")
+        lock = _esperar_cerrojo(c.CERROJO_ACTUALIZACION, 900)   # no migrar a la vez que una actualización
+        try:
+            up = _flask("db", "upgrade")
+        finally:
+            if lock is not None:
+                lock.soltar()
         if up.returncode != 0:
             raise RuntimeError("No se pudo crear la base de datos:\n" + (up.stderr or up.stdout)[-1500:])
         print("· Base de datos lista.")
-        if c.gestor_en_marcha() and not c.ES_MAC:
-            # Reinstalación con la app en marcha: el gestor se reinicia con el código nuevo (en macOS lo hace launchd).
+        if c.gestor_en_marcha():
+            # Reinstalación con la app en marcha: el gestor se reinicia con el código nuevo (si launchd o systemd lo
+            # relanzan, el nuevo borra el aviso al arrancar).
             (c.ga_home() / FLAG_REINICIO).write_text(c.ahora(), encoding="utf-8")
         v = c.version_actual()
         c.guardar_estado({"version": v, "instalada": c.ahora()})

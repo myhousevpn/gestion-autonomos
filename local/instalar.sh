@@ -135,7 +135,8 @@ export GIT_TERMINAL_PROMPT=0
 if [[ -d "$GA_DIR/.git" ]]; then
   # Ya instalada: trae la versión nueva solo si se puede sin perder nada (rama configurada, sin commits propios ni
   # cambios a mano). Lo hace el gestor de la app (solo necesita Python, no el entorno virtual).
-  GA_GITHUB_TOKEN="$TOKEN" GA_RAMA="$RAMA" "$PY" "$GA_DIR/local/gestor.py" descargar | sed 's/^/    · /' \
+  # (la rama: la de GA_RAMA si la has puesto; si no, la que ya tiene la instalación en config.json)
+  GA_GITHUB_TOKEN="$TOKEN" "$PY" "$GA_DIR/local/gestor.py" descargar | sed 's/^/    · /' \
     || info "No se pudo comprobar si hay una versión nueva: sigo con la que hay."
 elif [[ -e "$GA_DIR" && -n "$(ls -A "$GA_DIR" 2>/dev/null)" ]]; then
   fallo "$GA_DIR ya existe y no es una instalación de la app. Elige otra carpeta (GA_DIR) o vacíala."

@@ -95,8 +95,16 @@ def token_github_guardado() -> str:
     return (_leer_json(ga_home() / "credenciales.json", {}).get("github_token") or "").strip()
 
 
+def _token_en_entorno() -> str:
+    t = (os.environ.get("GA_GITHUB_TOKEN") or "").strip()
+    return "" if "${" in t else t          # Claude Desktop puede dejar el marcador sin sustituir
+
+
 def leer_token_github() -> str:
-    return (os.environ.get("GA_GITHUB_TOKEN") or "").strip() or token_github_guardado()
+    """Manda el guardado (credenciales.json): lo actualizan el instalador y el MCP local con el de la extensión, así
+    que es el más reciente. El de la variable de entorno solo sirve si no hay ninguno guardado (un proceso puede
+    haber heredado uno antiguo)."""
+    return token_github_guardado() or _token_en_entorno()
 
 
 def guardar_token_github(token: str) -> None:
@@ -108,8 +116,8 @@ def guardar_token_github(token: str) -> None:
 def sincronizar_token_github() -> bool:
     """La extensión de Claude Desktop pasa el token de sus ajustes en GA_GITHUB_TOKEN. Si el usuario lo ha cambiado
     allí, se guarda para que las actualizaciones automáticas (que no pasan por Claude) usen el nuevo."""
-    nuevo = (os.environ.get("GA_GITHUB_TOKEN") or "").strip()
-    if not nuevo or "${" in nuevo or nuevo == token_github_guardado():
+    nuevo = _token_en_entorno()
+    if not nuevo or nuevo == token_github_guardado():
         return False
     guardar_token_github(nuevo)
     return True
@@ -313,7 +321,8 @@ def lanzar_en_segundo_plano(args: list[str], log_name: str = "salida.log") -> No
     carpeta = ga_home() / "logs"
     carpeta.mkdir(parents=True, exist_ok=True)
     out = open(carpeta / log_name, "a", encoding="utf-8")  # noqa: SIM115 — lo hereda el proceso hijo
-    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": out, "stderr": out, "cwd": str(APP_DIR)}
+    env = {k: v for k, v in os.environ.items() if k != "GA_GITHUB_TOKEN"}   # el token se lee de credenciales.json
+    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": out, "stderr": out, "cwd": str(APP_DIR), "env": env}
     if ES_WINDOWS:
         kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000   # DETACHED, NEW_GROUP, NO_WINDOW
     else:

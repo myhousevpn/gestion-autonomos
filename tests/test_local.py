@@ -469,6 +469,7 @@ def test_cerrojos_del_sistema(tmp_path, monkeypatch):
 
     (tmp_path / "ga" / "gestor.pid").write_text(str(os.getppid()))   # un PID vivo que no es un gestor
     assert not c.gestor_en_marcha() and gestor._otro_gestor() == 0
+    monkeypatch.setattr(gestor, "ESPERA_OTRO_GESTOR", 1)
     cerrojo = c.Cerrojo(c.CERROJO_GESTOR)
     assert cerrojo.adquirir()
     try:
@@ -605,3 +606,112 @@ def test_extension_sin_instalar_ofrece_instalar(tmp_path):
     eq = json.loads(res[3]["result"]["content"][0]["text"])
     assert eq["instalada"] is False
     assert res[4]["result"]["isError"] and "instalar_gestion_autonomos" in res[4]["result"]["content"][0]["text"]
+
+
+@pytest.mark.skipif(not shutil.which("node") or os.name == "nt", reason="sin node")
+def test_extension_no_confunde_un_pid_antiguo_con_una_instalacion(tmp_path):
+    """Tras reiniciar el ordenador a mitad de instalación, el PID guardado puede ser de otro programa: no cuenta, y
+    progreso_instalacion dice que se interrumpió (para repetirla)."""
+    ga_home = tmp_path / ".gestion-autonomos"
+    ga_home.mkdir()
+    otro = subprocess.Popen(["sleep", "60"])
+    try:
+        (ga_home / "instalador.pid").write_text(str(otro.pid))
+        from datetime import datetime
+
+        (ga_home / "instalacion.json").write_text(json.dumps({
+            "fase": "Entorno de Python y dependencias", "estado": "en_curso", "paso": 3, "total": 8,
+            "actualizado": datetime.now().isoformat(timespec="seconds")}))
+        env = dict(os.environ, HOME=str(tmp_path), GA_DIR=str(tmp_path / "ga-app"), GA_HOME=str(ga_home))
+        msgs = "\n".join(json.dumps(m) for m in [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "comprobar_equipo"}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "progreso_instalacion"}},
+        ]) + "\n"
+        out = subprocess.run(["node", str(LOCAL / "claude-extension" / "server" / "index.js")], input=msgs.encode(),
+                             env=env, capture_output=True, timeout=60)
+        res = {r["id"]: r for r in map(json.loads, out.stdout.decode().splitlines()) if "id" in r}
+        assert json.loads(res[2]["result"]["content"][0]["text"])["instalacion_en_curso"] is False
+        prog = json.loads(res[3]["result"]["content"][0]["text"])
+        assert prog["en_curso"] is False and prog["estado"] == "error" and "interrumpi" in prog["mensaje"]
+    finally:
+        otro.kill()
+        otro.wait()
+
+
+def test_token_de_github_guardado_manda_y_sin_marcadores(tmp_path, monkeypatch):
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setenv("GA_GITHUB_TOKEN", "${user_config.github_token}")     # Claude Desktop sin sustituir
+    assert c.leer_token_github() == "" and not c.sincronizar_token_github()
+    c.guardar_token_github("bueno")
+    assert c.leer_token_github() == "bueno"
+    monkeypatch.setenv("GA_GITHUB_TOKEN", "antiguo-heredado")       # un proceso con uno viejo en el entorno…
+    c.guardar_token_github("nuevo")                                 # …y el usuario lo cambia en la extensión
+    assert c.leer_token_github() == "nuevo"
+    assert c.sincronizar_token_github() and c.leer_token_github() == "antiguo-heredado"   # solo el MCP sincroniza
+    if os.name != "nt":
+        assert (tmp_path / "ga" / "credenciales.json").stat().st_mode & 0o077 == 0
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="sin git")
+def test_actualizador_no_pisa_ficheros_tuyos_fuera_del_repositorio(tmp_path, monkeypatch):
+    from local import comun as c
+    from local import gestor
+
+    def g(*a, cwd):
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=cwd, check=True,
+                       capture_output=True)
+
+    remoto = tmp_path / "remoto"
+    remoto.mkdir()
+    g("init", "-q", "-b", "main", cwd=remoto)
+    (remoto / "VERSION").write_text("1")
+    g("add", "-A", cwd=remoto)
+    g("commit", "-qm", "v1", cwd=remoto)
+    app_dir = tmp_path / "app"
+    subprocess.run(["git", "clone", "-q", str(remoto), str(app_dir)], check=True)
+    monkeypatch.setattr(c, "APP_DIR", app_dir)
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(gestor, "_flask", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    (app_dir / "notas.txt").write_text("lo mío")                    # sin versionar
+    (remoto / "notas.txt").write_text("de GitHub")
+    (remoto / "VERSION").write_text("2")
+    g("add", "-A", cwd=remoto)
+    g("commit", "-qm", "v2", cwd=remoto)
+    res = gestor.actualizar()
+    assert not res["ok"] and "no los piso" in res["error"]
+    assert (app_dir / "notas.txt").read_text() == "lo mío" and (app_dir / "VERSION").read_text() == "1"
+    assert gestor.descargar() == 1 and (app_dir / "notas.txt").read_text() == "lo mío"
+    # sin el conflicto, avanza; y si después falla, vuelve atrás sin tocar los ficheros sin versionar
+    (app_dir / "notas.txt").rename(app_dir / "otras-notas.txt")
+    monkeypatch.setattr(gestor, "_flask", lambda *a, **k: subprocess.CompletedProcess(
+        a, 1 if a[:2] == ("db", "upgrade") else 0, "", "boom"))
+    res = gestor.actualizar()
+    assert not res["ok"] and (app_dir / "VERSION").read_text() == "1" and not (app_dir / "notas.txt").exists()
+    assert (app_dir / "otras-notas.txt").read_text() == "lo mío"
+
+
+def test_abrir_en_el_ordenador_no_se_salta_con_rutas_ni_enlaces(srv, tmp_path):
+    app_falsa = tmp_path / "Evil.app"
+    (app_falsa / "Contents").mkdir(parents=True)
+    exe = tmp_path / "programa.exe"
+    exe.write_text("x")
+    for ruta in (app_falsa / "Contents" / "..", str(app_falsa) + "/"):
+        assert call(srv, "abrir_en_el_ordenador", {"ruta": str(ruta)})["isError"], ruta
+    if os.name != "nt":
+        (tmp_path / "factura.pdf").symlink_to(exe)
+        (tmp_path / "carpeta").symlink_to(app_falsa)
+        for nombre in ("factura.pdf", "carpeta"):
+            assert call(srv, "abrir_en_el_ordenador", {"ruta": str(tmp_path / nombre)})["isError"], nombre
+    assert not call(srv, "abrir_en_el_ordenador", {"ruta": str(app_falsa / "Contents")}).get("isError")
+
+
+def test_env_local_tolera_lineas_raras(tmp_path, monkeypatch):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "APP_DIR", tmp_path)
+    (tmp_path / ".env").write_text("PUBLIC_BASE_URL\n# comentario\nSECRET_KEY=x\n")
+    assert gestor.escribir_env(8710).startswith("completado")

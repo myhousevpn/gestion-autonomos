@@ -334,6 +334,7 @@ def abrir_en_el_ordenador(user, args):
             path.mkdir(parents=True, exist_ok=True)
         else:
             raise ToolError(f"No existe {path}.")
+    path = path.resolve()        # sin «..» ni enlaces: se comprueba lo que de verdad se va a abrir
     if path.is_dir():
         if path.suffix.lower() in PAQUETES_EJECUTABLES:
             raise ToolError("Eso es una aplicación, no una carpeta: no la abro.")

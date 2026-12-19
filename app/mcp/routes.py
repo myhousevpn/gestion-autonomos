@@ -121,7 +121,7 @@ def _handle(msg: dict, user: User, token: ApiToken):
         if tool.write and not token.can_write:
             return _rpc_result(id_, {"isError": True, "content": [
                 {"type": "text", "text": "Este token es de solo lectura."}]})
-        if user.terms_version != LEGAL_VERSION:
+        if user.terms_version != LEGAL_VERSION and not current_app.config.get("LOCAL_MODE"):
             return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text":
                                "El usuario tiene que entrar en la aplicación web y aceptar las condiciones de uso "
                                "vigentes antes de seguir usando el asistente."}]})

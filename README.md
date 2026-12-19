@@ -16,7 +16,7 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
 
 1. [Funcionalidades](#funcionalidades)
 2. [Tecnología y estructura](#tecnología-y-estructura)
-3. [Instalación local](#instalación-local)
+3. [Instalación local (con Claude Desktop)](#instalación-local) · [guía](docs/INSTALACION_LOCAL.md)
 4. [Despliegue en PythonAnywhere](#despliegue-en-pythonanywhere)
 5. [Configuración del 2FA (usuarios)](#configuración-del-2fa-usuarios)
 6. [Verifactu](#verifactu)
@@ -94,6 +94,8 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **Fuentes oficiales**: repositorio de más de 100 normas y documentos oficiales (BOE, AEAT, Seguridad Social, SEPE, Haciendas Forales, Agencia Tributaria Canaria, Ciudades de Ceuta y Melilla, Comisión Europea) con su enlace, fecha, ámbito y qué toma la app de cada uno; página `/fuentes`, «Base legal» al pie de las pantallas, herramienta MCP `fuentes_oficiales` y [`docs/FUENTES_OFICIALES.md`](docs/FUENTES_OFICIALES.md) (se regenera con `flask --app app fuentes-md`).
 
+**Instalación local con Claude Desktop**: extensión `.mcpb` o script (Windows, macOS y Linux) que instala la app en el ordenador del usuario desde la propia conversación, con actualizaciones automáticas desde GitHub al encender, avisos de plazos como notificación del sistema, entrevista fiscal guiada por Claude y un MCP local con acceso completo (carpetas, navegador, ficheros de la AEAT). Ver [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
+
 **MCP**: servidor integrado (Streamable HTTP) con **paridad completa con la web**: presupuestos, facturas, cobros, contactos, documentos, modelos y ficheros AEAT, libros registro, calendario, gastos, inmuebles, Seguridad Social, ajustes y Verifactu. El usuario puede llevar su fiscalidad entera hablando con Claude, Grok o ChatGPT sin abrir la app.
 
 ---
@@ -104,11 +106,14 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 - argon2-cffi, pyotp, cryptography (Fernet), ReportLab (PDF), qrcode.
 - Bootstrap 5.3, Bootstrap Icons, Chart.js 4 y fuente Inter **empaquetados en `app/static/vendor`** (sin CDN: funciona con CSP estricta).
 - SQLite por defecto; MySQL soportado (recomendado en planes de pago de PythonAnywhere).
+- En local: waitress como servidor web y una extensión de Claude Desktop (MCPB, Node sin dependencias).
 
 ```
 gestion-autonomos/
 ├── wsgi.py                  # Punto de entrada WSGI (PythonAnywhere)
-├── mcp_stdio_bridge.py      # Puente MCP stdio → HTTP (Claude Desktop)
+├── mcp_stdio_bridge.py      # Puente MCP stdio → HTTP (Claude Desktop con la app en la nube)
+├── local/                   # Instalación local: instalar.sh/.ps1, gestor.py (arranque, actualizaciones, avisos),
+│                            #   mcp_local.py (MCP de Claude Desktop con acceso completo), claude-extension/ y dist/*.mcpb
 ├── requirements.txt  .env.example  migrations/
 ├── app/
 │   ├── __init__.py          # create_app(): extensiones, blueprints, seguridad
@@ -129,6 +134,18 @@ gestion-autonomos/
 ---
 
 ## Instalación local
+
+**En tu ordenador, para ti, con Claude Desktop** (guía completa: [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md)):
+
+1. Instala la extensión [`local/dist/gestion-autonomos.mcpb`](local/dist/gestion-autonomos.mcpb) en Claude Desktop (doble clic) y pon en sus ajustes un token de GitHub de solo lectura (el repositorio es privado).
+2. Dile a Claude: *«Instala Gestión Autónomos»*. Comprueba el equipo, instala lo que falte (git, Python; el sistema te pide permiso), descarga la app, la configura y abre el navegador para que crees tu cuenta.
+3. *«Empieza con Gestión Autónomos»*: Claude te hace la entrevista fiscal, te pregunta qué modelos crees que te tocan, lo compara con tu perfil y te dice qué tienes que hacer.
+
+Sin la extensión: `bash local/instalar.sh` (macOS y Linux) o `powershell -ExecutionPolicy Bypass -File local\instalar.ps1` (Windows); añaden el MCP a Claude Desktop por su cuenta.
+
+Queda así: web en **http://127.0.0.1:8710** (solo tu ordenador), arranque automático al iniciar sesión que **busca actualizaciones en GitHub y las instala**, **avisos de plazos** (notificación del sistema 2 días antes, configurable; al abrir Claude te propone hacerlo él: subir los gastos que falten, preparar el modelo y acompañarte en la Sede de la AEAT) y un **MCP local con acceso completo**: todas las herramientas de la app más las del ordenador (buscar y leer facturas en tus carpetas, adjuntarlas por su ruta, guardar en disco lo que se descarga, abrir la web y la Sede, copias, exportación). Código en [`local/`](local/).
+
+### Para desarrollar
 
 ```bash
 git clone https://github.com/myhousevpn/gestion-autonomos.git
@@ -297,6 +314,8 @@ Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
 ---
 
 ## Servidor MCP (Claude, ChatGPT…)
+
+> **En local** no hace falta nada de esto: el instalador (o la extensión `.mcpb`) conecta Claude Desktop al MCP local `local/mcp_local.py`, sin token y con las herramientas del ordenador. Ver [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
 
 Endpoint: `POST https://TU_USUARIO.pythonanywhere.com/mcp` (JSON-RPC 2.0, *Streamable HTTP* sin estado, protocolo `2025-06-18`).
 Autenticación: `Authorization: Bearer <token>` — créalo en **Ajustes → Integración IA (MCP)** (lectura o lectura+escritura; revocable).

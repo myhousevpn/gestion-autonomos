@@ -1,0 +1,408 @@
+"""Instalación local: MCP local para Claude Desktop, avisos, actualizador, arranque automático e instaladores."""
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from app.extensions import db
+from app.models import Document, Invoice, TaxProfile, User
+
+from .conftest import make_user
+
+ROOT = Path(__file__).resolve().parent.parent
+LOCAL = ROOT / "local"
+
+
+@pytest.fixture()
+def ga(tmp_path, monkeypatch):
+    """Carpeta de configuración local y carpeta de documentos temporales; nada se abre de verdad."""
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(c, "abrir_url", lambda url: True)
+    monkeypatch.setattr(c, "abrir_carpeta", lambda p: True)
+    monkeypatch.setattr(c, "asegurar_servidor", lambda espera=40: True)
+    c.guardar_config({"carpeta_documentos": str(tmp_path / "docs")})
+    return c
+
+
+@pytest.fixture()
+def srv(app, ga):
+    from local.mcp_local import ServidorLocal
+
+    return ServidorLocal(app)
+
+
+def rpc(srv, method, params=None, id_=1):
+    return srv.atender({"jsonrpc": "2.0", "id": id_, "method": method, "params": params or {}})
+
+
+def call(srv, name, args=None):
+    return rpc(srv, "tools/call", {"name": name, "arguments": args or {}})["result"]
+
+
+def sc(res):
+    assert not res.get("isError"), res
+    return json.loads(res["content"][-1]["text"])
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# MCP local
+# ---------------------------------------------------------------------------------------------------------------
+def test_initialize_lista_y_prompts(srv):
+    init = rpc(srv, "initialize", {"protocolVersion": "2025-06-18"})["result"]
+    assert "MODO LOCAL" in init["instructions"] and "avisos_pendientes" in init["instructions"]
+    assert "solo se gestiona en la web" not in init["instructions"]
+    tools = {t["name"]: t for t in rpc(srv, "tools/list")["result"]["tools"]}
+    for local in ("estado_instalacion", "abrir_aplicacion", "avisos_pendientes", "comparar_modelos",
+                  "buscar_archivos", "leer_archivo", "preparar_presentacion_aeat", "actualizar_aplicacion"):
+        assert local in tools
+    assert "panel_inicio" in tools and len(tools) > 150
+    # todas las herramientas que admiten un fichero aceptan su ruta en el disco
+    t = tools["registrar_factura_recibida"]["inputSchema"]
+    assert "ruta_archivo" in t["properties"] and "contenido_base64" not in t.get("required", [])
+    prompts = {p["name"] for p in rpc(srv, "prompts/list")["result"]["prompts"]}
+    assert {"empezar", "revisar_avisos", "presentar_modelo", "subir_gastos"} <= prompts
+    msg = rpc(srv, "prompts/get", {"name": "presentar_modelo", "arguments": {"modelo": "303", "periodo": "4T"}})
+    assert "modelo 303 del periodo 4T" in msg["result"]["messages"][0]["content"]["text"]
+
+
+def test_las_herramientas_locales_no_estan_en_el_mcp_de_la_nube(client):
+    from app.mcp.tools import TOOLS
+
+    assert "buscar_archivos" not in TOOLS and "restablecer_2fa" not in TOOLS and "leer_archivo" not in TOOLS
+
+
+def test_sin_cuenta_guia_hacia_el_alta(srv):
+    est = sc(call(srv, "estado_instalacion"))
+    assert est["cuenta"]["existe"] is False and "crear_cuenta" in est["siguiente_paso"]
+    res = call(srv, "panel_inicio")
+    assert res["isError"] and "crear_cuenta" in res["content"][0]["text"]
+    out = sc(call(srv, "abrir_aplicacion", {"nombre": "Ana Pérez", "email": "ana@ejemplo.es"}))
+    assert "/setup?" in out["url"] and "email=ana@ejemplo.es" in out["url"] and out["que_hace_el_usuario"]
+
+
+def test_alta_desde_la_web_local_sin_condiciones_de_terceros(app, client, srv):
+    app.config["LOCAL_MODE"] = True
+    page = client.get("/setup?nombre=Ana%20P%C3%A9rez&email=ana@ejemplo.es").get_data(as_text=True)
+    assert "Ana Pérez" in page and "ana@ejemplo.es" in page and "Crear mi cuenta" in page
+    r = client.post("/setup", data={"name": "Ana Pérez", "email": "ana@ejemplo.es", "password": "SuperSegura1234",
+                                    "password2": "SuperSegura1234"})
+    assert r.status_code == 302
+    u = User.query.filter_by(email="ana@ejemplo.es").one()
+    from app.legal.operator import LEGAL_VERSION
+
+    assert u.terms_version == LEGAL_VERSION and u.role == "admin"
+    # el MCP local ya actúa como esa cuenta (con su propio token, sin secreto que copiar)
+    est = sc(call(srv, "estado_instalacion"))
+    assert est["cuenta"]["existe"] and est["cuenta"]["email"] == "ana@ejemplo.es"
+    assert "lo_que_te_toca" in sc(call(srv, "panel_inicio"))
+
+
+def test_entrevista_y_comparar_modelos(srv, app):
+    make_user("pepe@x.es", role="admin")
+    r = sc(call(srv, "guardar_perfil_fiscal", {"situacion": "autonomo", "actividad": "Diseño gráfico",
+                                               "tipo_actividad": "profesional", "clientes": "empresas",
+                                               "alquila_local": True}))
+    assert "115" in r["modelos_nuevos"]
+    cmp_ = sc(call(srv, "comparar_modelos", {"modelos_que_crees": ["303", "Modelo 130", "349"]}))
+    assert "303" in cmp_["coinciden"] and "130" in cmp_["coinciden"]
+    assert any(x["modelo"] == "115" for x in cmp_["te_tocan_y_no_los_dijiste"])
+    assert any(x["modelo"] == "349" and x["por_que_no"] for x in cmp_["dijiste_pero_no_te_tocan"])
+
+
+def _pdf(path: Path, texto: str) -> Path:
+    from reportlab.pdfgen import canvas
+
+    cv = canvas.Canvas(str(path))
+    cv.drawString(72, 720, texto)
+    cv.save()
+    return path
+
+
+def test_ficheros_del_ordenador(srv, tmp_path):
+    make_user("pepe@x.es", role="admin")
+    descargas = tmp_path / "Descargas"
+    descargas.mkdir()
+    _pdf(descargas / "factura-luz.pdf", "Iberdrola factura 2026-11 base 100,00 IVA 21,00")
+    (descargas / "notas.txt").write_text("hola", encoding="utf-8")
+    from PIL import Image
+
+    Image.new("RGB", (40, 30), "white").save(descargas / "ticket.jpg")
+
+    found = sc(call(srv, "buscar_archivos", {"carpeta": str(descargas)}))
+    names = {a["nombre"] for a in found["archivos"]}
+    assert names == {"factura-luz.pdf", "ticket.jpg"}
+    leido = sc(call(srv, "leer_archivo", {"ruta": str(descargas / "factura-luz.pdf")}))
+    assert "Iberdrola" in leido["texto"]
+    img = call(srv, "leer_archivo", {"ruta": str(descargas / "ticket.jpg")})
+    assert img["content"][0]["type"] == "image" and img["content"][0]["mimeType"] == "image/jpeg"
+
+    # adjuntar por ruta: el servidor lee el fichero del disco
+    res = sc(call(srv, "registrar_factura_recibida", {
+        "proveedor_nombre": "Iberdrola", "proveedor_nif": "A95758389", "numero": "F-1", "fecha": "2026-11-30",
+        "base_imponible": 100, "tipo_iva": 21, "categoria": "suministros",
+        "ruta_archivo": str(descargas / "factura-luz.pdf")}))
+    inv = db.session.get(Invoice, res["id"]) if "id" in res else Invoice.query.filter_by(number="F-1").one()
+    assert inv.documents and Document.query.count() == 1
+    mal = call(srv, "registrar_factura_recibida", {"proveedor_nombre": "X", "numero": "2", "base_imponible": 1,
+                                                    "ruta_archivo": str(descargas / "notas.txt")})
+    assert mal["isError"] and "PDF o imágenes" in mal["content"][0]["text"]
+
+
+def test_las_descargas_se_guardan_en_disco(srv, ga, app):
+    u = make_user("pepe@x.es", role="admin")
+    sc(call(srv, "crear_factura", {"tipo": "emitida", "fecha": date.today().isoformat(), "emitir": True,
+                                   "contacto": {"nombre": "Cliente SL", "nif": "B12345674", "direccion": "Calle 1",
+                                                "codigo_postal": "28001", "ciudad": "Madrid"},
+                                   "lineas": [{"descripcion": "Servicio", "cantidad": 1, "precio": 100,
+                                               "iva_pct": 21}]}))
+    inv = Invoice.query.filter_by(user_id=u.id, direction="emitida").one()
+    pdf = sc(call(srv, "descargar_factura_pdf", {"id": inv.id}))
+    assert "contenido_base64" not in json.dumps(pdf)
+    ruta = Path(pdf["ruta_local"])
+    assert ruta.exists() and ruta.read_bytes().startswith(b"%PDF") and ga.carpeta_documentos() in ruta.parents
+
+
+def test_preparar_presentacion_aeat_guarda_el_fichero(srv, ga):
+    make_user("pepe@x.es", role="admin")
+    year = date.today().year
+    g = sc(call(srv, "preparar_presentacion_aeat", {"modelo": "303", "ejercicio": year, "periodo": "1T",
+                                                     "abrir_sede": True}))
+    ruta = Path(g["fichero"]["ruta_local"])
+    assert ruta.exists() and ruta.read_bytes().startswith(b"<T303") and "AEAT" in str(ruta)
+    assert g["sede_abierta_en_el_navegador"] is True and "guiada" in g["formas_de_hacerlo"]
+    assert any("Nunca escribas" in r for r in g["reglas"])
+
+
+def test_avisos_dos_dias_antes(srv, ga, app):
+    from freezegun import freeze_time
+
+    u = make_user("pepe@x.es", role="admin")
+    p = TaxProfile.query.filter_by(user_id=u.id).one()
+    from app.bio.routes import apply_bio
+
+    apply_bio(p, {"situacion": "autonomo", "tipo_actividad": "profesional", "clientes": "empresas"},
+              bools_present=False)
+    db.session.commit()
+    from local.avisos import calcular
+
+    with freeze_time("2027-01-26"):   # el 303 y el 130 del 4T de 2026 vencen el 1 de febrero de 2027 (el 30 es sábado)
+        lejos = calcular(u, 2)
+        assert not [a for a in lejos if a.get("modelo") == "303"]
+        cerca = calcular(u, 7)
+        a303 = next(a for a in cerca if a.get("modelo") == "303")
+        assert a303["periodo"] == "4T" and a303["dias_restantes"] >= 3 and "¿Quieres que" in a303["propuesta"]
+    with freeze_time("2027-01-30"):   # 2 días antes del 1 de febrero
+        res = sc(call(srv, "avisos_pendientes"))
+        assert any(a.get("modelo") == "303" and a["urgente"] for a in res["avisos"])
+
+
+def test_configurar_avisos(srv, ga):
+    out = sc(call(srv, "configurar_avisos", {"dias_antes": 5, "hora": 8, "actualizacion_automatica": False}))
+    assert out["avisos"]["dias_antes"] == 5 and out["avisos"]["hora"] == 8
+    cfg = ga.leer_config()
+    assert cfg["avisos"]["activados"] is True and cfg["actualizacion_automatica"] is False
+
+
+def test_restablecer_2fa_pide_confirmacion(srv):
+    u = make_user("pepe@x.es", role="admin")
+    u.totp_confirmed = True
+    db.session.commit()
+    assert call(srv, "restablecer_2fa", {"confirmacion": "si"})["isError"]
+    sc(call(srv, "restablecer_2fa", {"confirmacion": "RESTABLECER"}))
+    assert User.query.filter_by(email="pepe@x.es").one().totp_confirmed is False
+
+
+def test_exportar_todos_mis_datos(srv, ga):
+    make_user("pepe@x.es", role="admin")
+    out = sc(call(srv, "exportar_todos_mis_datos", {"abrir_carpeta": False}))
+    import zipfile
+
+    with zipfile.ZipFile(out["ruta_local"]) as z:
+        assert "datos.json" in z.namelist()
+
+
+def test_stdio_no_mezcla_logs_con_el_protocolo(tmp_path):
+    """El proceso real: lo que imprima la app va a stderr; stdout solo lleva JSON-RPC."""
+    env = dict(os.environ, GA_HOME=str(tmp_path / "ga"), DATABASE_URL=f"sqlite:///{tmp_path / 'a.db'}",
+               SECRET_KEY="k" * 48, UPLOAD_FOLDER=str(tmp_path / "up"), LOCAL_MODE="true")
+    subprocess.run([sys.executable, "-m", "flask", "--app", "wsgi", "db", "upgrade"], cwd=ROOT, env=env, check=True,
+                   capture_output=True)
+    msgs = "\n".join(json.dumps(m) for m in [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "estado_instalacion", "arguments": {}}},
+    ]) + "\n"
+    out = subprocess.run([sys.executable, str(LOCAL / "mcp_local.py")], input=msgs.encode(), env=env,
+                         capture_output=True, timeout=120)
+    lines = [json.loads(x) for x in out.stdout.decode().splitlines()]
+    assert [x["id"] for x in lines] == [1, 2]
+    assert json.loads(lines[1]["result"]["content"][0]["text"])["cuenta"]["existe"] is False
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Gestor: .env, Claude Desktop, arranque automático, actualizaciones
+# ---------------------------------------------------------------------------------------------------------------
+def test_env_local(tmp_path, monkeypatch):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "APP_DIR", tmp_path)
+    assert gestor.escribir_env(8710) == "creado"
+    env = (tmp_path / ".env").read_text()
+    assert "LOCAL_MODE=true" in env and "SESSION_COOKIE_SECURE=false" in env and "CLIENT_IP_HEADER=\n" in env
+    assert "PUBLIC_BASE_URL=http://127.0.0.1:8710" in env
+    key = [ln for ln in env.splitlines() if ln.startswith("SECRET_KEY=")][0]
+    assert len(key) > 60
+    # volver a ejecutarlo no cambia la clave (el 2FA depende de ella)
+    assert gestor.escribir_env(8710) == "sin cambios" and key in (tmp_path / ".env").read_text()
+
+
+def test_claude_desktop_conserva_lo_que_hay(tmp_path, monkeypatch):
+    from local import comun as c
+
+    cfg = tmp_path / "Claude" / "claude_desktop_config.json"
+    cfg.parent.mkdir()
+    cfg.write_text(json.dumps({"mcpServers": {"otro": {"command": "x"}}, "globalShortcut": "Ctrl+Space"}))
+    monkeypatch.setattr(c, "rutas_config_claude_desktop", lambda: [cfg])
+    assert c.configurar_claude_desktop() == [str(cfg)]
+    data = json.loads(cfg.read_text())
+    assert data["globalShortcut"] == "Ctrl+Space" and "otro" in data["mcpServers"]
+    entry = data["mcpServers"]["gestion-autonomos"]
+    assert entry["args"][0].endswith(os.path.join("local", "mcp_local.py"))
+    assert cfg.with_suffix(".json.bak").exists()
+    c.configurar_claude_desktop(quitar=True)
+    assert "gestion-autonomos" not in json.loads(cfg.read_text())["mcpServers"]
+
+
+def test_ficheros_de_arranque_automatico():
+    from local import gestor
+
+    unit = gestor.unidad_systemd()
+    assert "gestor.py\" arrancar --gestionado" in unit and "WantedBy=default.target" in unit
+    plist = gestor.plist_launchd()
+    import plistlib
+
+    data = plistlib.loads(plist.encode())
+    assert data["RunAtLoad"] is True and data["ProgramArguments"][-2:] == ["arrancar", "--gestionado"]
+    assert data["KeepAlive"] == {"SuccessfulExit": False}
+    vbs = gestor.vbs_windows()
+    assert "gestor.py" in vbs and ", 0, False" in vbs
+    assert "Exec=" in gestor.escritorio_xdg()
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="sin git")
+def test_actualizador_con_repositorio_de_prueba(tmp_path, monkeypatch):
+    """Un «GitHub» local: detecta la versión nueva, la instala y no toca los datos (instance/ y .env)."""
+    from local import comun as c
+    from local import gestor
+
+    def g(*a, cwd):
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=cwd, check=True,
+                       capture_output=True)
+
+    remoto = tmp_path / "remoto"
+    remoto.mkdir()
+    g("init", "-q", "-b", "main", cwd=remoto)
+    (remoto / "requirements.txt").write_text("")
+    (remoto / ".gitignore").write_text("instance/\n.env\n")
+    (remoto / "VERSION").write_text("1")
+    g("add", "-A", cwd=remoto)
+    g("commit", "-qm", "v1", cwd=remoto)
+    app_dir = tmp_path / "app"
+    subprocess.run(["git", "clone", "-q", str(remoto), str(app_dir)], check=True)
+    (app_dir / ".env").write_text("SECRET_KEY=x\n")
+    monkeypatch.setattr(c, "APP_DIR", app_dir)
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    llamadas = []
+    monkeypatch.setattr(gestor, "_flask", lambda *a, **k: (llamadas.append(a),
+                                                           subprocess.CompletedProcess(a, 0, "", ""))[1])
+
+    assert gestor.actualizar()["hay_actualizacion"] is False
+    (remoto / "VERSION").write_text("2")
+    g("commit", "-qam", "v2", cwd=remoto)
+    res = gestor.actualizar(solo_comprobar=True)
+    assert res["hay_actualizacion"] and not res["actualizada"] and (app_dir / "VERSION").read_text() == "1"
+    res = gestor.actualizar()
+    assert res["actualizada"] and (app_dir / "VERSION").read_text() == "2"
+    assert ("db-backup",) in llamadas and ("db", "upgrade") in llamadas
+    assert (app_dir / ".env").read_text() == "SECRET_KEY=x\n"
+    assert (tmp_path / "ga" / gestor.FLAG_REINICIO).exists()      # el gestor reinicia la web con el código nuevo
+    assert c.leer_estado()["version"] == res["version_github"]
+
+    # si las migraciones fallan, vuelve a la versión anterior
+    (remoto / "VERSION").write_text("3")
+    g("commit", "-qam", "v3", cwd=remoto)
+    monkeypatch.setattr(gestor, "_flask", lambda *a, **k: subprocess.CompletedProcess(
+        a, 1 if a[:2] == ("db", "upgrade") else 0, "", "boom"))
+    res = gestor.actualizar()
+    assert not res["ok"] and "versión anterior" in res["error"] and (app_dir / "VERSION").read_text() == "2"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Instaladores y extensión de Claude Desktop
+# ---------------------------------------------------------------------------------------------------------------
+@pytest.mark.skipif(not shutil.which("bash"), reason="sin bash")
+def test_instalador_sh_sintaxis():
+    subprocess.run(["bash", "-n", str(LOCAL / "instalar.sh")], check=True)
+
+
+def test_instalador_ps1_utf8_con_bom():
+    raw = (LOCAL / "instalar.ps1").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf"), "PowerShell 5.1 lee como ANSI un .ps1 sin BOM (rompe los acentos)"
+    text = raw.decode("utf-8-sig")
+    assert "??" not in text.replace("'??'", ""), "Operadores de PowerShell 7 no disponibles en Windows PowerShell 5.1"
+    assert "local\\gestor.py" in text or "local', 'gestor.py'" in text or "gestor.py" in text
+
+
+@pytest.mark.skipif(not shutil.which("pwsh"), reason="sin PowerShell")
+def test_instalador_ps1_sintaxis():
+    script = f"$e=$null; [System.Management.Automation.Language.Parser]::ParseFile('{LOCAL / 'instalar.ps1'}', " \
+             "[ref]$null, [ref]$e) > $null; if ($e.Count) { $e | % { $_.ToString() }; exit 1 }"
+    subprocess.run(["pwsh", "-NoProfile", "-Command", script], check=True)
+
+
+def test_extension_claude_desktop():
+    ext = LOCAL / "claude-extension"
+    m = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
+    assert m["server"]["type"] == "node" and (ext / m["server"]["entry_point"]).exists()
+    assert m["user_config"]["github_token"]["sensitive"] is True
+    assert (ext / m["icon"]).exists()
+
+
+def test_paquete_mcpb_al_dia():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("build", LOCAL / "construir_extension.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert (LOCAL / "dist" / "gestion-autonomos.mcpb").read_bytes() == mod.construir(), \
+        "Ejecuta: python local/construir_extension.py"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sin node")
+def test_extension_sin_instalar_ofrece_instalar(tmp_path):
+    env = dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path), GA_DIR=str(tmp_path / "ga-app"))
+    msgs = "\n".join(json.dumps(m) for m in [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "comprobar_equipo", "arguments": {}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "panel_inicio", "arguments": {}}},
+    ]) + "\n"
+    out = subprocess.run(["node", str(LOCAL / "claude-extension" / "server" / "index.js")], input=msgs.encode(),
+                         env=env, capture_output=True, timeout=60)
+    res = {r["id"]: r for r in map(json.loads, out.stdout.decode().splitlines()) if "id" in r}
+    assert "instalar" in res[1]["result"]["instructions"].lower()
+    names = {t["name"] for t in res[2]["result"]["tools"]}
+    assert {"comprobar_equipo", "instalar_gestion_autonomos", "progreso_instalacion"} <= names
+    eq = json.loads(res[3]["result"]["content"][0]["text"])
+    assert eq["instalada"] is False
+    assert res[4]["result"]["isError"] and "instalar_gestion_autonomos" in res[4]["result"]["content"][0]["text"]

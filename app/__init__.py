@@ -157,7 +157,7 @@ def _register_context(app: Flask) -> None:
 
             has_foreign = ForeignAsset.query.filter_by(user_id=current_user.id).first() is not None
         legal_missing = []
-        if current_user.is_authenticated and current_user.is_admin:
+        if current_user.is_authenticated and current_user.is_admin and not app.config.get("LOCAL_MODE"):
             from .legal.operator import missing as _legal_missing
 
             legal_missing = _legal_missing()
@@ -208,7 +208,8 @@ def _register_guards(app: Flask) -> None:
         if current_user.must_change_password:
             return redirect(url_for("auth.change_password"))
         session.permanent = True
-        if request.endpoint not in legal_endpoints and current_user.terms_version != LEGAL_VERSION:
+        if request.endpoint not in legal_endpoints and current_user.terms_version != LEGAL_VERSION and \
+                not app.config.get("LOCAL_MODE"):
             return redirect(url_for("main.accept_terms"))
         return None
 

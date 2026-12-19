@@ -48,6 +48,10 @@ def _bool(name: str, default: bool = False) -> bool:
 class Config:
     # --- Core -------------------------------------------------------------
     SECRET_KEY = os.environ.get("SECRET_KEY") or ""
+    # Instalación local y personal (local/instalar.sh o .ps1): la web solo escucha en 127.0.0.1, el usuario es a la
+    # vez el titular (no hay un tercero que trate sus datos, así que no hay condiciones que aceptar) y Claude Desktop
+    # se conecta por el MCP local (local/mcp_local.py) con acceso completo.
+    LOCAL_MODE = _bool("LOCAL_MODE", False)
     ENV_NAME = os.environ.get("FLASK_ENV", "production")
     DEBUG = False
     TESTING = False

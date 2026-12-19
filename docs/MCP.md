@@ -9,6 +9,17 @@ El servidor implementa el transporte **Streamable HTTP** del Model Context Proto
 - Los tokens de **solo lectura** no ven las herramientas de escritura en `tools/list`.
 - Límite: 120 peticiones/minuto por IP.
 
+## MCP local (Claude Desktop en el ordenador del usuario)
+
+En la [instalación local](INSTALACION_LOCAL.md) Claude Desktop no usa este endpoint: arranca `local/mcp_local.py` por **stdio**, que carga la app y atiende con el mismo `_handle` (mismas herramientas, validaciones y auditoría) como el usuario de la instalación, con un token interno «Claude Desktop (este ordenador)» sin secreto. Añade:
+
+- Herramientas solo locales (`local/herramientas_locales.py`, nunca en `POST /mcp`): `estado_instalacion`, `abrir_aplicacion`, `avisos_pendientes`, `configurar_avisos`, `comparar_modelos`, `buscar_archivos`, `leer_archivo`, `abrir_en_el_ordenador`, `preparar_presentacion_aeat`, `actualizar_aplicacion`, `copia_de_seguridad`, `exportar_todos_mis_datos`, `restablecer_2fa`.
+- `ruta_archivo` en cada herramienta que admite `contenido_base64`, y los ficheros que devuelven las herramientas se guardan en *Documentos/Gestión Autónomos* (`ruta_local` en lugar del Base64).
+- Prompts (`prompts/list`): `empezar`, `revisar_avisos`, `presentar_modelo`, `subir_gastos`.
+- Instrucciones que piden revisar `avisos_pendientes` al empezar cada conversación.
+
+La extensión `local/dist/gestion-autonomos.mcpb` envuelve este servidor y añade la instalación desde la conversación (`comprobar_equipo`, `instalar_gestion_autonomos`, `progreso_instalacion`).
+
 ## Prueba rápida con curl
 
 ```bash

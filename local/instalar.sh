@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# =============================================================================
+#  Gestión Autónomos · Instalación LOCAL (macOS y Linux)
+# =============================================================================
+#
+#  Instala la aplicación en tu ordenador, para ti solo:
+#    1. Comprueba git y Python 3.10+ (si falta Python, instala uno propio con «uv», sin permisos de administrador;
+#       si falta git en macOS, abre la ventana de Apple para instalar las herramientas: solo hay que aceptar).
+#    2. Descarga la aplicación desde GitHub (o la actualiza si ya estaba).
+#    3. Crea el entorno de Python e instala las dependencias.
+#    4. Configura la web local (http://127.0.0.1:8710), la base de datos, el arranque automático al iniciar sesión
+#       (busca actualizaciones, arranca la web y lanza los avisos de plazos) y el MCP en Claude Desktop.
+#    5. Abre el navegador para que crees tu cuenta. Después, en Claude Desktop: «Empieza con Gestión Autónomos».
+#
+#  CÓMO SE USA
+#    bash instalar.sh                 (desde la carpeta descargada o desde una copia del repositorio)
+#  o lo lanza la extensión de Claude Desktop (local/claude-extension), sin preguntas.
+#
+#  VARIABLES (opcionales)
+#    GA_DIR              carpeta de la aplicación (por defecto ~/gestion-autonomos)
+#    GA_GITHUB_TOKEN     token de GitHub de solo lectura (el repositorio es privado). Se guarda con permisos 600
+#                        en ~/.gestion-autonomos/credenciales.json para las actualizaciones automáticas.
+#    GA_RAMA             rama de GitHub (main)          GA_PUERTO      puerto de la web local (8710)
+#    GA_DIAS_AVISO       días de antelación de los avisos (2)
+#    GA_DESDE_EXTENSION  1 = lo lanza la extensión de Claude Desktop (no toca claude_desktop_config.json)
+#    GA_NO_INTERACTIVO   1 = no preguntar nada
+#
+#  Se puede volver a ejecutar: actualiza y repara sin tocar tus datos (instance/ y .env).
+# =============================================================================
+set -Eeuo pipefail
+
+REPO_URL="${GA_REPO_URL:-https://github.com/myhousevpn/gestion-autonomos.git}"
+RAMA="${GA_RAMA:-main}"
+GA_HOME="${GA_HOME:-$HOME/.gestion-autonomos}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Si el instalador está dentro de una copia del repositorio, se instala ahí.
+if [[ -z "${GA_DIR:-}" && -d "$SCRIPT_DIR/../.git" && -f "$SCRIPT_DIR/../wsgi.py" ]]; then
+  GA_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+fi
+GA_DIR="${GA_DIR:-$HOME/gestion-autonomos}"
+export GA_HOME GA_DIR
+# Claude Desktop lanza los programas con un PATH mínimo: añado donde suelen estar Python y git
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
+mkdir -p "$GA_HOME/logs" "$GA_HOME/bin"
+LOG="$GA_HOME/logs/instalacion.log"
+TOTAL=8
+INTERACTIVO=0
+if [[ -t 0 && -z "${GA_NO_INTERACTIVO:-}" ]]; then INTERACTIVO=1; fi
+
+exec > >(tee -a "$LOG") 2>&1
+echo "=== Instalación $(date '+%Y-%m-%d %H:%M:%S') en $GA_DIR ==="
+
+json_esc() { local s=${1//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/ }; printf '%s' "$s"; }
+progreso() {  # fase estado paso mensaje
+  printf '{"fase": "%s", "estado": "%s", "paso": %s, "total": %s, "mensaje": "%s", "actualizado": "%s"}\n' \
+    "$(json_esc "$1")" "$2" "$3" "$TOTAL" "$(json_esc "${4:-}")" "$(date '+%Y-%m-%dT%H:%M:%S')" \
+    > "$GA_HOME/instalacion.json"
+}
+paso() { echo; echo "==> [$2/$TOTAL] $1"; progreso "$1" en_curso "$2" "${3:-}"; }
+ok() { echo "    ✔ $*"; }
+info() { echo "    · $*"; }
+fallo() {
+  echo; echo "    ✘ $*"; echo "    (registro completo: $LOG)"
+  progreso "Error" error 0 "$*"
+  exit 1
+}
+trap 'fallo "Error inesperado en la línea $LINENO."' ERR
+
+SISTEMA="$(uname -s)"
+case "$SISTEMA" in
+  Darwin|Linux) ;;
+  *) fallo "Este instalador es para macOS y Linux. En Windows usa instalar.ps1." ;;
+esac
+
+# =============================================================================
+paso "Comprobando el equipo" 1
+# =============================================================================
+info "Sistema: $SISTEMA $(uname -r)"
+
+git_ok() { command -v git >/dev/null 2>&1 && git --version >/dev/null 2>&1; }
+if ! git_ok; then
+  if [[ "$SISTEMA" == "Darwin" ]]; then
+    info "Falta git. Se abre la ventana de Apple «Herramientas de línea de comandos»: pulsa «Instalar» y acepta."
+    progreso "Esperando a las herramientas de Apple" en_curso 1 \
+      "Acepta la ventana de macOS para instalar las herramientas de línea de comandos (git). Tarda unos minutos."
+    xcode-select --install >/dev/null 2>&1 || true
+    for _ in $(seq 1 180); do git_ok && break; sleep 10; done
+    git_ok || fallo "git sigue sin estar instalado. Acepta la ventana de Apple y vuelve a lanzar la instalación."
+  else
+    fallo "Falta git. Instálalo (Ubuntu/Debian: sudo apt install git · Fedora: sudo dnf install git) y repite."
+  fi
+fi
+ok "git $(git --version | awk '{print $3}')"
+
+python_valido() {  # el ejecutable es Python ≥ 3.10 y puede crear entornos virtuales
+  "$1" - <<'PY' >/dev/null 2>&1
+import sys, venv, ensurepip  # noqa
+sys.exit(0 if sys.version_info >= (3, 10) else 1)
+PY
+}
+PY=""
+for cand in python3.13 python3.12 python3.11 python3.10 python3; do
+  if command -v "$cand" >/dev/null 2>&1 && python_valido "$(command -v "$cand")"; then PY="$(command -v "$cand")"; break; fi
+done
+if [[ -z "$PY" ]]; then
+  info "No hay Python 3.10 o posterior utilizable: instalo uno propio con «uv» (sin permisos de administrador)."
+  progreso "Instalando Python" en_curso 1 "Descargando Python 3.12 (unos 30 MB)."
+  if [[ ! -x "$GA_HOME/bin/uv" ]]; then
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$GA_HOME/bin" UV_NO_MODIFY_PATH=1 sh \
+      || fallo "No se pudo descargar uv. Instala Python 3.12 desde https://www.python.org y repite."
+  fi
+  "$GA_HOME/bin/uv" python install 3.12 || fallo "No se pudo instalar Python 3.12 con uv."
+  PY="$("$GA_HOME/bin/uv" python find 3.12)"
+  python_valido "$PY" || fallo "El Python instalado no puede crear entornos virtuales."
+fi
+ok "Python $("$PY" -c 'import platform; print(platform.python_version())') ($PY)"
+
+# =============================================================================
+paso "Descargando la aplicación" 2
+# =============================================================================
+TOKEN="${GA_GITHUB_TOKEN:-}"
+if [[ -z "$TOKEN" && -f "$GA_HOME/credenciales.json" ]]; then
+  TOKEN="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("github_token",""))' \
+    "$GA_HOME/credenciales.json" 2>/dev/null || true)"
+fi
+if [[ -z "$TOKEN" && $INTERACTIVO -eq 1 && ! -d "$GA_DIR/.git" ]]; then
+  info "El repositorio es privado: necesito un token de GitHub de SOLO LECTURA."
+  info "GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token:"
+  info "  Repository access: solo «gestion-autonomos» · Permissions → Contents: Read-only."
+  read -r -s -p "    Token (no se verá al escribir; Intro para probar sin token): " TOKEN; echo
+fi
+GIT_AUTH=()
+if [[ -n "$TOKEN" && "$REPO_URL" == https://github.com/* ]]; then
+  BASIC=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+  GIT_AUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC")
+fi
+export GIT_TERMINAL_PROMPT=0
+if [[ -d "$GA_DIR/.git" ]]; then
+  if [[ -n "$(git -C "$GA_DIR" status --porcelain --untracked-files=no)" ]]; then
+    info "Hay cambios hechos a mano en $GA_DIR: no descargo nada para no perderlos."
+  elif git ${GIT_AUTH[@]+"${GIT_AUTH[@]}"} -C "$GA_DIR" fetch --quiet --depth 1 origin "$RAMA"; then
+    git -C "$GA_DIR" reset --hard --quiet FETCH_HEAD
+    ok "Actualizada a la última versión ($(git -C "$GA_DIR" rev-parse --short HEAD))."
+  else
+    info "No se pudo consultar GitHub (sin conexión o sin token): sigo con la versión que hay."
+  fi
+elif [[ -e "$GA_DIR" && -n "$(ls -A "$GA_DIR" 2>/dev/null)" ]]; then
+  fallo "$GA_DIR ya existe y no es una instalación de la app. Elige otra carpeta (GA_DIR) o vacíala."
+else
+  git ${GIT_AUTH[@]+"${GIT_AUTH[@]}"} clone --quiet --depth 1 --branch "$RAMA" "$REPO_URL" "$GA_DIR" \
+    || fallo "No se pudo descargar el repositorio. Si es privado, hace falta un token de GitHub de solo lectura \
+(en Claude Desktop: Ajustes → Extensiones → Gestión Autónomos → Token de GitHub)."
+  ok "Descargada en $GA_DIR ($(git -C "$GA_DIR" rev-parse --short HEAD))."
+fi
+unset BASIC GIT_AUTH
+
+# =============================================================================
+paso "Entorno de Python y dependencias" 3 "Instalando dependencias (2-4 minutos la primera vez)."
+# =============================================================================
+cd "$GA_DIR"
+if [[ ! -x .venv/bin/python ]] || ! python_valido .venv/bin/python; then
+  rm -rf .venv
+  "$PY" -m venv .venv || fallo "No se pudo crear el entorno virtual."
+fi
+.venv/bin/python -m pip install --disable-pip-version-check -q --upgrade pip >/dev/null 2>&1 || true
+.venv/bin/python -m pip install --disable-pip-version-check -q -r requirements.txt \
+  || fallo "No se pudieron instalar las dependencias (revisa la conexión a Internet)."
+ok "Dependencias instaladas."
+
+# =============================================================================
+#  Pasos 4 a 8: configuración, base de datos, arranque automático, Claude Desktop y web local
+# =============================================================================
+ARGS=(instalar)
+if [[ -n "${GA_DESDE_EXTENSION:-}" ]]; then ARGS+=(--sin-claude-desktop); fi
+if [[ -n "${GA_NO_ABRIR:-}" ]]; then ARGS+=(--no-abrir); fi
+GA_GITHUB_TOKEN="$TOKEN" .venv/bin/python local/gestor.py "${ARGS[@]}" || fallo "La configuración final ha fallado."
+unset TOKEN
+trap - ERR
+
+PUERTO="$(.venv/bin/python -c 'from local import comun; print(comun.leer_config()["puerto"])')"
+cat <<FIN
+
+  ✅ Gestión Autónomos está instalada en tu ordenador.
+
+     Web local:      http://127.0.0.1:$PUERTO   (se abre sola al iniciar sesión)
+     Aplicación:     $GA_DIR
+     Configuración:  $GA_HOME/config.json   (avisos, actualizaciones)
+     Registros:      $GA_HOME/logs/
+
+  SIGUIENTE PASO
+     1. Crea tu cuenta en la página que se ha abierto (o en http://127.0.0.1:$PUERTO/setup).
+     2. Reinicia Claude Desktop y escribe:  «Empieza con Gestión Autónomos».
+        Claude te hará unas preguntas sobre tu situación fiscal y te dirá qué modelos te tocan.
+
+FIN

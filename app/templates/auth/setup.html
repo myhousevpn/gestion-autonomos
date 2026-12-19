@@ -3,7 +3,12 @@
 {% block auth_icon %}rocket-takeoff{% endblock %}
 {% block auth_body %}
 <h1 class="h4 text-center fw-bold">Bienvenido 👋</h1>
+{% if local %}
+<p class="text-center text-muted">Crea <strong>tu cuenta</strong> en esta instalación personal. Todo se guarda en este ordenador: no hay nadie más que trate tus datos.</p>
+<p class="small text-center text-muted">Después de crearla, inicia sesión y configura el doble factor con la app de autenticación del móvil. Claude Desktop ya está conectado: vuelve a la conversación cuando termines.</p>
+{% else %}
 <p class="text-center text-muted">Crea la cuenta del <strong>administrador</strong>. Podrás añadir más usuarios después.</p>
+{% endif %}
 <form method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="mb-3"><label class="form-label">Nombre</label><input class="form-control" name="name" value="{{ name or '' }}" required></div>
@@ -11,6 +16,6 @@
   <div class="mb-3"><label class="form-label">Contraseña</label><input class="form-control" type="password" name="password" autocomplete="new-password" minlength="12" required>
     <div class="form-text">Mínimo 12 caracteres, con mayúsculas, minúsculas y números.</div></div>
   <div class="mb-3"><label class="form-label">Repite la contraseña</label><input class="form-control" type="password" name="password2" autocomplete="new-password" required></div>
-  <button class="btn btn-primary w-100">Crear administrador</button>
+  <button class="btn btn-primary w-100">{% if local %}Crear mi cuenta{% else %}Crear administrador{% endif %}</button>
 </form>
 {% endblock %}

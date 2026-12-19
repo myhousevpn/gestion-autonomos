@@ -157,7 +157,7 @@ def _register_context(app: Flask) -> None:
 
             has_foreign = ForeignAsset.query.filter_by(user_id=current_user.id).first() is not None
         legal_missing = []
-        if current_user.is_authenticated and current_user.is_admin:
+        if current_user.is_authenticated and current_user.is_admin and not app.config.get("LOCAL_MODE"):
             from .legal.operator import missing as _legal_missing
 
             legal_missing = _legal_missing()
@@ -181,6 +181,21 @@ def _register_guards(app: Flask) -> None:
 
     # Los textos legales se pueden leer siempre; el resto exige haber aceptado la versión vigente.
     legal_endpoints = {"main.accept_terms", "main.terms", "main.privacy", "main.legal_notice"}
+
+    @app.before_request
+    def _local_only_host():
+        """Instalación local: la web solo atiende a «127.0.0.1» o «localhost». Así una página de Internet no puede
+        usarla con un nombre propio que apunte a 127.0.0.1 (DNS rebinding), p. ej. para crear la cuenta antes que
+        el usuario."""
+        if not app.config.get("LOCAL_MODE"):
+            return None
+        host = (request.host or "").rsplit(":", 1)[0] if not (request.host or "").startswith("[") \
+            else (request.host or "").split("]")[0] + "]"
+        if host.lower() not in {"127.0.0.1", "localhost", "[::1]"}:
+            from flask import abort
+
+            abort(400)
+        return None
 
     @app.before_request
     def _sane_date_params():
@@ -208,7 +223,8 @@ def _register_guards(app: Flask) -> None:
         if current_user.must_change_password:
             return redirect(url_for("auth.change_password"))
         session.permanent = True
-        if request.endpoint not in legal_endpoints and current_user.terms_version != LEGAL_VERSION:
+        if request.endpoint not in legal_endpoints and current_user.terms_version != LEGAL_VERSION and \
+                not app.config.get("LOCAL_MODE"):
             return redirect(url_for("main.accept_terms"))
         return None
 

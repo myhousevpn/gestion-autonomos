@@ -103,3 +103,51 @@ def delete_all(user_id: int) -> None:
             db.session.execute(t.update().where(t.c.user_id == user_id).values(user_id=None, detail=None, ip=None))
         else:
             db.session.execute(t.delete().where(t.c.user_id == user_id))
+
+
+def export_zip(user) -> bytes:
+    """ZIP de portabilidad (art. 20 RGPD) con todos los datos y documentos del usuario. Lo usan la web (Ajustes →
+    Seguridad, con código 2FA) y el MCP local de Claude Desktop (``exportar_todos_mis_datos``)."""
+    import io
+    import json
+    import zipfile
+    from datetime import datetime as _dt
+
+    from .documents.storage import document_path
+    from .fiscal.libros import build_workbook
+    from .models import Document, Invoice
+    from .settings.routes import logo_file
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        data = {
+            "exportado": _dt.now().isoformat(timespec="seconds"),
+            "usuario": {"email": user.email, "nombre": user.name, "rol": user.role,
+                        "alta": user.created_at.isoformat(),
+                        "ultimo_acceso": user.last_login_at.isoformat() if user.last_login_at else None,
+                        "condiciones_aceptadas": {
+                            "version": user.terms_version,
+                            "fecha": user.terms_accepted_at.isoformat() if user.terms_accepted_at else None}},
+            "tablas": export_rows(user.id),
+        }
+        z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=1, default=str))
+        for doc in Document.query.filter_by(user_id=user.id).all():
+            path = document_path(doc)
+            if path.exists():
+                z.write(path, f"documentos/{doc.id}_{doc.original_name}")
+        logo = logo_file(user.id)
+        if logo:
+            z.write(logo, f"logotipo/{logo.name}")
+        years = sorted({inv.year for inv in Invoice.query.filter_by(user_id=user.id) if inv.year})
+        for y in years:
+            libros = build_workbook(user.id, y)
+            z.writestr(f"libros_registro/{libros.filename}", libros.content)
+        z.writestr("LEEME.txt", "Exportación de tus datos (art. 20 RGPD).\n"
+                   "datos.json: todos tus registros en JSON, tabla a tabla (facturas, gastos, contabilidad, "
+                   "inmuebles, Seguridad Social, trabajadores, nóminas, jornada, TicketBAI, Verifactu…).\n"
+                   "También incluye los datos de tu cuenta, la fecha en que aceptaste las condiciones, tus tokens "
+                   "de acceso (sin el secreto) y el registro de actividad de tu cuenta.\n"
+                   "documentos/: facturas y justificantes originales.\n"
+                   "logotipo/: el logotipo que subiste para tus facturas, si lo hay.\n"
+                   "libros_registro/: libros de facturas expedidas y recibidas por ejercicio (formato AEAT).\n")
+    return buf.getvalue()

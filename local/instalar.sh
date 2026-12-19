@@ -24,6 +24,8 @@
 #    GA_DIAS_AVISO       días de antelación de los avisos (2)
 #    GA_DESDE_EXTENSION  1 = lo lanza la extensión de Claude Desktop (no toca claude_desktop_config.json)
 #    GA_NO_INTERACTIVO   1 = no preguntar nada
+#    GA_NO_ABRIR         1 = no abrir el navegador al terminar
+#    GA_NOMBRE, GA_EMAIL nombre y e-mail para dejar el alta de la cuenta ya rellena
 #
 #  Se puede volver a ejecutar: actualiza y repara sin tocar tus datos (instance/ y .env).
 # =============================================================================
@@ -129,30 +131,33 @@ if [[ -z "$TOKEN" && $INTERACTIVO -eq 1 && ! -d "$GA_DIR/.git" ]]; then
   info "  Repository access: solo «gestion-autonomos» · Permissions → Contents: Read-only."
   read -r -s -p "    Token (no se verá al escribir; Intro para probar sin token): " TOKEN; echo
 fi
-GIT_AUTH=()
-if [[ -n "$TOKEN" && "$REPO_URL" == https://github.com/* ]]; then
-  BASIC=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
-  GIT_AUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC")
-fi
 export GIT_TERMINAL_PROMPT=0
 if [[ -d "$GA_DIR/.git" ]]; then
-  if [[ -n "$(git -C "$GA_DIR" status --porcelain --untracked-files=no)" ]]; then
-    info "Hay cambios hechos a mano en $GA_DIR: no descargo nada para no perderlos."
-  elif git ${GIT_AUTH[@]+"${GIT_AUTH[@]}"} -C "$GA_DIR" fetch --quiet --depth 1 origin "$RAMA"; then
-    git -C "$GA_DIR" reset --hard --quiet FETCH_HEAD
-    ok "Actualizada a la última versión ($(git -C "$GA_DIR" rev-parse --short HEAD))."
-  else
-    info "No se pudo consultar GitHub (sin conexión o sin token): sigo con la versión que hay."
-  fi
+  # Ya instalada: trae la versión nueva solo si se puede sin perder nada (rama configurada, sin commits propios ni
+  # cambios a mano). Lo hace el gestor de la app (solo necesita Python, no el entorno virtual).
+  GA_GITHUB_TOKEN="$TOKEN" GA_RAMA="$RAMA" "$PY" "$GA_DIR/local/gestor.py" descargar | sed 's/^/    · /' \
+    || info "No se pudo comprobar si hay una versión nueva: sigo con la que hay."
 elif [[ -e "$GA_DIR" && -n "$(ls -A "$GA_DIR" 2>/dev/null)" ]]; then
   fallo "$GA_DIR ya existe y no es una instalación de la app. Elige otra carpeta (GA_DIR) o vacíala."
 else
-  git ${GIT_AUTH[@]+"${GIT_AUTH[@]}"} clone --quiet --depth 1 --branch "$RAMA" "$REPO_URL" "$GA_DIR" \
+  GIT_AUTH=()
+  if [[ -n "$TOKEN" && "$REPO_URL" == https://github.com/* ]]; then
+    BASIC=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+    read -r GV1 GV2 _ <<<"$(git --version | sed -E 's/[^0-9]*([0-9]+)\.([0-9]+).*/\1 \2/')"
+    if (( GV1 > 2 || (GV1 == 2 && GV2 >= 31) )); then
+      # En variables de entorno (no en la línea de órdenes): otros usuarios del equipo no lo ven con «ps»
+      export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $BASIC"
+    else
+      GIT_AUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC")
+    fi
+  fi
+  git ${GIT_AUTH[@]+"${GIT_AUTH[@]}"} clone --quiet --branch "$RAMA" "$REPO_URL" "$GA_DIR" \
     || fallo "No se pudo descargar el repositorio. Si es privado, hace falta un token de GitHub de solo lectura \
 (en Claude Desktop: Ajustes → Extensiones → Gestión Autónomos → Token de GitHub)."
+  unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 BASIC GIT_AUTH
   ok "Descargada en $GA_DIR ($(git -C "$GA_DIR" rev-parse --short HEAD))."
 fi
-unset BASIC GIT_AUTH
 
 # =============================================================================
 paso "Entorno de Python y dependencias" 3 "Instalando dependencias (2-4 minutos la primera vez)."
@@ -177,7 +182,7 @@ GA_GITHUB_TOKEN="$TOKEN" .venv/bin/python local/gestor.py "${ARGS[@]}" || fallo 
 unset TOKEN
 trap - ERR
 
-PUERTO="$(.venv/bin/python -c 'from local import comun; print(comun.leer_config()["puerto"])')"
+PUERTO="$(.venv/bin/python -c 'from local import comun; print(comun.leer_config().get("puerto", 8710))' || echo 8710)"
 cat <<FIN
 
   ✅ Gestión Autónomos está instalada en tu ordenador.

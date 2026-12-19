@@ -6,6 +6,8 @@
                                            arranca la web en http://127.0.0.1:8710 y lanza los avisos cada día
     python local/gestor.py parar           detiene la web local
     python local/gestor.py actualizar      descarga la última versión de GitHub si la hay (--comprobar: solo mira)
+    python local/gestor.py descargar       solo trae el código nuevo, si se puede sin perder nada (lo usan los
+                                           instaladores al repetir la instalación; funciona sin el entorno virtual)
     python local/gestor.py avisos          muestra los avisos de plazos (--notificar: notificación del sistema)
     python local/gestor.py estado          versión, actualizaciones, web, arranque automático (JSON)
     python local/gestor.py abrir [ruta]    abre la app en el navegador (arranca la web si hace falta)
@@ -89,9 +91,17 @@ def valores_env_local(puerto: int) -> dict[str, str]:
 
 
 def escribir_env(puerto: int) -> str:
-    """Crea .env (clave secreta aleatoria) o completa uno existente sin tocar lo que ya tenga."""
+    """Crea .env (clave secreta aleatoria) o completa uno existente sin tocar lo que ya tenga, salvo la dirección de
+    la web local, que sigue al puerto configurado."""
     path = c.APP_DIR / ".env"
     lineas = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    url = valores_env_local(puerto)["PUBLIC_BASE_URL"]
+    corregidas = 0
+    for i, ln in enumerate(lineas):
+        if ln.split("=", 1)[0].strip() == "PUBLIC_BASE_URL" and ln.split("=", 1)[1].strip() != url \
+                and ln.split("=", 1)[1].strip().startswith("http://127.0.0.1:"):
+            lineas[i] = f"PUBLIC_BASE_URL={url}"
+            corregidas += 1
     existentes = {ln.split("=", 1)[0].strip() for ln in lineas if "=" in ln and not ln.lstrip().startswith("#")}
     nuevas = []
     if "SECRET_KEY" not in existentes:
@@ -99,15 +109,15 @@ def escribir_env(puerto: int) -> str:
     for k, v in valores_env_local(puerto).items():
         if k not in existentes:
             nuevas.append(f"{k}={v}")
-    if not nuevas:
+    if not nuevas and not corregidas:
         return "sin cambios"
-    cabecera = [] if lineas else ["# Gestión Autónomos · instalación local (creado por local/gestor.py).",
+    cabecera = [] if lineas or not nuevas else ["# Gestión Autónomos · instalación local (creado por local/gestor.py).",
                                   "# La SECRET_KEY cifra el 2FA: si la pierdes o la cambias, hay que volver a "
                                   "configurarlo.", ""]
     path.write_text("\n".join(lineas + cabecera + nuevas) + "\n", encoding="utf-8")
     if not c.ES_WINDOWS:
         os.chmod(path, 0o600)
-    return "creado" if not lineas else f"completado ({len(nuevas)} valores)"
+    return "creado" if not lineas else f"completado ({len(nuevas) + corregidas} valores)"
 
 
 # =================================================================================================================
@@ -129,7 +139,7 @@ def unidad_systemd() -> str:
         "Restart=on-failure\n"
         "RestartSec=15\n"
         "Environment=PYTHONUNBUFFERED=1\n"
-        + (f"Environment=GA_HOME={c.ga_home()}\n" if c.ga_home_personalizado() else "")
+        + (f'Environment="GA_HOME={c.ga_home()}"\n' if c.ga_home_personalizado() else "")
         + "\n[Install]\nWantedBy=default.target\n")
 
 
@@ -274,104 +284,158 @@ def autoarranque_instalado() -> str:
 # =================================================================================================================
 # Actualizaciones desde GitHub
 # =================================================================================================================
-class _Cerrojo:
-    """Evita dos actualizaciones a la vez (la del arranque y una pedida desde Claude)."""
-
-    def __init__(self, nombre: str):
-        self.path = c.ga_home() / nombre
-
-    def __enter__(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        if self.path.exists() and time.time() - self.path.stat().st_mtime > 1800:
-            self.path.unlink(missing_ok=True)                     # cerrojo abandonado (proceso muerto)
-        try:
-            fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
-            return None
-        os.write(fd, str(os.getpid()).encode())
-        os.close(fd)
-        return self
-
-    def __exit__(self, *exc):
-        self.path.unlink(missing_ok=True)
+def _rama_actual() -> str:
+    r = c.git("symbolic-ref", "--short", "-q", "HEAD", timeout=20)
+    return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def actualizar(solo_comprobar: bool = False) -> dict:
+def consultar_github(rama: str) -> dict:
+    """Descarga (sin aplicarla) la última versión de la rama y dice si se puede instalar sin perder nada.
+    estado: «al_dia», «nueva», «bloqueada» (hay trabajo local que se perdería) o «sin_conexion»."""
+    actual = _rama_actual()
+    if actual != rama:
+        return {"estado": "bloqueada", "motivo": (
+            f"La carpeta de la app está en la rama «{actual or 'ninguna'}» y las actualizaciones son de «{rama}»: "
+            "no la toco para no perder ese trabajo.")}
+    corta = c.git("rev-parse", "--is-shallow-repository", timeout=20).stdout.strip() == "true"
+    try:   # una copia «corta» (--depth) se completa: sin historia no se puede saber si hay trabajo propio
+        r = c.git("fetch", "--quiet", *(["--unshallow"] if corta else []), "origin", rama, autenticado=True,
+                  timeout=600)
+    except (OSError, subprocess.SubprocessError) as exc:
+        r = subprocess.CompletedProcess([], 1, "", str(exc))
+    if r.returncode != 0:
+        msg = (r.stderr or "").strip().splitlines()[-1:] or ["sin conexión"]
+        return {"estado": "sin_conexion", "motivo": "No se pudo consultar GitHub: " + msg[0] + (
+            " (falta el token de GitHub de solo lectura)" if not c.leer_token_github() else "")}
+    local = c.git("rev-parse", "HEAD").stdout.strip()
+    remota = c.git("rev-parse", "FETCH_HEAD").stdout.strip()
+    out = {"local": local, "remota": remota}
+    if local == remota:
+        return {**out, "estado": "al_dia"}
+    if c.git("merge-base", "--is-ancestor", local, remota).returncode != 0:
+        return {**out, "estado": "bloqueada", "motivo": (
+            "Esta copia tiene cambios guardados (commits) que no están en GitHub: no la actualizo para no perderlos.")}
+    if c.git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        return {**out, "estado": "bloqueada",
+                "motivo": "Hay cambios hechos a mano en el código: no actualizo para no perderlos."}
+    return {**out, "estado": "nueva"}
+
+
+def actualizar(solo_comprobar: bool = False, antes_de_instalar=None) -> dict:
     """Compara la versión instalada con la de GitHub y, si hay una nueva, la instala de forma segura:
     copia de la base de datos → código nuevo → dependencias (si han cambiado) → migraciones. Si algo falla,
-    vuelve al código anterior y la web sigue funcionando con él."""
+    vuelve al código anterior y la web sigue funcionando con él. Nunca pisa trabajo local: solo avanza si la
+    versión instalada es un antecedente de la de GitHub, en la rama configurada y sin cambios a mano.
+    ``antes_de_instalar``: se llama antes de tocar las dependencias (el gestor para la web en Windows, que no deja
+    sustituir ficheros en uso)."""
     cfg = c.leer_config()
     rama = cfg.get("rama") or "main"
     res: dict = {"comprobado": c.ahora(), "rama": rama}
     if not (c.APP_DIR / ".git").exists():
         res.update(ok=False, error="Esta carpeta no es un repositorio git: no se puede actualizar sola.")
         return res
-    with _Cerrojo("actualizando.lock") as lock:
+    with c.Cerrojo(c.CERROJO_ACTUALIZACION) as lock:
         if lock is None:
             return {**res, "ok": False, "error": "Ya hay una actualización en curso."}
         try:
-            r = c.git("fetch", "--quiet", "--depth", "1", "origin", rama, autenticado=True)
-        except (OSError, subprocess.SubprocessError) as exc:
-            r = subprocess.CompletedProcess([], 1, "", str(exc))
-        if r.returncode != 0:
-            msg = (r.stderr or "").strip().splitlines()[-1:] or ["sin conexión"]
-            sin_token = not c.leer_token_github()
-            res.update(ok=False, error="No se pudo consultar GitHub: " + msg[0]
-                       + (" (falta el token de GitHub de solo lectura)" if sin_token else ""))
-            c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultimo_error": res["error"]})
-            return res
-        local = c.git("rev-parse", "HEAD").stdout.strip()
-        remota = c.git("rev-parse", "FETCH_HEAD").stdout.strip()
-        res.update(version_instalada=local[:7], version_github=remota[:7])
-        if local == remota:
-            res.update(ok=True, actualizada=False, hay_actualizacion=False, mensaje="Ya tienes la última versión.")
-            c.guardar_estado({"ultima_comprobacion": res["comprobado"], "version": local[:7],
-                              "actualizacion_disponible": False, "ultimo_error": ""})
-            return res
-        res["hay_actualizacion"] = True
-        if solo_comprobar:
-            res.update(ok=True, actualizada=False, mensaje=f"Hay una versión nueva ({remota[:7]}).")
-            c.guardar_estado({"ultima_comprobacion": res["comprobado"], "actualizacion_disponible": True})
-            return res
-        if c.git("status", "--porcelain", "--untracked-files=no").stdout.strip():
-            res.update(ok=False, actualizada=False,
-                       error="Hay cambios hechos a mano en el código; no actualizo para no perderlos.")
-            c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultimo_error": res["error"],
-                              "actualizacion_disponible": True})
-            return res
-
-        c.log(f"Actualizando {local[:7]} → {remota[:7]}")
-        copia = _flask("db-backup", timeout=300)
-        if copia.returncode != 0:
-            c.log("Aviso: no se pudo hacer la copia previa: " + (copia.stderr or copia.stdout).strip()[-300:])
-        req_antes = _hash(c.APP_DIR / "requirements.txt")
-        c.git("reset", "--hard", "--quiet", "FETCH_HEAD")
-        req_cambiado = _hash(c.APP_DIR / "requirements.txt") != req_antes
-        paso = "dependencias"
-        try:
-            if req_cambiado:
-                pip = _pip_install()
-                if pip.returncode != 0:
-                    raise RuntimeError(pip.stderr.strip()[-500:])
-            paso = "base de datos"
-            up = _flask("db", "upgrade")
-            if up.returncode != 0:
-                raise RuntimeError((up.stderr or up.stdout).strip()[-500:])
-        except Exception as exc:  # noqa: BLE001
-            c.git("reset", "--hard", "--quiet", local)       # vuelta a la versión que funcionaba
-            if req_cambiado:
-                _pip_install()                                # las dependencias de la versión anterior
-            res.update(ok=False, actualizada=False, error=f"Falló la actualización ({paso}); sigues con la "
-                       f"versión anterior. Detalle: {exc}")
+            return _actualizar(res, rama, solo_comprobar, antes_de_instalar)
+        except Exception as exc:  # noqa: BLE001 — el gestor no puede caerse por una actualización
+            res.update(ok=False, actualizada=False, error=f"Error inesperado al actualizar: {exc}")
             c.log(res["error"])
             c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultimo_error": res["error"]})
             return res
-        res.update(ok=True, actualizada=True, mensaje=f"Actualizada de {local[:7]} a {remota[:7]}.")
-        c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultima_actualizacion": res["comprobado"],
-                          "version": remota[:7], "actualizacion_disponible": False, "ultimo_error": ""})
-        (c.ga_home() / FLAG_REINICIO).write_text(c.ahora(), encoding="utf-8")   # el gestor reinicia la web
-        c.log(res["mensaje"])
+
+
+def _actualizar(res: dict, rama: str, solo_comprobar: bool, antes_de_instalar) -> dict:
+    info = consultar_github(rama)
+    if info["estado"] in {"sin_conexion", "bloqueada"} and "local" not in info:
+        res.update(ok=False, actualizada=False, error=info["motivo"])
+        c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultimo_error": res["error"]})
         return res
+    local, remota = info["local"], info["remota"]
+    res.update(version_instalada=local[:7], version_github=remota[:7])
+    if info["estado"] == "al_dia":
+        res.update(ok=True, actualizada=False, hay_actualizacion=False, mensaje="Ya tienes la última versión.")
+        c.guardar_estado({"ultima_comprobacion": res["comprobado"], "version": local[:7],
+                          "actualizacion_disponible": False, "ultimo_error": ""})
+        return res
+    res["hay_actualizacion"] = True
+    if info["estado"] == "bloqueada":
+        res.update(ok=False, actualizada=False, error=info["motivo"])
+        c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultimo_error": res["error"],
+                          "actualizacion_disponible": True})
+        return res
+    if solo_comprobar:
+        res.update(ok=True, actualizada=False, mensaje=f"Hay una versión nueva ({remota[:7]}).")
+        c.guardar_estado({"ultima_comprobacion": res["comprobado"], "actualizacion_disponible": True})
+        return res
+
+    c.log(f"Actualizando {local[:7]} → {remota[:7]}")
+    try:
+        copia = _flask("db-backup", timeout=300)
+        if copia.returncode != 0:
+            c.log("Aviso: no se pudo hacer la copia previa: " + (copia.stderr or copia.stdout).strip()[-300:])
+    except (OSError, subprocess.SubprocessError) as exc:
+        c.log(f"Aviso: no se pudo hacer la copia previa: {exc}")
+    req_antes = _hash(c.APP_DIR / "requirements.txt")
+    req_cambiado = False
+    paso = "código"
+    try:
+        r = c.git("reset", "--hard", "--quiet", remota)
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or "").strip()[-300:])
+        req_cambiado = _hash(c.APP_DIR / "requirements.txt") != req_antes
+        if antes_de_instalar is not None:
+            antes_de_instalar()
+        paso = "dependencias"
+        if req_cambiado:
+            pip = _pip_install()
+            if pip.returncode != 0:
+                raise RuntimeError(pip.stderr.strip()[-500:])
+        paso = "base de datos"
+        up = _flask("db", "upgrade")
+        if up.returncode != 0:
+            raise RuntimeError((up.stderr or up.stdout).strip()[-500:])
+    except Exception as exc:  # noqa: BLE001
+        try:
+            c.git("reset", "--hard", "--quiet", local)       # vuelta a la versión que funcionaba
+            if req_cambiado:
+                _pip_install()                                # las dependencias de la versión anterior
+        except (OSError, subprocess.SubprocessError) as exc2:
+            c.log(f"No se pudo volver del todo a la versión anterior: {exc2}")
+        res.update(ok=False, actualizada=False, error=f"Falló la actualización ({paso}); sigues con la "
+                   f"versión anterior. Detalle: {exc}")
+        c.log(res["error"])
+        c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultimo_error": res["error"]})
+        return res
+    res.update(ok=True, actualizada=True, mensaje=f"Actualizada de {local[:7]} a {remota[:7]}.")
+    c.guardar_estado({"ultima_comprobacion": res["comprobado"], "ultima_actualizacion": res["comprobado"],
+                      "version": remota[:7], "actualizacion_disponible": False, "ultimo_error": ""})
+    (c.ga_home() / FLAG_REINICIO).write_text(c.ahora(), encoding="utf-8")   # el gestor reinicia la web
+    c.log(res["mensaje"])
+    return res
+
+
+def descargar() -> int:
+    """Para los instaladores, al repetir la instalación: trae la última versión del código si se puede sin perder
+    nada (lo demás, dependencias y base de datos, lo hace el instalador). Solo biblioteca estándar."""
+    rama = os.environ.get("GA_RAMA") or c.leer_config().get("rama") or "main"
+    with c.Cerrojo(c.CERROJO_ACTUALIZACION) as lock:
+        if lock is None:
+            print("Hay una actualización en curso: sigo con la versión que hay.")
+            return 0
+        info = consultar_github(rama)
+        if info["estado"] == "nueva":
+            r = c.git("reset", "--hard", "--quiet", info["remota"])
+            if r.returncode != 0:
+                print("No se pudo poner la versión nueva: " + (r.stderr or "").strip()[-300:])
+                return 1
+            print(f"Actualizada a la última versión ({info['remota'][:7]}).")
+        elif info["estado"] == "al_dia":
+            print(f"Ya tenías la última versión ({info['local'][:7]}).")
+        else:
+            print(info["motivo"] + " Sigo con la versión que hay.")
+    return 0
 
 
 # =================================================================================================================
@@ -380,7 +444,10 @@ def actualizar(solo_comprobar: bool = False) -> dict:
 def avisos(notificar: bool = False) -> dict:
     kw = {"creationflags": 0x08000000} if c.ES_WINDOWS else {}
     args = [c.python_app(), str(c.APP_DIR / "local" / "avisos.py"), "--json"] + (["--notificar"] if notificar else [])
-    r = subprocess.run(args, cwd=str(c.APP_DIR), capture_output=True, text=True, timeout=300, **kw)  # noqa: S603
+    try:
+        r = subprocess.run(args, cwd=str(c.APP_DIR), capture_output=True, text=True, timeout=300, **kw)  # noqa: S603
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"ok": False, "error": str(exc)}
     try:
         return json.loads(r.stdout)
     except ValueError:
@@ -401,27 +468,45 @@ def _pidfile() -> Path:
 
 
 def _otro_gestor() -> int:
+    """PID del gestor en marcha (otro proceso), -1 si lo hay pero no se sabe su PID, 0 si no lo hay. Lo que cuenta es
+    el cerrojo del sistema, no el fichero: un PID antiguo puede ser hoy de otro programa."""
+    if not c.gestor_en_marcha():
+        return 0
     try:
         pid = int(_pidfile().read_text().strip())
     except (OSError, ValueError):
-        return 0
-    return pid if pid != os.getpid() and c.pid_vivo(pid) else 0
+        return -1
+    return pid if pid != os.getpid() else 0
 
 
-def arrancar(gestionado: bool = False) -> int:
+def arrancar(gestionado: bool = False, tras_reinicio: bool = False) -> int:
     """Proceso que se lanza al iniciar sesión. Se queda en marcha y:
     1. busca actualizaciones en GitHub (si están activadas) antes de arrancar la web;
     2. arranca la web local (waitress en 127.0.0.1) y la vuelve a levantar si se cae;
     3. una vez al día, a la hora elegida (o al encender si ya ha pasado), lanza los avisos de plazos;
-    4. cada 24 h vuelve a buscar actualizaciones; tras instalar una, se reinicia con el código nuevo."""
-    if _otro_gestor():
-        c.log("El gestor ya está en marcha.")
-        return 0
-    if c.servidor_activo():
-        c.log("Ya hay una web local respondiendo en " + c.url_base() + ": no arranco otra.")
-        return 0
-    (c.ga_home() / "logs").mkdir(parents=True, exist_ok=True)
-    _pidfile().write_text(str(os.getpid()))
+    4. cada 24 h vuelve a buscar actualizaciones; tras instalar una, se reinicia con el código nuevo.
+    Solo puede haber uno: el que tiene el cerrojo del sistema «gestor.lock» (se suelta solo si el proceso muere)."""
+    cerrojo = c.Cerrojo(c.CERROJO_GESTOR)
+    fin = time.time() + (30 if tras_reinicio else 3)      # tras reiniciarse, el anterior tarda un poco en soltarlo
+    while not cerrojo.adquirir():
+        if time.time() > fin:
+            c.log("El gestor ya está en marcha.")
+            return 0
+        time.sleep(0.5)
+    try:
+        (c.ga_home() / "logs").mkdir(parents=True, exist_ok=True)
+        _pidfile().write_text(str(os.getpid()))
+        return _supervisar(gestionado)
+    finally:
+        try:
+            if _pidfile().read_text().strip() == str(os.getpid()):
+                _pidfile().unlink()
+        except OSError:
+            pass
+        cerrojo.soltar()
+
+
+def _supervisar(gestionado: bool) -> int:
     parar = {"si": False}
 
     def _senal(*_):
@@ -431,56 +516,80 @@ def arrancar(gestionado: bool = False) -> int:
     signal.signal(signal.SIGINT, _senal)
 
     cfg = c.leer_config()
+    if (c.APP_DIR / ".env").exists():
+        try:      # la dirección de la web sigue al puerto configurado aunque se haya cambiado a mano
+            escribir_env(int(cfg["puerto"]))
+        except (OSError, ValueError) as exc:
+            c.log(f"No se pudo revisar .env: {exc}")
     if cfg.get("actualizacion_automatica", True):
         res = actualizar()
         c.log("Actualización al arrancar: " + (res.get("mensaje") or res.get("error") or ""))
         if res.get("actualizada"):
             (c.ga_home() / FLAG_REINICIO).unlink(missing_ok=True)
             return _reiniciarse(gestionado)
-    puerto = int(cfg["puerto"])
-    if c.puerto_ocupado(puerto) and not c.servidor_activo():
-        c.log(f"El puerto {puerto} lo usa otra aplicación. Cambia «puerto» en {c.ga_home() / 'config.json'}.")
+    (c.ga_home() / FLAG_REINICIO).unlink(missing_ok=True)   # este proceso ya arranca con el código del disco
     hijo = None
+    ajena = False
     fallos = 0
     proxima_actualizacion = time.time() + 24 * 3600
     inicio = time.time()
+
+    def _parar_web():
+        _parar_hijo(hijo)
+
     try:
         while not parar["si"]:
-            if hijo is None or hijo.poll() is not None:
-                if hijo is not None:
-                    fallos += 1
-                    c.log(f"La web local se ha parado (código {hijo.returncode}); la vuelvo a arrancar.")
-                    time.sleep(min(60, 5 * fallos))
-                log = open(c.ga_home() / "logs" / "servidor.log", "a", encoding="utf-8")  # noqa: SIM115
-                kw = {"creationflags": 0x08000000} if c.ES_WINDOWS else {}
-                hijo = subprocess.Popen(_orden_servidor(), cwd=str(c.APP_DIR), stdout=log, stderr=log,  # noqa: S603
-                                        stdin=subprocess.DEVNULL, **kw)
-                c.log(f"Web local en {c.url_base()} (pid {hijo.pid}).")
-            if (c.ga_home() / FLAG_REINICIO).exists():
-                (c.ga_home() / FLAG_REINICIO).unlink(missing_ok=True)
-                c.log("Versión nueva instalada: reinicio para usarla.")
-                _parar_hijo(hijo)
-                return _reiniciarse(gestionado)
-            # avisos: una vez al día, a partir de la hora elegida (o 1 minuto después de arrancar si ya pasó)
-            cfg = c.leer_config()
-            av = cfg.get("avisos") or {}
-            hoy = date.today().isoformat()
-            if av.get("activados", True) and c.leer_estado().get("avisos_ultimo_dia") != hoy and \
-                    datetime.now().hour >= int(av.get("hora", 9)) and time.time() - inicio > 60:
-                res = avisos(notificar=True)
-                c.guardar_estado({"avisos_ultimo_dia": hoy})
-                c.log(f"Avisos del día: {len(res.get('avisos', []))} ({res.get('notificados', 0)} notificados).")
-            if cfg.get("actualizacion_automatica", True) and time.time() > proxima_actualizacion:
-                proxima_actualizacion = time.time() + 24 * 3600
-                res = actualizar()
-                c.log("Actualización diaria: " + (res.get("mensaje") or res.get("error") or ""))
+            try:
+                if hijo is None or hijo.poll() is not None:
+                    if hijo is None and c.servidor_activo():
+                        # Una web que no es de este gestor (p. ej. la de uno anterior que se cerró de golpe): se usa
+                        # y se arranca la nuestra cuando deje de responder.
+                        if not ajena:
+                            c.log("Ya hay una web local respondiendo en " + c.url_base() + ": la vigilo.")
+                        ajena = True
+                    else:
+                        if hijo is not None:
+                            fallos += 1
+                            c.log(f"La web local se ha parado (código {hijo.returncode}); la vuelvo a arrancar.")
+                            time.sleep(min(60, 5 * fallos))
+                        puerto = int(c.leer_config()["puerto"])
+                        if c.puerto_ocupado(puerto) and not c.servidor_activo():
+                            c.log(f"El puerto {puerto} lo usa otra aplicación. Cambia «puerto» en "
+                                  f"{c.ga_home() / 'config.json'} (o díselo a Claude) y reinicia el ordenador.")
+                        log = open(c.ga_home() / "logs" / "servidor.log", "a", encoding="utf-8")  # noqa: SIM115
+                        kw = {"creationflags": 0x08000000} if c.ES_WINDOWS else {}
+                        hijo = subprocess.Popen(_orden_servidor(), cwd=str(c.APP_DIR), stdout=log,  # noqa: S603
+                                                stderr=log, stdin=subprocess.DEVNULL, **kw)
+                        log.close()
+                        ajena = False
+                        c.log(f"Web local en {c.url_base()} (pid {hijo.pid}).")
+                if (c.ga_home() / FLAG_REINICIO).exists():
+                    (c.ga_home() / FLAG_REINICIO).unlink(missing_ok=True)
+                    c.log("Versión nueva instalada: reinicio para usarla.")
+                    _parar_hijo(hijo)
+                    return _reiniciarse(gestionado)
+                # avisos: una vez al día, a partir de la hora elegida (o 1 minuto después de arrancar si ya pasó)
+                cfg = c.leer_config()
+                av = cfg.get("avisos") or {}
+                hoy = date.today().isoformat()
+                if av.get("activados", True) and c.leer_estado().get("avisos_ultimo_dia") != hoy and \
+                        datetime.now().hour >= int(av.get("hora", 9)) and time.time() - inicio > 60:
+                    c.guardar_estado({"avisos_ultimo_dia": hoy})
+                    res = avisos(notificar=True)
+                    c.log(f"Avisos del día: {len(res.get('avisos', []))} ({res.get('notificados', 0)} notificados)"
+                          + (f" · error: {res['error']}" if res.get("error") else "."))
+                if cfg.get("actualizacion_automatica", True) and time.time() > proxima_actualizacion:
+                    proxima_actualizacion = time.time() + 24 * 3600
+                    res = actualizar(antes_de_instalar=_parar_web if c.ES_WINDOWS else None)
+                    c.log("Actualización diaria: " + (res.get("mensaje") or res.get("error") or ""))
+            except Exception as exc:  # noqa: BLE001 — un fallo puntual no puede dejar sin web al usuario
+                c.log(f"Error en el gestor (sigo en marcha): {exc!r}")
             for _ in range(30):                                   # revisa cada 30 s; responde rápido a «parar»
                 if parar["si"]:
                     break
                 time.sleep(1)
     finally:
         _parar_hijo(hijo)
-        _pidfile().unlink(missing_ok=True)
     return 0
 
 
@@ -494,30 +603,34 @@ def _parar_hijo(hijo) -> None:
 
 
 def _reiniciarse(gestionado: bool) -> int:
-    _pidfile().unlink(missing_ok=True)
     args = [str(c.venv_python(ventana=False) if c.ES_WINDOWS else c.python_app()),
-            str(c.APP_DIR / "local" / "gestor.py"), "arrancar"] + (["--gestionado"] if gestionado else [])
+            str(c.APP_DIR / "local" / "gestor.py"), "arrancar", "--tras-reinicio"] + \
+        (["--gestionado"] if gestionado else [])
     if c.ES_WINDOWS:
-        c.lanzar_en_segundo_plano(args)
+        c.lanzar_en_segundo_plano(args)     # el nuevo espera a que este suelte el cerrojo
         return 0
-    os.execv(args[0], args)   # mismo proceso (systemd y launchd lo siguen viendo), código nuevo
-    return 0
+    os.execv(args[0], args)   # mismo proceso (systemd y launchd lo siguen viendo), código nuevo; el cerrojo se suelta
+    return 0                  # al hacer exec (los ficheros de Python no se heredan) y lo coge el nuevo
 
 
 def parar() -> dict:
-    pid = _otro_gestor()
-    if pid:
-        if c.ES_WINDOWS:
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
-        else:
-            os.kill(pid, signal.SIGTERM)
-        for _ in range(20):
-            if not c.pid_vivo(pid):
-                break
-            time.sleep(0.5)
     if not c.ES_MAC and not c.ES_WINDOWS and autoarranque_instalado().endswith(".service"):
         subprocess.run(["systemctl", "--user", "stop", f"{SERVICIO}.service"], capture_output=True)
-    return {"parado": not c.servidor_activo()}
+    pid = _otro_gestor()
+    if pid > 0:
+        try:
+            if c.ES_WINDOWS:
+                subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                               creationflags=0x08000000)
+            else:
+                os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        for _ in range(40):
+            if not c.gestor_en_marcha():
+                break
+            time.sleep(0.5)
+    return {"parado": not c.servidor_activo(), "gestor_en_marcha": c.gestor_en_marcha()}
 
 
 # =================================================================================================================
@@ -560,10 +673,18 @@ def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool
         c.carpeta_documentos().mkdir(parents=True, exist_ok=True)
 
         c.progreso_instalacion("Base de datos", paso=5, total=total + 3)
+        if any((c.APP_DIR / "instance").glob("*.db")):      # reinstalación: copia antes de migrar
+            try:
+                _flask("db-backup", timeout=300)
+            except (OSError, subprocess.SubprocessError):
+                pass
         up = _flask("db", "upgrade")
         if up.returncode != 0:
             raise RuntimeError("No se pudo crear la base de datos:\n" + (up.stderr or up.stdout)[-1500:])
         print("· Base de datos lista.")
+        if c.gestor_en_marcha() and not c.ES_MAC:
+            # Reinstalación con la app en marcha: el gestor se reinicia con el código nuevo (en macOS lo hace launchd).
+            (c.ga_home() / FLAG_REINICIO).write_text(c.ahora(), encoding="utf-8")
         v = c.version_actual()
         c.guardar_estado({"version": v, "instalada": c.ahora()})
 
@@ -582,8 +703,7 @@ def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool
         ok = c.asegurar_servidor(espera=60)
         print(f"· Web local: {c.url_base()} ({'en marcha' if ok else 'no responde todavía: mira los logs'})")
         if abrir and ok:
-            sin_cuenta = _sin_cuenta()
-            c.abrir_url(c.url_base() + ("/setup" if sin_cuenta else "/"))
+            c.abrir_url(c.url_base() + (_ruta_alta() if _sin_cuenta() else "/"))
         c.progreso_instalacion("Terminada", estado="ok", paso=total + 3, total=total + 3, mensaje=(
             f"Gestión Autónomos instalada en {c.APP_DIR} (versión {v}). Web: {c.url_base()}"))
         return 0
@@ -591,6 +711,15 @@ def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool
         c.progreso_instalacion("Error", estado="error", mensaje=str(exc))
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
+
+
+def _ruta_alta() -> str:
+    """Alta de la cuenta con el nombre y el e-mail ya escritos si Claude se los ha pedido antes de instalar."""
+    from urllib.parse import urlencode
+
+    datos = {k: os.environ.get(v, "").strip() for k, v in (("nombre", "GA_NOMBRE"), ("email", "GA_EMAIL"))}
+    datos = {k: v for k, v in datos.items() if v}
+    return "/setup" + ("?" + urlencode(datos) if datos else "")
 
 
 def _sin_cuenta() -> bool:
@@ -620,10 +749,12 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--no-abrir", action="store_true")
     s = sub.add_parser("arrancar")
     s.add_argument("--gestionado", action="store_true", help="lo lanza systemd o launchd")
+    s.add_argument("--tras-reinicio", action="store_true", help=argparse.SUPPRESS)
     sub.add_parser("servidor")
     sub.add_parser("parar")
     s = sub.add_parser("actualizar")
     s.add_argument("--comprobar", action="store_true")
+    sub.add_parser("descargar")
     s = sub.add_parser("avisos")
     s.add_argument("--notificar", action="store_true")
     sub.add_parser("estado")
@@ -639,7 +770,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.orden == "instalar":
         return instalar(not a.sin_claude_desktop, not a.sin_autoarranque, not a.no_abrir)
     if a.orden == "arrancar":
-        return arrancar(a.gestionado)
+        return arrancar(a.gestionado, a.tras_reinicio)
+    if a.orden == "descargar":
+        return descargar()
     if a.orden == "servidor":
         return subprocess.call(_orden_servidor(), cwd=str(c.APP_DIR))  # noqa: S603
     if a.orden == "parar":

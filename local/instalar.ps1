@@ -16,13 +16,15 @@
 #  o lo lanza la extensión de Claude Desktop (local\claude-extension), sin preguntas.
 #
 #  VARIABLES (opcionales): GA_DIR, GA_GITHUB_TOKEN, GA_RAMA, GA_PUERTO, GA_DIAS_AVISO, GA_DESDE_EXTENSION,
-#  GA_NO_INTERACTIVO, GA_NO_ABRIR (las mismas que instalar.sh).
+#  GA_NO_INTERACTIVO, GA_NO_ABRIR, GA_NOMBRE, GA_EMAIL (las mismas que instalar.sh).
 #  Se puede volver a ejecutar: actualiza y repara sin tocar tus datos (instance\ y .env).
 #  Compatible con Windows PowerShell 5.1 (el que trae Windows). Guardado en UTF-8 con BOM.
 # =============================================================================
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }   # sin consola (desde la extensión) no hay que
+# Windows PowerShell 5.1 puede usar TLS 1.0 por defecto: GitHub y astral.sh exigen TLS 1.2
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
 function Valor($nombre, $defecto) {
   $v = [Environment]::GetEnvironmentVariable($nombre)
@@ -67,6 +69,13 @@ function Fallo($t) {
 function Refrescar-Path {
   $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
               [Environment]::GetEnvironmentVariable('Path', 'User')
+}
+function Salida($exe, [string[]]$argumentos) {
+  # Primera línea de lo que escribe un programa por stdout ('' si falla), sin que stderr pare el instalador.
+  $ErrorActionPreference = 'Continue'
+  try { $o = & $exe @argumentos 2>$null } catch { return '' }
+  if ($LASTEXITCODE -ne 0 -or $null -eq $o) { return '' }
+  return ([string]@($o)[0]).Trim()
 }
 function Ejecutar($exe, [string[]]$argumentos) {
   # Ejecuta un programa, guarda su salida en el registro y devuelve el código de salida. En Windows PowerShell 5.1
@@ -122,7 +131,8 @@ function Buscar-Python {
   if ($py) {
     foreach ($v in @('-3.13', '-3.12', '-3.11', '-3.10')) {
       if (Python-Valido $py.Source @($v)) {
-        return (& $py.Source $v -c 'import sys; print(sys.executable)').Trim()
+        $exe = Salida $py.Source @($v, '-c', 'import sys; print(sys.executable)')
+        if ($exe) { return $exe }
       }
     }
   }
@@ -154,7 +164,8 @@ if (-not $Py) {
     Invoke-RestMethod 'https://astral.sh/uv/install.ps1' | Invoke-Expression
   }
   if ((Ejecutar $Uv @('python', 'install', '3.12')) -ne 0) { Fallo 'No se pudo instalar Python. Instálalo desde https://www.python.org y repite.' }
-  $Py = (& $Uv python find 3.12).Trim()
+  $Py = Salida $Uv @('python', 'find', '3.12')
+  if (-not $Py) { Fallo 'No se pudo instalar Python. Instálalo desde https://www.python.org y repite.' }
 }
 Ok ("Python: $Py")
 
@@ -173,30 +184,42 @@ if (-not $Token -and $Interactivo -and -not (Test-Path (Join-Path $GaDir '.git')
   $seguro = Read-Host '    Token (no se verá; Intro para probar sin token)' -AsSecureString
   $Token = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro))
 }
-$GitAuth = @()
-if ($Token -and $RepoUrl.StartsWith('https://github.com/')) {
-  $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$Token"))
-  $GitAuth = @('-c', "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic")
-}
 $env:GIT_TERMINAL_PROMPT = '0'
 if (Test-Path (Join-Path $GaDir '.git')) {
-  $cambios = (& $Git -C $GaDir status --porcelain --untracked-files=no) -join ''
-  if ($cambios) { Info "Hay cambios hechos a mano en ${GaDir}: no descargo nada para no perderlos." }
-  elseif ((Ejecutar $Git ($GitAuth + @('-C', $GaDir, 'fetch', '--quiet', '--depth', '1', 'origin', $Rama))) -eq 0) {
-    Ejecutar $Git @('-C', $GaDir, 'reset', '--hard', '--quiet', 'FETCH_HEAD') | Out-Null
-    Ok ('Actualizada a la última versión (' + (& $Git -C $GaDir rev-parse --short HEAD) + ').')
-  } else { Info 'No se pudo consultar GitHub (sin conexión o sin token): sigo con la versión que hay.' }
+  # Ya instalada: trae la versión nueva solo si se puede sin perder nada (rama configurada, sin commits propios ni
+  # cambios a mano). Lo hace el gestor de la app (solo necesita Python, no el entorno virtual).
+  $env:GA_GITHUB_TOKEN = $Token; $env:GA_RAMA = $Rama
+  $ErrorActionPreference = 'Continue'
+  $salida = & $Py (Join-Path $GaDir 'local\gestor.py') 'descargar' 2>&1
+  $codigo = $LASTEXITCODE
+  $ErrorActionPreference = 'Stop'
+  $env:GA_GITHUB_TOKEN = $null
+  foreach ($l in $salida) { Info "$l" }
+  if ($codigo -ne 0) { Info 'No se pudo comprobar si hay una versión nueva: sigo con la que hay.' }
 } elseif ((Test-Path $GaDir) -and (Get-ChildItem $GaDir -Force | Select-Object -First 1)) {
   Fallo "$GaDir ya existe y no es una instalación de la app. Elige otra carpeta (GA_DIR) o vacíala."
 } else {
-  $r = Ejecutar $Git ($GitAuth + @('clone', '--quiet', '--depth', '1', '--branch', $Rama, $RepoUrl, $GaDir))
+  $GitAuth = @()
+  if ($Token -and $RepoUrl.StartsWith('https://github.com/')) {
+    $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$Token"))
+    $v = [regex]::Match((Salida $Git @('--version')), '(\d+)\.(\d+)')
+    if ($v.Success -and ([int]$v.Groups[1].Value -gt 2 -or ([int]$v.Groups[1].Value -eq 2 -and [int]$v.Groups[2].Value -ge 31))) {
+      # En variables de entorno (no en la línea de órdenes): otros usuarios del equipo no lo ven
+      $env:GIT_CONFIG_COUNT = '1'; $env:GIT_CONFIG_KEY_0 = 'http.https://github.com/.extraheader'
+      $env:GIT_CONFIG_VALUE_0 = "AUTHORIZATION: basic $basic"
+    } else {
+      $GitAuth = @('-c', "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic")
+    }
+  }
+  $r = Ejecutar $Git ($GitAuth + @('clone', '--quiet', '--branch', $Rama, $RepoUrl, $GaDir))
+  $env:GIT_CONFIG_COUNT = $null; $env:GIT_CONFIG_KEY_0 = $null; $env:GIT_CONFIG_VALUE_0 = $null
+  $GitAuth = @(); $basic = $null
   if ($r -ne 0) {
     Fallo ('No se pudo descargar el repositorio. Si es privado, hace falta un token de GitHub de solo lectura ' +
            '(en Claude Desktop: Configuración → Extensiones → Gestión Autónomos → Token de GitHub).')
   }
-  Ok ('Descargada en ' + $GaDir + ' (' + (& $Git -C $GaDir rev-parse --short HEAD) + ').')
+  Ok ('Descargada en ' + $GaDir + ' (' + (Salida $Git @('-C', $GaDir, 'rev-parse', '--short', 'HEAD')) + ').')
 }
-$GitAuth = @(); $basic = $null
 
 # =============================================================================
 Paso 'Entorno de Python y dependencias' 3 'Instalando dependencias (2-4 minutos la primera vez).'
@@ -224,7 +247,9 @@ $code = Ejecutar $VenvPy $argsGestor
 $env:GA_GITHUB_TOKEN = $null; $Token = $null
 if ($code -ne 0) { Fallo 'La configuración final ha fallado.' }
 
-$Puerto = (& $VenvPy -c 'from local import comun; print(comun.leer_config()["puerto"])').Trim()
+# Sin comillas dobles dentro del código: Windows PowerShell 5.1 se las quitaría al pasárselo a Python
+$Puerto = Salida $VenvPy @('-c', "from local import comun; print(comun.leer_config().get('puerto', 8710))")
+if (-not $Puerto) { $Puerto = '8710' }
 Escribir ''
 Escribir '  Gestión Autónomos está instalada en tu ordenador.'
 Escribir ''

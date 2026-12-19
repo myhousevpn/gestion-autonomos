@@ -418,14 +418,59 @@ def _resultado(data, aviso: str = "") -> dict:
     return out
 
 
+def _salida_protocolo():
+    """El canal JSON-RPC es el fd 1. En macOS y Linux se aparta a un descriptor propio (que no heredan los procesos
+    hijos) y el fd 1 pasa a ser stderr: así nada que escriba un programa lanzado desde aquí (el navegador al abrir una
+    URL, git…) puede colarse en el protocolo. Cualquier print de la app también va al registro."""
+    sys.stdout.flush()
+    if os.name == "nt":
+        salida = sys.stdout.buffer
+    else:
+        salida = open(os.dup(1), "wb")  # noqa: SIM115 — os.dup no es heredable
+        os.dup2(2, 1)
+    sys.stdout = sys.stderr
+    return salida
+
+
+def _mensajes(fd: int):
+    """Líneas de stdin leídas con os.read y un búfer propio: lo que aún no se ha leído se queda en la tubería del
+    sistema, que sobrevive a os.execv. Da (línea, quedan_datos_en_el_búfer)."""
+    buf = bytearray()
+    desde = 0
+    while True:
+        nl = buf.find(b"\n", desde)
+        if nl < 0:
+            desde = len(buf)
+            trozo = os.read(fd, 1 << 20)
+            if trozo:
+                buf += trozo
+                continue
+            if buf.strip():
+                yield bytes(buf), False
+            return
+        linea = bytes(buf[:nl])
+        del buf[:nl + 1]
+        desde = 0
+        yield linea, bool(buf)
+
+
 def main() -> int:
-    salida = sys.stdout.buffer
-    sys.stdout = sys.stderr      # cualquier print de la app va al registro, no rompe el protocolo
+    salida = _salida_protocolo()
+    fd_entrada = sys.stdin.fileno()
+    if os.name == "nt":
+        import msvcrt
+
+        msvcrt.setmode(fd_entrada, os.O_BINARY)
+    try:
+        if c.sincronizar_token_github():
+            c.log("Token de GitHub actualizado desde los ajustes de la extensión.")
+    except OSError:
+        pass
     servidor = ServidorLocal()
     if os.environ.get("GA_MCP_REINICIADO"):
         salida.write(b'{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n')
         salida.flush()
-    for linea in sys.stdin.buffer:
+    for linea, quedan in _mensajes(fd_entrada):
         linea = linea.strip()
         if not linea:
             continue
@@ -438,8 +483,10 @@ def main() -> int:
         if resp is not None:
             salida.write(json.dumps(resp, ensure_ascii=False, default=str).encode("utf-8") + b"\n")
             salida.flush()
-        if servidor.reiniciar_tras_responder and os.name != "nt":
+        # Reinicio con el código nuevo solo con el búfer vacío: lo pendiente sigue en la tubería tras os.execv.
+        if servidor.reiniciar_tras_responder and os.name != "nt" and not quedan:
             os.environ["GA_MCP_REINICIADO"] = "1"
+            salida.flush()
             os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
     return 0
 

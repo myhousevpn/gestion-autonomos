@@ -326,9 +326,9 @@ def abrir_en_el_ordenador(user, args):
     from local.mcp_local import resolver_ruta
 
     if args.get("url"):
-        url = str(args["url"])
-        if not url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
-            raise ToolError("Solo abro enlaces https:// o de la web local.")
+        url = str(args["url"]).strip()
+        if not url_permitida(url):
+            raise ToolError("Solo abro enlaces https:// o de la web local (http://127.0.0.1).")
         return {"url": url, "abierto": c.abrir_url(url)}
     path = resolver_ruta(args.get("ruta") or "gestion_autonomos")
     if not path.exists():
@@ -336,7 +336,35 @@ def abrir_en_el_ordenador(user, args):
             path.mkdir(parents=True, exist_ok=True)
         else:
             raise ToolError(f"No existe {path}.")
+    if path.is_dir():
+        if path.suffix.lower() in PAQUETES_EJECUTABLES:
+            raise ToolError("Eso es una aplicación, no una carpeta: no la abro.")
+    elif path.suffix.lower() not in EXT_ABRIBLES:
+        raise ToolError("Solo abro carpetas y documentos (PDF, imágenes, hojas de cálculo, texto, ZIP…), nunca "
+                        "programas ni accesos directos.")
     return {"ruta": str(path), "abierto": c.abrir_carpeta(path)}
+
+
+# Lo que se abre con su aplicación: documentos, nunca nada que se ejecute (exe, bat, lnk, app, command, html…).
+EXT_ABRIBLES = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".tif", ".tiff", ".csv", ".txt", ".xml",
+                ".json", ".xlsx", ".xls", ".ods", ".doc", ".docx", ".odt", ".zip", ".db"}
+PAQUETES_EJECUTABLES = {".app", ".bundle", ".pkg", ".mpkg", ".workflow", ".action", ".prefpane", ".command"}
+
+
+def url_permitida(url: str) -> bool:
+    """https:// a cualquier sitio, o http solo a la web local (sin usuario@ ni dominios que empiecen igual)."""
+    from urllib.parse import urlsplit
+
+    try:
+        u = urlsplit(url)
+        host = (u.hostname or "").lower()
+    except ValueError:
+        return False
+    if u.username is not None or u.password is not None or not host:
+        return False
+    if u.scheme == "https":
+        return True
+    return u.scheme == "http" and host in {"127.0.0.1", "localhost"}
 
 
 def preparar_presentacion_aeat(user, args):
@@ -385,7 +413,7 @@ _reg("abrir_aplicacion", "Abrir la web local en el navegador",
      "y configura el 2FA.",
      {"pantalla": {"type": "string", "enum": list(PANTALLAS)}, "ruta": {"type": "string",
                                                                         "description": "Ruta concreta, p. ej. /modelos"},
-      "nombre": {"type": "string"}, "email": {"type": "string"}}, abrir_aplicacion, open_world=True)
+      "nombre": {"type": "string"}, "email": {"type": "string"}}, abrir_aplicacion, write=True, open_world=True)
 _reg("actualizar_aplicacion", "Actualizar la aplicación desde GitHub",
      "Comprueba si hay una versión nueva en GitHub y la instala (copia de seguridad previa, dependencias y base de "
      "datos; si algo falla vuelve a la anterior). Con solo_comprobar=true solo mira. Ya se hace sola al encender el "
@@ -430,7 +458,7 @@ _reg("leer_archivo", "Leer un fichero del ordenador",
 _reg("abrir_en_el_ordenador", "Abrir un fichero, una carpeta o un enlace",
      "Abre un fichero o carpeta con su aplicación (ruta o alias: descargas, escritorio, documentos, "
      "gestion_autonomos) o un enlace https en el navegador del usuario (p. ej. la Sede de la AEAT).",
-     {"ruta": {"type": "string"}, "url": {"type": "string"}}, abrir_en_el_ordenador, open_world=True)
+     {"ruta": {"type": "string"}, "url": {"type": "string"}}, abrir_en_el_ordenador, write=True, open_world=True)
 _reg("preparar_presentacion_aeat", "Preparar la presentación de un modelo en la Sede de la AEAT",
      "Igual que guia_presentacion_aeat pero en este ordenador: guarda el fichero oficial en la carpeta de Gestión "
      "Autónomos (y la abre), y con abrir_sede=true abre la página de la Sede en el navegador del usuario (pídele "
@@ -439,4 +467,4 @@ _reg("preparar_presentacion_aeat", "Preparar la presentación de un modelo en la
       "periodo": {"type": "string", "description": "1T-4T, 0A (anual), 1P-3P (202), AL/MO/BA (036)"},
       "abrir_sede": {"type": "boolean"}, "abrir_carpeta": {"type": "boolean"},
       "datos_adicionales": {"type": "object"}}, preparar_presentacion_aeat,
-     required=["modelo", "ejercicio", "periodo"], open_world=True)
+     required=["modelo", "ejercicio", "periodo"], write=True, open_world=True)

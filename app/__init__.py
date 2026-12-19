@@ -183,6 +183,21 @@ def _register_guards(app: Flask) -> None:
     legal_endpoints = {"main.accept_terms", "main.terms", "main.privacy", "main.legal_notice"}
 
     @app.before_request
+    def _local_only_host():
+        """Instalación local: la web solo atiende a «127.0.0.1» o «localhost». Así una página de Internet no puede
+        usarla con un nombre propio que apunte a 127.0.0.1 (DNS rebinding), p. ej. para crear la cuenta antes que
+        el usuario."""
+        if not app.config.get("LOCAL_MODE"):
+            return None
+        host = (request.host or "").rsplit(":", 1)[0] if not (request.host or "").startswith("[") \
+            else (request.host or "").split("]")[0] + "]"
+        if host.lower() not in {"127.0.0.1", "localhost", "[::1]"}:
+            from flask import abort
+
+            abort(400)
+        return None
+
+    @app.before_request
     def _sane_date_params():
         """Un ejercicio «99999» o un mes «abc» en la URL no son un error del servidor: petición no válida."""
         from flask import abort

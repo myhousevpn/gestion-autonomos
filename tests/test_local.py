@@ -346,6 +346,148 @@ def test_actualizador_con_repositorio_de_prueba(tmp_path, monkeypatch):
     assert not res["ok"] and "versión anterior" in res["error"] and (app_dir / "VERSION").read_text() == "2"
 
 
+@pytest.mark.skipif(not shutil.which("git"), reason="sin git")
+def test_actualizador_nunca_pisa_trabajo_local(tmp_path, monkeypatch):
+    """Commits propios, otra rama o una copia «corta»: o actualiza sin perder nada, o no toca la carpeta."""
+    from local import comun as c
+    from local import gestor
+
+    def g(*a, cwd):
+        return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=cwd, check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    remoto = tmp_path / "remoto"
+    remoto.mkdir()
+    g("init", "-q", "-b", "main", cwd=remoto)
+    for n in ("1", "2"):
+        (remoto / "VERSION").write_text(n)
+        g("add", "-A", cwd=remoto)
+        g("commit", "-qm", "v" + n, cwd=remoto)
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(gestor, "_flask", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+
+    # 1. commits propios que no están en GitHub (por delante o divergentes): no se tocan
+    app_dir = tmp_path / "app"
+    subprocess.run(["git", "clone", "-q", str(remoto), str(app_dir)], check=True)
+    monkeypatch.setattr(c, "APP_DIR", app_dir)
+    (app_dir / "MIO").write_text("trabajo")
+    g("add", "-A", cwd=app_dir)
+    g("commit", "-qm", "mío", cwd=app_dir)
+    mio = g("rev-parse", "HEAD", cwd=app_dir)
+    res = gestor.actualizar()
+    assert not res["ok"] and "commits" in res["error"] and g("rev-parse", "HEAD", cwd=app_dir) == mio
+    (remoto / "VERSION").write_text("3")
+    g("commit", "-qam", "v3", cwd=remoto)
+    res = gestor.actualizar()
+    assert not res["ok"] and g("rev-parse", "HEAD", cwd=app_dir) == mio and (app_dir / "MIO").exists()
+    assert gestor.descargar() == 0 and g("rev-parse", "HEAD", cwd=app_dir) == mio       # el instalador, igual
+
+    # 2. otra rama: no se toca (aunque esté por detrás de main)
+    g("checkout", "-q", "-b", "desarrollo", "HEAD~1", cwd=app_dir)
+    antes = g("rev-parse", "HEAD", cwd=app_dir)
+    res = gestor.actualizar()
+    assert not res["ok"] and "rama" in res["error"]
+    assert g("rev-parse", "--abbrev-ref", "HEAD", cwd=app_dir) == "desarrollo"
+    assert g("rev-parse", "HEAD", cwd=app_dir) == antes
+
+    # 3. copia «corta» (git clone --depth 1): se completa y avanza con normalidad
+    corta = tmp_path / "corta"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{remoto}", str(corta)], check=True)
+    monkeypatch.setattr(c, "APP_DIR", corta)
+    (remoto / "VERSION").write_text("4")
+    g("commit", "-qam", "v4", cwd=remoto)
+    res = gestor.actualizar()
+    assert res["actualizada"] and (corta / "VERSION").read_text() == "4"
+    assert g("rev-parse", "--is-shallow-repository", cwd=corta) == "false"
+    # 4. y con cambios a mano en un fichero del repositorio, tampoco
+    (remoto / "VERSION").write_text("5")
+    g("commit", "-qam", "v5", cwd=remoto)
+    (corta / "VERSION").write_text("cambiado a mano")
+    res = gestor.actualizar()
+    assert not res["ok"] and "a mano" in res["error"] and (corta / "VERSION").read_text() == "cambiado a mano"
+
+
+def test_cerrojos_del_sistema(tmp_path, monkeypatch):
+    """Un solo gestor y una sola actualización; un PID antiguo no cuenta; el que no consigue el cerrojo no lo suelta."""
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    with c.Cerrojo(c.CERROJO_ACTUALIZACION) as primero:
+        assert primero is not None
+        with c.Cerrojo(c.CERROJO_ACTUALIZACION) as segundo:
+            assert segundo is None
+        assert c.cerrojo_ocupado(c.CERROJO_ACTUALIZACION)        # sigue siendo del primero
+        assert gestor.actualizar()["error"] == "Ya hay una actualización en curso."
+    assert not c.cerrojo_ocupado(c.CERROJO_ACTUALIZACION)
+
+    (tmp_path / "ga" / "gestor.pid").write_text(str(os.getppid()))   # un PID vivo que no es un gestor
+    assert not c.gestor_en_marcha() and gestor._otro_gestor() == 0
+    cerrojo = c.Cerrojo(c.CERROJO_GESTOR)
+    assert cerrojo.adquirir()
+    try:
+        assert c.gestor_en_marcha() and gestor.arrancar() == 0      # otro gestor: sale sin hacer nada
+    finally:
+        cerrojo.soltar()
+
+
+def test_env_sigue_al_puerto(tmp_path, monkeypatch):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "APP_DIR", tmp_path)
+    gestor.escribir_env(8710)
+    key = [ln for ln in (tmp_path / ".env").read_text().splitlines() if ln.startswith("SECRET_KEY=")][0]
+    assert gestor.escribir_env(8799).startswith("completado")
+    env = (tmp_path / ".env").read_text()
+    assert "PUBLIC_BASE_URL=http://127.0.0.1:8799" in env and "8710" not in env and key in env
+
+
+def test_lectura_de_stdin_sin_perder_mensajes_al_reiniciar():
+    """Lo que no se ha procesado se queda en la tubería (sobrevive a os.execv) y solo se reinicia con el búfer
+    vacío: «quedan» dice si hay más mensajes ya leídos."""
+    from local.mcp_local import _mensajes
+
+    r, w = os.pipe()
+    os.write(w, b'{"id":1}\n{"id":2}\n{"id":3}')
+    os.close(w)
+    try:
+        assert list(_mensajes(r)) == [(b'{"id":1}', True), (b'{"id":2}', True), (b'{"id":3}', False)]
+    finally:
+        os.close(r)
+
+
+def test_abrir_en_el_ordenador_solo_documentos_y_enlaces_seguros(srv, tmp_path):
+    from local.herramientas_locales import url_permitida
+
+    for nombre in ("factura.pdf", "programa.exe", "script.sh", "acceso.lnk", "pagina.html"):
+        (tmp_path / nombre).write_text("x")
+    (tmp_path / "Algo.app").mkdir()
+    assert sc(call(srv, "abrir_en_el_ordenador", {"ruta": str(tmp_path / "factura.pdf")}))["abierto"]
+    assert sc(call(srv, "abrir_en_el_ordenador", {"ruta": str(tmp_path)}))["abierto"]
+    for nombre in ("programa.exe", "script.sh", "acceso.lnk", "pagina.html", "Algo.app"):
+        assert call(srv, "abrir_en_el_ordenador", {"ruta": str(tmp_path / nombre)})["isError"], nombre
+    assert url_permitida("https://sede.agenciatributaria.gob.es/") and url_permitida("http://127.0.0.1:8710/modelos")
+    for url in ("http://127.0.0.1@evil.com/", "http://localhost.evil.com/", "http://evil.com", "file:///etc/passwd",
+                "javascript:alert(1)", "https://usuario:clave@example.com/"):
+        assert not url_permitida(url), url
+    tools = {t["name"]: t for t in rpc(srv, "tools/list")["result"]["tools"]}
+    for nombre in ("abrir_en_el_ordenador", "preparar_presentacion_aeat", "abrir_aplicacion"):
+        assert tools[nombre]["annotations"]["readOnlyHint"] is False, nombre
+    assert tools["buscar_archivos"]["annotations"]["readOnlyHint"] is True
+
+
+def test_web_local_solo_atiende_a_127_0_0_1(app, client, monkeypatch):
+    """DNS rebinding: un dominio de Internet que apunte a 127.0.0.1 no puede usar la web local."""
+    monkeypatch.setitem(app.config, "LOCAL_MODE", True)
+    assert client.get("/login", headers={"Host": "atacante.example:8710"}).status_code == 400
+    assert client.post("/setup", headers={"Host": "atacante.example"}, data={}).status_code == 400
+    for host in ("127.0.0.1:8710", "localhost:8710", "localhost"):
+        assert client.get("/login", headers={"Host": host}).status_code != 400, host
+    monkeypatch.setitem(app.config, "LOCAL_MODE", False)
+    assert client.get("/login", headers={"Host": "midominio.es"}).status_code != 400
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Instaladores y extensión de Claude Desktop
 # ---------------------------------------------------------------------------------------------------------------
@@ -360,6 +502,17 @@ def test_instalador_ps1_utf8_con_bom():
     text = raw.decode("utf-8-sig")
     assert "??" not in text.replace("'??'", ""), "Operadores de PowerShell 7 no disponibles en Windows PowerShell 5.1"
     assert "local\\gestor.py" in text or "local', 'gestor.py'" in text or "gestor.py" in text
+
+
+def test_instalador_ps1_sin_comillas_dobles_en_codigo_python():
+    """Windows PowerShell 5.1 quita las comillas dobles de los argumentos de programas externos: el código Python que
+    se pasa con -c no puede llevarlas."""
+    import re
+
+    texto = (LOCAL / "instalar.ps1").read_text(encoding="utf-8-sig")
+    for codigo in re.findall(r"'-c',\s*(\"[^\"]*\"|'[^']*')", texto):
+        assert '"' not in codigo[1:-1], codigo
+    assert '["puerto"]' not in texto
 
 
 @pytest.mark.skipif(not shutil.which("pwsh"), reason="sin PowerShell")

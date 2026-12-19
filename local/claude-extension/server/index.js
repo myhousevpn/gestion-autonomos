@@ -40,6 +40,7 @@ const GITHUB_TOKEN = conf('GA_GITHUB_TOKEN', '');
 const VENV_PY = WIN ? path.join(GA_DIR, '.venv', 'Scripts', 'python.exe') : path.join(GA_DIR, '.venv', 'bin', 'python');
 const MCP_LOCAL = path.join(GA_DIR, 'local', 'mcp_local.py');
 const PROGRESS = path.join(GA_HOME, 'instalacion.json');
+const INSTALLER_PID = path.join(GA_HOME, 'instalador.pid');
 const INSTALL_LOG = path.join(GA_HOME, 'logs', 'instalacion.log');
 
 function installed() {
@@ -147,6 +148,18 @@ async function cloudRequest(method, params) {
 let installer = null;
 let installerExit = null;
 
+// Una instalación lanzada antes de reiniciarse Claude Desktop (o la extensión, al cambiar un ajuste) sigue en marcha
+// por su cuenta: se reconoce por su PID y porque el progreso sigue «en_curso».
+function otherInstallRunning() {
+  const prog = readJson(PROGRESS);
+  if (!prog || prog.estado !== 'en_curso') return false;
+  let pid = 0;
+  try { pid = parseInt(fs.readFileSync(INSTALLER_PID, 'utf8'), 10); } catch (e) { return false; }
+  if (!pid) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+function installRunning() { return !!installer || otherInstallRunning(); }
+
 function which(cmd, args) {
   try {
     const r = spawnSync(cmd, args || ['--version'], { encoding: 'utf8', timeout: 15000, windowsHide: true });
@@ -172,7 +185,7 @@ function checkComputer() {
   const gitV = which('git');
   const pyV = findPython();
   const out = {
-    instalada: inst, instalacion_en_curso: !!installer, modo: CLOUD_URL ? 'nube' : 'local',
+    instalada: inst, instalacion_en_curso: installRunning(), modo: CLOUD_URL ? 'nube' : 'local',
     sistema: os.type() + ' ' + os.release() + ' (' + process.platform + ')', carpeta_aplicacion: GA_DIR,
     carpeta_configuracion: GA_HOME, git: gitV || 'no encontrado', python: pyV || 'no encontrado (3.10 o posterior)',
     token_github: GITHUB_TOKEN ? 'configurado' : 'no configurado', ultima_instalacion: prog,
@@ -194,7 +207,7 @@ function checkComputer() {
 }
 
 function startInstall(args) {
-  if (installer) return { en_curso: true, mensaje: 'La instalación ya está en marcha.', progreso: readJson(PROGRESS) };
+  if (installRunning()) return { en_curso: true, mensaje: 'La instalación ya está en marcha.', progreso: readJson(PROGRESS) };
   fs.mkdirSync(path.join(GA_HOME, 'logs'), { recursive: true });
   // El de la app ya instalada (el más reciente), el que va dentro del .mcpb o, en el repositorio, local/instalar.*
   const nombre = WIN ? 'instalar.ps1' : 'instalar.sh';
@@ -211,12 +224,18 @@ function startInstall(args) {
   if (puerto) env.GA_PUERTO = String(Math.round(+puerto)); else delete env.GA_PUERTO;
   if (dias !== '') env.GA_DIAS_AVISO = String(Math.round(+dias)); else delete env.GA_DIAS_AVISO;
   if (args.abrir_navegador === false) env.GA_NO_ABRIR = '1';
+  // Nombre y e-mail para dejar el alta de la cuenta rellena (la contraseña la escribe el usuario en la web)
+  if (args.nombre) env.GA_NOMBRE = String(args.nombre).slice(0, 120); else delete env.GA_NOMBRE;
+  if (args.email) env.GA_EMAIL = String(args.email).slice(0, 254); else delete env.GA_EMAIL;
   fs.writeFileSync(PROGRESS, JSON.stringify({ fase: 'Empezando', estado: 'en_curso', paso: 0, total: 8, mensaje: '',
     actualizado: new Date().toISOString() }));
   const cmd = WIN ? 'powershell.exe' : '/bin/bash';
   const argv = WIN ? ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script] : [script];
   installerExit = null;
-  installer = spawn(cmd, argv, { cwd: HOME, env, stdio: 'ignore', windowsHide: true, detached: !WIN });
+  // Independiente de la extensión en todos los sistemas (en Windows, fuera de su «job»): si Claude Desktop se cierra
+  // o reinicia la extensión, la instalación sigue y se puede consultar después con progreso_instalacion.
+  installer = spawn(cmd, argv, { cwd: HOME, env, stdio: 'ignore', windowsHide: true, detached: true });
+  try { fs.writeFileSync(INSTALLER_PID, String(installer.pid || '')); } catch (e) { /* sin PID no se detecta */ }
   installer.on('error', (e) => {
     installer = null;
     installerExit = { code: -1, error: e.message };
@@ -246,9 +265,10 @@ function startInstall(args) {
 
 function installProgress() {
   const p = readJson(PROGRESS) || {};
-  const out = Object.assign({ en_curso: !!installer, instalada: installed() }, p);
+  const running = installRunning();
+  const out = Object.assign({ en_curso: running, instalada: installed() }, p);
   out.ultimas_lineas = tail(INSTALL_LOG, 15);
-  if (installer) {
+  if (running) {
     out.siguiente = 'Sigue en marcha: vuelve a mirar en 20-30 segundos.'
       + (p.mensaje ? ' Díselo al usuario: ' + p.mensaje : '');
   } else if (installerExit && installerExit.code !== 0) {
@@ -258,6 +278,10 @@ function installProgress() {
       + installerExit.code + '. Mira «ultimas_lineas».');
     out.siguiente = 'Ha fallado: explica el error al usuario con «mensaje» y «ultimas_lineas»; cuando lo haya resuelto, '
       + 'vuelve a llamar a instalar_gestion_autonomos (es seguro repetirla).';
+  } else if (p.estado === 'en_curso') {
+    out.estado = 'error';
+    out.mensaje = 'La instalación se interrumpió (¿se apagó el ordenador?). Vuelve a lanzarla: es seguro repetirla.';
+    out.siguiente = 'Llama otra vez a instalar_gestion_autonomos.';
   } else if (installed()) {
     out.estado = 'ok';
     out.siguiente = 'Instalada. Si las herramientas de la app (estado_instalacion, abrir_aplicacion…) no aparecen, pide '
@@ -282,6 +306,8 @@ const BOOT_TOOLS = [
       puerto: { type: 'integer', minimum: 1024, maximum: 65535, description: 'Puerto de la web local (8710)' },
       dias_aviso: { type: 'integer', minimum: 0, maximum: 30, description: 'Días de antelación de los avisos (2)' },
       abrir_navegador: { type: 'boolean', description: 'Abrir la web al terminar (sí por defecto)' },
+      nombre: { type: 'string', description: 'Nombre del usuario: el alta de la cuenta se abre ya rellena' },
+      email: { type: 'string', description: 'E-mail del usuario (será su usuario en la web local)' },
     }, additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true } },
   { name: 'progreso_instalacion', title: 'Cómo va la instalación',
@@ -296,16 +322,17 @@ const INSTALL_PROMPT = {
   arguments: [],
 };
 const INSTALL_PROMPT_TEXT = 'Quiero instalar Gestión Autónomos en este ordenador. Usa comprobar_equipo, explícame en '
-  + 'pocas palabras qué vas a instalar y, cuando te diga que sí, llama a instalar_gestion_autonomos. Ve contándome cómo '
-  + 'va con progreso_instalacion. Al terminar, ayúdame a crear la cuenta en la web local, hazme la entrevista de mi '
+  + 'pocas palabras qué vas a instalar, pregúntame mi nombre y mi e-mail para dejarme el alta preparada y, cuando te '
+  + 'diga que sí, llama a instalar_gestion_autonomos. Ve contándome cómo va con progreso_instalacion. Al terminar, ayúdame a crear la cuenta en la web local, hazme la entrevista de mi '
   + 'perfil fiscal (pregúntame también qué modelos creo que tengo que presentar) y dime qué tengo que hacer.';
 
 const BOOT_INSTRUCTIONS = 'Gestión Autónomos (gestión fiscal de autónomos y microempresas en España) todavía NO está '
   + 'instalada en este ordenador. Si el usuario quiere usarla o instalarla: comprobar_equipo → explícale qué se va a '
   + 'instalar (git y Python si faltan, la app desde GitHub, una web local en http://127.0.0.1 y el arranque automático '
-  + 'con actualizaciones y avisos) → con su «sí», instalar_gestion_autonomos → progreso_instalacion cada 20-30 s '
-  + 'contándole cómo va. Si el sistema pide permiso (Windows: «¿Permitir cambios?», macOS: herramientas de Apple), '
-  + 'dile que acepte. Al terminar se abre el navegador para crear su cuenta; después hazle la entrevista fiscal '
+  + 'con actualizaciones y avisos) y pregúntale su nombre y su e-mail (para dejarle el alta de la cuenta rellena; la '
+  + 'contraseña se escribe en la web, nunca en el chat) → con su «sí», instalar_gestion_autonomos con nombre y '
+  + 'email → progreso_instalacion cada 20-30 s contándole cómo va. Si el sistema pide permiso (Windows: '
+  + '«¿Permitir cambios?», macOS: herramientas de Apple), dile que acepte. Al terminar se abre el navegador para crear su cuenta; después hazle la entrevista fiscal '
   + '(guardar_perfil_fiscal) y dile qué le toca.';
 
 // =================================================================================================================
@@ -403,7 +430,7 @@ let inBuf = '';
 let pendingWork = 0;
 let inputClosed = false;
 function maybeExit() {
-  // Si Claude Desktop se cierra durante la instalación, esta sigue sola (proceso independiente).
+  // Si Claude Desktop se cierra durante la instalación, esta sigue sola (proceso independiente, «detached»).
   if (inputClosed && pendingWork === 0) {
     if (child) { try { child.stdin.end(); } catch (e) { /* nada */ } }
     setTimeout(() => process.exit(0), 50);

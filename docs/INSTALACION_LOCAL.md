@@ -27,7 +27,7 @@ Claude comprueba el equipo, te cuenta qué va a instalar y, con tu «sí», lo i
 - **macOS**: si falta git, aparece la ventana de Apple para instalar las *herramientas de línea de comandos* → **Instalar**.
 - **Linux**: si falta git, instálalo con tu gestor de paquetes (`sudo apt install git`).
 
-Al terminar se abre el navegador en **http://127.0.0.1:8710/setup** con tu nombre y e-mail ya escritos: pones tu contraseña, pulsas **Crear mi cuenta**, inicias sesión y escaneas el QR del doble factor con el móvil. Si las herramientas de la app no aparecen enseguida en Claude, cierra y vuelve a abrir Claude Desktop.
+Al terminar se abre el navegador en **http://127.0.0.1:8710/setup** con tu nombre y e-mail ya escritos (Claude te los pregunta antes de instalar): pones tu contraseña, pulsas **Crear mi cuenta**, inicias sesión y escaneas el QR del doble factor con el móvil. Si las herramientas de la app no aparecen enseguida en Claude, cierra y vuelve a abrir Claude Desktop.
 
 ## B. Desde la terminal
 
@@ -50,7 +50,7 @@ Te pide el token de GitHub (no se ve al escribirlo) y hace lo mismo que la exten
 claude mcp add gestion-autonomos -- ~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/mcp_local.py
 ```
 
-Variables opcionales (también para instalaciones sin preguntas): `GA_DIR` (carpeta, por defecto `~/gestion-autonomos`), `GA_GITHUB_TOKEN`, `GA_RAMA`, `GA_PUERTO` (8710), `GA_DIAS_AVISO` (2), `GA_NO_INTERACTIVO=1`, `GA_NO_ABRIR=1`.
+Variables opcionales (también para instalaciones sin preguntas): `GA_DIR` (carpeta, por defecto `~/gestion-autonomos`), `GA_GITHUB_TOKEN`, `GA_RAMA`, `GA_PUERTO` (8710), `GA_DIAS_AVISO` (2), `GA_NO_INTERACTIVO=1`, `GA_NO_ABRIR=1`, `GA_NOMBRE` y `GA_EMAIL` (para dejar el alta rellena).
 
 ---
 
@@ -123,15 +123,16 @@ Con el prompt **Presentar un modelo** o pidiéndoselo a Claude:
 - **macOS**: LaunchAgent `~/Library/LaunchAgents/es.gestionautonomos.local.plist`.
 - **Linux**: servicio de usuario `~/.config/systemd/user/gestion-autonomos.service` (o `~/.config/autostart/gestion-autonomos.desktop` si no hay systemd de usuario).
 
-**Actualizaciones**: compara la versión instalada con la de GitHub; si hay una nueva hace una copia de la base de datos, descarga el código, instala las dependencias nuevas, aplica las migraciones y reinicia la web. Si algo falla, **vuelve a la versión anterior** y la web sigue funcionando. No toca `instance/` ni `.env`. Si has cambiado el código a mano, no actualiza para no perder tus cambios.
+**Actualizaciones**: compara la versión instalada con la de GitHub; si hay una nueva hace una copia de la base de datos, descarga el código, instala las dependencias nuevas, aplica las migraciones y reinicia la web. Si algo falla, **vuelve a la versión anterior** y la web sigue funcionando. No toca `instance/` ni `.env`. **Nunca pisa trabajo local**: solo avanza si la carpeta está en la rama configurada (`main`), sin cambios a mano y sin commits que no estén en GitHub; si no, no actualiza y lo dice (`gestor.py estado`, o Claude). Repetir el instalador sigue las mismas reglas.
 
 ## Seguridad
 
-- La web solo escucha en `127.0.0.1`: no es accesible desde otros equipos de tu red.
+- La web solo escucha en `127.0.0.1` y solo atiende a las direcciones `127.0.0.1` y `localhost`: no es accesible desde otros equipos de tu red ni desde una página de Internet que intente usarla con otro nombre (*DNS rebinding*).
 - El **doble factor (2FA) sigue siendo obligatorio** para entrar en la web. Claude Desktop no lo necesita porque corre en tu propio ordenador, como tu usuario (igual que cualquier programa tuyo que puede leer tus ficheros).
-- El token de GitHub es de **solo lectura** y solo para este repositorio; se guarda con permisos 600. Si lo cambias, actualízalo en la extensión o borra `credenciales.json` y vuelve a ejecutar el instalador.
+- El token de GitHub es de **solo lectura** y solo para este repositorio; se guarda con permisos 600. Si lo cambias en los ajustes de la extensión, se guarda para las actualizaciones automáticas la próxima vez que se abra Claude Desktop; sin la extensión, vuelve a ejecutar el instalador con `GA_GITHUB_TOKEN`. Las órdenes de git lo reciben por variables de entorno, no en la línea de órdenes.
 - En local no hay un tercero que trate tus datos: no se piden las condiciones de uso del servicio en la nube ni los datos del titular.
 - Claude pide tu «sí» antes de emitir, anular o borrar, y antes de enviar nada a la AEAT. Tus claves de la AEAT no pasan nunca por Claude ni por la app.
+- Las herramientas que abren algo en tu ordenador solo abren carpetas, documentos (PDF, imágenes, hojas de cálculo…) y enlaces `https://` o de la web local; nunca programas ni accesos directos.
 
 ## Mantenimiento
 
@@ -153,4 +154,5 @@ python local/gestor.py desinstalar     # quita el arranque automático y la entr
 | Las herramientas de la app no salen en Claude tras instalar | Cierra y abre Claude Desktop. |
 | «El puerto lo usa otra aplicación» | Cambia `puerto` en `~/.gestion-autonomos/config.json` (y en la extensión) y reinicia el ordenador o ejecuta `gestor.py parar` y `gestor.py abrir`. |
 | No salen notificaciones | Linux: instala `libnotify` (`notify-send`). macOS: permite las notificaciones de *Editor de Scripts* en Ajustes → Notificaciones. Windows: activa las notificaciones de *Windows PowerShell*. Claude te los dice igualmente al abrirlo. |
+| «No actualizo para no perder…» | La carpeta de la app está en otra rama, tiene cambios a mano o commits propios. Vuelve a `main` sin cambios (`git status`) o, si es una copia de desarrollo, actualízala tú con git. |
 | Una actualización ha fallado | Sigues en la versión anterior. Mira `~/.gestion-autonomos/logs/gestor.log` y pídele a Claude `actualizar_aplicacion` cuando esté resuelto. |

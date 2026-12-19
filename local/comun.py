@@ -63,8 +63,11 @@ def _leer_json(path: Path, defecto):
 
 def _escribir_json(path: Path, data, privado: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+    modo = 0o600 if privado else 0o644
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, modo)   # privado: 600 desde el primer byte
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(data, ensure_ascii=False, indent=2))
     if privado and not ES_WINDOWS:
         os.chmod(tmp, 0o600)
     os.replace(tmp, path)
@@ -88,15 +91,28 @@ def guardar_config(cambios: dict) -> dict:
     return cfg
 
 
+def token_github_guardado() -> str:
+    return (_leer_json(ga_home() / "credenciales.json", {}).get("github_token") or "").strip()
+
+
 def leer_token_github() -> str:
-    return (os.environ.get("GA_GITHUB_TOKEN") or _leer_json(ga_home() / "credenciales.json", {}).get("github_token")
-            or "").strip()
+    return (os.environ.get("GA_GITHUB_TOKEN") or "").strip() or token_github_guardado()
 
 
 def guardar_token_github(token: str) -> None:
     data = _leer_json(ga_home() / "credenciales.json", {})
     data["github_token"] = token.strip()
     _escribir_json(ga_home() / "credenciales.json", data, privado=True)
+
+
+def sincronizar_token_github() -> bool:
+    """La extensión de Claude Desktop pasa el token de sus ajustes en GA_GITHUB_TOKEN. Si el usuario lo ha cambiado
+    allí, se guarda para que las actualizaciones automáticas (que no pasan por Claude) usen el nuevo."""
+    nuevo = (os.environ.get("GA_GITHUB_TOKEN") or "").strip()
+    if not nuevo or "${" in nuevo or nuevo == token_github_guardado():
+        return False
+    guardar_token_github(nuevo)
+    return True
 
 
 def leer_estado() -> dict:
@@ -185,10 +201,13 @@ def url_base() -> str:
     return f"http://127.0.0.1:{int(leer_config()['puerto'])}"
 
 
+_SIN_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # 127.0.0.1 nunca va por un proxy
+
+
 def servidor_activo(timeout: float = 1.5) -> bool:
     """¿Responde la web local? (una conexión TCP no basta: otra aplicación podría usar el puerto)."""
     try:
-        with urllib.request.urlopen(url_base() + "/favicon.ico", timeout=timeout) as r:
+        with _SIN_PROXY.open(url_base() + "/favicon.ico", timeout=timeout) as r:
             return r.status < 500
     except Exception:  # noqa: BLE001
         return False
@@ -219,6 +238,75 @@ def pid_vivo(pid: int) -> bool:
         return False
 
 
+class Cerrojo:
+    """Cerrojo del sistema operativo sobre un fichero de GA_HOME (flock en macOS y Linux, msvcrt en Windows).
+    Lo suelta el sistema si el proceso muere: nunca queda «abandonado» ni se confunde con otro proceso que haya
+    heredado un PID antiguo. Como contexto: ``with Cerrojo("x.lock") as c`` da None si lo tiene otro proceso."""
+
+    def __init__(self, nombre: str):
+        self.path = ga_home() / nombre
+        self._fh = None
+
+    def adquirir(self) -> bool:
+        if self._fh is not None:
+            return True
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(self.path, "a+b")  # noqa: SIM115
+        try:
+            if ES_WINDOWS:
+                import msvcrt
+
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            fh.close()
+            return False
+        self._fh = fh
+        return True
+
+    def soltar(self) -> None:
+        fh, self._fh = self._fh, None
+        if fh is None:
+            return
+        try:
+            if ES_WINDOWS:
+                import msvcrt
+
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        finally:
+            fh.close()
+
+    def __enter__(self):
+        return self if self.adquirir() else None
+
+    def __exit__(self, *exc):
+        self.soltar()
+
+
+def cerrojo_ocupado(nombre: str) -> bool:
+    """¿Tiene otro proceso ese cerrojo?"""
+    prueba = Cerrojo(nombre)
+    if prueba.adquirir():
+        prueba.soltar()
+        return False
+    return True
+
+
+CERROJO_GESTOR = "gestor.lock"            # lo tiene el gestor (arrancar) mientras está en marcha
+CERROJO_ACTUALIZACION = "actualizando.lock"
+
+
 def lanzar_en_segundo_plano(args: list[str], log_name: str = "gestor.log") -> None:
     """Arranca un proceso que sobrevive a quien lo lanza (Claude Desktop, la terminal del instalador…)."""
     carpeta = ga_home() / "logs"
@@ -233,10 +321,7 @@ def lanzar_en_segundo_plano(args: list[str], log_name: str = "gestor.log") -> No
 
 
 def gestor_en_marcha() -> bool:
-    try:
-        return pid_vivo(int((ga_home() / "gestor.pid").read_text().strip()))
-    except (OSError, ValueError):
-        return False
+    return cerrojo_ocupado(CERROJO_GESTOR)
 
 
 def asegurar_servidor(espera: float = 40) -> bool:
@@ -320,19 +405,46 @@ def notificar(titulo: str, texto: str) -> bool:
 
 
 # --- Git (actualizaciones) ----------------------------------------------------------------------------------------
-def git_args_autenticacion() -> list[str]:
-    """Cabecera temporal con el token de GitHub (no queda en .git/config)."""
+def git_env_autenticacion() -> dict[str, str]:
+    """Cabecera con el token de GitHub para una sola orden de git. Va en variables de entorno (git 2.31+), no en la
+    línea de órdenes, para que otros usuarios del equipo no la vean con «ps»; tampoco queda en .git/config."""
     token = leer_token_github()
     if not token:
-        return []
+        return {}
     basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-    return ["-c", f"http.https://github.com/.extraheader=AUTHORIZATION: basic {basic}"]
+    return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+            "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}"}
+
+
+_GIT_VERSION: list[tuple[int, int]] = []
+
+
+def _git_admite_config_en_entorno() -> bool:
+    """GIT_CONFIG_COUNT existe desde git 2.31 (2021). Con uno más antiguo la cabecera va con «-c»."""
+    if not _GIT_VERSION:
+        try:
+            out = subprocess.run(["git", "--version"], capture_output=True, text=True, timeout=20,
+                                 **({"creationflags": 0x08000000} if ES_WINDOWS else {})).stdout
+            import re
+
+            m = re.search(r"(\d+)\.(\d+)", out)
+            _GIT_VERSION.append((int(m.group(1)), int(m.group(2))) if m else (0, 0))
+        except (OSError, subprocess.SubprocessError):
+            _GIT_VERSION.append((0, 0))
+    return _GIT_VERSION[0] >= (2, 31)
 
 
 def git(*args: str, autenticado: bool = False, timeout: int = 180) -> subprocess.CompletedProcess:
-    cmd = ["git", *(git_args_autenticacion() if autenticado else []), "-C", str(APP_DIR), *args]
+    extra_env: dict[str, str] = {}
+    extra_args: list[str] = []
+    if autenticado:
+        extra_env = git_env_autenticacion()
+        if extra_env and not _git_admite_config_en_entorno():
+            extra_args = ["-c", f"{extra_env['GIT_CONFIG_KEY_0']}={extra_env['GIT_CONFIG_VALUE_0']}"]
+            extra_env = {}
+    cmd = ["git", *extra_args, "-C", str(APP_DIR), *args]
     kw = {"creationflags": 0x08000000} if ES_WINDOWS else {}
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", **extra_env)
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, **kw)  # noqa: S603
 
 
@@ -374,8 +486,8 @@ def configurar_claude_desktop(quitar: bool = False) -> list[str]:
     hechos = []
     rutas = rutas_config_claude_desktop()
     for i, path in enumerate(rutas):
-        if not path.parent.exists() and (quitar or i > 0):
-            continue    # la de la Store solo si existe; al quitar, solo donde haya algo
+        if not path.parent.exists() and (quitar or i > 0 or SISTEMA == "Linux"):
+            continue    # la de la Store solo si existe; en Linux, solo si hay Claude Desktop; al quitar, donde haya
         data = {}
         if path.exists():
             raw = path.read_text(encoding="utf-8-sig").strip()

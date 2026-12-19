@@ -73,6 +73,8 @@ Cuando la aplicación se instala por primera vez no tiene usuarios.
 2. Escribe tu nombre, tu e-mail y una contraseña segura (mínimo 12 caracteres, con mayúsculas, minúsculas y al menos un número).
 3. Pulsa **Crear administrador**. Esta pantalla deja de estar disponible en cuanto existe un usuario.
 
+**En la instalación en tu ordenador** (apartado 10.5) la pantalla se abre sola al terminar de instalar, con tu nombre y tu e-mail ya escritos: pones la contraseña y pulsas **Crear mi cuenta**. Como la app es solo tuya, no hay condiciones de un proveedor que aceptar.
+
 Los demás usuarios los crea un administrador desde **Usuarios** (capítulo 11).
 
 ### 2.2 Configurar la verificación en dos pasos (2FA)
@@ -720,6 +722,7 @@ Si el último día cae en sábado, domingo o festivo nacional, el plazo se trasl
 - Cada vencimiento muestra su estado: **En plazo**, **Próximo**, **Vencido sin marcar** o **Presentado**. Al pulsarlo se abre el modelo. Si domicilias, se indica también la fecha límite de domiciliación.
 - **Añadir a mi calendario (.ics)**: descarga un archivo que puedes importar en Google Calendar, Outlook o el calendario del móvil.
 - **Recordatorios por e-mail**: actívalos en **Ajustes → Apariencia** (apartado 3.2).
+- **En la instalación en tu ordenador** (apartado 10.5) recibes además un **aviso del sistema** cada día con lo que vence en los próximos 2 días (puedes cambiarlo), y Claude te lo recuerda al abrirlo y te propone hacerlo él.
 - **Ayuda** tiene un filtro por comunidad autónoma con las particularidades de cada una (Canarias, País Vasco, Navarra, Ceuta y Melilla).
 
 <!-- s7 -->
@@ -841,18 +844,35 @@ Ejemplos de lo que puedes pedir:
 
 ### 10.3 Qué no hace el asistente
 
-- **Tu cuenta** solo se gestiona en la web, a propósito: contraseña, doble factor y códigos de recuperación, crear o revocar tokens, «Exportar mis datos» y todo lo de administración (usuarios, roles, auditoría). Así una IA nunca puede darse acceso a sí misma.
+- **Tu cuenta** solo se gestiona en la web, a propósito (en tu ordenador hay algunas excepciones, apartado 10.5): contraseña, doble factor y códigos de recuperación, crear o revocar tokens, «Exportar mis datos» y todo lo de administración (usuarios, roles, auditoría). Así una IA nunca puede darse acceso a sí misma.
 - **Presentar ante los organismos** lo haces tú: en la AEAT el asistente prepara el fichero y te guía con un navegador, pero te identificas tú y das el «sí» antes de enviar. Las altas y bajas en la Seguridad Social y el pago de los seguros sociales (Sistema RED), Contrat@ y Certific@2 del SEPE y los modelos de las Haciendas Forales se hacen en sus sedes. La app calcula los importes, prepara los documentos y te recuerda los plazos. Las excepciones son Verifactu y TicketBAI: el asistente los envía, siempre con tu permiso.
 - **Pantallas de consulta**: el manual, la privacidad y la declaración responsable de Verifactu se leen en la web. Los gráficos de Inicio y las descargas en CSV no salen como tales, pero el asistente tiene los mismos datos. El calendario `.ics` se da como enlace para suscribirte.
 
 ### 10.4 Seguridad
 
-- Por MCP **no** se puede: cambiar la contraseña, configurar el 2FA, crear o revocar tokens, gestionar usuarios ni exportar todos tus datos. Eso solo se hace en la web, con tu sesión y tu segundo factor. Así, aunque alguien obtuviera tu token, no podría quedarse con tu cuenta ni llevarse todos tus datos de golpe.
+- Por MCP **no** se puede (en la versión en servidor; en tu ordenador, ver 10.5): cambiar la contraseña, configurar el 2FA, crear o revocar tokens, gestionar usuarios ni exportar todos tus datos. Eso solo se hace en la web, con tu sesión y tu segundo factor. Así, aunque alguien obtuviera tu token, no podría quedarse con tu cuenta ni llevarse todos tus datos de golpe.
 - Las herramientas que borran, anulan o no tienen vuelta atrás (eliminar o anular, emitir una factura, enviar Verifactu o TicketBAI, cerrar el ejercicio, extinguir un contrato…) van marcadas para que tu asistente te pida confirmación. Activar Verifactu exige además que confirmes escribiendo «ACTIVAR».
 - Las reglas legales son las mismas que en la web: una factura emitida no se puede editar ni borrar por MCP; se rectifica o se anula.
 - Usa un token de **solo lectura** si solo quieres hacer consultas.
 - Revoca un token en cuanto dejes de usarlo o si sospechas que se ha filtrado (**Revocar**).
 - Cada acción de escritura hecha por un asistente queda en la auditoría con el nombre del token.
+
+### 10.5 Instalación en tu ordenador con Claude Desktop
+
+Además de en un servidor, puedes tener la aplicación **en tu propio ordenador** (Windows o macOS; también Linux), solo para ti y llevada desde **Claude Desktop**. Guía completa: `docs/INSTALACION_LOCAL.md` del repositorio.
+
+1. Instala la extensión `gestion-autonomos.mcpb` (doble clic) y pon en sus ajustes el token de GitHub de solo lectura.
+2. Escribe a Claude *«Instala Gestión Autónomos»*. Te dice qué va a instalar y, con tu «sí», lo hace; solo tienes que aceptar si Windows o macOS te piden permiso.
+3. Se abre el navegador para crear tu cuenta (apartado 2.1) y configurar el 2FA.
+4. Escribe *«Empieza con Gestión Autónomos»*: Claude te pregunta por tu situación y por los modelos que crees que te tocan, los compara con los que te tocan de verdad y te dice qué hacer.
+
+Qué cambia respecto a la versión en servidor:
+
+- **Se pone en marcha sola** al encender el ordenador, en `http://127.0.0.1:8710` (solo accesible desde tu ordenador), y **se actualiza sola** desde GitHub al arrancar y cada 24 horas.
+- **Avisos de plazos** del sistema (capítulo 7). Cuando abres Claude, revisa los avisos y te propone, por ejemplo, *«¿Quieres que suba los gastos que faltan y prepare el 303?»*.
+- **Claude tiene acceso completo**, sin tokens: además de todo lo del apartado 10.2, busca y lee tus facturas en tus carpetas (Descargas, Escritorio, Documentos), las registra por su ruta, guarda en *Documentos → Gestión Autónomos* los PDF y ficheros que descarga, abre la web y la Sede de la AEAT, hace copias de seguridad, exporta todos tus datos y puede restablecer tu 2FA si cambias de móvil (escribiendo «RESTABLECER»).
+- **Presentar en la AEAT**: Claude prepara el fichero y abre la Sede. Tú te identificas (con certificado, Cl@ve o DNIe; Claude nunca escribe tus claves) y, o bien sigues sus pasos, o bien, si tiene acceso a un navegador, él carga el fichero y rellena por ti. Antes de **Firmar y enviar** te enseña el resultado y espera tu «sí».
+- La contraseña de la web sigue escribiéndose solo en la web, y el 2FA sigue siendo obligatorio.
 
 <!-- s10 -->
 ## 11. Administración, privacidad y protección de datos

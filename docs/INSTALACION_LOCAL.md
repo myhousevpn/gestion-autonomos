@@ -44,6 +44,12 @@ powershell -ExecutionPolicy Bypass -File instalar.ps1
 
 Te pide el token de GitHub (no se ve al escribirlo) y hace lo mismo que la extensión. Además añade el servidor MCP a la configuración de Claude Desktop (`claude_desktop_config.json`, con copia `.bak`): reinicia Claude Desktop al terminar.
 
+**Linux**: Claude Desktop solo tiene versión oficial para macOS y Windows. En Linux la app, las actualizaciones y los avisos funcionan igual; para hablar con Claude conecta el MCP local a **Claude Code** (o a cualquier cliente MCP por stdio):
+
+```bash
+claude mcp add gestion-autonomos -- ~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/mcp_local.py
+```
+
 Variables opcionales (también para instalaciones sin preguntas): `GA_DIR` (carpeta, por defecto `~/gestion-autonomos`), `GA_GITHUB_TOKEN`, `GA_RAMA`, `GA_PUERTO` (8710), `GA_DIAS_AVISO` (2), `GA_NO_INTERACTIVO=1`, `GA_NO_ABRIR=1`.
 
 ---

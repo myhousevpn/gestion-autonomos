@@ -1,5 +1,7 @@
 # Instalación local (personal) con Claude Desktop
 
+> ¿Eres el usuario y quieres los pasos sin tecnicismos? Lee el **[manual paso a paso](MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md)**. Esta es la guía técnica.
+
 Gestión Autónomos se puede usar de dos formas:
 
 | | **En tu ordenador (local)** | **En la nube (PythonAnywhere)** |
@@ -18,7 +20,7 @@ Esta guía es la de la instalación local.
 ## A. Desde Claude Desktop (recomendado)
 
 1. **Instala la extensión**: descarga [`local/dist/gestion-autonomos.mcpb`](../local/dist/gestion-autonomos.mcpb) y haz doble clic (o en Claude Desktop: *Configuración → Extensiones → Configuración avanzada → Instalar extensión…*).
-2. **Pon el token de GitHub**: el repositorio es privado. En la pantalla de la extensión, en *Token de GitHub (solo lectura)*, pega un token *fine-grained* creado en GitHub → *Settings → Developer settings → Fine-grained tokens* con acceso **solo** al repositorio `gestion-autonomos` y el permiso **Contents: Read-only**. El resto de opciones (carpeta, puerto, días de aviso) pueden quedarse como están.
+2. **Pon el token de GitHub**: el repositorio es privado. En la pantalla de la extensión, en *Token de GitHub (solo lectura)*, pega un token *fine-grained* creado en GitHub → *Settings → Developer settings → Fine-grained tokens* con acceso **solo** al repositorio `gestion-autonomos` y el permiso **Contents: Read-only**. GitHub solo deja crear estos tokens al propietario del repositorio (o a miembros de su organización): si el repositorio no es tuyo, pídeselo a su propietario. El resto de opciones (carpeta, puerto, días de aviso) pueden quedarse como están.
 3. **Díselo a Claude**: abre una conversación y escribe *«Instala Gestión Autónomos»* (o elige el prompt *Instalar Gestión Autónomos en este ordenador* en el botón **+**).
 
 Claude comprueba el equipo, te cuenta qué va a instalar y, con tu «sí», lo instala en segundo plano mientras te va diciendo cómo va (3-6 minutos). Lo único que puede pedirte el sistema:
@@ -72,7 +74,7 @@ Todo lo de la app (más de 150 herramientas: facturas, presupuestos, gastos, mod
 | `estado_instalacion` | Cuenta, versión, actualizaciones, web local, arranque automático y siguiente paso |
 | `abrir_aplicacion` | Abre la web local en tu navegador (también el alta con tus datos ya escritos) |
 | `avisos_pendientes` | Lo que vence en los próximos días, con la propuesta de hacerlo por ti |
-| `configurar_avisos` | Días de antelación, hora, actualizaciones automáticas, carpeta de documentos |
+| `configurar_avisos` | Días de antelación, hora, actualizaciones automáticas, abrir la web al encender, carpeta de documentos |
 | `comparar_modelos` | Los modelos que crees que te tocan frente a los de tu perfil |
 | `buscar_archivos` | Facturas (PDF e imágenes) en Descargas, Escritorio, Documentos o cualquier carpeta |
 | `leer_archivo` | El texto de un PDF, la imagen de un ticket, o un csv/xlsx/xml |
@@ -87,7 +89,10 @@ Lo que descarga Claude (PDF de facturas, nóminas, ficheros de la AEAT, justific
 
 ## Avisos: «el 303 vence en 2 días»
 
-- Cada día, a partir de la hora elegida (las 9 por defecto, o al encender el ordenador si ya ha pasado), el ordenador mira qué modelos vencen en los próximos **2 días** (configurable) o han vencido sin presentar, y lo urgente de *Lo que te toca*. Si hay algo nuevo salta una **notificación del sistema**: *«Modelo 303 (4.º trimestre 2026): vence en 2 días. Abre Claude y dile: «Revisa mis avisos».»*
+- Cada día, a partir de la hora elegida (las 9 por defecto, o al encender el ordenador si ya ha pasado), el ordenador mira qué modelos vencen en los próximos **2 días** (configurable) o han vencido sin presentar, y lo urgente de *Lo que te toca*. Si hay algo nuevo salta un **aviso del sistema**: *«Modelo 303 (4.º trimestre 2026): vence en 2 días. Pulsa para abrir la app, o dile a Claude: «Revisa mis avisos».»* **Al pulsarlo se abre la app** en el navegador (en Inicio, con lo que te toca):
+  - **Windows**: notificación normal; al pulsarla se abre la app.
+  - **macOS**: una ventanita con el botón **Abrir la app** (macOS no deja que la notificación de un programa sin firmar abra un enlace: al pulsarla se abriría el Editor de Scripts). Se cierra sola a los 30 minutos.
+  - **Linux**: notificación con el botón **Abrir la app** (con `notify-send` de libnotify reciente; con uno antiguo, notificación normal).
 - Al abrir cualquier conversación, Claude llama a `avisos_pendientes` y te lo propone: *«El 303 vence el lunes. ¿Quieres que busque en Descargas las facturas que falten, las suba y te prepare el modelo?»*. También tienes el prompt **Revisar mis avisos**.
 - Para cambiarlo: dile a Claude *«avísame 5 días antes a las 8»* (`configurar_avisos`) o edita `~/.gestion-autonomos/config.json`.
 
@@ -121,7 +126,9 @@ Con el prompt **Presentar un modelo** o pidiéndoselo a Claude:
 
 - **Windows**: `Gestion Autonomos.vbs` en la carpeta *Inicio* (sin ventana, sin permisos de administrador).
 - **macOS**: LaunchAgent `~/Library/LaunchAgents/es.gestionautonomos.local.plist`.
-- **Linux**: servicio de usuario `~/.config/systemd/user/gestion-autonomos.service` (o `~/.config/autostart/gestion-autonomos.desktop` si no hay systemd de usuario).
+- **Linux**: servicio de usuario `~/.config/systemd/user/gestion-autonomos.service` más `~/.config/autostart/gestion-autonomos-abrir.desktop`, que abre la web (el servicio arranca sin pantalla); o solo `~/.config/autostart/gestion-autonomos.desktop` si no hay systemd de usuario.
+
+**La web se abre sola en el navegador al encender el ordenador** (en cuanto responde, tras la posible actualización; la portada lleva al inicio de sesión). Solo una vez por inicio de sesión: no al reiniciarse tras una actualización, ni justo después de instalar (el instalador ya la ha abierto), ni si el gestor se cae y el sistema lo relanza. Para que no se abra: dile a Claude *«no abras la app al encender el ordenador»* (`configurar_avisos`, `abrir_al_iniciar=false`) o pon `"abrir_al_iniciar": false` en `~/.gestion-autonomos/config.json`. Tras cada actualización (una vez por versión) el gestor rehace los ficheros de arranque de esta instalación que estén puestos, así que una instalación antigua lo tiene desde el siguiente inicio de sesión; no vuelve a poner los que hayas quitado ni activa los que hayas desactivado en tu escritorio.
 
 **Actualizaciones**: compara la versión instalada con la de GitHub; si hay una nueva hace una copia de la base de datos, descarga el código, instala las dependencias nuevas, aplica las migraciones y reinicia la web. Si algo falla, **vuelve a la versión anterior** y la web sigue funcionando. No toca `instance/` ni `.env`. **Nunca pisa trabajo local**: solo avanza si la carpeta está en la rama configurada (`main`), sin cambios a mano y sin commits que no estén en GitHub; si no, no actualiza y lo dice (`gestor.py estado`, o Claude). Repetir el instalador sigue las mismas reglas.
 
@@ -153,6 +160,6 @@ python local/gestor.py desinstalar     # quita el arranque automático y la entr
 | «No se pudo descargar el repositorio» | Falta el token de GitHub o no tiene acceso al repositorio (Contents: Read-only). |
 | Las herramientas de la app no salen en Claude tras instalar | Cierra y abre Claude Desktop. |
 | «El puerto lo usa otra aplicación» | Cambia `puerto` en `~/.gestion-autonomos/config.json` (y en la extensión) y reinicia el ordenador o ejecuta `gestor.py parar` y `gestor.py abrir`. |
-| No salen notificaciones | Linux: instala `libnotify` (`notify-send`). macOS: permite las notificaciones de *Editor de Scripts* en Ajustes → Notificaciones. Windows: activa las notificaciones de *Windows PowerShell*. Claude te los dice igualmente al abrirlo. |
+| No salen los avisos | Windows: activa las notificaciones de *Windows PowerShell* (Configuración → Sistema → Notificaciones). Linux: instala `libnotify` (`notify-send`). macOS: el aviso es una ventanita, no necesita permisos. Claude te los dice igualmente al abrirlo. |
 | «No actualizo para no perder…» | La carpeta de la app está en otra rama, tiene cambios a mano o commits propios. Vuelve a `main` sin cambios (`git status`) o, si es una copia de desarrollo, actualízala tú con git. |
 | Una actualización ha fallado | Sigues en la versión anterior. Mira `~/.gestion-autonomos/logs/gestor.log` y pídele a Claude `actualizar_aplicacion` cuando esté resuelto. |

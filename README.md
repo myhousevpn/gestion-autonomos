@@ -16,7 +16,7 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
 
 1. [Funcionalidades](#funcionalidades)
 2. [Tecnología y estructura](#tecnología-y-estructura)
-3. [Instalación local (con Claude Desktop)](#instalación-local) · [guía](docs/INSTALACION_LOCAL.md)
+3. [Instalación local (con Claude Desktop)](#instalación-local) · [manual paso a paso](docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md) · [guía técnica](docs/INSTALACION_LOCAL.md)
 4. [Despliegue en PythonAnywhere](#despliegue-en-pythonanywhere)
 5. [Configuración del 2FA (usuarios)](#configuración-del-2fa-usuarios)
 6. [Verifactu](#verifactu)
@@ -137,7 +137,7 @@ gestion-autonomos/
 
 <img src="docs/img/local-alta.png" alt="Alta de la cuenta en la instalación local" width="300" align="right">
 
-La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. Guía completa: [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
+La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. **Manual paso a paso para el usuario** (instalación en Windows, macOS o Linux, alta, entrevista fiscal y presentación en la AEAT): [`docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md`](docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md). Guía técnica: [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
 
 | | En tu ordenador (local) | En la nube (PythonAnywhere) |
 |---|---|---|
@@ -158,8 +158,8 @@ La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. Guía co
 **Qué queda funcionando**
 
 - **Web local** en http://127.0.0.1:8710, que solo responde en tu ordenador.
-- **Arranque automático** al iniciar sesión (systemd de usuario, LaunchAgent de macOS o carpeta Inicio de Windows): busca **actualizaciones en GitHub** y las instala (copia previa, dependencias, migraciones y vuelta atrás si algo falla; nunca pisa cambios o commits locales), arranca la web y la mantiene en marcha.
-- **Avisos**: cada día, una notificación del sistema con lo que vence en los próximos 2 días (configurable). Al abrir Claude, revisa los avisos y te propone hacerlo él: buscar y subir los gastos que falten, preparar el modelo y acompañarte en la Sede de la AEAT (guiado, o con su navegador si lo tiene; tú te identificas y das el «sí» antes de enviar).
+- **Arranque automático** al iniciar sesión (systemd de usuario, LaunchAgent de macOS o carpeta Inicio de Windows): busca **actualizaciones en GitHub** y las instala (copia previa, dependencias, migraciones y vuelta atrás si algo falla; nunca pisa cambios o commits locales), arranca la web, **la abre en el navegador** (una vez por inicio de sesión; se puede desactivar) y la mantiene en marcha.
+- **Avisos**: cada día, un aviso del sistema con lo que vence en los próximos 2 días (configurable); al pulsarlo se abre la app. Al abrir Claude, revisa los avisos y te propone hacerlo él: buscar y subir los gastos que falten, preparar el modelo y acompañarte en la Sede de la AEAT (guiado, o con su navegador si lo tiene; tú te identificas y das el «sí» antes de enviar).
 - **MCP local con acceso completo**: las herramientas de la app más las del ordenador: buscar y leer facturas en tus carpetas, adjuntarlas por su ruta, guardar en disco lo que se descarga, abrir la web y la Sede, copias, exportación completa. Prompts listos en Claude Desktop: *Empezar*, *Revisar mis avisos*, *Presentar un modelo* y *Subir mis facturas de gastos*.
 
 Código en [`local/`](local/); mantenimiento con `local/gestor.py` (`estado`, `actualizar`, `avisos`, `abrir`, `parar`, `desinstalar`).

@@ -17,10 +17,12 @@ import base64
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from datetime import datetime
@@ -39,6 +41,7 @@ CONFIG_POR_DEFECTO = {
     "repo": REPO_URL,
     "rama": "main",
     "actualizacion_automatica": True,
+    "abrir_al_iniciar": True,       # abrir la web en el navegador al encender el ordenador (iniciar sesión)
     "avisos": {"activados": True, "dias_antes": 2, "hora": 9},
     "carpeta_documentos": "",       # vacío = <Documentos>/Gestión Autónomos
     "usuario_email": "",            # vacío = el primer administrador
@@ -61,9 +64,12 @@ def _leer_json(path: Path, defecto):
         return defecto
 
 
+_ESCRITURA = threading.RLock()   # el gestor escribe estado.json desde dos hilos (avisos y abrir la web)
+
+
 def _escribir_json(path: Path, data, privado: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.{threading.get_ident()}.tmp")
     modo = 0o600 if privado else 0o644
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, modo)   # privado: 600 desde el primer byte
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -86,8 +92,9 @@ def leer_config() -> dict:
 
 
 def guardar_config(cambios: dict) -> dict:
-    cfg = _mezclar(leer_config(), cambios)
-    _escribir_json(ga_home() / "config.json", cfg)
+    with _ESCRITURA:
+        cfg = _mezclar(leer_config(), cambios)
+        _escribir_json(ga_home() / "config.json", cfg)
     return cfg
 
 
@@ -95,8 +102,16 @@ def token_github_guardado() -> str:
     return (_leer_json(ga_home() / "credenciales.json", {}).get("github_token") or "").strip()
 
 
+def _token_en_entorno() -> str:
+    t = (os.environ.get("GA_GITHUB_TOKEN") or "").strip()
+    return "" if "${" in t else t          # Claude Desktop puede dejar el marcador sin sustituir
+
+
 def leer_token_github() -> str:
-    return (os.environ.get("GA_GITHUB_TOKEN") or "").strip() or token_github_guardado()
+    """Manda el guardado (credenciales.json): lo actualizan el instalador y el MCP local con el de la extensión, así
+    que es el más reciente. El de la variable de entorno solo sirve si no hay ninguno guardado (un proceso puede
+    haber heredado uno antiguo)."""
+    return token_github_guardado() or _token_en_entorno()
 
 
 def guardar_token_github(token: str) -> None:
@@ -108,8 +123,8 @@ def guardar_token_github(token: str) -> None:
 def sincronizar_token_github() -> bool:
     """La extensión de Claude Desktop pasa el token de sus ajustes en GA_GITHUB_TOKEN. Si el usuario lo ha cambiado
     allí, se guarda para que las actualizaciones automáticas (que no pasan por Claude) usen el nuevo."""
-    nuevo = (os.environ.get("GA_GITHUB_TOKEN") or "").strip()
-    if not nuevo or "${" in nuevo or nuevo == token_github_guardado():
+    nuevo = _token_en_entorno()
+    if not nuevo or nuevo == token_github_guardado():
         return False
     guardar_token_github(nuevo)
     return True
@@ -120,8 +135,9 @@ def leer_estado() -> dict:
 
 
 def guardar_estado(cambios: dict) -> dict:
-    est = _mezclar(leer_estado(), cambios)
-    _escribir_json(ga_home() / "estado.json", est)
+    with _ESCRITURA:
+        est = _mezclar(leer_estado(), cambios)
+        _escribir_json(ga_home() / "estado.json", est)
     return est
 
 
@@ -305,6 +321,7 @@ def cerrojo_ocupado(nombre: str) -> bool:
 
 CERROJO_GESTOR = "gestor.lock"            # lo tiene el gestor (arrancar) mientras está en marcha
 CERROJO_ACTUALIZACION = "actualizando.lock"
+CERROJO_APERTURA = "abriendo.lock"         # abrir la web al iniciar sesión: una sola pestaña aunque lo intenten dos
 
 
 def lanzar_en_segundo_plano(args: list[str], log_name: str = "salida.log") -> None:
@@ -313,7 +330,8 @@ def lanzar_en_segundo_plano(args: list[str], log_name: str = "salida.log") -> No
     carpeta = ga_home() / "logs"
     carpeta.mkdir(parents=True, exist_ok=True)
     out = open(carpeta / log_name, "a", encoding="utf-8")  # noqa: SIM115 — lo hereda el proceso hijo
-    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": out, "stderr": out, "cwd": str(APP_DIR)}
+    env = {k: v for k, v in os.environ.items() if k != "GA_GITHUB_TOKEN"}   # el token se lee de credenciales.json
+    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": out, "stderr": out, "cwd": str(APP_DIR), "env": env}
     if ES_WINDOWS:
         kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000   # DETACHED, NEW_GROUP, NO_WINDOW
     else:
@@ -323,6 +341,27 @@ def lanzar_en_segundo_plano(args: list[str], log_name: str = "salida.log") -> No
 
 def gestor_en_marcha() -> bool:
     return cerrojo_ocupado(CERROJO_GESTOR)
+
+
+def arranque_del_sistema() -> float | None:
+    """Momento (epoch) en que se encendió el ordenador, o None si no se sabe."""
+    try:
+        if ES_WINDOWS:
+            import ctypes
+
+            tick = ctypes.windll.kernel32.GetTickCount64  # type: ignore[attr-defined]
+            tick.restype = ctypes.c_uint64                # sin esto ctypes lo corta a 32 bits (≈ 25 días)
+            return time.time() - tick() / 1000
+        if ES_MAC:
+            out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True, timeout=10).stdout
+            m = re.search(r"sec\s*=\s*(\d+)", out)
+            return float(m.group(1)) if m else None
+        for ln in Path("/proc/stat").read_text().splitlines():
+            if ln.startswith("btime "):
+                return float(ln.split()[1])
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        pass
+    return None
 
 
 def asegurar_servidor(espera: float = 40) -> bool:
@@ -369,40 +408,97 @@ def _ps_texto(s: str) -> str:
     return "'" + s.replace("'", "''") + "'"
 
 
-def notificar(titulo: str, texto: str) -> bool:
-    """Notificación del sistema (centro de notificaciones de macOS, Windows o el escritorio de Linux)."""
+def toast_windows_xml(titulo: str, texto: str, url: str | None = None) -> str:
+    """Notificación de Windows. Con url, al pulsarla Windows abre ese enlace en el navegador (activación por
+    protocolo: funciona sin que la app esté empaquetada)."""
+    from xml.sax.saxutils import escape
+
+    def e(t: str) -> str:   # sin comillas dobles: Windows PowerShell 5.1 las estropea al recibir el script
+        return escape(t, {'"': "&quot;", "'": "&apos;", "\n": "&#10;"})   # ni saltos de línea en la orden
+
+    activacion = f" activationType='protocol' launch='{e(url)}'" if url else ""
+    return (f"<toast{activacion}><visual><binding template='ToastGeneric'><text>{e(titulo)}</text>"
+            f"<text>{e(texto)}</text></binding></visual></toast>")
+
+
+def _notificar_windows(titulo: str, texto: str, url: str | None) -> bool:
+    script = (
+        "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, "
+        "ContentType = WindowsRuntime] > $null;"
+        "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null;"
+        "$x = New-Object Windows.Data.Xml.Dom.XmlDocument;"
+        f"$x.LoadXml({_ps_texto(toast_windows_xml(titulo, texto, url))});"
+        "$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';"
+        "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show("
+        "[Windows.UI.Notifications.ToastNotification]::new($x))")
+    r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                       timeout=30, capture_output=True, creationflags=0x08000000)
+    if r.returncode == 0:
+        return True
+    # Sin notificaciones modernas: ventana de aviso; «Aceptar» abre la app
+    js = (f"javascript:if(confirm({json.dumps(titulo + chr(10) + chr(10) + texto)}))"
+          + (f"new ActiveXObject('WScript.Shell').Run({json.dumps(url)});" if url else "") + "close()")
+    subprocess.Popen(["mshta.exe", js])  # noqa: S603,S607
+    return True
+
+
+def aviso_mac_con_boton(titulo: str, texto: str) -> bool:
+    """macOS no deja que la notificación de un script abra un enlace (al pulsarla se abre el Editor de Scripts), así
+    que el aviso es una ventanita con el botón «Abrir la app». Devuelve True si el usuario lo pulsa. Bloquea hasta
+    que contesta (o 30 minutos): se llama desde un proceso aparte."""
+    esc = lambda t: t.replace("\\", "\\\\").replace('"', '\\"')  # noqa: E731
+    script = (f'display alert "{esc(titulo)}" message "{esc(texto)}" buttons {{"Más tarde", "Abrir la app"}} '
+              f'default button "Abrir la app" giving up after 1800')
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=1900)
+    return "button returned:Abrir la app" in (r.stdout or "") and "gave up:true" not in (r.stdout or "")
+
+
+def _icono() -> str:
+    return str(APP_DIR / "app" / "static" / "img" / "icon-192.png")
+
+
+def notify_send_admite_acciones() -> bool:
     try:
+        ayuda = subprocess.run(["notify-send", "--help"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "--action" in ayuda and "--wait" in ayuda
+
+
+def aviso_linux_con_accion(titulo: str, texto: str) -> bool:
+    """Notificación de escritorio que, al pulsarla (o su botón «Abrir la app»), devuelve True. Bloquea hasta que
+    se pulsa o se cierra: se llama desde un proceso aparte. Sin soporte de acciones, notificación normal."""
+    base = ["notify-send", "-a", "Gestión Autónomos", "-i", _icono()]
+    if not notify_send_admite_acciones():
+        subprocess.run([*base, titulo, texto], timeout=15, check=False, capture_output=True)
+        return False
+    r = subprocess.run([*base, "--action=default=Abrir la app", "--action=abrir=Abrir la app", "--wait",
+                        titulo, texto], capture_output=True, text=True, timeout=12 * 3600)
+    return (r.stdout or "").strip() in {"default", "abrir"}
+
+
+def notificar(titulo: str, texto: str, url: str | None = None) -> bool:
+    """Aviso del sistema (Windows, macOS o el escritorio de Linux). Con url, al pulsarlo se abre ese enlace (la web
+    local). En macOS y Linux eso exige esperar al clic: lo hace un proceso aparte (local/aviso_clic.py) para no
+    bloquear a quien avisa."""
+    try:
+        if ES_WINDOWS:
+            return _notificar_windows(titulo, texto, url)
+        if not ES_MAC and not shutil.which("notify-send"):
+            return False
+        if url:
+            lanzar_en_segundo_plano([sys.executable, str(APP_DIR / "local" / "aviso_clic.py"), titulo, texto, url])
+            return True
         if ES_MAC:
-            esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')  # noqa: E731
+            esc = lambda t: t.replace("\\", "\\\\").replace('"', '\\"')  # noqa: E731
             subprocess.run(["osascript", "-e", f'display notification "{esc(texto)}" with title "{esc(titulo)}" '
                             f'sound name "Glass"'], timeout=15, check=True, capture_output=True)
             return True
-        if ES_WINDOWS:
-            script = (
-                "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, "
-                "ContentType = WindowsRuntime] > $null;"
-                "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent("
-                "[Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
-                "$x = $t.GetElementsByTagName('text');"
-                f"$x.Item(0).AppendChild($t.CreateTextNode({_ps_texto(titulo)})) > $null;"
-                f"$x.Item(1).AppendChild($t.CreateTextNode({_ps_texto(texto)})) > $null;"
-                "$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';"
-                "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show("
-                "[Windows.UI.Notifications.ToastNotification]::new($t))")
-            r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                               timeout=30, capture_output=True, creationflags=0x08000000)
-            if r.returncode == 0:
-                return True
-            subprocess.Popen(["mshta.exe", "javascript:alert(" + json.dumps(titulo + "\n\n" + texto) + ");close()"])  # noqa: S603,S607
-            return True
-        if shutil.which("notify-send"):
-            subprocess.run(["notify-send", "-a", "Gestión Autónomos", "-i", str(APP_DIR / "app" / "static" / "img"
-                                                                                  / "icon-192.png"), titulo, texto],
-                           timeout=15, check=True, capture_output=True)
-            return True
+        subprocess.run(["notify-send", "-a", "Gestión Autónomos", "-i", _icono(), titulo, texto],
+                       timeout=15, check=True, capture_output=True)
+        return True
     except (OSError, subprocess.SubprocessError):
-        pass
-    return False
+        return False
 
 
 # --- Git (actualizaciones) ----------------------------------------------------------------------------------------
@@ -426,8 +522,6 @@ def _git_admite_config_en_entorno() -> bool:
         try:
             out = subprocess.run(["git", "--version"], capture_output=True, text=True, timeout=20,
                                  **({"creationflags": 0x08000000} if ES_WINDOWS else {})).stdout
-            import re
-
             m = re.search(r"(\d+)\.(\d+)", out)
             _GIT_VERSION.append((int(m.group(1)), int(m.group(2))) if m else (0, 0))
         except (OSError, subprocess.SubprocessError):

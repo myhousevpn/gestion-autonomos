@@ -78,7 +78,7 @@ PROMPTS = {
             "1. Llama a 'estado_instalacion'. Si la web local no está en marcha o hay una actualización, resuélvelo.\n"
             "2. Si no hay cuenta: pregúntame mi nombre y mi e-mail y abre 'abrir_aplicacion' con "
             "pantalla='crear_cuenta'. Explícame que escribo la contraseña en la web (no en el chat), que pulso "
-            "«Crear administrador», inicio sesión y escaneo el QR del 2FA con Google Authenticator o similar. Espera a "
+            "«Crear mi cuenta», inicio sesión y escaneo el QR del 2FA con Google Authenticator o similar. Espera a "
             "que te diga que ya estoy dentro.\n"
             "3. Entrevista fiscal: pregúntame, en bloques cortos y en lenguaje sencillo, todo lo necesario para "
             "'guardar_perfil_fiscal': si soy autónomo, empresa (SL…), autónomo societario o no autónomo; a qué me "

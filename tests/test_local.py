@@ -337,11 +337,369 @@ def test_ficheros_de_arranque_automatico():
     import plistlib
 
     data = plistlib.loads(plist.encode())
-    assert data["RunAtLoad"] is True and data["ProgramArguments"][-2:] == ["arrancar", "--gestionado"]
+    assert data["RunAtLoad"] is True
+    assert data["ProgramArguments"][-3:] == ["arrancar", "--gestionado", "--al-iniciar-sesion"]
     assert data["KeepAlive"] == {"SuccessfulExit": False}
     vbs = gestor.vbs_windows()
-    assert "gestor.py" in vbs and ", 0, False" in vbs
-    assert "Exec=" in gestor.escritorio_xdg()
+    assert "gestor.py" in vbs and ", 0, False" in vbs and 'arrancar --al-iniciar-sesion"' in vbs
+    assert 'gestor.py" arrancar --al-iniciar-sesion\n' in gestor.escritorio_xdg()
+    # con systemd el servicio no tiene pantalla: no abre nada; lo abre una entrada aparte del escritorio
+    assert "--al-iniciar-sesion" not in unit
+    assert 'gestor.py" abrir --al-iniciar-sesion\n' in gestor.escritorio_xdg_abrir()
+
+
+def test_ordenes_de_arranque_validas(monkeypatch):
+    """Las órdenes que escriben los ficheros de arranque las acepta la línea de órdenes del gestor."""
+    import shlex
+
+    from local import gestor
+
+    vistos = []
+    monkeypatch.setattr(gestor, "arrancar", lambda *a: vistos.append(("arrancar", a)) or 0)
+    monkeypatch.setattr(gestor, "debe_abrir_al_iniciar", lambda g: vistos.append(("debe", g)) or False)
+    for texto in (gestor.escritorio_xdg(), gestor.escritorio_xdg_abrir()):
+        exec_ = next(ln for ln in texto.splitlines() if ln.startswith("Exec="))[5:]
+        assert gestor.main(shlex.split(exec_)[2:]) == 0
+    import plistlib
+
+    assert gestor.main(plistlib.loads(gestor.plist_launchd().encode())["ProgramArguments"][2:]) == 0
+    assert gestor.main(["arrancar", "--tras-reinicio", "--gestionado", "--al-iniciar-sesion"]) == 0
+    assert vistos == [("arrancar", (False, False, True)), ("debe", False), ("arrancar", (True, False, True)),
+                      ("arrancar", (True, True, True))]
+
+
+def _estado_apertura(monkeypatch, tmp_path, arranque):
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(c, "arranque_del_sistema", lambda: arranque)
+    return c
+
+
+def test_abrir_al_iniciar_una_vez_por_sesion(monkeypatch, tmp_path):
+    import time as _t
+
+    from local import gestor
+
+    ahora = _t.time()
+    c = _estado_apertura(monkeypatch, tmp_path, ahora - 120)          # encendido hace 2 minutos
+    assert gestor.debe_abrir_al_iniciar(False) and gestor.debe_abrir_al_iniciar(True)
+
+    # recién instalada (el instalador ya abrió la web): nada
+    gestor.marcar_apertura()
+    assert not gestor.debe_abrir_al_iniciar(False) and not gestor.debe_abrir_al_iniciar(True)
+    # ...pero si después se reinicia el ordenador, sí
+    c.guardar_estado({"ultima_apertura_automatica": ahora - 300})
+    assert gestor.debe_abrir_al_iniciar(False)
+
+    # launchd relanza un gestor caído en la misma sesión (más de 10 min después): no repite
+    c.guardar_estado({"ultima_apertura_automatica": ahora - 3600, "web_abierta_en_sesion": ahora - 60})
+    assert not gestor.debe_abrir_al_iniciar(True)
+    assert gestor.debe_abrir_al_iniciar(False)            # Windows/escritorio: una vez por inicio de sesión
+    # cierre normal (fin de sesión): en el siguiente inicio de sesión vuelve a abrirse
+    c.guardar_estado({"web_abierta_en_sesion": 0})
+    assert gestor.debe_abrir_al_iniciar(True)
+    # quedó marcada antes de encender el ordenador (se apagó de golpe): se abre
+    c.guardar_estado({"web_abierta_en_sesion": ahora - 600})
+    assert gestor.debe_abrir_al_iniciar(True)
+
+    # desactivado por el usuario
+    c.guardar_config({"abrir_al_iniciar": False})
+    assert not gestor.debe_abrir_al_iniciar(False) and not gestor.debe_abrir_al_iniciar(True)
+
+
+def test_abrir_al_iniciar_sin_hora_de_arranque(monkeypatch, tmp_path):
+    import time as _t
+
+    from local import gestor
+
+    c = _estado_apertura(monkeypatch, tmp_path, None)
+    assert gestor.debe_abrir_al_iniciar(True)
+    gestor.marcar_apertura(sesion=True)
+    assert not gestor.debe_abrir_al_iniciar(False)
+    c.guardar_estado({"ultima_apertura_automatica": _t.time() - 3600, "web_abierta_en_sesion": _t.time() - 3600})
+    assert gestor.debe_abrir_al_iniciar(False) and not gestor.debe_abrir_al_iniciar(True)
+    c.guardar_estado({"web_abierta_en_sesion": _t.time() - 13 * 3600})
+    assert gestor.debe_abrir_al_iniciar(True)
+    c.guardar_estado({"web_abierta_en_sesion": "basura"})
+    assert gestor.debe_abrir_al_iniciar(True)
+
+
+def test_abrir_al_iniciar_espera_a_la_web(monkeypatch, tmp_path):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    respuestas = iter([False, False, True])
+    abiertas = []
+    monkeypatch.setattr(c, "servidor_activo", lambda *a, **k: next(respuestas, True))
+    monkeypatch.setattr(c, "abrir_url", lambda u: abiertas.append(u) or True)
+    monkeypatch.setattr(gestor.time, "sleep", lambda s: None)
+    assert gestor.abrir_al_iniciar(gestionado=True)
+    assert abiertas == [c.url_base() + "/"]
+    est = c.leer_estado()
+    assert est["web_abierta_en_sesion"] and est["ultima_apertura_automatica"]
+    # cancelado (p. ej. el gestor se reinicia antes): no abre
+    monkeypatch.setattr(c, "servidor_activo", lambda *a, **k: False)
+    assert not gestor.abrir_al_iniciar(cancelar=lambda: True)
+    # no responde nunca: no abre
+    monkeypatch.setattr(c, "asegurar_servidor", lambda *a, **k: False)
+    assert not gestor.abrir_al_iniciar(espera=-1, lanzar_si_no_responde=True)
+    assert len(abiertas) == 1
+
+
+def test_reinicio_hereda_la_apertura_pendiente(monkeypatch):
+    from local import gestor
+
+    visto = []
+    monkeypatch.setattr(gestor.os, "execv", lambda p, a: visto.append(a))
+    monkeypatch.setattr(gestor.c, "ES_WINDOWS", False)
+    gestor._reiniciarse(True, abrir=True)
+    gestor._reiniciarse(False)
+    assert visto[0][-3:] == ["--tras-reinicio", "--gestionado", "--al-iniciar-sesion"]
+    assert "--al-iniciar-sesion" not in visto[1]
+
+
+def test_autoarranque_linux_con_y_sin_systemd(monkeypatch, tmp_path):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    monkeypatch.delenv("GA_HOME", raising=False)
+    activado = {"si": True}
+
+    def _run(args, *a, **k):
+        salida = "enabled" if "is-enabled" in args and activado["si"] else ""
+        return subprocess.CompletedProcess(args, 0, salida, "")
+
+    monkeypatch.setattr(gestor.subprocess, "run", _run)
+    version = {"v": "v1"}
+    monkeypatch.setattr(c, "version_actual", lambda: version["v"])
+    xdg = tmp_path / ".config" / "autostart"
+    unidad = tmp_path / ".config" / "systemd" / "user" / "gestion-autonomos.service"
+
+    monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: False)
+    gestor.instalar_autoarranque()
+    assert sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos.desktop"]
+
+    monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: True)
+    gestor.instalar_autoarranque()            # sin la entrada que arrancaba otro gestor; con la que abre la web
+    assert sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos-abrir.desktop"]
+    assert unidad.exists() and gestor.autoarranque_instalado().endswith(".service")
+
+    # Tras una actualización: el usuario la quitó → no vuelve; la desactivó en su escritorio → no se toca
+    (xdg / "gestion-autonomos-abrir.desktop").unlink()
+    version["v"] = "v2"
+    assert gestor.refrescar_autoarranque() == []
+    assert not (xdg / "gestion-autonomos-abrir.desktop").exists()
+    (xdg / "gestion-autonomos-abrir.desktop").write_text(gestor.escritorio_xdg_abrir().replace(
+        "X-GNOME-Autostart-enabled=true", "X-GNOME-Autostart-enabled=false").replace("abrir --al", "abrir  --al"))
+    version["v"] = "v3"
+    assert gestor.refrescar_autoarranque() == []
+    assert "enabled=false" in (xdg / "gestion-autonomos-abrir.desktop").read_text()
+
+    # Una vez por versión
+    (xdg / "gestion-autonomos-abrir.desktop").write_text(gestor.escritorio_xdg_abrir().replace(" --al-iniciar-sesion",
+                                                                                              ""))
+    assert gestor.refrescar_autoarranque() == []                       # misma versión: no mira
+    version["v"] = "v4"
+    assert gestor.refrescar_autoarranque() == [str(xdg / "gestion-autonomos-abrir.desktop")]
+
+    # Vuelta a una instalación sin systemd: se quita el servicio (no arrancan dos gestores)
+    monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: False)
+    gestor.instalar_autoarranque()
+    assert not unidad.exists() and sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos.desktop"]
+
+    quitados = gestor.quitar_autoarranque()
+    assert len(quitados) == 1 and not list(xdg.iterdir()) and gestor.autoarranque_instalado() == ""
+    version["v"] = "v5"
+    assert gestor.refrescar_autoarranque() == []
+
+
+def test_refrescar_instalacion_antigua_con_systemd(monkeypatch, tmp_path):
+    """Instalada con systemd antes de esta función (y con un .desktop de antes): se arregla una vez."""
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    monkeypatch.delenv("GA_HOME", raising=False)
+    monkeypatch.setattr(gestor.subprocess, "run",
+                        lambda args, *a, **k: subprocess.CompletedProcess(args, 0, "enabled", ""))
+    monkeypatch.setattr(c, "version_actual", lambda: "v2")
+    xdg = tmp_path / ".config" / "autostart"
+    xdg.mkdir(parents=True)
+    unidad = tmp_path / ".config" / "systemd" / "user" / "gestion-autonomos.service"
+    unidad.parent.mkdir(parents=True)
+    unidad.write_text(gestor.unidad_systemd())
+    viejo = gestor.escritorio_xdg().replace(" --al-iniciar-sesion", "")
+    (xdg / "gestion-autonomos.desktop").write_text(viejo)
+    hechos = gestor.refrescar_autoarranque()
+    assert sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos-abrir.desktop"] and len(hechos) == 2
+    assert c.leer_estado()["entrada_abrir_creada"] is True
+
+
+def test_refrescar_no_toca_los_de_otra_instalacion(monkeypatch, tmp_path):
+    """Un gestor de otra carpeta (o con otro GA_HOME) no reescribe los ficheros de arranque de la instalación real."""
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", True)
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("GA_HOME", raising=False)
+    monkeypatch.setattr(c, "version_actual", lambda: "v9")
+    plist = gestor._ruta_plist()
+    plist.parent.mkdir(parents=True)
+    ajeno = gestor.plist_launchd().replace(str(c.APP_DIR), "/Users/otra/gestion-autonomos")
+    plist.write_text(ajeno.replace("--al-iniciar-sesion", "--gestionado"))
+    assert gestor.refrescar_autoarranque() == []
+    # con GA_HOME de pruebas y el HOME real, tampoco
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "pruebas"))
+    plist.write_text(gestor.plist_launchd().replace("<key>EnvironmentVariables</key>", "").replace(
+        str(tmp_path / "pruebas"), "").replace("--al-iniciar-sesion", "--gestionado"))
+    assert gestor.refrescar_autoarranque() == []
+
+
+def test_xdg_con_ga_home_personalizado(monkeypatch, tmp_path):
+    import shlex
+
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "mi config"))
+    for texto in (gestor.escritorio_xdg(), gestor.escritorio_xdg_abrir()):
+        exec_ = next(ln for ln in texto.splitlines() if ln.startswith("Exec="))[5:]
+        partes = shlex.split(exec_)
+        assert partes[:2] == ["env", f"GA_HOME={tmp_path / 'mi config'}"] and "--al-iniciar-sesion" in partes
+
+
+def test_opciones_futuras_no_impiden_arrancar(monkeypatch):
+    from local import gestor
+
+    vistos = []
+    monkeypatch.setattr(gestor, "arrancar", lambda *a: vistos.append(a) or 0)
+    assert gestor.main(["arrancar", "--gestionado", "--opcion-de-una-version-nueva"]) == 0
+    assert vistos == [(True, False, False)]
+    with pytest.raises(SystemExit):
+        gestor.main(["estado", "--opcion-rara"])
+
+
+def test_estado_desde_dos_hilos(monkeypatch, tmp_path):
+    import threading
+
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    errores = []
+
+    def _escribe(k):
+        try:
+            for i in range(150):
+                c.guardar_estado({k: i})
+        except Exception as exc:  # noqa: BLE001
+            errores.append(exc)
+
+    hilos = [threading.Thread(target=_escribe, args=(k,)) for k in ("a", "b")]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert not errores and c.leer_estado() == {"a": 149, "b": 149}
+
+
+def test_dos_aperturas_a_la_vez_una_pestana(monkeypatch, tmp_path):
+    """La entrada del escritorio y un gestor intentan abrir a la vez: una sola pestaña."""
+    import threading
+
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(c, "servidor_activo", lambda *a, **k: True)
+    abiertas = []
+    monkeypatch.setattr(c, "abrir_url", lambda u: (abiertas.append(u), __import__("time").sleep(0.2)) and True)
+    hilos = [threading.Thread(target=gestor.abrir_al_iniciar) for _ in range(3)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert len(abiertas) == 1
+
+
+def test_actualizacion_al_arrancar_hereda_la_apertura(monkeypatch, tmp_path):
+    """Si al encender se instala una actualización antes de que responda la web, el gestor reiniciado la abre."""
+    import time as _t
+
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(c, "APP_DIR", tmp_path)
+    monkeypatch.setattr(gestor, "refrescar_autoarranque", lambda: [])
+    monkeypatch.setattr(gestor, "debe_abrir_al_iniciar", lambda g: True)
+    monkeypatch.setattr(gestor, "actualizar", lambda **k: {"actualizada": True, "mensaje": "v2"})
+    cancelado = []
+
+    def _abrir_lento(gestionado=False, cancelar=None, **k):
+        fin = _t.time() + 5
+        while not cancelar():
+            if _t.time() > fin:
+                return False
+            _t.sleep(0.01)
+        cancelado.append(True)
+        return False
+
+    monkeypatch.setattr(gestor, "abrir_al_iniciar", _abrir_lento)
+    reinicios = []
+    monkeypatch.setattr(gestor, "_reiniciarse", lambda g, abrir=False: reinicios.append((g, abrir)) or 0)
+    assert gestor._supervisar(True, al_iniciar=True) == 0
+    assert reinicios == [(True, True)]
+    for _ in range(200):
+        if cancelado:
+            break
+        _t.sleep(0.01)
+    assert cancelado == [True]            # el hilo de este proceso no la abre: lo hará el reiniciado
+    # sin el indicador, el reinicio no abre nada
+    reinicios.clear()
+    assert gestor._supervisar(True) == 0
+    assert reinicios == [(True, False)]
+
+
+def test_refrescar_autoarranque_windows_y_mac(monkeypatch, tmp_path):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("APPDATA", str(tmp_path / "AppData"))
+    monkeypatch.delenv("GA_HOME", raising=False)
+    version = {"v": "v1"}
+    monkeypatch.setattr(c, "version_actual", lambda: version["v"])
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(c, "ES_WINDOWS", True)
+    vbs = gestor._ruta_inicio_windows()
+    assert gestor.refrescar_autoarranque() == []                     # no instalado: no se crea
+    assert not vbs.exists()
+    vbs.parent.mkdir(parents=True)
+    vbs.write_text(gestor.vbs_windows().replace(" --al-iniciar-sesion", ""), encoding="utf-16", newline="")
+    version["v"] = "v2"
+    assert gestor.refrescar_autoarranque() == [str(vbs)]
+    assert vbs.read_bytes().decode("utf-16") == gestor.vbs_windows()   # con BOM y \r\n
+    version["v"] = "v3"
+    assert gestor.refrescar_autoarranque() == []                     # ya al día: no se reescribe
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", True)
+    plist = gestor._ruta_plist()
+    plist.parent.mkdir(parents=True)
+    plist.write_text(gestor.plist_launchd().replace("\n      <string>--al-iniciar-sesion</string>", ""))
+    version["v"] = "v4"
+    assert gestor.refrescar_autoarranque() == [str(plist)]
+    assert "--al-iniciar-sesion" in plist.read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(not shutil.which("git"), reason="sin git")
@@ -469,6 +827,7 @@ def test_cerrojos_del_sistema(tmp_path, monkeypatch):
 
     (tmp_path / "ga" / "gestor.pid").write_text(str(os.getppid()))   # un PID vivo que no es un gestor
     assert not c.gestor_en_marcha() and gestor._otro_gestor() == 0
+    monkeypatch.setattr(gestor, "ESPERA_OTRO_GESTOR", 1)
     cerrojo = c.Cerrojo(c.CERROJO_GESTOR)
     assert cerrojo.adquirir()
     try:
@@ -605,3 +964,208 @@ def test_extension_sin_instalar_ofrece_instalar(tmp_path):
     eq = json.loads(res[3]["result"]["content"][0]["text"])
     assert eq["instalada"] is False
     assert res[4]["result"]["isError"] and "instalar_gestion_autonomos" in res[4]["result"]["content"][0]["text"]
+
+
+@pytest.mark.skipif(not shutil.which("node") or os.name == "nt", reason="sin node")
+def test_extension_no_confunde_un_pid_antiguo_con_una_instalacion(tmp_path):
+    """Tras reiniciar el ordenador a mitad de instalación, el PID guardado puede ser de otro programa: no cuenta, y
+    progreso_instalacion dice que se interrumpió (para repetirla)."""
+    ga_home = tmp_path / ".gestion-autonomos"
+    ga_home.mkdir()
+    otro = subprocess.Popen(["sleep", "60"])
+    try:
+        (ga_home / "instalador.pid").write_text(str(otro.pid))
+        from datetime import datetime
+
+        (ga_home / "instalacion.json").write_text(json.dumps({
+            "fase": "Entorno de Python y dependencias", "estado": "en_curso", "paso": 3, "total": 8,
+            "actualizado": datetime.now().isoformat(timespec="seconds")}))
+        env = dict(os.environ, HOME=str(tmp_path), GA_DIR=str(tmp_path / "ga-app"), GA_HOME=str(ga_home))
+        msgs = "\n".join(json.dumps(m) for m in [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "comprobar_equipo"}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "progreso_instalacion"}},
+        ]) + "\n"
+        out = subprocess.run(["node", str(LOCAL / "claude-extension" / "server" / "index.js")], input=msgs.encode(),
+                             env=env, capture_output=True, timeout=60)
+        res = {r["id"]: r for r in map(json.loads, out.stdout.decode().splitlines()) if "id" in r}
+        assert json.loads(res[2]["result"]["content"][0]["text"])["instalacion_en_curso"] is False
+        prog = json.loads(res[3]["result"]["content"][0]["text"])
+        assert prog["en_curso"] is False and prog["estado"] == "error" and "interrumpi" in prog["mensaje"]
+    finally:
+        otro.kill()
+        otro.wait()
+
+
+def test_token_de_github_guardado_manda_y_sin_marcadores(tmp_path, monkeypatch):
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setenv("GA_GITHUB_TOKEN", "${user_config.github_token}")     # Claude Desktop sin sustituir
+    assert c.leer_token_github() == "" and not c.sincronizar_token_github()
+    c.guardar_token_github("bueno")
+    assert c.leer_token_github() == "bueno"
+    monkeypatch.setenv("GA_GITHUB_TOKEN", "antiguo-heredado")       # un proceso con uno viejo en el entorno…
+    c.guardar_token_github("nuevo")                                 # …y el usuario lo cambia en la extensión
+    assert c.leer_token_github() == "nuevo"
+    assert c.sincronizar_token_github() and c.leer_token_github() == "antiguo-heredado"   # solo el MCP sincroniza
+    if os.name != "nt":
+        assert (tmp_path / "ga" / "credenciales.json").stat().st_mode & 0o077 == 0
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="sin git")
+def test_actualizador_no_pisa_ficheros_tuyos_fuera_del_repositorio(tmp_path, monkeypatch):
+    from local import comun as c
+    from local import gestor
+
+    def g(*a, cwd):
+        subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=cwd, check=True,
+                       capture_output=True)
+
+    remoto = tmp_path / "remoto"
+    remoto.mkdir()
+    g("init", "-q", "-b", "main", cwd=remoto)
+    (remoto / "VERSION").write_text("1")
+    g("add", "-A", cwd=remoto)
+    g("commit", "-qm", "v1", cwd=remoto)
+    app_dir = tmp_path / "app"
+    subprocess.run(["git", "clone", "-q", str(remoto), str(app_dir)], check=True)
+    monkeypatch.setattr(c, "APP_DIR", app_dir)
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(gestor, "_flask", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    (app_dir / "notas.txt").write_text("lo mío")                    # sin versionar
+    (remoto / "notas.txt").write_text("de GitHub")
+    (remoto / "VERSION").write_text("2")
+    g("add", "-A", cwd=remoto)
+    g("commit", "-qm", "v2", cwd=remoto)
+    res = gestor.actualizar()
+    assert not res["ok"] and "no los piso" in res["error"]
+    assert (app_dir / "notas.txt").read_text() == "lo mío" and (app_dir / "VERSION").read_text() == "1"
+    assert gestor.descargar() == 1 and (app_dir / "notas.txt").read_text() == "lo mío"
+    # sin el conflicto, avanza; y si después falla, vuelve atrás sin tocar los ficheros sin versionar
+    (app_dir / "notas.txt").rename(app_dir / "otras-notas.txt")
+    monkeypatch.setattr(gestor, "_flask", lambda *a, **k: subprocess.CompletedProcess(
+        a, 1 if a[:2] == ("db", "upgrade") else 0, "", "boom"))
+    res = gestor.actualizar()
+    assert not res["ok"] and (app_dir / "VERSION").read_text() == "1" and not (app_dir / "notas.txt").exists()
+    assert (app_dir / "otras-notas.txt").read_text() == "lo mío"
+
+
+def test_abrir_en_el_ordenador_no_se_salta_con_rutas_ni_enlaces(srv, tmp_path):
+    app_falsa = tmp_path / "Evil.app"
+    (app_falsa / "Contents").mkdir(parents=True)
+    exe = tmp_path / "programa.exe"
+    exe.write_text("x")
+    for ruta in (app_falsa / "Contents" / "..", str(app_falsa) + "/"):
+        assert call(srv, "abrir_en_el_ordenador", {"ruta": str(ruta)})["isError"], ruta
+    if os.name != "nt":
+        (tmp_path / "factura.pdf").symlink_to(exe)
+        (tmp_path / "carpeta").symlink_to(app_falsa)
+        for nombre in ("factura.pdf", "carpeta"):
+            assert call(srv, "abrir_en_el_ordenador", {"ruta": str(tmp_path / nombre)})["isError"], nombre
+    assert not call(srv, "abrir_en_el_ordenador", {"ruta": str(app_falsa / "Contents")}).get("isError")
+
+
+def test_env_local_tolera_lineas_raras(tmp_path, monkeypatch):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "APP_DIR", tmp_path)
+    (tmp_path / ".env").write_text("PUBLIC_BASE_URL\n# comentario\nSECRET_KEY=x\n")
+    assert gestor.escribir_env(8710).startswith("completado")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Avisos que abren la app al pulsarlos
+# ---------------------------------------------------------------------------------------------------------------
+def test_notificacion_de_windows_abre_la_app_al_pulsarla():
+    import xml.etree.ElementTree as ET
+
+    from local import comun as c
+
+    url = "http://127.0.0.1:8710/?a=1&b=2"
+    xml = c.toast_windows_xml('Gestión "Autónomos"', "El 303 vence <mañana> & l'IVA", url)
+    assert '"' not in xml          # Windows PowerShell 5.1 estropea las comillas dobles de los argumentos
+    assert "\n" not in c.toast_windows_xml("t", "línea 1\nlínea 2", url)
+    assert ET.fromstring(c.toast_windows_xml("t", "línea 1\nlínea 2"))[0][0][1].text == "línea 1\nlínea 2"
+    toast = ET.fromstring(xml)
+    assert toast.get("activationType") == "protocol" and toast.get("launch") == url
+    assert [t.text for t in toast.iter("text")] == ['Gestión "Autónomos"', "El 303 vence <mañana> & l'IVA"]
+    assert "activationType" not in c.toast_windows_xml("t", "x")
+
+
+def test_avisos_de_linux_y_mac_esperan_al_clic(monkeypatch):
+    from local import comun as c
+
+    llamadas = []
+
+    def run(cmd, **kw):
+        llamadas.append(cmd)
+        if cmd[:2] == ["notify-send", "--help"]:
+            return subprocess.CompletedProcess(cmd, 0, "  -A, --action=[NAME=]Text  …\n  -w, --wait\n", "")
+        if cmd[0] == "notify-send":
+            return subprocess.CompletedProcess(cmd, 0, "default\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "button returned:Abrir la app, gave up:false\n", "")
+
+    monkeypatch.setattr(c.subprocess, "run", run)
+    assert c.aviso_linux_con_accion("Gestión Autónomos", "El 303 vence en 2 días")
+    assert "--wait" in llamadas[-1] and "--action=default=Abrir la app" in llamadas[-1]
+    assert c.aviso_mac_con_boton('Aviso "1"', "El 303")
+    assert 'buttons {"Más tarde", "Abrir la app"}' in llamadas[-1][2] and '\\"1\\"' in llamadas[-1][2]
+    monkeypatch.setattr(c.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(
+        cmd, 0, "button returned:Abrir la app, gave up:true\n", ""))
+    assert not c.aviso_mac_con_boton("t", "x")                      # se cerró sola: no se abre nada
+    monkeypatch.setattr(c.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "Usage…", ""))
+    assert not c.aviso_linux_con_accion("t", "x")                    # notify-send antiguo: aviso normal
+
+
+def test_al_pulsar_el_aviso_se_abre_la_web_local(tmp_path, monkeypatch):
+    import importlib.util
+
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    spec = importlib.util.spec_from_file_location("aviso_clic", LOCAL / "aviso_clic.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    abiertas, arrancada = [], []
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(c, "asegurar_servidor", lambda espera=40: arrancada.append(True) or True)
+    monkeypatch.setattr(c, "abrir_url", lambda url: abiertas.append(url) or True)
+    monkeypatch.setattr(c, "aviso_linux_con_accion", lambda t, x: True)
+    url = c.url_base() + "/"
+    assert mod.main(["Gestión Autónomos", "El 303 vence", url]) == 0
+    assert abiertas == [url] and arrancada == [True]
+    monkeypatch.setattr(c, "aviso_linux_con_accion", lambda t, x: False)   # lo cierra sin pulsar
+    assert mod.main(["t", "x", url]) == 0 and abiertas == [url]
+
+    # notificar con enlace no bloquea: lanza ese proceso aparte
+    lanzados = []
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c.shutil, "which", lambda n: "/usr/bin/" + n)
+    monkeypatch.setattr(c, "lanzar_en_segundo_plano", lambda args, log_name="salida.log": lanzados.append(args))
+    assert c.notificar("t", "x", url=url)
+    assert lanzados[0][1].endswith("aviso_clic.py") and lanzados[0][2:] == ["t", "x", url]
+
+
+def test_los_avisos_del_dia_llevan_el_enlace_a_la_app(tmp_path, monkeypatch):
+    import contextlib
+
+    import app as paquete_app
+    from local import avisos
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+
+    class AppFalsa:
+        def app_context(self):
+            return contextlib.nullcontext()
+
+    monkeypatch.setattr(paquete_app, "create_app", lambda: AppFalsa())
+    monkeypatch.setattr(avisos, "usuario_local", lambda app: object())
+    monkeypatch.setattr(avisos, "calcular", lambda user, dias: [{"id": "303-2026-4T", "texto": "El 303 vence"}])
+    enviados = []
+    monkeypatch.setattr(c, "notificar", lambda t, x, url=None: enviados.append((t, x, url)) or True)
+    res = avisos.ejecutar(notificar=True)
+    assert res["notificados"] == 1 and enviados[0][2] == c.url_base() + "/" and "Pulsa para abrir" in enviados[0][1]
+    assert avisos.ejecutar(notificar=True)["notificados"] == 0          # una vez al día

@@ -122,8 +122,8 @@ def ejecutar(notificar: bool = False, dias: int | None = None) -> dict:
         else:
             titulo = f"Gestión Autónomos: {len(nuevos)} avisos"
             cuerpo = " · ".join(a["texto"] for a in nuevos[:3]) + (" …" if len(nuevos) > 3 else "")
-        cuerpo += "\nAbre Claude y dile: «Revisa mis avisos»."
-        if c.notificar(titulo, cuerpo):
+        cuerpo += "\nPulsa para abrir la app, o dile a Claude: «Revisa mis avisos»."
+        if c.notificar(titulo, cuerpo, url=c.url_base() + "/"):
             notificados = len(nuevos)
         for a in nuevos:
             hechos[a["id"]] = hoy

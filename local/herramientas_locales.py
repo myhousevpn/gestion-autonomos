@@ -122,14 +122,19 @@ def configurar_avisos(user, args):
         cambios["avisos"] = av
     if "actualizacion_automatica" in args:
         cambios["actualizacion_automatica"] = bool(args["actualizacion_automatica"])
+    if "abrir_al_iniciar" in args:
+        cambios["abrir_al_iniciar"] = bool(args["abrir_al_iniciar"])
     if args.get("carpeta_documentos"):
         cambios["carpeta_documentos"] = str(Path(args["carpeta_documentos"]).expanduser())
     cfg = c.guardar_config(cambios) if cambios else c.leer_config()
     return {"avisos": cfg["avisos"], "actualizacion_automatica": cfg["actualizacion_automatica"],
+            "abrir_al_iniciar": cfg.get("abrir_al_iniciar", True),
             "carpeta_documentos": str(c.carpeta_documentos()),
             "como_funciona": "Cada día, a partir de la hora indicada (o al encender el ordenador si ya ha pasado), "
-                             "salta una notificación del sistema con lo que vence en esos días. Al abrir Claude, "
-                             "yo los reviso con 'avisos_pendientes' y te propongo hacerlo."}
+                             "salta una notificación del sistema con lo que vence en esos días (al pulsarla se abre la "
+                             "app). Al abrir Claude, yo los reviso con 'avisos_pendientes' y te propongo hacerlo. Con "
+                             "abrir_al_iniciar=true (por defecto) la web se abre sola en el navegador al encender el "
+                             "ordenador."}
 
 
 def avisos_pendientes(user, args):
@@ -334,6 +339,7 @@ def abrir_en_el_ordenador(user, args):
             path.mkdir(parents=True, exist_ok=True)
         else:
             raise ToolError(f"No existe {path}.")
+    path = path.resolve()        # sin «..» ni enlaces: se comprueba lo que de verdad se va a abrir
     if path.is_dir():
         if path.suffix.lower() in PAQUETES_EJECUTABLES:
             raise ToolError("Eso es una aplicación, no una carpeta: no la abro.")
@@ -419,10 +425,11 @@ _reg("actualizar_aplicacion", "Actualizar la aplicación desde GitHub",
      open_world=True)
 _reg("configurar_avisos", "Configurar los avisos de plazos y las actualizaciones",
      "Cuántos días antes avisar de un plazo (2 por defecto), a qué hora (9 por defecto), si están activados, si la "
-     "app se actualiza sola y en qué carpeta guardar los ficheros.",
+     "app se actualiza sola, si la web se abre sola en el navegador al encender el ordenador (abrir_al_iniciar, sí "
+     "por defecto) y en qué carpeta guardar los ficheros.",
      {"activados": {"type": "boolean"}, "dias_antes": {"type": "integer", "minimum": 0, "maximum": 30},
       "hora": {"type": "integer", "minimum": 0, "maximum": 23}, "actualizacion_automatica": {"type": "boolean"},
-      "carpeta_documentos": {"type": "string"}}, configurar_avisos, write=True)
+      "abrir_al_iniciar": {"type": "boolean"}, "carpeta_documentos": {"type": "string"}}, configurar_avisos, write=True)
 _reg("avisos_pendientes", "Avisos: lo que vence en los próximos días",
      "Modelos que vencen en los próximos días (los configurados, 2 por defecto) o que han vencido sin presentar, y "
      "tareas urgentes, cada uno con la propuesta para el usuario y las herramientas para resolverlo. Llámala al "

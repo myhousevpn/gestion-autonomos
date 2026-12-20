@@ -868,7 +868,7 @@ Además de en un servidor, puedes tener la aplicación **en tu propio ordenador*
 
 Qué cambia respecto a la versión en servidor:
 
-- **Se pone en marcha sola** al encender el ordenador, en `http://127.0.0.1:8710` (solo accesible desde tu ordenador), y **se actualiza sola** desde GitHub al arrancar y cada 24 horas.
+- **Se pone en marcha sola** al encender el ordenador, en `http://127.0.0.1:8710` (solo accesible desde tu ordenador), **se abre sola en el navegador** (una vez por inicio de sesión; díselo a Claude si prefieres que no) y **se actualiza sola** desde GitHub al arrancar y cada 24 horas.
 - **Avisos de plazos** del sistema (capítulo 7). Cuando abres Claude, revisa los avisos y te propone, por ejemplo, *«¿Quieres que suba los gastos que faltan y prepare el 303?»*.
 - **Claude tiene acceso completo**, sin tokens: además de todo lo del apartado 10.2, busca y lee tus facturas en tus carpetas (Descargas, Escritorio, Documentos), las registra por su ruta, guarda en *Documentos → Gestión Autónomos* los PDF y ficheros que descarga, abre la web y la Sede de la AEAT, hace copias de seguridad, exporta todos tus datos y puede restablecer tu 2FA si cambias de móvil (escribiendo «RESTABLECER»).
 - **Presentar en la AEAT**: Claude prepara el fichero y abre la Sede. Tú te identificas (con certificado, Cl@ve o DNIe; Claude nunca escribe tus claves) y, o bien sigues sus pasos, o bien, si tiene acceso a un navegador, él carga el fichero y rellena por ti. Antes de **Firmar y enviar** te enseña el resultado y espera tu «sí».

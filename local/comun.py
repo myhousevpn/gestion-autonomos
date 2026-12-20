@@ -17,6 +17,7 @@ import base64
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -39,6 +40,7 @@ CONFIG_POR_DEFECTO = {
     "repo": REPO_URL,
     "rama": "main",
     "actualizacion_automatica": True,
+    "abrir_al_iniciar": True,       # abrir la web en el navegador al encender el ordenador (iniciar sesión)
     "avisos": {"activados": True, "dias_antes": 2, "hora": 9},
     "carpeta_documentos": "",       # vacío = <Documentos>/Gestión Autónomos
     "usuario_email": "",            # vacío = el primer administrador
@@ -334,6 +336,25 @@ def gestor_en_marcha() -> bool:
     return cerrojo_ocupado(CERROJO_GESTOR)
 
 
+def arranque_del_sistema() -> float | None:
+    """Momento (epoch) en que se encendió el ordenador, o None si no se sabe."""
+    try:
+        if ES_WINDOWS:
+            import ctypes
+
+            return time.time() - ctypes.windll.kernel32.GetTickCount64() / 1000  # type: ignore[attr-defined]
+        if ES_MAC:
+            out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True, timeout=10).stdout
+            m = re.search(r"sec\s*=\s*(\d+)", out)
+            return float(m.group(1)) if m else None
+        for ln in Path("/proc/stat").read_text().splitlines():
+            if ln.startswith("btime "):
+                return float(ln.split()[1])
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 def asegurar_servidor(espera: float = 40) -> bool:
     """Si la web local no responde, arranca el gestor (servidor + actualizaciones + avisos) y espera a que responda.
     Si el gestor ya está en marcha (lo acaba de lanzar systemd o launchd), solo espera."""
@@ -492,8 +513,6 @@ def _git_admite_config_en_entorno() -> bool:
         try:
             out = subprocess.run(["git", "--version"], capture_output=True, text=True, timeout=20,
                                  **({"creationflags": 0x08000000} if ES_WINDOWS else {})).stdout
-            import re
-
             m = re.search(r"(\d+)\.(\d+)", out)
             _GIT_VERSION.append((int(m.group(1)), int(m.group(2))) if m else (0, 0))
         except (OSError, subprocess.SubprocessError):

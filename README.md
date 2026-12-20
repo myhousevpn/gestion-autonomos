@@ -158,7 +158,7 @@ La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. **Manual
 **Qué queda funcionando**
 
 - **Web local** en http://127.0.0.1:8710, que solo responde en tu ordenador.
-- **Arranque automático** al iniciar sesión (systemd de usuario, LaunchAgent de macOS o carpeta Inicio de Windows): busca **actualizaciones en GitHub** y las instala (copia previa, dependencias, migraciones y vuelta atrás si algo falla; nunca pisa cambios o commits locales), arranca la web y la mantiene en marcha.
+- **Arranque automático** al iniciar sesión (systemd de usuario, LaunchAgent de macOS o carpeta Inicio de Windows): busca **actualizaciones en GitHub** y las instala (copia previa, dependencias, migraciones y vuelta atrás si algo falla; nunca pisa cambios o commits locales), arranca la web, **la abre en el navegador** (una vez por inicio de sesión; se puede desactivar) y la mantiene en marcha.
 - **Avisos**: cada día, un aviso del sistema con lo que vence en los próximos 2 días (configurable); al pulsarlo se abre la app. Al abrir Claude, revisa los avisos y te propone hacerlo él: buscar y subir los gastos que falten, preparar el modelo y acompañarte en la Sede de la AEAT (guiado, o con su navegador si lo tiene; tú te identificas y das el «sí» antes de enviar).
 - **MCP local con acceso completo**: las herramientas de la app más las del ordenador: buscar y leer facturas en tus carpetas, adjuntarlas por su ruta, guardar en disco lo que se descarga, abrir la web y la Sede, copias, exportación completa. Prompts listos en Claude Desktop: *Empezar*, *Revisar mis avisos*, *Presentar un modelo* y *Subir mis facturas de gastos*.
 

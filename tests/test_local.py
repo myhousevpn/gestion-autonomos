@@ -337,11 +337,183 @@ def test_ficheros_de_arranque_automatico():
     import plistlib
 
     data = plistlib.loads(plist.encode())
-    assert data["RunAtLoad"] is True and data["ProgramArguments"][-2:] == ["arrancar", "--gestionado"]
+    assert data["RunAtLoad"] is True
+    assert data["ProgramArguments"][-3:] == ["arrancar", "--gestionado", "--al-iniciar-sesion"]
     assert data["KeepAlive"] == {"SuccessfulExit": False}
     vbs = gestor.vbs_windows()
-    assert "gestor.py" in vbs and ", 0, False" in vbs
-    assert "Exec=" in gestor.escritorio_xdg()
+    assert "gestor.py" in vbs and ", 0, False" in vbs and 'arrancar --al-iniciar-sesion"' in vbs
+    assert 'gestor.py" arrancar --al-iniciar-sesion\n' in gestor.escritorio_xdg()
+    # con systemd el servicio no tiene pantalla: no abre nada; lo abre una entrada aparte del escritorio
+    assert "--al-iniciar-sesion" not in unit
+    assert 'gestor.py" abrir --al-iniciar-sesion\n' in gestor.escritorio_xdg_abrir()
+
+
+def test_ordenes_de_arranque_validas(monkeypatch):
+    """Las órdenes que escriben los ficheros de arranque las acepta la línea de órdenes del gestor."""
+    import shlex
+
+    from local import gestor
+
+    vistos = []
+    monkeypatch.setattr(gestor, "arrancar", lambda *a: vistos.append(("arrancar", a)) or 0)
+    monkeypatch.setattr(gestor, "debe_abrir_al_iniciar", lambda g: vistos.append(("debe", g)) or False)
+    for texto in (gestor.escritorio_xdg(), gestor.escritorio_xdg_abrir()):
+        exec_ = next(ln for ln in texto.splitlines() if ln.startswith("Exec="))[5:]
+        assert gestor.main(shlex.split(exec_)[2:]) == 0
+    import plistlib
+
+    assert gestor.main(plistlib.loads(gestor.plist_launchd().encode())["ProgramArguments"][2:]) == 0
+    assert gestor.main(["arrancar", "--tras-reinicio", "--gestionado", "--al-iniciar-sesion"]) == 0
+    assert vistos == [("arrancar", (False, False, True)), ("debe", False), ("arrancar", (True, False, True)),
+                      ("arrancar", (True, True, True))]
+
+
+def _estado_apertura(monkeypatch, tmp_path, arranque):
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(c, "arranque_del_sistema", lambda: arranque)
+    return c
+
+
+def test_abrir_al_iniciar_una_vez_por_sesion(monkeypatch, tmp_path):
+    import time as _t
+
+    from local import gestor
+
+    ahora = _t.time()
+    c = _estado_apertura(monkeypatch, tmp_path, ahora - 120)          # encendido hace 2 minutos
+    assert gestor.debe_abrir_al_iniciar(False) and gestor.debe_abrir_al_iniciar(True)
+
+    # recién instalada (el instalador ya abrió la web): nada
+    gestor.marcar_apertura()
+    assert not gestor.debe_abrir_al_iniciar(False) and not gestor.debe_abrir_al_iniciar(True)
+    # ...pero si después se reinicia el ordenador, sí
+    c.guardar_estado({"ultima_apertura_automatica": ahora - 300})
+    assert gestor.debe_abrir_al_iniciar(False)
+
+    # launchd relanza un gestor caído en la misma sesión (más de 10 min después): no repite
+    c.guardar_estado({"ultima_apertura_automatica": ahora - 3600, "web_abierta_en_sesion": ahora - 60})
+    assert not gestor.debe_abrir_al_iniciar(True)
+    assert gestor.debe_abrir_al_iniciar(False)            # Windows/escritorio: una vez por inicio de sesión
+    # cierre normal (fin de sesión): en el siguiente inicio de sesión vuelve a abrirse
+    c.guardar_estado({"web_abierta_en_sesion": 0})
+    assert gestor.debe_abrir_al_iniciar(True)
+    # quedó marcada antes de encender el ordenador (se apagó de golpe): se abre
+    c.guardar_estado({"web_abierta_en_sesion": ahora - 600})
+    assert gestor.debe_abrir_al_iniciar(True)
+
+    # desactivado por el usuario
+    c.guardar_config({"abrir_al_iniciar": False})
+    assert not gestor.debe_abrir_al_iniciar(False) and not gestor.debe_abrir_al_iniciar(True)
+
+
+def test_abrir_al_iniciar_sin_hora_de_arranque(monkeypatch, tmp_path):
+    import time as _t
+
+    from local import gestor
+
+    c = _estado_apertura(monkeypatch, tmp_path, None)
+    assert gestor.debe_abrir_al_iniciar(True)
+    gestor.marcar_apertura(sesion=True)
+    assert not gestor.debe_abrir_al_iniciar(False)
+    c.guardar_estado({"ultima_apertura_automatica": _t.time() - 3600, "web_abierta_en_sesion": _t.time() - 3600})
+    assert gestor.debe_abrir_al_iniciar(False) and not gestor.debe_abrir_al_iniciar(True)
+    c.guardar_estado({"web_abierta_en_sesion": _t.time() - 13 * 3600})
+    assert gestor.debe_abrir_al_iniciar(True)
+    c.guardar_estado({"web_abierta_en_sesion": "basura"})
+    assert gestor.debe_abrir_al_iniciar(True)
+
+
+def test_abrir_al_iniciar_espera_a_la_web(monkeypatch, tmp_path):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    respuestas = iter([False, False, True])
+    abiertas = []
+    monkeypatch.setattr(c, "servidor_activo", lambda *a, **k: next(respuestas, True))
+    monkeypatch.setattr(c, "abrir_url", lambda u: abiertas.append(u) or True)
+    monkeypatch.setattr(gestor.time, "sleep", lambda s: None)
+    assert gestor.abrir_al_iniciar(gestionado=True)
+    assert abiertas == [c.url_base() + "/"]
+    est = c.leer_estado()
+    assert est["web_abierta_en_sesion"] and est["ultima_apertura_automatica"]
+    # cancelado (p. ej. el gestor se reinicia antes): no abre
+    monkeypatch.setattr(c, "servidor_activo", lambda *a, **k: False)
+    assert not gestor.abrir_al_iniciar(cancelar=lambda: True)
+    # no responde nunca: no abre
+    monkeypatch.setattr(c, "asegurar_servidor", lambda *a, **k: False)
+    assert not gestor.abrir_al_iniciar(espera=-1, lanzar_si_no_responde=True)
+    assert len(abiertas) == 1
+
+
+def test_reinicio_hereda_la_apertura_pendiente(monkeypatch):
+    from local import gestor
+
+    visto = []
+    monkeypatch.setattr(gestor.os, "execv", lambda p, a: visto.append(a))
+    monkeypatch.setattr(gestor.c, "ES_WINDOWS", False)
+    gestor._reiniciarse(True, abrir=True)
+    gestor._reiniciarse(False)
+    assert visto[0][-3:] == ["--tras-reinicio", "--gestionado", "--al-iniciar-sesion"]
+    assert "--al-iniciar-sesion" not in visto[1]
+
+
+def test_autoarranque_linux_con_y_sin_systemd(monkeypatch, tmp_path):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    monkeypatch.setattr(gestor.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    xdg = tmp_path / ".config" / "autostart"
+
+    monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: False)
+    gestor.instalar_autoarranque()
+    assert sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos.desktop"]
+
+    monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: True)
+    gestor.instalar_autoarranque()            # sin la entrada que arrancaba otro gestor; con la que abre la web
+    assert sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos-abrir.desktop"]
+    assert (tmp_path / ".config" / "systemd" / "user" / "gestion-autonomos.service").exists()
+    assert gestor.autoarranque_instalado().endswith(".service")
+
+    # tras una actualización: se rehace la que falte o haya cambiado, sin volver a poner lo que el usuario quitó
+    (xdg / "gestion-autonomos-abrir.desktop").unlink()
+    assert gestor.refrescar_autoarranque() == [str(xdg / "gestion-autonomos-abrir.desktop")]
+    assert gestor.refrescar_autoarranque() == []
+
+    quitados = gestor.quitar_autoarranque()
+    assert len(quitados) == 2 and not list(xdg.iterdir()) and gestor.autoarranque_instalado() == ""
+    assert gestor.refrescar_autoarranque() == []
+
+
+def test_refrescar_autoarranque_windows_y_mac(monkeypatch, tmp_path):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("APPDATA", str(tmp_path / "AppData"))
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(c, "ES_WINDOWS", True)
+    vbs = gestor._ruta_inicio_windows()
+    assert gestor.refrescar_autoarranque() == []                     # no instalado: no se crea
+    vbs.parent.mkdir(parents=True)
+    vbs.write_text("' antiguo\r\n", encoding="utf-16", newline="")
+    assert gestor.refrescar_autoarranque() == [str(vbs)]
+    assert vbs.read_bytes().decode("utf-16") == gestor.vbs_windows()   # con BOM y \r\n
+    assert gestor.refrescar_autoarranque() == []                     # ya al día: no se reescribe
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", True)
+    plist = gestor._ruta_plist()
+    plist.parent.mkdir(parents=True)
+    plist.write_text("<plist/>", encoding="utf-8")
+    assert gestor.refrescar_autoarranque() == [str(plist)]
+    assert "--al-iniciar-sesion" in plist.read_text(encoding="utf-8")
 
 
 @pytest.mark.skipif(not shutil.which("git"), reason="sin git")

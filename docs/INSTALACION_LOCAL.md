@@ -74,7 +74,7 @@ Todo lo de la app (más de 150 herramientas: facturas, presupuestos, gastos, mod
 | `estado_instalacion` | Cuenta, versión, actualizaciones, web local, arranque automático y siguiente paso |
 | `abrir_aplicacion` | Abre la web local en tu navegador (también el alta con tus datos ya escritos) |
 | `avisos_pendientes` | Lo que vence en los próximos días, con la propuesta de hacerlo por ti |
-| `configurar_avisos` | Días de antelación, hora, actualizaciones automáticas, carpeta de documentos |
+| `configurar_avisos` | Días de antelación, hora, actualizaciones automáticas, abrir la web al encender, carpeta de documentos |
 | `comparar_modelos` | Los modelos que crees que te tocan frente a los de tu perfil |
 | `buscar_archivos` | Facturas (PDF e imágenes) en Descargas, Escritorio, Documentos o cualquier carpeta |
 | `leer_archivo` | El texto de un PDF, la imagen de un ticket, o un csv/xlsx/xml |
@@ -126,7 +126,9 @@ Con el prompt **Presentar un modelo** o pidiéndoselo a Claude:
 
 - **Windows**: `Gestion Autonomos.vbs` en la carpeta *Inicio* (sin ventana, sin permisos de administrador).
 - **macOS**: LaunchAgent `~/Library/LaunchAgents/es.gestionautonomos.local.plist`.
-- **Linux**: servicio de usuario `~/.config/systemd/user/gestion-autonomos.service` (o `~/.config/autostart/gestion-autonomos.desktop` si no hay systemd de usuario).
+- **Linux**: servicio de usuario `~/.config/systemd/user/gestion-autonomos.service` más `~/.config/autostart/gestion-autonomos-abrir.desktop`, que abre la web (el servicio arranca sin pantalla); o solo `~/.config/autostart/gestion-autonomos.desktop` si no hay systemd de usuario.
+
+**La web se abre sola en el navegador al encender el ordenador** (en cuanto responde, tras la posible actualización; la portada lleva al inicio de sesión). Solo una vez por inicio de sesión: no al reiniciarse tras una actualización, ni justo después de instalar (el instalador ya la ha abierto), ni si el gestor se cae y el sistema lo relanza. Para que no se abra: dile a Claude *«no abras la app al encender el ordenador»* (`configurar_avisos`, `abrir_al_iniciar=false`) o pon `"abrir_al_iniciar": false` en `~/.gestion-autonomos/config.json`. Los ficheros de arranque se rehacen solos tras cada actualización (los que estén instalados), así que una instalación antigua lo tiene desde el siguiente inicio de sesión.
 
 **Actualizaciones**: compara la versión instalada con la de GitHub; si hay una nueva hace una copia de la base de datos, descarga el código, instala las dependencias nuevas, aplica las migraciones y reinicia la web. Si algo falla, **vuelve a la versión anterior** y la web sigue funcionando. No toca `instance/` ni `.env`. **Nunca pisa trabajo local**: solo avanza si la carpeta está en la rama configurada (`main`), sin cambios a mano y sin commits que no estén en GitHub; si no, no actualiza y lo dice (`gestor.py estado`, o Claude). Repetir el instalador sigue las mismas reglas.
 

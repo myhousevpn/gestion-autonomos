@@ -5,7 +5,7 @@ Guía para usuarios: [`docs/INSTALACION_LOCAL.md`](../docs/INSTALACION_LOCAL.md)
 | Fichero | Qué es |
 |---|---|
 | `instalar.sh`, `instalar.ps1` | Instaladores (macOS/Linux y Windows): git y Python si faltan, descarga de GitHub, entorno, dependencias y `gestor.py instalar`. Se pueden repetir. |
-| `gestor.py` | Configura `.env`, base de datos, arranque automático y Claude Desktop (`instalar`); el proceso que corre al iniciar sesión (`arrancar`: actualizaciones, web local con waitress y avisos diarios); `actualizar`, `avisos`, `estado`, `abrir`, `parar`, `desinstalar`. Solo biblioteca estándar. |
+| `gestor.py` | Configura `.env`, base de datos, arranque automático y Claude Desktop (`instalar`); el proceso que corre al iniciar sesión (`arrancar`: actualizaciones, web local con waitress y avisos diarios; con `--al-iniciar-sesion`, que solo llevan los ficheros de arranque, abre además la web en el navegador una vez); `actualizar`, `avisos`, `estado`, `abrir`, `parar`, `desinstalar`. Solo biblioteca estándar. |
 | `comun.py` | Rutas, configuración (`~/.gestion-autonomos`), git, notificaciones, navegador y `claude_desktop_config.json`. Solo biblioteca estándar. |
 | `avisos.py` | Calcula los plazos que vencen en los próximos días y lanza la notificación del sistema. |
 | `aviso_clic.py` | En macOS y Linux, muestra el aviso y espera al clic para abrir la web local (en Windows lo hace la propia notificación). |

@@ -233,11 +233,12 @@ Lo que Claude descarga (PDF de facturas, ficheros de la AEAT, copias) lo guarda 
 
 **No tienes que acordarte de nada.** La aplicación arranca sola al encender el ordenador, se **actualiza sola** y te avisa:
 
-1. **Aviso del ordenador**: cada día a partir de las **9:00** (o al encenderlo, si es más tarde) te salta un **aviso** con lo que vence en los próximos 2 días. Por ejemplo: *«El 303 del 4T vence el 30 de enero»*. **Púlsalo y se abre la app** en tu navegador, en la pantalla de Inicio con lo que te toca.
+1. **Al encender el ordenador se abre sola en tu navegador** (en unos segundos, o un par de minutos si justo se está actualizando). Inicias sesión con tu contraseña y el código del móvil y ves en Inicio lo que te toca. Si prefieres que no se abra, dile a Claude *«no abras la app al encender el ordenador»* (y *«vuelve a abrirla al encender»* para recuperarlo).
+2. **Aviso del ordenador**: cada día a partir de las **9:00** (o al encenderlo, si es más tarde) te salta un **aviso** con lo que vence en los próximos 2 días. Por ejemplo: *«El 303 del 4T vence el 30 de enero»*. **Púlsalo y se abre la app** en tu navegador, en la pantalla de Inicio con lo que te toca.
    - **Windows**: es una notificación normal (abajo a la derecha); haz clic en ella.
    - **Mac**: es una ventanita con el botón **Abrir la app** (o **Más tarde**).
    - **Linux**: notificación con el botón **Abrir la app**.
-2. **Al abrir Claude**: en cada conversación nueva, Claude revisa tus avisos y **te propone hacerlo él**:
+3. **Al abrir Claude**: en cada conversación nueva, Claude revisa tus avisos y **te propone hacerlo él**:
 
    > *Claude:* Tienes el **303 y el 130 del 4.º trimestre**, que vencen **pasado mañana**. Me faltan 3 facturas de gastos de diciembre que veo en tu carpeta de Descargas. **¿Quieres que las suba y te prepare los dos modelos para presentarlos?**
 

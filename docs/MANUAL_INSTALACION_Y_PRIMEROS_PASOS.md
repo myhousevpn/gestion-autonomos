@@ -233,7 +233,10 @@ Lo que Claude descarga (PDF de facturas, ficheros de la AEAT, copias) lo guarda 
 
 **No tienes que acordarte de nada.** La aplicación arranca sola al encender el ordenador, se **actualiza sola** y te avisa:
 
-1. **Aviso del ordenador**: cada día a partir de las **9:00** (o al encenderlo, si es más tarde) te salta una **notificación** con lo que vence en los próximos 2 días. Por ejemplo: *«El 303 del 4T vence el 30 de enero»*.
+1. **Aviso del ordenador**: cada día a partir de las **9:00** (o al encenderlo, si es más tarde) te salta un **aviso** con lo que vence en los próximos 2 días. Por ejemplo: *«El 303 del 4T vence el 30 de enero»*. **Púlsalo y se abre la app** en tu navegador, en la pantalla de Inicio con lo que te toca.
+   - **Windows**: es una notificación normal (abajo a la derecha); haz clic en ella.
+   - **Mac**: es una ventanita con el botón **Abrir la app** (o **Más tarde**).
+   - **Linux**: notificación con el botón **Abrir la app**.
 2. **Al abrir Claude**: en cada conversación nueva, Claude revisa tus avisos y **te propone hacerlo él**:
 
    > *Claude:* Tienes el **303 y el 130 del 4.º trimestre**, que vencen **pasado mañana**. Me faltan 3 facturas de gastos de diciembre que veo en tu carpeta de Descargas. **¿Quieres que las suba y te prepare los dos modelos para presentarlos?**
@@ -338,7 +341,7 @@ Te pide el **token de GitHub** (no se ve al escribirlo), instala lo que falte, a
 | La instalación se cortó | Dile otra vez *«Instala Gestión Autónomos»*. Es seguro repetirlo. |
 | La web no abre | Dile a Claude *«Ábreme la aplicación»*: la arranca si hace falta. |
 | *«El puerto lo usa otra aplicación»* | Cambia *Puerto de la web local* en la extensión (por ejemplo, a 8720) y dile a Claude *«Instala Gestión Autónomos»* otra vez: repara la instalación con el puerto nuevo. |
-| No te llegan las notificaciones | **Windows**: Configuración → Sistema → Notificaciones → activa **Windows PowerShell**. **Mac**: Ajustes del Sistema → Notificaciones → **Editor de Scripts**. Aunque no salgan, Claude te avisa al abrirlo. |
+| No te llegan los avisos | **Windows**: Configuración → Sistema → Notificaciones → activa **Windows PowerShell**. **Mac**: el aviso es una ventanita y no necesita permisos; comprueba que el ordenador estaba encendido a esa hora. Aunque no salgan, Claude te avisa al abrirlo. |
 | He perdido el móvil del doble factor | Entra con un **código de recuperación**, o dile a Claude *«restablece mi doble factor»*. |
 | El token de GitHub ha caducado | Crea uno nuevo (Paso 2) y cámbialo en la extensión (Paso 3). Las actualizaciones lo usan al volver a abrir Claude Desktop. |
 | Una actualización falló | No pasa nada: sigues con la versión anterior y se reintenta sola. Pregúntale a Claude *«¿Cómo está la instalación?»*. |

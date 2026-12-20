@@ -89,7 +89,10 @@ Lo que descarga Claude (PDF de facturas, nóminas, ficheros de la AEAT, justific
 
 ## Avisos: «el 303 vence en 2 días»
 
-- Cada día, a partir de la hora elegida (las 9 por defecto, o al encender el ordenador si ya ha pasado), el ordenador mira qué modelos vencen en los próximos **2 días** (configurable) o han vencido sin presentar, y lo urgente de *Lo que te toca*. Si hay algo nuevo salta una **notificación del sistema**: *«Modelo 303 (4.º trimestre 2026): vence en 2 días. Abre Claude y dile: «Revisa mis avisos».»*
+- Cada día, a partir de la hora elegida (las 9 por defecto, o al encender el ordenador si ya ha pasado), el ordenador mira qué modelos vencen en los próximos **2 días** (configurable) o han vencido sin presentar, y lo urgente de *Lo que te toca*. Si hay algo nuevo salta un **aviso del sistema**: *«Modelo 303 (4.º trimestre 2026): vence en 2 días. Pulsa para abrir la app, o dile a Claude: «Revisa mis avisos».»* **Al pulsarlo se abre la app** en el navegador (en Inicio, con lo que te toca):
+  - **Windows**: notificación normal; al pulsarla se abre la app.
+  - **macOS**: una ventanita con el botón **Abrir la app** (macOS no deja que la notificación de un programa sin firmar abra un enlace: al pulsarla se abriría el Editor de Scripts). Se cierra sola a los 30 minutos.
+  - **Linux**: notificación con el botón **Abrir la app** (con `notify-send` de libnotify reciente; con uno antiguo, notificación normal).
 - Al abrir cualquier conversación, Claude llama a `avisos_pendientes` y te lo propone: *«El 303 vence el lunes. ¿Quieres que busque en Descargas las facturas que falten, las suba y te prepare el modelo?»*. También tienes el prompt **Revisar mis avisos**.
 - Para cambiarlo: dile a Claude *«avísame 5 días antes a las 8»* (`configurar_avisos`) o edita `~/.gestion-autonomos/config.json`.
 
@@ -155,6 +158,6 @@ python local/gestor.py desinstalar     # quita el arranque automático y la entr
 | «No se pudo descargar el repositorio» | Falta el token de GitHub o no tiene acceso al repositorio (Contents: Read-only). |
 | Las herramientas de la app no salen en Claude tras instalar | Cierra y abre Claude Desktop. |
 | «El puerto lo usa otra aplicación» | Cambia `puerto` en `~/.gestion-autonomos/config.json` (y en la extensión) y reinicia el ordenador o ejecuta `gestor.py parar` y `gestor.py abrir`. |
-| No salen notificaciones | Linux: instala `libnotify` (`notify-send`). macOS: permite las notificaciones de *Editor de Scripts* en Ajustes → Notificaciones. Windows: activa las notificaciones de *Windows PowerShell*. Claude te los dice igualmente al abrirlo. |
+| No salen los avisos | Windows: activa las notificaciones de *Windows PowerShell* (Configuración → Sistema → Notificaciones). Linux: instala `libnotify` (`notify-send`). macOS: el aviso es una ventanita, no necesita permisos. Claude te los dice igualmente al abrirlo. |
 | «No actualizo para no perder…» | La carpeta de la app está en otra rama, tiene cambios a mano o commits propios. Vuelve a `main` sin cambios (`git status`) o, si es una copia de desarrollo, actualízala tú con git. |
 | Una actualización ha fallado | Sigues en la versión anterior. Mira `~/.gestion-autonomos/logs/gestor.log` y pídele a Claude `actualizar_aplicacion` cuando esté resuelto. |

@@ -715,3 +715,99 @@ def test_env_local_tolera_lineas_raras(tmp_path, monkeypatch):
     monkeypatch.setattr(c, "APP_DIR", tmp_path)
     (tmp_path / ".env").write_text("PUBLIC_BASE_URL\n# comentario\nSECRET_KEY=x\n")
     assert gestor.escribir_env(8710).startswith("completado")
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Avisos que abren la app al pulsarlos
+# ---------------------------------------------------------------------------------------------------------------
+def test_notificacion_de_windows_abre_la_app_al_pulsarla():
+    import xml.etree.ElementTree as ET
+
+    from local import comun as c
+
+    url = "http://127.0.0.1:8710/?a=1&b=2"
+    xml = c.toast_windows_xml('Gestión "Autónomos"', "El 303 vence <mañana> & l'IVA", url)
+    assert '"' not in xml          # Windows PowerShell 5.1 estropea las comillas dobles de los argumentos
+    assert "\n" not in c.toast_windows_xml("t", "línea 1\nlínea 2", url)
+    assert ET.fromstring(c.toast_windows_xml("t", "línea 1\nlínea 2"))[0][0][1].text == "línea 1\nlínea 2"
+    toast = ET.fromstring(xml)
+    assert toast.get("activationType") == "protocol" and toast.get("launch") == url
+    assert [t.text for t in toast.iter("text")] == ['Gestión "Autónomos"', "El 303 vence <mañana> & l'IVA"]
+    assert "activationType" not in c.toast_windows_xml("t", "x")
+
+
+def test_avisos_de_linux_y_mac_esperan_al_clic(monkeypatch):
+    from local import comun as c
+
+    llamadas = []
+
+    def run(cmd, **kw):
+        llamadas.append(cmd)
+        if cmd[:2] == ["notify-send", "--help"]:
+            return subprocess.CompletedProcess(cmd, 0, "  -A, --action=[NAME=]Text  …\n  -w, --wait\n", "")
+        if cmd[0] == "notify-send":
+            return subprocess.CompletedProcess(cmd, 0, "default\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "button returned:Abrir la app, gave up:false\n", "")
+
+    monkeypatch.setattr(c.subprocess, "run", run)
+    assert c.aviso_linux_con_accion("Gestión Autónomos", "El 303 vence en 2 días")
+    assert "--wait" in llamadas[-1] and "--action=default=Abrir la app" in llamadas[-1]
+    assert c.aviso_mac_con_boton('Aviso "1"', "El 303")
+    assert 'buttons {"Más tarde", "Abrir la app"}' in llamadas[-1][2] and '\\"1\\"' in llamadas[-1][2]
+    monkeypatch.setattr(c.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(
+        cmd, 0, "button returned:Abrir la app, gave up:true\n", ""))
+    assert not c.aviso_mac_con_boton("t", "x")                      # se cerró sola: no se abre nada
+    monkeypatch.setattr(c.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "Usage…", ""))
+    assert not c.aviso_linux_con_accion("t", "x")                    # notify-send antiguo: aviso normal
+
+
+def test_al_pulsar_el_aviso_se_abre_la_web_local(tmp_path, monkeypatch):
+    import importlib.util
+
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    spec = importlib.util.spec_from_file_location("aviso_clic", LOCAL / "aviso_clic.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    abiertas, arrancada = [], []
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(c, "asegurar_servidor", lambda espera=40: arrancada.append(True) or True)
+    monkeypatch.setattr(c, "abrir_url", lambda url: abiertas.append(url) or True)
+    monkeypatch.setattr(c, "aviso_linux_con_accion", lambda t, x: True)
+    url = c.url_base() + "/"
+    assert mod.main(["Gestión Autónomos", "El 303 vence", url]) == 0
+    assert abiertas == [url] and arrancada == [True]
+    monkeypatch.setattr(c, "aviso_linux_con_accion", lambda t, x: False)   # lo cierra sin pulsar
+    assert mod.main(["t", "x", url]) == 0 and abiertas == [url]
+
+    # notificar con enlace no bloquea: lanza ese proceso aparte
+    lanzados = []
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c.shutil, "which", lambda n: "/usr/bin/" + n)
+    monkeypatch.setattr(c, "lanzar_en_segundo_plano", lambda args, log_name="salida.log": lanzados.append(args))
+    assert c.notificar("t", "x", url=url)
+    assert lanzados[0][1].endswith("aviso_clic.py") and lanzados[0][2:] == ["t", "x", url]
+
+
+def test_los_avisos_del_dia_llevan_el_enlace_a_la_app(tmp_path, monkeypatch):
+    import contextlib
+
+    import app as paquete_app
+    from local import avisos
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+
+    class AppFalsa:
+        def app_context(self):
+            return contextlib.nullcontext()
+
+    monkeypatch.setattr(paquete_app, "create_app", lambda: AppFalsa())
+    monkeypatch.setattr(avisos, "usuario_local", lambda app: object())
+    monkeypatch.setattr(avisos, "calcular", lambda user, dias: [{"id": "303-2026-4T", "texto": "El 303 vence"}])
+    enviados = []
+    monkeypatch.setattr(c, "notificar", lambda t, x, url=None: enviados.append((t, x, url)) or True)
+    res = avisos.ejecutar(notificar=True)
+    assert res["notificados"] == 1 and enviados[0][2] == c.url_base() + "/" and "Pulsa para abrir" in enviados[0][1]
+    assert avisos.ejecutar(notificar=True)["notificados"] == 0          # una vez al día

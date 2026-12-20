@@ -722,7 +722,7 @@ Si el último día cae en sábado, domingo o festivo nacional, el plazo se trasl
 - Cada vencimiento muestra su estado: **En plazo**, **Próximo**, **Vencido sin marcar** o **Presentado**. Al pulsarlo se abre el modelo. Si domicilias, se indica también la fecha límite de domiciliación.
 - **Añadir a mi calendario (.ics)**: descarga un archivo que puedes importar en Google Calendar, Outlook o el calendario del móvil.
 - **Recordatorios por e-mail**: actívalos en **Ajustes → Apariencia** (apartado 3.2).
-- **En la instalación en tu ordenador** (apartado 10.5) recibes además un **aviso del sistema** cada día con lo que vence en los próximos 2 días (puedes cambiarlo), y Claude te lo recuerda al abrirlo y te propone hacerlo él.
+- **En la instalación en tu ordenador** (apartado 10.5) recibes además un **aviso del sistema** cada día con lo que vence en los próximos 2 días (puedes cambiarlo; al pulsarlo se abre la app), y Claude te lo recuerda al abrirlo y te propone hacerlo él.
 - **Ayuda** tiene un filtro por comunidad autónoma con las particularidades de cada una (Canarias, País Vasco, Navarra, Ceuta y Melilla).
 
 <!-- s7 -->

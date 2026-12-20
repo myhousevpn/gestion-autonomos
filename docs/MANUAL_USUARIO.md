@@ -859,7 +859,7 @@ Ejemplos de lo que puedes pedir:
 
 ### 10.5 Instalación en tu ordenador con Claude Desktop
 
-Además de en un servidor, puedes tener la aplicación **en tu propio ordenador** (Windows o macOS; también Linux), solo para ti y llevada desde **Claude Desktop**. Guía completa: `docs/INSTALACION_LOCAL.md` del repositorio.
+Además de en un servidor, puedes tener la aplicación **en tu propio ordenador** (Windows o macOS; también Linux), solo para ti y llevada desde **Claude Desktop**. Manual paso a paso: `docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md` del repositorio (guía técnica: `docs/INSTALACION_LOCAL.md`).
 
 1. Instala la extensión `gestion-autonomos.mcpb` (doble clic) y pon en sus ajustes el token de GitHub de solo lectura.
 2. Escribe a Claude *«Instala Gestión Autónomos»*. Te dice qué va a instalar y, con tu «sí», lo hace; solo tienes que aceptar si Windows o macOS te piden permiso.

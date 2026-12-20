@@ -1,5 +1,7 @@
 # Instalación local (personal) con Claude Desktop
 
+> ¿Eres el usuario y quieres los pasos sin tecnicismos? Lee el **[manual paso a paso](MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md)**. Esta es la guía técnica.
+
 Gestión Autónomos se puede usar de dos formas:
 
 | | **En tu ordenador (local)** | **En la nube (PythonAnywhere)** |
@@ -18,7 +20,7 @@ Esta guía es la de la instalación local.
 ## A. Desde Claude Desktop (recomendado)
 
 1. **Instala la extensión**: descarga [`local/dist/gestion-autonomos.mcpb`](../local/dist/gestion-autonomos.mcpb) y haz doble clic (o en Claude Desktop: *Configuración → Extensiones → Configuración avanzada → Instalar extensión…*).
-2. **Pon el token de GitHub**: el repositorio es privado. En la pantalla de la extensión, en *Token de GitHub (solo lectura)*, pega un token *fine-grained* creado en GitHub → *Settings → Developer settings → Fine-grained tokens* con acceso **solo** al repositorio `gestion-autonomos` y el permiso **Contents: Read-only**. El resto de opciones (carpeta, puerto, días de aviso) pueden quedarse como están.
+2. **Pon el token de GitHub**: el repositorio es privado. En la pantalla de la extensión, en *Token de GitHub (solo lectura)*, pega un token *fine-grained* creado en GitHub → *Settings → Developer settings → Fine-grained tokens* con acceso **solo** al repositorio `gestion-autonomos` y el permiso **Contents: Read-only**. GitHub solo deja crear estos tokens al propietario del repositorio (o a miembros de su organización): si el repositorio no es tuyo, pídeselo a su propietario. El resto de opciones (carpeta, puerto, días de aviso) pueden quedarse como están.
 3. **Díselo a Claude**: abre una conversación y escribe *«Instala Gestión Autónomos»* (o elige el prompt *Instalar Gestión Autónomos en este ordenador* en el botón **+**).
 
 Claude comprueba el equipo, te cuenta qué va a instalar y, con tu «sí», lo instala en segundo plano mientras te va diciendo cómo va (3-6 minutos). Lo único que puede pedirte el sistema:

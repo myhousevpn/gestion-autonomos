@@ -16,7 +16,7 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
 
 1. [Funcionalidades](#funcionalidades)
 2. [Tecnología y estructura](#tecnología-y-estructura)
-3. [Instalación local (con Claude Desktop)](#instalación-local) · [guía](docs/INSTALACION_LOCAL.md)
+3. [Instalación local (con Claude Desktop)](#instalación-local) · [manual paso a paso](docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md) · [guía técnica](docs/INSTALACION_LOCAL.md)
 4. [Despliegue en PythonAnywhere](#despliegue-en-pythonanywhere)
 5. [Configuración del 2FA (usuarios)](#configuración-del-2fa-usuarios)
 6. [Verifactu](#verifactu)
@@ -137,7 +137,7 @@ gestion-autonomos/
 
 <img src="docs/img/local-alta.png" alt="Alta de la cuenta en la instalación local" width="300" align="right">
 
-La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. Guía completa: [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
+La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. **Manual paso a paso para el usuario** (instalación en Windows, macOS o Linux, alta, entrevista fiscal y presentación en la AEAT): [`docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md`](docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md). Guía técnica: [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
 
 | | En tu ordenador (local) | En la nube (PythonAnywhere) |
 |---|---|---|

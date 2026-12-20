@@ -336,6 +336,10 @@ def legal_checks(inv: Invoice) -> list[str]:
     if inv.operation_kind == "exenta" and not inv.legal_mention:
         errors.append("En una operación exenta debes indicar en «Mención legal» el precepto que la ampara "
                       "(p. ej. «Exenta según art. 20.Uno.9º LIVA») (art. 6.1.j).")
+    errors += verifactu.recargo_errores(inv)
+    if inv.direction == "emitida" and verifactu.is_enabled(inv.user_id):
+        # Lo que la AEAT rechazaría en el registro de facturación: mejor saberlo antes de expedir la factura.
+        errors += [e for e in verifactu.problemas(inv) if e not in errors]
     return errors
 
 
@@ -358,6 +362,10 @@ def issue(inv: Invoice) -> Invoice:
                             Invoice.number == number, Invoice.id != inv.id, Invoice.status != "borrador").first():
         raise InvoiceError(f"Ya existe una factura emitida con el número {number}. Revisa el formato de numeración "
                            "de la serie en Ajustes → Series (dos series no pueden generar el mismo número).")
+    if verifactu.is_enabled(inv.user_id) and not verifactu.numero_serie_valido(number):
+        raise InvoiceError(f"El número «{number}» no vale para Verifactu: solo admite letras sin tilde, cifras y "
+                           "signos básicos, sin comillas ni « < > = » y sin espacios al principio o al final. Cambia "
+                           "el formato de numeración de la serie en Ajustes → Series.")
     inv.seq, inv.number, inv.year = seq, number, inv.issue_date.year
     inv.status = "emitida"
     inv.issued_at = utcnow()
@@ -430,8 +438,9 @@ def create_rectificative(original: Invoice, reason: str) -> Invoice:
                   contact_id=original.contact_id, contact_name=original.contact_name,
                   contact_nif=original.contact_nif, contact_address=original.contact_address,
                   contact_country=original.contact_country, category=original.category,
-                  operation_kind=original.operation_kind, irpf_rate=original.irpf_rate,
-                  concept=f"Rectificación de la factura {original.number}",
+                  operation_kind=original.operation_kind, tax_kind=original.tax_kind,
+                  oss_country=original.oss_country, intracom_key=original.intracom_key,
+                  irpf_rate=original.irpf_rate, concept=f"Rectificación de la factura {original.number}",
                   legal_mention=f"Rectifica la factura {original.number} de {original.issue_date:%d/%m/%Y}. Motivo: {reason}"[:255])
     for line in original.lines:
         inv.lines.append(InvoiceLine(position=line.position, description=line.description,
@@ -496,7 +505,8 @@ def duplicate(src: Invoice) -> Invoice:
                   issue_date=date.today(), year=date.today().year, contact_id=src.contact_id,
                   contact_name=src.contact_name, contact_nif=src.contact_nif, contact_address=src.contact_address,
                   contact_country=src.contact_country, category=src.category, operation_kind=src.operation_kind,
-                  intracom_key=src.intracom_key, irpf_rate=src.irpf_rate, concept=src.concept,
+                  tax_kind=src.tax_kind, oss_country=src.oss_country, intracom_key=src.intracom_key,
+                  irpf_rate=src.irpf_rate, concept=src.concept,
                   legal_mention=src.legal_mention, payment_method=src.payment_method, deductible=src.deductible,
                   deductible_pct=src.deductible_pct, number=None)
     if inv.series_id is None and src.direction == "emitida":

@@ -61,7 +61,14 @@ D. AEAT: 'preparar_presentacion_aeat' guarda el fichero oficial en el ordenador 
    lo haces tú en su navegador cuando él haya iniciado sesión con Cl@ve o su certificado. Nunca escribes claves.
    Antes de «Firmar y enviar»: resumen, su «sí» y 'autorizar_envio_aeat'; al acabar, 'marcar_modelo_presentado'
    con el justificante ('ruta_archivo' si lo ha descargado).
-E. MANTENIMIENTO: 'actualizar_aplicacion', 'configurar_avisos', 'copia_de_seguridad', 'exportar_todos_mis_datos'.
+E. VERIFACTU: para remitir los registros a la AEAT hace falta el certificado electrónico del usuario.
+   'certificado_verifactu' dice si está, de quién es y cuándo caduca; con accion='configurar' abre la página de la
+   web local donde el usuario elige su .pfx/.p12 y escribe la contraseña él mismo (nunca en el chat; no la pidas).
+   Los ficheros con secretos (.env, credenciales, certificado, base de datos) no se pueden leer con 'leer_archivo'.
+   Con certificado, cada registro se envía solo al emitir o anular (y cada minuto lo que quede pendiente).
+   'estado_verifactu' muestra los rechazados con el código y el motivo de la AEAT: si el error era del programa o
+   del envío, 'subsanar_verifactu' (con su confirmación); si está en los datos de la factura, una rectificativa.
+F. MANTENIMIENTO: 'actualizar_aplicacion', 'configurar_avisos', 'copia_de_seguridad', 'exportar_todos_mis_datos'.
 La cuenta también se gestiona aquí: 'restablecer_2fa' si el usuario ha perdido el móvil (con su confirmación)."""
 
 
@@ -142,7 +149,6 @@ class ServidorLocal:
         self._ultima_revision = time.time()
         self.reiniciar_tras_responder = False
         from app.mcp.tools import TOOLS
-
         from local.herramientas_locales import LOCALES
 
         self.tools_app = TOOLS

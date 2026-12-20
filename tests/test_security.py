@@ -264,11 +264,13 @@ def test_private_responses_are_not_cached(app, auth_client, user):
     assert "no-store" not in auth_client.get("/static/css/app.css").headers.get("Cache-Control", "")
 
 
-def test_territory_cannot_change_after_registered_invoices(app, auth_client, user):
+def test_territory_cannot_change_after_registered_invoices(app, auth_client, user, tmp_path):
     from app.models import UserSettings
     from app.ticketbai.service import territory_of
+    from tests.conftest import certificado_de_prueba
 
-    app.config.update(VERIFACTU_CERT_PEM="/x/c.pem", VERIFACTU_KEY_PEM="/x/k.pem", OPERATOR_NIF="B12345674")
+    certificado_de_prueba(app, tmp_path)
+    app.config.update(OPERATOR_NIF="B12345674")
     auth_client.post("/verifactu/activar", data={"confirm": "ACTIVAR", "environment": "produccion"})
     assert UserSettings.query.filter_by(user_id=user.id).first().verifactu_environment == "produccion"
     _issued(user, date.today())

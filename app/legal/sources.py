@@ -19,6 +19,9 @@ from dataclasses import dataclass, field
 BOE = "https://www.boe.es/eli/es/"
 BOE_ACT = "https://www.boe.es/buscar/act.php?id="
 AEAT = "https://sede.agenciatributaria.gob.es/"
+AEAT_DEV = "Agencia Tributaria · Portal de desarrolladores"
+AEAT_DEV_VF = "https://www.agenciatributaria.es/AEAT.desarrolladores/Desarrolladores/_menu_/Documentacion/Sistemas_Informaticos_de_Facturacion_y_Sistemas_VERI_FACTU/"
+AEAT_DEV_VF_FILES = "https://www.agenciatributaria.es/static_files/AEAT_Desarrolladores/EEDD/IVA/VERI-FACTU/"
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,40 @@ _S = [
            AEAT + "Sede/iva/sistemas-informaticos-facturacion-verifactu.html",
            "Servicios de envío, entorno de pruebas, validaciones y preguntas frecuentes.", ("verifactu",),
            tipo="Portal oficial", consultada="16/12/2026"),
+    Source("aeat-verifactu-validaciones", "VERI*FACTU: validaciones y errores (v1.2.2)",
+           AEAT_DEV,
+           AEAT_DEV_VF + "Validaciones_y_errores/Validaciones_y_errores.html",
+           "Reglas que comprueba la AEAT y que la app aplica antes de emitir: claves de régimen por impuesto, "
+           "calificación y exenciones, identificación del destinatario, fechas, recargo de equivalencia, "
+           "subsanación y anulación (anexo 6) y códigos de error de la respuesta.", ("verifactu",),
+           tipo="Especificación técnica", consultada="20/12/2026"),
+    Source("aeat-verifactu-esquemas", "VERI*FACTU: esquemas XSD y diseño de registro",
+           AEAT_DEV,
+           AEAT_DEV_VF + "Esquemas_de_los_servicios_web/Esquemas_de_los_servicios_web.html",
+           "SuministroLR, SuministroInformacion y RespuestaSuministro: estructura del envío y de la respuesta. Los "
+           "tests validan contra ellos todos los registros que genera la app.", ("verifactu",),
+           tipo="Especificación técnica", consultada="20/12/2026"),
+    Source("aeat-verifactu-servicio-web", "VERI*FACTU: descripción del servicio web",
+           AEAT_DEV,
+           AEAT_DEV_VF_FILES + "Veri-Factu_Descripcion_SWeb.pdf",
+           "Endpoints, control de flujo (TiempoEsperaEnvio, 1.000 registros), errores SOAP, duplicados y remisión por "
+           "incidencia.", ("verifactu",), tipo="Especificación técnica", consultada="20/12/2026"),
+    Source("aeat-verifactu-huella", "VERI*FACTU: especificaciones de la huella de los registros",
+           AEAT_DEV,
+           AEAT_DEV_VF_FILES + "Veri-Factu_especificaciones_huella_hash_registros.pdf",
+           "Cadena y cálculo SHA-256 de la huella de altas y anulaciones, con los ejemplos oficiales que usan los "
+           "tests.", ("verifactu",), tipo="Especificación técnica", consultada="20/12/2026"),
+    Source("aeat-verifactu-qr", "VERI*FACTU: especificaciones técnicas del código QR de la factura",
+           AEAT_DEV,
+           AEAT_DEV_VF_FILES + "DetalleEspecificacTecnCodigoQRfactura.pdf",
+           "URL de cotejo, nivel de corrección M, tamaño (30-40 mm), margen y textos «QR tributario:» y "
+           "«VERI*FACTU» en la factura.", ("verifactu",), tipo="Especificación técnica", consultada="20/12/2026"),
+    Source("aeat-verifactu-faq-dev", "VERI*FACTU: preguntas frecuentes para desarrolladores",
+           AEAT_DEV,
+           AEAT_DEV_VF_FILES + "FAQs-Desarrolladores.pdf",
+           "Criterios de la AEAT sobre claves de régimen en operaciones con otros territorios (FAQ 22-24), REPEP, "
+           "número de instalación y otros casos prácticos.", ("verifactu",), tipo="Especificación técnica",
+           consultada="20/12/2026"),
     Source("ley-crea-crece", "Ley 18/2022, de creación y crecimiento de empresas (factura electrónica B2B)",
            "BOE · Jefatura del Estado", BOE + "l/2022/09/28/18/con",
            "Obligación futura de factura electrónica entre empresarios (art. 12).", ("efactura",), fecha="28/09/2022"),

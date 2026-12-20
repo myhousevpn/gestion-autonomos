@@ -13,7 +13,7 @@ from pathlib import Path
 
 import qrcode
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
@@ -49,8 +49,12 @@ def _p(text, style):
     return Paragraph(escape(str(text or "")).replace("\n", "<br/>"), style)
 
 
-def _qr_image(data: str, size_mm: float = 32) -> Image:
-    img = qrcode.make(data, box_size=6, border=1)
+def _qr_image(data: str, size_mm: float = 32, border: int = 1) -> Image:
+    """QR (ISO/IEC 18004) con nivel M de corrección de errores, como exige el art. 21 de la Orden HAC/1177/2024."""
+    q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=border)
+    q.add_data(data)
+    q.make(fit=True)
+    img = q.make_image()
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     buf.seek(0)
@@ -174,8 +178,13 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     if Decimal(inv.surcharge_total):
         sums.append(["Recargo de equivalencia", fmt_eur(inv.surcharge_total)])
     if Decimal(inv.irpf_total):
+        # El importe total de la factura (el del QR tributario) no descuenta la retención: se muestra aparte del
+        # total a pagar para que el cliente pueda cotejarlo.
+        sums.append(["Importe total factura", fmt_eur(Decimal(inv.total) + Decimal(inv.irpf_total))])
         sums.append([f"Retención IRPF ({fmt_pct(inv.irpf_rate)})", "-" + fmt_eur(inv.irpf_total)])
-    sums.append(["TOTAL", fmt_eur(inv.total)])
+        sums.append(["TOTAL A PAGAR", fmt_eur(inv.total)])
+    else:
+        sums.append(["TOTAL", fmt_eur(inv.total)])
     st_t = Table(sums, colWidths=[45 * mm, 32 * mm])
     st_t.setStyle(TableStyle([
         ("ALIGN", (1, 0), (1, -1), "RIGHT"), ("FONTSIZE", (0, 0), (-1, -1), 9),
@@ -241,16 +250,27 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
     if alta and alta.qr_url:
         # La leyenda solo es cierta si el registro se remite a la AEAT (art. 21 Orden HAC/1177/2024): en el entorno
         # de pruebas el QR apunta a la preproducción y la factura NO es verificable.
+        # Presentación (documento «Detalle de las especificaciones técnicas del código QR» de la AEAT): al principio
+        # de la factura y centrado; «QR tributario:» encima y la leyenda justo debajo, centrados y con letra no menor
+        # que la del resto de la factura; QR de 30x30 a 40x40 mm con al menos 2 mm en blanco alrededor (aquí 6 mm).
+        center = ParagraphStyle("qr", parent=st["n"], alignment=TA_CENTER)
+        center_b = ParagraphStyle("qrb", parent=st["b"], alignment=TA_CENTER)
         if alta.environment == "produccion":
-            legend = [_p("VERI*FACTU", st["b"]), _p("Factura verificable en la sede electrónica de la AEAT", st["s"])]
+            legend = [[_p("VERI*FACTU", center_b)],
+                      [_p("Factura verificable en la sede electrónica de la AEAT", center)]]
         else:
-            legend = [_p("ENTORNO DE PRUEBAS", st["b"]),
-                      _p("QR de la preproducción de la AEAT. Documento sin validez como factura verificable.", st["s"])]
-        qr_block = Table([[[_p("QR tributario:", st["s"]), _qr_image(alta.qr_url)],
-                           legend + [_p(f"Huella: {alta.hash[:16]}…", st["s"])]]],
-                         colWidths=[40 * mm, 138 * mm])
-        qr_block.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
-        story = [qr_block, Spacer(1, 2 * mm)] + story  # QR al principio, como recomienda la AEAT
+            legend = [[_p("ENTORNO DE PRUEBAS", center_b)],
+                      [_p("QR de la preproducción de la AEAT. Documento sin validez como factura verificable.",
+                          center)]]
+        qr_block = Table([[_p("QR tributario:", center)], [_qr_image(alta.qr_url, 32, border=0)]] + legend,
+                         colWidths=[62 * mm], hAlign="CENTER")
+        qr_block.setStyle(TableStyle([
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 1), (0, 1), 6 * mm), ("BOTTOMPADDING", (0, 1), (0, 1), 6 * mm),
+            ("TOPPADDING", (0, 0), (0, 0), 0), ("BOTTOMPADDING", (0, 0), (0, 0), 0),
+            ("TOPPADDING", (0, 2), (0, -1), 0), ("BOTTOMPADDING", (0, 2), (0, -1), 1),
+        ]))
+        story = [qr_block, Spacer(1, 3 * mm)] + story  # el QR va antes que el resto del contenido de la factura
 
     # TicketBAI (País Vasco): QR de 30-40 mm con el identificador TBAI debajo
     tbai = next((r for r in getattr(inv, "ticketbai_records", []) if r.record_type == "alta" and r.qr_url), None)

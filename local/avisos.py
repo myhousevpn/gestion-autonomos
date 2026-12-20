@@ -95,7 +95,73 @@ def calcular(user, dias: int, hoy: date | None = None) -> list[dict]:
             continue
         out.append({"id": "tarea-" + hashlib.sha1(t["texto"].encode()).hexdigest()[:10], "tipo": "tarea", "texto": t["texto"],
                     "urgente": True, "herramientas": [t["herramienta_mcp"]] if t.get("herramienta_mcp") else []})
+    out.extend(_aviso_certificado(user, profile))
+    out.extend(_aviso_registros_verifactu(user))
     out.sort(key=lambda a: (a.get("dias_restantes", 99), a["texto"]))
+    return out
+
+
+def _aviso_certificado(user, profile) -> list[dict]:
+    """Con Verifactu activado, el certificado que remite los registros a la AEAT no puede caducar sin aviso."""
+    from app.models import UserSettings
+    from app.verifactu import certificado
+
+    s = UserSettings.query.filter_by(user_id=user.id).first()
+    if not (s and s.verifactu_enabled and s.verifactu_environment == "produccion"):
+        return []
+    est = certificado.estado(profile.nif if profile else None)
+    if not est.get("configurado"):
+        texto = "Verifactu está en producción y no hay certificado electrónico: tus registros no llegan a la AEAT."
+        dias = 0
+    elif est.get("caducado") or est.get("dias_restantes", 99) <= certificado.AVISO_CADUCIDAD_DIAS:
+        dias = max(est.get("dias_restantes", 0), 0)
+        texto = (f"Tu certificado electrónico caducó el {est['valido_hasta']}: tus registros Verifactu no llegan a la "
+                 "AEAT." if est.get("caducado") else
+                 f"Tu certificado electrónico caduca en {dias} días ({est['valido_hasta']}): renuévalo y súbelo.")
+    else:
+        return []
+    return [{"id": f"certificado-{est.get('valido_hasta', 'falta')}", "tipo": "certificado", "texto": texto,
+             "dias_restantes": dias, "urgente": dias <= 7,
+             "propuesta": "¿Quieres que te abra la página para subir el certificado?",
+             "herramientas": ["certificado_verifactu"]}]
+
+
+def _aviso_registros_verifactu(user) -> list[dict]:
+    """Registros Verifactu que la AEAT ha rechazado (o aceptado con errores) sin subsanar, y fallos de envío."""
+    from app.models import UserSettings, VerifactuRecord
+    from app.verifactu.service import subsanable
+
+    s = UserSettings.query.filter_by(user_id=user.id).first()
+    if not (s and s.verifactu_enabled):
+        return []
+    out = []
+    malos = [r for r in VerifactuRecord.query.filter(
+        VerifactuRecord.user_id == user.id, VerifactuRecord.environment == s.verifactu_environment,
+        VerifactuRecord.submission_status.in_(["rechazado", "aceptado_errores"])).all()
+        if subsanable(r) or (r.error_code == 3000 and r.submission_status == "rechazado" and not r.superseded_by_id)]
+    if malos:
+        n = len(malos)
+        out.append({"id": "verifactu-errores-" + "-".join(str(r.id) for r in malos[-5:]), "tipo": "verifactu",
+                    "texto": (f"La AEAT ha rechazado o aceptado con errores {n} registro{'s' if n > 1 else ''} "
+                              "Verifactu sin resolver."),
+                    "dias_restantes": 0, "urgente": True,
+                    "propuesta": "¿Quieres que mire qué error da la AEAT y te diga cómo corregirlo?",
+                    "herramientas": ["estado_verifactu", "obtener_registro_verifactu", "subsanar_verifactu"]})
+    # Un fallo puntual de conexión se reintenta solo cada minuto: solo se avisa si algo lleva más de un día sin llegar.
+    from app.models import utcnow
+
+    atascados = VerifactuRecord.query.filter(
+        VerifactuRecord.user_id == user.id, VerifactuRecord.environment == s.verifactu_environment,
+        VerifactuRecord.submission_status == "pendiente",
+        VerifactuRecord.created_at < utcnow() - timedelta(days=1)).count()
+    if atascados:
+        motivo = f" Último error: {s.verifactu_last_error}" if s.verifactu_last_error else ""
+        out.append({"id": f"verifactu-pendientes-{atascados}", "tipo": "verifactu",
+                    "texto": (f"{atascados} registro{'s' if atascados > 1 else ''} Verifactu lleva"
+                              f"{'n' if atascados > 1 else ''} más de un día sin llegar a la AEAT.{motivo}"),
+                    "dias_restantes": 0, "urgente": True,
+                    "propuesta": "¿Quieres que revise el certificado y vuelva a intentar el envío?",
+                    "herramientas": ["estado_verifactu", "certificado_verifactu", "enviar_verifactu"]})
     return out
 
 

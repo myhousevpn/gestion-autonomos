@@ -285,6 +285,11 @@ class UserSettings(db.Model):
     verifactu_enabled = db.Column(db.Boolean, nullable=False, default=False)
     verifactu_enabled_at = db.Column(db.DateTime)
     verifactu_environment = db.Column(db.String(20), nullable=False, default="pruebas")  # pruebas | produccion
+    verifactu_installation = db.Column(db.String(100))  # NumeroInstalacion (fijo desde el primer registro)
+    verifactu_next_send_at = db.Column(db.DateTime)     # control de flujo: TiempoEsperaEnvio de la AEAT
+    verifactu_retry_at = db.Column(db.DateTime)         # reintento automático tras un fallo
+    verifactu_send_lock_until = db.Column(db.DateTime)  # turno de envío reservado (entre procesos)
+    verifactu_last_error = db.Column(db.Text)           # último fallo del envío (se borra al enviar bien)
 
     # TicketBAI (País Vasco): licencia del software inscrito en el registro de la Hacienda Foral
     ticketbai_license = db.Column(db.String(40))
@@ -535,13 +540,14 @@ class Invoice(db.Model):
         return money(Decimal(self.base_total) * Decimal(self.deductible_pct) / 100)
 
     def vat_breakdown(self) -> list[dict]:
-        """Agrupa bases y cuotas por tipo de IVA (necesario en factura y 303)."""
-        groups: dict[Decimal, dict] = {}
+        """Agrupa bases y cuotas por tipo de IVA y de recargo de equivalencia (factura, 303 y Verifactu: una línea de
+        desglose por cada par de tipos)."""
+        groups: dict[tuple[Decimal, Decimal], dict] = {}
         for line in self.lines:
-            rate = Decimal(line.vat_rate)
-            g = groups.setdefault(rate, {"rate": rate, "base": Decimal("0"), "vat": Decimal("0"),
-                                         "surcharge_rate": Decimal(line.surcharge_rate or 0),
-                                         "surcharge": Decimal("0")})
+            rate, surcharge_rate = Decimal(line.vat_rate), Decimal(line.surcharge_rate or 0)
+            g = groups.setdefault((rate.normalize(), surcharge_rate.normalize()),
+                                  {"rate": rate, "base": Decimal("0"), "vat": Decimal("0"),
+                                   "surcharge_rate": surcharge_rate, "surcharge": Decimal("0")})
             g["base"] += Decimal(line.base)
             g["vat"] += Decimal(line.vat_amount)
             g["surcharge"] += Decimal(line.surcharge_amount or 0)
@@ -586,7 +592,8 @@ class Invoice(db.Model):
 
     @property
     def is_service(self) -> bool:
-        services = {"servicios", "servicios_profesionales", "software", "publicidad", "formacion"}
+        services = {"servicios", "servicios_electronicos", "servicios_profesionales", "software", "publicidad",
+                    "formacion"}
         if self.intracom_key:
             return self.intracom_key in {"S", "I"}
         return self.category in services or self.category is None
@@ -681,6 +688,9 @@ class VerifactuRecord(db.Model):
     xml_payload = db.Column(db.Text)
     qr_url = db.Column(db.String(500))
     environment = db.Column(db.String(20), nullable=False, default="pruebas")
+    # Subsanación (anexo 6 de las validaciones de la AEAT): registro que corrige otro rechazado o aceptado con errores.
+    subsanacion = db.Column(db.Boolean, nullable=False, default=False)
+    rechazo_previo = db.Column(db.String(1))  # X o S (alta); S (anulación)
 
     # Campos de remisión (sí pueden actualizarse)
     submission_status = db.Column(db.String(20), nullable=False, default="pendiente")
@@ -688,6 +698,11 @@ class VerifactuRecord(db.Model):
     submission_response = db.Column(db.Text)
     submitted_at = db.Column(db.DateTime)
     csv_aeat = db.Column(db.String(64))
+    error_code = db.Column(db.Integer)            # CodigoErrorRegistro de la respuesta de la AEAT
+    error_description = db.Column(db.Text)        # DescripcionErrorRegistro (o el fallo del envío)
+    send_attempts = db.Column(db.Integer, nullable=False, default=0)
+    incidencia = db.Column(db.Boolean, nullable=False, default=False)  # envío retrasado por un fallo técnico
+    superseded_by_id = db.Column(db.Integer, db.ForeignKey("verifactu_records.id"))  # registro que lo subsana
 
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
@@ -698,7 +713,8 @@ class VerifactuRecord(db.Model):
     IMMUTABLE_FIELDS = (
         "user_id", "invoice_id", "record_type", "chain_seq", "nif_emisor", "num_serie",
         "fecha_expedicion", "tipo_factura", "cuota_total", "importe_total", "prev_hash",
-        "fecha_hora_huso", "hash", "hash_input", "xml_payload", "qr_url", "environment",
+        "fecha_hora_huso", "hash", "hash_input", "xml_payload", "qr_url", "environment", "subsanacion",
+        "rechazo_previo",
     )
 
 

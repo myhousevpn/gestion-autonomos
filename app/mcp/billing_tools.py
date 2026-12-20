@@ -8,6 +8,7 @@ Las ediciones son parciales: los campos que no se indican conservan su valor.
 from __future__ import annotations
 
 import base64
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -174,7 +175,7 @@ def _resolve_contact(user: User, args: dict, kind: str) -> int | None:
     data = args.get("contacto")
     if not data:
         return None
-    nif = (data.get("nif") or "").upper().replace(" ", "").replace("-", "") or None
+    nif = re.sub(r"[^0-9A-Z]", "", (data.get("nif") or "").upper()) or None
     c = Contact.query.filter_by(user_id=user.id, nif=nif).first() if nif else None
     if not c and data.get("nombre"):
         c = Contact.query.filter_by(user_id=user.id, name=data["nombre"].strip()).first()

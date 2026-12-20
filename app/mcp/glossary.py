@@ -162,8 +162,8 @@ DESCRIPTIONS = {
 }
 
 # Acciones que no se pueden deshacer o que presentan algo ante un organismo: el cliente MCP pide confirmación
-IRREVERSIBLE = {"emitir_factura", "activar_verifactu", "enviar_verifactu", "cerrar_ejercicio", "enviar_ticketbai",
-                "facturar_presupuesto", "extinguir_contrato_laboral"}
+IRREVERSIBLE = {"emitir_factura", "activar_verifactu", "enviar_verifactu", "subsanar_verifactu", "cerrar_ejercicio",
+                "enviar_ticketbai", "facturar_presupuesto", "extinguir_contrato_laboral"}
 
 
 def apply(tools: dict) -> None:

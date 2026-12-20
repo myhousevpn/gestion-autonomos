@@ -56,8 +56,9 @@ def _fill(c: Contact, form) -> list[str]:
     errors = []
     c.kind = form.get("kind") if form.get("kind") in {"cliente", "proveedor", "ambos"} else "cliente"
     c.name = (form.get("name") or "").strip()[:200]
-    c.nif = (form.get("nif") or "").strip().upper().replace(" ", "")[:30] or None
-    c.country = (form.get("country") or "ES").upper()[:2]
+    # NIF sin espacios, guiones ni puntos: así lo exigen los modelos de la AEAT y los registros Verifactu.
+    c.nif = re.sub(r"[^0-9A-Z]", "", (form.get("nif") or "").upper())[:30] or None
+    c.country = (form.get("country") or "ES").strip().upper()[:2] or "ES"
     # Operador intracomunitario: lo decide la casilla del formulario. Si no llega (alta por el asistente), se deduce
     # del NIF-IVA con el prefijo del país (DE…, FR…, EL… en Grecia). Un particular de otro país de la UE no lo es:
     # sus compras de bienes a distancia y servicios electrónicos van por la ventanilla única (art. 73 LIVA).
@@ -74,6 +75,8 @@ def _fill(c: Contact, form) -> list[str]:
         setattr(c, f, (form.get(f) or "").strip() or None)
     if not c.name:
         errors.append("El nombre es obligatorio.")
+    if not re.fullmatch(r"[A-Z]{2}", c.country):
+        errors.append("El país se indica con su código de dos letras (ES, FR, DE, US…).")
     if c.nif and c.country == "ES" and not validate_spanish_nif(c.nif):
         errors.append("El NIF no parece válido (revisa la letra de control).")
     return errors

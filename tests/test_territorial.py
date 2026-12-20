@@ -133,7 +133,10 @@ def test_verifactu_tax_codes(app):
     _profile(u, comunidad_autonoma="ML")
     inv2 = _invoice(u, _contact(u, name="Cliente Melilla"), issue=False)
     xml2 = _desglose_xml(inv2)
-    assert "<sum1:Impuesto>02</sum1:Impuesto><sum1:CalificacionOperacion>S1" in xml2 and "ClaveRegimen" not in xml2
+    # IPSI: la AEAT exige la clave de régimen (01, 08, 11, 18, 19 o 20) y rechaza el registro sin ella desde el
+    # 1-1-2027 (validación 15.6 del documento de validaciones, v1.2.2).
+    assert "<sum1:Impuesto>02</sum1:Impuesto><sum1:ClaveRegimen>01</sum1:ClaveRegimen>" \
+           "<sum1:CalificacionOperacion>S1" in xml2
 
 
 # ---------------------------------------------------------------------------------------------------------- IPSI

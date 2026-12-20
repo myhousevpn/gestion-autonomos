@@ -965,7 +965,8 @@ def calc_180(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
 # 349 — operaciones intracomunitarias
 # ---------------------------------------------------------------------------
 def default_intracom_key(inv: Invoice) -> str:
-    services_cats = {"servicios", "servicios_profesionales", "software", "publicidad", "formacion"}
+    services_cats = {"servicios", "servicios_electronicos", "servicios_profesionales", "software", "publicidad",
+                     "formacion"}
     is_service = inv.category in services_cats or inv.category is None
     if inv.direction == "emitida":
         return "S" if is_service else "E"

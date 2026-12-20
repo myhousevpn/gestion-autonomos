@@ -36,6 +36,7 @@ from ..social.routes import KINDS as SS_KINDS, apply_ss_profile
 from ..social.services import events_between, generate_year, get_profile, mark_overdue_paid
 from ..utils import parse_date, parse_decimal, period_label, quarter_range
 from ..verifactu import sender
+from ..verifactu import service as vf_service
 from ..verifactu.service import activate, go_live, verify_chain
 from .billing_tools import _b64, _own, _r, _s, _w
 from .rental_tools import _Form, _attach_b64, _lease_info
@@ -321,9 +322,13 @@ def _record_dict(r: VerifactuRecord, xml: bool = False) -> dict:
     d = {"id": r.id, "secuencia": r.chain_seq, "tipo": r.record_type, "factura": r.num_serie,
          "factura_id": r.invoice_id, "fecha_expedicion": r.fecha_expedicion, "importe_total": r.importe_total,
          "huella": r.hash, "huella_anterior": r.prev_hash, "fecha_hora": r.fecha_hora_huso, "qr": r.qr_url,
-         "entorno": r.environment, "estado_envio": r.submission_status}
+         "entorno": r.environment, "estado_envio": r.submission_status, "csv_aeat": r.csv_aeat,
+         "error_codigo": r.error_code, "error_descripcion": r.error_description, "intentos_envio": r.send_attempts,
+         "incidencia": r.incidencia, "subsanacion": r.subsanacion, "rechazo_previo": r.rechazo_previo,
+         "subsanado_por": r.superseded_by_id, "se_puede_subsanar": vf_service.subsanable(r)}
     if xml:
-        d["xml"] = '<?xml version="1.0" encoding="UTF-8"?>\n' + (r.xml_payload or "")
+        d["xml"] = '<?xml version="1.0" encoding="UTF-8"?>\n' + (r.xml_payload or "").replace(
+            "<sum:RegistroFactura>", f'<sum:RegistroFactura xmlns:sum="{vf_service.NS_SUM}">', 1)
     return d
 
 
@@ -331,10 +336,15 @@ def estado_verifactu(user: User, args: dict) -> dict:
     s = UserSettings.query.filter_by(user_id=user.id).first()
     q = VerifactuRecord.query.filter_by(user_id=user.id)
     records = q.order_by(VerifactuRecord.chain_seq.desc()).limit(min(int(args.get("limite") or 20), 200)).all()
+    # Los pendientes y los rechazados que cuentan son los del entorno en uso (los de pruebas ya no se envían).
+    q = q.filter(VerifactuRecord.environment == (s.verifactu_environment if s else "pruebas"))
     return {"activo": bool(s and s.verifactu_enabled), "entorno": s.verifactu_environment if s else None,
             "activado_el": s.verifactu_enabled_at.isoformat() if s and s.verifactu_enabled_at else None,
             "certificado_configurado": sender.certificate_configured(), "cadena": verify_chain(user.id),
             "pendientes_de_envio": q.filter(VerifactuRecord.submission_status == "pendiente").count(),
+            "rechazados_sin_subsanar": sum(1 for r in q.filter(VerifactuRecord.submission_status.in_(
+                ["rechazado", "aceptado_errores"])).all() if vf_service.subsanable(r)),
+            "ultimo_error_de_envio": s.verifactu_last_error if s else None,
             "registros": [_record_dict(r) for r in records], "url": _abs_url("verifactu.index"),
             "declaracion_responsable_url": _abs_url("verifactu.declaration")}
 
@@ -363,10 +373,27 @@ def activar_verifactu(user: User, args: dict) -> dict:
 
 
 def enviar_verifactu(user: User, args: dict) -> dict:
-    result = sender.send_pending(user.id)
+    result = sender.send_pending(user.id, manual=True)
     if result.get("error"):
         raise ToolError(result["error"])
-    return {"ok": True, "enviados": result.get("sent", 0)}
+    if result.get("esperando"):
+        return {"ok": False, "enviados": 0, "esperar_segundos": result["esperando"],
+                "mensaje": result.get("mensaje") or "La AEAT pide esperar entre envíos; se enviarán solos."}
+    return {"ok": True, "enviados": result.get("sent", 0), "aceptados": result.get("aceptado", 0),
+            "aceptados_con_errores": result.get("aceptado_errores", 0), "rechazados": result.get("rechazado", 0),
+            "sin_respuesta_se_reenviaran": result.get("pendiente", 0)}
+
+
+def subsanar_verifactu(user: User, args: dict) -> dict:
+    rec = _own(VerifactuRecord, user, args.get("id"), "ningún registro")
+    try:
+        new = vf_service.subsanar(rec)
+    except vf_service.VerifactuError as exc:
+        raise ToolError(str(exc)) from exc
+    audit("verifactu_subsanacion", f"registro {rec.chain_seq} → {new.chain_seq}", user_id=user.id)
+    db.session.commit()
+    return {"ok": True, "registro": _record_dict(new),
+            "mensaje": "Registro de subsanación generado: se remitirá a la AEAT en el siguiente envío."}
 
 
 # ---------------------------------------------------------------------------
@@ -679,7 +706,14 @@ _w("activar_verifactu", "Activar Verifactu (irreversible)",
    {"entorno": {"type": "string", "enum": ["pruebas", "produccion"]}, "confirmacion": {"type": "string"}},
    activar_verifactu, ["confirmacion"])
 _w("enviar_verifactu", "Enviar registros Verifactu a la AEAT",
-   "Envía los registros pendientes (necesita el certificado configurado en el servidor).", {}, enviar_verifactu)
+   "Envía ya los registros pendientes (normalmente se envían solos al emitir). Necesita el certificado configurado. "
+   "Respeta el tiempo de espera entre envíos que marca la AEAT. Devuelve cuántos se aceptaron, con errores o "
+   "rechazados; el motivo de cada rechazo está en estado_verifactu.", {}, enviar_verifactu)
+_w("subsanar_verifactu", "Subsanar un registro Verifactu rechazado",
+   "Genera el registro de subsanación de uno rechazado o aceptado con errores (se_puede_subsanar=true), con los datos "
+   "actuales de la factura; se remite en el siguiente envío. Úsalo si el error era del programa o del envío. Si el "
+   "error está en los datos de la factura (importe, cliente, NIF…), lo que procede es una factura rectificativa: "
+   "explícaselo al usuario y confirma antes de subsanar.", _ID, subsanar_verifactu, ["id"])
 
 _w("editar_gasto", "Modificar un gasto de Mis gastos",
    "Cambia fecha, importe, concepto, comercio, categoría, forma de pago, etiquetas, notas o el justificante. "

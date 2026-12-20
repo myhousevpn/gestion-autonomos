@@ -84,6 +84,7 @@ Todo lo de la app (más de 150 herramientas: facturas, presupuestos, gastos, mod
 | `actualizar_aplicacion` | Busca e instala la última versión desde GitHub |
 | `copia_de_seguridad`, `exportar_todos_mis_datos` | Copia de la base de datos y ZIP con todos tus datos y documentos |
 | `restablecer_2fa` | Si pierdes el móvil (te pide confirmación) |
+| `certificado_verifactu` | Estado del certificado de Verifactu (titular, NIF, caducidad, qué falta para producción); abre la página donde lo subes o lo quita de este ordenador |
 
 Lo que descarga Claude (PDF de facturas, nóminas, ficheros de la AEAT, justificantes) se guarda en **Documentos/Gestión Autónomos** y te devuelve la ruta.
 
@@ -108,6 +109,18 @@ Con el prompt **Presentar un modelo** o pidiéndoselo a Claude:
 4. En los dos casos: **tú te identificas** (Claude nunca escribe claves ni elige tu certificado), Claude **para** si algo no cuadra, te enseña el resumen y espera tu **«sí»** antes de *Firmar y enviar* (queda registrado con `autorizar_envio_aeat`), y no elige la forma de pago por ti.
 5. Descargas el justificante y Claude lo guarda en la app (`marcar_modelo_presentado` con `ruta_archivo`).
 
+## Verifactu: el certificado electrónico
+
+Para que los registros de Verifactu lleguen a la AEAT, la app necesita tu certificado electrónico (`.pfx` o `.p12`):
+
+1. Dile a Claude *«configura mi certificado de Verifactu»* (`certificado_verifactu`) o ve a *Ajustes → Verifactu → Certificado* en la web local.
+2. En esa página eliges el fichero y escribes su contraseña. **La contraseña solo se escribe ahí**, nunca en el chat; Claude no la ve. La app comprueba la contraseña, que tenga la clave privada y que no haya caducado, y te avisa si el NIF no es el de tu perfil.
+3. Se guarda en `instance/verifactu/` (carpeta 700, ficheros 600), fuera de las copias de seguridad y de la exportación de datos. Claude no puede leer esos ficheros con `leer_archivo`.
+
+Con el certificado puesto, cada factura emitida o anulada se envía sola a la AEAT; si no hay conexión, la web local lo reintenta cada minuto mientras está en marcha, respetando la espera entre envíos que marca la AEAT. `estado_verifactu` dice qué registros están aceptados, rechazados o pendientes y el último error de envío; un registro rechazado o aceptado con errores se corrige con `subsanar_verifactu` (si el error es de la factura, con una rectificativa). Los avisos diarios te recuerdan 30 días antes que el certificado caduca.
+
+> El entorno de **producción** de Verifactu exige, además, los datos del productor del sistema (`VERIFACTU_PRODUCER_NAME`, `VERIFACTU_PRODUCER_NIF`, `VERIFACTU_PRODUCER_ADDRESS` en `.env`). Sin ellos solo se puede usar el entorno de pruebas.
+
 ---
 
 ## Qué se instala y dónde
@@ -117,6 +130,7 @@ Con el prompt **Presentar un modelo** o pidiéndoselo a Claude:
 | La aplicación (código) | `~/gestion-autonomos` (o la carpeta elegida) |
 | Tus datos: base de datos, documentos, copias | `~/gestion-autonomos/instance/` |
 | Configuración de la app (clave secreta) | `~/gestion-autonomos/.env` |
+| Certificado de Verifactu (si lo subes; permisos 600) | `~/gestion-autonomos/instance/verifactu/` |
 | Configuración local: puerto, avisos, actualizaciones | `~/.gestion-autonomos/config.json` |
 | Token de GitHub (permisos 600) | `~/.gestion-autonomos/credenciales.json` |
 | Registros | `~/.gestion-autonomos/logs/` (`instalacion.log`, `gestor.log`, `servidor.log`, `salida.log`) |
@@ -138,7 +152,7 @@ Con el prompt **Presentar un modelo** o pidiéndoselo a Claude:
 - El **doble factor (2FA) sigue siendo obligatorio** para entrar en la web. Claude Desktop no lo necesita porque corre en tu propio ordenador, como tu usuario (igual que cualquier programa tuyo que puede leer tus ficheros).
 - El token de GitHub es de **solo lectura** y solo para este repositorio; se guarda con permisos 600. Si lo cambias en los ajustes de la extensión, se guarda para las actualizaciones automáticas la próxima vez que se abra Claude Desktop; sin la extensión, vuelve a ejecutar el instalador con `GA_GITHUB_TOKEN`. Las órdenes de git lo reciben por variables de entorno, no en la línea de órdenes.
 - En local no hay un tercero que trate tus datos: no se piden las condiciones de uso del servicio en la nube ni los datos del titular.
-- Claude pide tu «sí» antes de emitir, anular o borrar, y antes de enviar nada a la AEAT. Tus claves de la AEAT no pasan nunca por Claude ni por la app.
+- Claude pide tu «sí» antes de emitir, anular o borrar, y antes de enviar nada a la AEAT. Tus claves de la AEAT no pasan nunca por Claude ni por la app; la contraseña del certificado de Verifactu la escribes solo en la web local y no se guarda (se guarda el certificado ya abierto, con permisos 600).
 - Las herramientas que abren algo en tu ordenador solo abren carpetas, documentos (PDF, imágenes, hojas de cálculo…) y enlaces `https://` o de la web local; nunca programas ni accesos directos.
 
 ## Mantenimiento

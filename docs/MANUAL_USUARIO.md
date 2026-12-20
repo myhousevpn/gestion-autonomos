@@ -632,7 +632,7 @@ Para el 202, el 123, el 193, el 232 y el 036 no hay fichero para importar: el as
 
 También tienes un **enlace para subir el justificante** sin iniciar sesión (caduca a las 3 horas): útil si presentas desde otro ordenador.
 
-> **Importante.** La app no se conecta sola a la AEAT ni guarda tus certificados o claves: la presentación la haces tú (o tu asistente en tu navegador, con tu permiso). Revisa siempre el resumen antes de decir que sí.
+> **Importante.** Para presentar los modelos, la app no se conecta sola a la AEAT ni guarda tus claves: la presentación la haces tú (o tu asistente en tu navegador, con tu permiso). Revisa siempre el resumen antes de decir que sí.
 
 ### 6.11 Canarias, Ceuta y Melilla: IGIC e IPSI
 
@@ -748,29 +748,41 @@ En el móvil, los gráficos se apilan en una sola columna.
 
 Verifactu es el sistema de la AEAT para garantizar que el software de facturación no permite alterar las facturas (Ley 11/2021 antifraude y RD 1007/2023). Cada factura emitida genera un **registro de facturación** con una **huella** SHA-256 encadenada con la del registro anterior, y la factura lleva un **código QR** con el que el cliente puede comprobarla en la AEAT. Según el calendario vigente al redactar este manual (RDL 43/2026), la obligación para autónomos comienza en 2028, pero puedes activarlo antes de forma voluntaria.
 
-### 9.2 Activarlo
+### 9.2 El certificado electrónico
+
+Para que la app envíe los registros a la AEAT necesita tu **certificado electrónico** (el de persona física de la FNMT o, si eres una sociedad, el de representante). Sin él los registros se guardan, pero no se envían.
+
+- **Instalación en tu ordenador**: ve a **Ajustes → Verifactu → Certificado** (o pídeselo a Claude: «configura mi certificado de Verifactu», y te abre esa página). Elige el fichero `.pfx` o `.p12` y escribe su contraseña **en esa página**: nunca en el chat. La app comprueba que la contraseña es correcta, que el certificado tiene la clave privada y que no ha caducado, y te avisa si el NIF no coincide con el de tu perfil. Se guarda solo en tu ordenador, protegido, y no entra en las copias ni en la exportación de datos. Te avisará 30 días antes de que caduque; para cambiarlo, sube el nuevo en la misma página.
+- **En la nube**: lo instala el administrador del servidor.
+
+> Si exportas el certificado desde el navegador para obtener el `.pfx`, marca **«Exportar la clave privada»** y ponle una contraseña.
+
+### 9.3 Activarlo
 
 1. Completa tu NIF y tu nombre fiscal en el perfil.
 2. Ve a **Ajustes → Verifactu**.
-3. Elige el entorno: **Pruebas** (para probar sin efectos fiscales) o **Producción**.
+3. Elige el entorno: **Pruebas** (para probar sin efectos fiscales) o **Producción** (solo si ya está el certificado y los datos del productor del sistema).
 4. Escribe `ACTIVAR` en la casilla de confirmación y pulsa **Activar Verifactu**.
 
-> **Importante.** Una vez activado, Verifactu no se puede desactivar durante el ejercicio, tal como exige la normativa.
+> **Importante.** Una vez activado, Verifactu no se puede desactivar durante el ejercicio, tal como exige la normativa. En **Pruebas** las facturas dicen «ENTORNO DE PRUEBAS» y no son verificables: cuando quieras cumplir de verdad, pasa a **Producción** en la misma pantalla (escribiendo `PRODUCCION`).
 
 Desde ese momento:
 
-- Cada factura que emitas genera un registro de alta con su huella y su QR.
+- Cada factura que emitas genera un registro de alta con su huella y su QR. El QR va arriba de la factura, con «QR tributario:» encima y «VERI*FACTU» debajo, como pide la AEAT.
 - Cada anulación genera un registro de anulación.
 - Los registros no se pueden modificar ni borrar.
 - En el menú aparece la sección **Verifactu**.
+- Antes de emitir, la app comprueba lo que la AEAT rechazaría y te dice qué corregir: fechas (no se puede emitir con fecha futura), cliente sin NIF o con el NIF mal escrito, NIF-IVA de un cliente europeo sin el formato de su país, número de factura con caracteres no admitidos (como comillas o `<`), o un recargo de equivalencia que no corresponde al tipo de IVA.
 
-### 9.3 Consultar y enviar los registros
+### 9.4 El envío a la AEAT
 
-- En **Verifactu** verás la cadena de registros con su estado (pendiente, enviado, aceptado o rechazado). **Ver registro y QR** muestra la huella, el registro anterior y el XML.
-- **Enviar registros pendientes** los remite a la AEAT. Para ello el administrador debe haber instalado el certificado electrónico en el servidor y configurado la tarea programada de envío.
+- **Es automático**: al emitir o anular una factura, la app envía el registro en segundo plano. Si no hay conexión, lo reintenta sola (en tu ordenador, cada minuto mientras la app está abierta) y, cuando por fin llega, lo marca como **incidencia**, que es lo que pide la AEAT. Respeta el tiempo de espera entre envíos que indica la AEAT. También puedes pulsar **Enviar registros pendientes** cuando quieras.
+- En **Verifactu** verás la cadena de registros con su estado: **pendiente**, **aceptado**, **aceptado con errores** o **rechazado**. **Ver registro y QR** muestra la huella, el registro anterior, el XML, el CSV que da la AEAT y, si hay error, su código y su explicación.
+- **Si un registro sale rechazado o aceptado con errores**: corrige el dato (por ejemplo, el NIF del cliente en su ficha) y, en la ficha del registro, pulsa **Generar registro de subsanación**. Se crea un registro nuevo, encadenado, con los datos corregidos, y se envía. Si lo que está mal es la propia factura (importes, conceptos), lo que procede es una **factura rectificativa**.
+- Si el aviso es de envío (por ejemplo, «certificado sin apoderamiento»), aparece arriba en la pantalla de Verifactu: revisa el certificado.
 - La **Declaración responsable** del sistema (art. 13 RD 1007/2023) está en **Verifactu → Declaración responsable** y enlazada al pie del menú lateral.
 
-### 9.4 País Vasco y Navarra: TicketBAI y Hacienda Foral
+### 9.5 País Vasco y Navarra: TicketBAI y Hacienda Foral
 
 Si tu domicilio fiscal está en Álava, Bizkaia, Gipuzkoa o Navarra, tus impuestos se presentan ante la **Hacienda Foral** y no ante la AEAT, y Verifactu no te aplica. Elige tu territorio en **Mi perfil y obligaciones** (comunidad autónoma) o con el enlace «Elegir territorio»; la app lo deduce de tu comunidad y tu código postal. Desde entonces verás en el menú **Hacienda Foral**, la pantalla de Inicio te enseña los plazos forales y las pantallas de modelos de la AEAT te avisan de que no se presentan allí. En Inicio, «Lo que te toca» te recuerda los ficheros TicketBAI pendientes de enviar.
 
@@ -786,7 +798,7 @@ Si tu domicilio fiscal está en Álava, Bizkaia, Gipuzkoa o Navarra, tus impuest
 
 **Modelos, plazos y pago fraccionado foral.** La página muestra los modelos de tu Hacienda (IVA 303 —300 en Gipuzkoa hasta 2026—, 110 y 115 de retenciones, 130 de pago fraccionado, 190, 180, 347, LROE en Bizkaia; en Navarra F69, 130, 111, 115…), los próximos plazos y el **calendario del año** (orientativo, con enlace al oficial), y en el País Vasco calcula el **pago fraccionado** (5 % del rendimiento neto del penúltimo año menos las retenciones del trimestre). Los importes de IVA y retenciones que calcula la app sirven igual; el fichero se presenta en la sede de tu Hacienda Foral. Las retenciones de las nóminas usan las **tablas forales**: escribe el tipo en la ficha de cada trabajador.
 
-### 9.5 Fuentes oficiales
+### 9.6 Fuentes oficiales
 
 En **Fuentes oficiales** tienes el repositorio de todas las normas y documentos oficiales que usa la app (BOE, AEAT, Seguridad Social, SEPE, boletines y Haciendas Forales), con su enlace, su fecha, su ámbito territorial y **qué toma la app de cada uno** (un tipo, un plazo, un formato…). Puedes buscar por palabra, tema o territorio. Al pie de las pantallas de nóminas, seguros sociales y TicketBAI hay una **Base legal** desplegable con las fuentes de esa pantalla. El repositorio completo está también en `docs/FUENTES_OFICIALES.md` y tu asistente lo consulta con la herramienta `fuentes_oficiales`.
 
@@ -817,7 +829,7 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Inmuebles en alquiler | listar_inmuebles, obtener_inmueble, calcular_rendimiento_alquiler, guia_gastos_alquiler, guardar_inmueble, guardar_contrato_alquiler, generar_rentas_alquiler, registrar_ingreso_inmueble, editar_ingreso_inmueble, registrar_gasto_inmueble, editar_gasto_inmueble, guardar_pendiente_inmueble, eliminar_elemento_inmueble |
 | Seguridad Social | seguridad_social, guardar_datos_reta, generar_cuotas_ss, registrar_pago_seguridad_social, pagar_cuotas_vencidas_ss, editar_pago_ss, deshacer_pago_ss, eliminar_pago_ss |
 | Ajustes | obtener_ajustes, guardar_datos_fiscales, guardar_serie, guardar_apariencia |
-| Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
+| Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu, subsanar_verifactu |
 | Contabilidad | contabilidad_resumen, plan_de_cuentas, guardar_subcuenta, eliminar_subcuenta, listar_asientos, obtener_asiento, crear_asiento, editar_asiento, eliminar_asiento, plantillas_asiento, usar_plantilla, actualizar_asientos_automaticos, libro_mayor, balance_sumas_y_saldos, balance_de_situacion, cuenta_perdidas_ganancias, cuadre_contable, liquidar_iva_trimestre, amortizaciones, contabilizar_impuesto_sociedades, cerrar_ejercicio, reabrir_ejercicio, descargar_libro_contable |
 | Trámites | tramites (qué hacer, pasos y enlace oficial de cada uno) |
 | Personal y nóminas | resumen_personal, obtener_trabajador, guardar_trabajador, eliminar_trabajador, tipos_contrato_laboral, guardar_contrato_laboral, extinguir_contrato_laboral (simula el finiquito antes de extinguir), calcular_nominas, listar_nominas, obtener_nomina, ajustar_nomina, cambiar_estado_nomina, eliminar_nomina, simular_nomina, calcular_retencion_irpf, seguros_sociales_trabajadores, registrar_pago_seguros_sociales, fichar_jornada, resumen_jornada, anular_fichaje, certificado_retenciones, tramites_laborales, y los PDF para firmar o enviar por correo: descargar_nomina_pdf, descargar_contrato_laboral_pdf, descargar_finiquito_pdf, descargar_certificado_retenciones_pdf |

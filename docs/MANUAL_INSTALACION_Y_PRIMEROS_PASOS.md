@@ -21,10 +21,11 @@ Este manual es para ti si quieres tener la aplicación **en tu propio ordenador*
 8. [Paso 7 · Sube tus facturas y gastos](#paso-7--sube-tus-facturas-y-gastos)
 9. [El día a día: avisos y qué pedirle a Claude](#el-día-a-día-avisos-y-qué-pedirle-a-claude)
 10. [Presentar un modelo en la AEAT con Claude](#presentar-un-modelo-en-la-aeat-con-claude)
-11. [Linux: con Claude Code](#linux-con-claude-code)
-12. [Instalar sin la extensión (desde la terminal)](#instalar-sin-la-extensión-desde-la-terminal)
-13. [Problemas frecuentes](#problemas-frecuentes)
-14. [Desinstalar](#desinstalar)
+11. [Verifactu: tu certificado electrónico](#verifactu-tu-certificado-electrónico)
+12. [Linux: con Claude Code](#linux-con-claude-code)
+13. [Instalar sin la extensión (desde la terminal)](#instalar-sin-la-extensión-desde-la-terminal)
+14. [Problemas frecuentes](#problemas-frecuentes)
+15. [Desinstalar](#desinstalar)
 
 ---
 
@@ -295,6 +296,24 @@ Claude **prepara todo** y te **acompaña en la Sede electrónica** de la Agencia
 9. **El justificante.** Descarga el **PDF del justificante** que te da la Sede. Claude lo guarda en la aplicación con el modelo marcado como **presentado** (con su código CSV).
 
 > **Lo que Claude nunca hace:** escribir tus contraseñas o claves, elegir tu certificado, pagar, cambiar importes sin decírtelo ni enviar nada sin tu «sí».
+
+---
+
+## Verifactu: tu certificado electrónico
+
+Verifactu (el sistema de la AEAT para las facturas) será obligatorio para los autónomos desde el **6 de octubre de 2028**; puedes activarlo antes si quieres. Si lo activas, la app envía cada factura a la AEAT ella sola, y para eso necesita tu **certificado electrónico** en un fichero `.pfx` o `.p12`.
+
+1. Dile a Claude: *«Configura mi certificado de Verifactu»*.
+2. Claude te abre una página de la app en el navegador. Ahí:
+   - pulsa **Elegir archivo** y selecciona tu certificado;
+   - escribe **la contraseña del certificado en esa página** (no en el chat: Claude no la ve ni la necesita);
+   - pulsa **Comprobar y guardar**.
+3. La app comprueba que todo está bien y te dice a nombre de quién está y cuándo caduca. Si algo falla (contraseña incorrecta, certificado caducado, sin clave privada) te lo explica en la misma página.
+4. Vuelve a Claude y dile *«ya está»*: comprobará el estado con `certificado_verifactu`.
+
+> **¿No tienes el fichero?** Si tu certificado está instalado en el navegador o en Windows, expórtalo marcando **«Exportar la clave privada»** y ponle una contraseña.
+
+Desde entonces no tienes que hacer nada más: cada factura se envía sola. Si alguna sale rechazada, Claude te lo dirá al revisar tus avisos (o pregúntale *«¿cómo va Verifactu?»*) y te propondrá cómo corregirla. Te avisará también 30 días antes de que caduque el certificado.
 
 ---
 

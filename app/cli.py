@@ -257,11 +257,11 @@ def register_cli(app):
     @app.cli.command("verifactu-send")
     def verifactu_send():
         """Scheduled task: submit pending Verifactu records for every user with Verifactu enabled."""
-        from .verifactu.sender import send_pending
+        from .verifactu.sender import pendientes_por_usuario, send_pending
 
-        for s in UserSettings.query.filter_by(verifactu_enabled=True).all():
-            result = send_pending(s.user_id)
-            click.echo(f"Usuario {s.user_id}: {result}")
+        for uid in pendientes_por_usuario():
+            result = send_pending(uid)
+            click.echo(f"Usuario {uid}: {result}")
 
     @app.cli.command("seed-demo")
     @click.argument("email")

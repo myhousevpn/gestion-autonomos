@@ -11,7 +11,6 @@ from datetime import date, datetime
 from pathlib import Path
 
 from app.mcp.tools import Tool, ToolError
-
 from local import comun as c
 
 LOCALES: dict[str, Tool] = {}
@@ -45,8 +44,8 @@ def _necesita_cuenta(user):
 # Instalación, web local y mantenimiento
 # =================================================================================================================
 def estado_instalacion(user, args):
-    from local import gestor
     from app.models import TaxProfile
+    from local import gestor
 
     est = gestor.estado()
     cuenta = {"existe": user is not None}
@@ -274,12 +273,132 @@ def buscar_archivos(user, args):
             "siguiente": "Lee cada factura con 'leer_archivo' y regístrala pasando 'ruta_archivo'."}
 
 
+# =================================================================================================================
+# Certificado electrónico para Verifactu
+# =================================================================================================================
+EXT_CERTIFICADO = {".pfx", ".p12"}
+
+
+def _buscar_certificados() -> list[dict]:
+    """Ficheros .pfx/.p12 en Descargas, Escritorio y Documentos (sin abrirlos: solo nombre y fecha)."""
+    vistos = []
+    for clave in ("descargas", "escritorio", "documentos"):
+        carpeta = c.carpetas_de_usuario().get(clave)
+        if not carpeta or not carpeta.is_dir():
+            continue
+        try:
+            for p in carpeta.rglob("*"):
+                if len(vistos) >= 20:
+                    break
+                try:
+                    if p.suffix.lower() in EXT_CERTIFICADO and p.is_file() and len(p.relative_to(carpeta).parts) <= 3:
+                        vistos.append({"ruta": str(p), "modificado": datetime.fromtimestamp(
+                            p.stat().st_mtime).isoformat(timespec="minutes")})
+                except (OSError, ValueError):
+                    continue
+        except OSError:
+            continue
+    return vistos
+
+
+def certificado_verifactu(user, args):
+    from flask import url_for
+
+    from app.models import TaxProfile, UserSettings
+    from app.verifactu import certificado
+    from app.verifactu.service import production_blockers
+
+    _necesita_cuenta(user)
+    accion = args.get("accion") or "estado"
+    perfil = TaxProfile.query.filter_by(user_id=user.id).first()
+    ajustes = UserSettings.query.filter_by(user_id=user.id).first()
+    if accion == "quitar":
+        if args.get("confirmacion") != "QUITAR":
+            raise ToolError("Pregunta al usuario si quiere quitar el certificado de este ordenador (los registros "
+                            "Verifactu dejarán de remitirse a la AEAT) y, si dice que sí, repite con "
+                            "confirmacion='QUITAR'.")
+        from app.extensions import db
+        from app.security import audit
+
+        hecho = certificado.quitar()
+        if hecho:
+            audit("verifactu_certificate", "Certificado quitado (desde Claude)", user_id=user.id)
+            db.session.commit()
+        out = {"quitado": hecho}
+        if ajustes and ajustes.verifactu_enabled and ajustes.verifactu_environment == "produccion":
+            out["aviso"] = ("Verifactu está en producción: hasta que subas otro certificado las facturas se siguen "
+                            "registrando, pero no se remiten a la AEAT. Súbelo cuanto antes.")
+        return out
+
+    estado = certificado.estado(perfil.nif if perfil else None)
+    out = {"certificado": estado, "verifactu": {
+        "activado": bool(ajustes and ajustes.verifactu_enabled),
+        "entorno": ajustes.verifactu_environment if ajustes and ajustes.verifactu_enabled else None,
+        "falta_para_produccion": production_blockers()}}
+    if accion == "configurar":
+        if not c.asegurar_servidor():
+            raise ToolError("La web local no arranca: revisa los registros o pide al usuario que reinicie el "
+                            "ordenador.")
+        url = c.url_base() + url_for("verifactu.certificate")
+        out.update(url=url, abierta_en_el_navegador=c.abrir_url(url), ficheros_encontrados=_buscar_certificados(),
+                   que_hace_el_usuario=[
+                       "En la página que se ha abierto (si pide iniciar sesión, que lo haga), pulsa «Elegir "
+                       "archivo» y selecciona su certificado .pfx o .p12.",
+                       "Escribe la contraseña del fichero EN ESA PÁGINA, nunca en el chat, y pulsa «Comprobar y "
+                       "guardar». La contraseña no se guarda.",
+                       "Si no tiene el fichero: lo exporta desde Windows (Administrar certificados de usuario → "
+                       "Exportar, con la clave privada), Firefox (Ver certificados → Hacer copia) o el Llavero del "
+                       "Mac (Exportar como .p12). Si no tiene certificado, lo pide en la FNMT (sede.fnmt.gob.es).",
+                       "Cuando diga que ya está, vuelve a llamar a esta herramienta (accion='estado') para "
+                       "comprobarlo."],
+                   importante="No pidas ni aceptes la contraseña del certificado en la conversación. Si el usuario la "
+                              "escribe, dile que no hace falta y que la cambie si la comparte con alguien.")
+    return out
+
+
+def ruta_protegida(path: Path) -> bool:
+    """Ficheros con secretos de la app que Claude no debe leer nunca: claves (.env), token de GitHub, el certificado
+    electrónico y su clave privada, y la base de datos."""
+    try:
+        real = path.resolve()
+    except OSError:
+        return True
+    secretos = [c.ga_home() / "credenciales.json", c.APP_DIR / "instance"]
+    try:
+        from flask import current_app, has_app_context
+
+        if has_app_context():
+            secretos.append(Path(current_app.instance_path))
+    except ImportError:
+        pass
+    import sys
+
+    # En Windows y macOS el sistema de ficheros no distingue mayúsculas: «INSTANCE» es la misma carpeta.
+    def clave(p: Path) -> tuple[str, ...]:
+        return tuple(x.casefold() for x in p.parts) if sys.platform in {"win32", "darwin"} else p.parts
+
+    if real.name.lower().startswith(".env") and clave(real.parent) == clave(c.APP_DIR.resolve()):
+        return True
+    r = clave(real)
+    for s in secretos:
+        try:
+            k = clave(s.resolve())
+        except OSError:
+            continue
+        if r[:len(k)] == k:
+            return True
+    return False
+
+
 def leer_archivo(user, args):
     from local.mcp_local import resolver_ruta
 
     path = resolver_ruta(args["ruta"])
     if not path.is_file():
         raise ToolError(f"No encuentro el fichero {path}.")
+    if ruta_protegida(path):
+        raise ToolError("Ese fichero guarda datos protegidos de la app (claves, certificado o base de datos): no se "
+                        "puede leer desde aquí.")
     ext = path.suffix.lower()
     info = {"ruta": str(path), "nombre": path.name, "tamano_kb": round(path.stat().st_size / 1024, 1)}
     if ext == ".pdf":
@@ -430,6 +549,13 @@ _reg("configurar_avisos", "Configurar los avisos de plazos y las actualizaciones
      {"activados": {"type": "boolean"}, "dias_antes": {"type": "integer", "minimum": 0, "maximum": 30},
       "hora": {"type": "integer", "minimum": 0, "maximum": 23}, "actualizacion_automatica": {"type": "boolean"},
       "abrir_al_iniciar": {"type": "boolean"}, "carpeta_documentos": {"type": "string"}}, configurar_avisos, write=True)
+_reg("certificado_verifactu", "Certificado electrónico para Verifactu",
+     "Estado del certificado con el que se remiten los registros Verifactu a la AEAT (titular, NIF, caducidad, si "
+     "encaja con tu NIF) y qué falta para el entorno de producción. accion='configurar' abre la página de la web "
+     "local donde el usuario sube su .pfx/.p12 y escribe la contraseña (nunca en el chat); accion='quitar' (con "
+     "confirmacion='QUITAR') lo borra de este ordenador.",
+     {"accion": {"type": "string", "enum": ["estado", "configurar", "quitar"]},
+      "confirmacion": {"type": "string"}}, certificado_verifactu, write=True, open_world=True)
 _reg("avisos_pendientes", "Avisos: lo que vence en los próximos días",
      "Modelos que vencen en los próximos días (los configurados, 2 por defecto) o que han vencido sin presentar, y "
      "tareas urgentes, cada uno con la propuesta para el usuario y las herramientas para resolverlo. Llámala al "

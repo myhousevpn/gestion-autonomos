@@ -121,6 +121,9 @@ def create_app(config_name: str | None = None) -> Flask:
     _register_context(app)
     _register_guards(app)
     _register_errors(app)
+    from .verifactu.sender import registrar_envio_automatico
+
+    registrar_envio_automatico()  # los registros Verifactu nuevos se remiten a la AEAT en cuanto se guardan
 
     return app
 

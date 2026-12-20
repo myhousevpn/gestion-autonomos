@@ -75,3 +75,18 @@ def user(app):
 def auth_client(client, user, app):
     login(client, user, app)
     return client
+
+
+def certificado_de_prueba(app, tmp_path, nif="12345678Z"):
+    """Certificado electrónico válido (autofirmado) en PEM y configurado como el de la instalación."""
+    from cryptography.hazmat.primitives import serialization
+
+    from tests.test_verifactu_certificado import _cert
+
+    key, cert = _cert(nif=nif)
+    pem_c, pem_k = tmp_path / "cert.pem", tmp_path / "key.pem"
+    pem_c.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    pem_k.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                        serialization.NoEncryption()))
+    app.config.update(VERIFACTU_CERT_PEM=str(pem_c), VERIFACTU_KEY_PEM=str(pem_k))
+    return pem_c, pem_k

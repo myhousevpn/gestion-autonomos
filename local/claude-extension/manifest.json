@@ -47,6 +47,7 @@
     {"name": "registrar_factura_recibida", "description": "Registra un gasto con su factura (por ruta del fichero)."},
     {"name": "calcular_modelo", "description": "Calcula cualquier modelo de la AEAT con tus datos."},
     {"name": "preparar_presentacion_aeat", "description": "Guarda el fichero oficial y te acompaña en la Sede de la AEAT."},
+    {"name": "certificado_verifactu", "description": "Tu certificado electrónico para Verifactu: estado y subida (la contraseña solo en la web)."},
     {"name": "actualizar_aplicacion", "description": "Busca e instala la última versión desde GitHub."}
   ],
   "keywords": ["autónomos", "facturas", "AEAT", "IVA", "IRPF", "modelo 303", "modelo 130", "Verifactu", "España"],

@@ -121,6 +121,11 @@ class Config:
     VERIFACTU_SOFTWARE_NAME = "GestionAutonomosFlask"
     VERIFACTU_SOFTWARE_ID = "GA"
     VERIFACTU_SOFTWARE_VERSION = "1.0.0"
+    # Identificador de esta instalación (NumeroInstalacion = <id>-<usuario>). Vacío: se genera uno al azar la
+    # primera vez y se guarda en instance/verifactu_instalacion.txt.
+    VERIFACTU_INSTALLATION_ID = os.environ.get("VERIFACTU_INSTALLATION_ID", "")
+    # Remitir cada registro en cuanto se genera (en segundo plano), si hay certificado configurado.
+    VERIFACTU_AUTO_SEND = os.environ.get("VERIFACTU_AUTO_SEND", "1").lower() not in {"0", "false", "no"}
     # Productor del sistema informático de facturación (declaración responsable, art. 13 RD 1007/2023).
     # Si lo dejas vacío, se considera desarrollo propio de cada usuario (productor = el propio autónomo).
     VERIFACTU_PRODUCER_NAME = os.environ.get("VERIFACTU_PRODUCER_NAME", "")
@@ -173,6 +178,8 @@ class TestingConfig(Config):
     WTF_CSRF_ENABLED = False
     SESSION_COOKIE_SECURE = False
     RATELIMIT_ENABLED = False
+    VERIFACTU_INSTALLATION_ID = "PRUEBAS"
+    VERIFACTU_AUTO_SEND = False  # los tests nunca llaman a la AEAT
 
 
 def get_config(name: str | None = None):

@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Certificado para Verifactu{% endblock %}
+{% block page_title %}Certificado electrónico para Verifactu{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h5 fw-bold"><i class="bi bi-patch-check text-primary"></i> Estado</h2>
+      {% if estado.configurado %}
+        <dl class="row small mb-2">
+          <dt class="col-sm-4">Titular</dt><dd class="col-sm-8">{{ estado.titular }}{% if estado.nif_titular %} · {{ estado.nif_titular }}{% endif %}</dd>
+          {% if estado.entidad or estado.nif_entidad %}<dt class="col-sm-4">En nombre de</dt><dd class="col-sm-8">{{ estado.entidad }}{% if estado.nif_entidad %} · {{ estado.nif_entidad }}{% endif %}</dd>{% endif %}
+          <dt class="col-sm-4">Emitido por</dt><dd class="col-sm-8">{{ estado.emisor }}</dd>
+          <dt class="col-sm-4">Válido</dt><dd class="col-sm-8">del {{ estado.valido_desde }} al <strong>{{ estado.valido_hasta }}</strong>{% if not estado.caducado %} ({{ estado.dias_restantes }} días){% endif %}</dd>
+          <dt class="col-sm-4">Dónde está</dt><dd class="col-sm-8">{{ 'Configurado por el administrador de la instalación' if estado.origen == 'instalacion' else 'En este ordenador, solo accesible para tu usuario' }}</dd>
+        </dl>
+        {% if not estado.avisos %}<div class="alert alert-success small mb-0"><i class="bi bi-check-circle-fill"></i> Listo para remitir tus registros de facturación a la AEAT.</div>{% endif %}
+      {% else %}
+        <div class="alert alert-secondary small mb-0"><i class="bi bi-info-circle"></i> No hay certificado. Sin él los registros se generan, encadenan y guardan, pero <strong>no se remiten a la AEAT</strong>, y por eso solo se puede usar el entorno de pruebas.</div>
+      {% endif %}
+      {% for aviso in estado.avisos or [] %}<div class="alert alert-warning small mt-2 mb-0"><i class="bi bi-exclamation-triangle-fill"></i> {{ aviso }}</div>{% endfor %}
+    </div></div>
+
+    {% if estado.se_puede_subir_aqui %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h5 fw-bold"><i class="bi bi-upload"></i> {{ 'Cambiar el certificado' if estado.configurado else 'Subir tu certificado' }}</h2>
+      <form method="post" action="{{ url_for('verifactu.certificate_upload') }}" enctype="multipart/form-data" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2"><label class="form-label small" for="cFichero">Fichero del certificado (.pfx o .p12)</label>
+          <input class="form-control" type="file" id="cFichero" name="fichero" accept=".pfx,.p12,application/x-pkcs12" required></div>
+        <div class="mb-3"><label class="form-label small" for="cPass">Contraseña del fichero</label>
+          <input class="form-control" type="password" id="cPass" name="contrasena" autocomplete="off" spellcheck="false" style="max-width:320px">
+          <div class="form-text">La que pusiste al exportarlo. Solo se usa para abrirlo ahora: <strong>no se guarda</strong> y no la ve Claude.</div></div>
+        <button class="btn btn-primary"><i class="bi bi-shield-lock"></i> Comprobar y guardar</button>
+      </form>
+    </div></div>
+    {% if estado.origen == 'local' %}
+    <div class="card"><div class="card-body">
+      <h2 class="h6 fw-bold">Quitar el certificado de este ordenador</h2>
+      <form method="post" action="{{ url_for('verifactu.certificate_remove') }}" class="d-flex gap-2 align-items-end flex-wrap" data-confirm="Sin certificado los registros dejan de remitirse a la AEAT. ¿Quitarlo?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><label class="form-label small" for="cQuitar">Escribe <strong>QUITAR</strong></label><input class="form-control form-control-sm" id="cQuitar" name="confirm" autocomplete="off" style="max-width:160px"></div>
+        <button class="btn btn-outline-danger btn-sm">Quitar</button>
+      </form>
+    </div></div>
+    {% endif %}
+    {% else %}
+      <div class="alert alert-info small">En esta instalación el certificado lo configura el administrador con <code>VERIFACTU_CERT_PEM</code> y <code>VERIFACTU_KEY_PEM</code> (ver README).</div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5"><div class="card"><div class="card-body small">
+    <h2 class="h6 fw-bold">Qué certificado necesitas</h2>
+    <ul>
+      <li>Un <strong>certificado electrónico cualificado</strong> a tu nombre (persona física, p. ej. el de la FNMT) o, si facturas como sociedad, el de <strong>representante de la persona jurídica</strong>.</li>
+      <li>Si lo envía otra persona por ti (tu gestoría), su certificado solo vale si está <strong>apoderada o es colaboradora social</strong> ante la AEAT para remitir tus registros.</li>
+    </ul>
+    <h2 class="h6 fw-bold">Cómo conseguir el fichero .pfx</h2>
+    <ul>
+      <li><strong>Windows</strong>: busca «Administrar certificados de usuario» → Personal → Certificados → botón derecho sobre el tuyo → Todas las tareas → Exportar → «Exportar la clave privada» → .pfx con contraseña.</li>
+      <li><strong>Firefox</strong>: Ajustes → Privacidad y seguridad → Ver certificados → Sus certificados → Hacer copia.</li>
+      <li><strong>Mac</strong>: Acceso a Llaveros → Mis certificados → botón derecho → Exportar → formato .p12.</li>
+    </ul>
+    <h2 class="h6 fw-bold">Seguridad</h2>
+    <p class="mb-0">El certificado se guarda en la carpeta de datos de la app (<code>instance/verifactu</code>), solo legible por tu usuario del ordenador, y no se incluye en las copias de la base de datos ni en la exportación de tus datos. Guarda tú el .pfx original en un lugar seguro: lo necesitarás si reinstalas.</p>
+  </div></div></div>
+</div>
+<p class="mt-3"><a href="{{ url_for('settings.index', tab='verifactu') }}"><i class="bi bi-arrow-left"></i> Ajustes → Verifactu</a></p>
+{% endblock %}

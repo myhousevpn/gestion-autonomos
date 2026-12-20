@@ -24,11 +24,14 @@
       <form method="post" action="{{ url_for('verifactu.send') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-primary btn-sm mt-1"><i class="bi bi-cloud-upload"></i> Enviar registros pendientes</button></form>
     {% else %}
-      <div class="small">Sin certificado configurado los registros se generan, encadenan y guardan, pero <strong>no se remiten a la AEAT</strong>: la factura no es verificable en su sede y por eso solo se puede usar el entorno de pruebas. {% if current_user.is_admin %}Configura <code>VERIFACTU_CERT_PEM</code> y <code>VERIFACTU_KEY_PEM</code> (ver README).{% else %}Pide al administrador que configure el certificado.{% endif %}</div>
+      <div class="small">Sin certificado configurado los registros se generan, encadenan y guardan, pero <strong>no se remiten a la AEAT</strong>: la factura no es verificable en su sede y por eso solo se puede usar el entorno de pruebas. {% if config.LOCAL_MODE %}<a href="{{ url_for('verifactu.certificate') }}">Sube tu certificado electrónico</a>.{% elif current_user.is_admin %}Configura <code>VERIFACTU_CERT_PEM</code> y <code>VERIFACTU_KEY_PEM</code> (ver README).{% else %}Pide al administrador que configure el certificado.{% endif %}</div>
     {% endif %}
   </div></div></div>
 </div>
 {% for e in report.errors %}<div class="alert alert-danger small">{{ e }}</div>{% endfor %}
+{% if settings.verifactu_last_error %}<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> Último envío a la AEAT: {{ settings.verifactu_last_error }}</div>{% endif %}
+{% if settings.verifactu_enabled and settings.verifactu_environment != 'produccion' %}<div class="alert alert-info small">Estás en el <strong>entorno de pruebas</strong>: los registros van a la preproducción de la AEAT y tus facturas <strong>no son verificables</strong> (no llevan la leyenda VERI*FACTU). Sirve para comprobar que todo funciona; para cumplir el Reglamento (obligatorio desde el 6 de octubre de 2028, RDL 43/2026) tienes que pasar a producción en Ajustes → Verifactu.</div>{% endif %}
+{% set estados = {'pendiente': ('Pendiente', 'warning'), 'enviado': ('Enviado, sin respuesta', 'secondary'), 'aceptado': ('Aceptado', 'success'), 'aceptado_errores': ('Aceptado con errores', 'info'), 'rechazado': ('Rechazado', 'danger')} %}
 <div class="card">
   {% if records %}
   <div class="table-responsive"><table class="table table-hover align-middle table-stack">
@@ -40,7 +43,9 @@
         <td data-label="Factura" class="fw-semibold">{{ r.num_serie }}</td><td data-label="Fecha">{{ r.fecha_expedicion }}</td>
         <td data-label="Importe" class="num">{{ r.importe_total or '—' }}</td>
         <td data-label="Huella"><code class="hash">{{ r.hash[:16] }}…</code></td>
-        <td data-label="Envío"><span class="badge text-bg-{{ 'warning' if r.submission_status == 'pendiente' else ('success' if r.submission_status.startswith('aceptado') else 'secondary') }}">{{ r.submission_status }}</span></td>
+        {% set est = estados.get(r.submission_status, (r.submission_status, 'secondary')) %}
+        {% if r.submission_status == 'pendiente' and r.environment != settings.verifactu_environment %}{% set est = ('Pruebas: ya no se envía', 'light') %}{% endif %}
+        <td data-label="Envío"><span class="badge text-bg-{{ est[1] }}"{% if r.error_description %} title="{{ r.error_description }}"{% endif %}>{{ est[0] }}</span>{% if r.superseded_by_id %} <span class="badge text-bg-light">subsanado</span>{% elif r.subsanacion %} <span class="badge text-bg-light">subsanación</span>{% endif %}</td>
       </tr>{% endfor %}</tbody>
   </table></div>
   {% else %}

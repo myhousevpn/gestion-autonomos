@@ -117,7 +117,7 @@
       {% if settings.verifactu_environment != 'produccion' %}
         <h3 class="h6 fw-bold">Pasar a producción</h3>
         {% if verifactu_blockers %}
-          <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle-fill"></i> Todavía no se puede: en esta instalación falta {{ verifactu_blockers | join(' y ') }}. Pídeselo al administrador.</div>
+          <div class="alert alert-warning small mb-0"><i class="bi bi-exclamation-triangle-fill"></i> Todavía no se puede: en esta instalación falta {{ verifactu_blockers | join(' y ') }}.{% if config.LOCAL_MODE %} <a class="alert-link" href="{{ url_for('verifactu.certificate') }}">Configurar el certificado</a>{% else %} Pídeselo al administrador.{% endif %}</div>
         {% else %}
           <form method="post" action="{{ url_for('verifactu.production') }}" data-confirm="Desde ahora tus facturas llevarán la leyenda VERI*FACTU y se remitirán a la AEAT. No se puede volver a pruebas. ¿Continuar?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -147,7 +147,7 @@
       <li>Bloqueo a nivel de base de datos: los registros no se pueden modificar ni borrar.</li>
       <li>QR con la URL oficial de cotejo de la AEAT en el PDF de la factura.</li>
       <li>XML RegistroAlta / RegistroAnulación y sobre SOAP de remisión.</li>
-      <li>Remisión a la AEAT con el certificado de la instalación: {{ '✅ configurado' if cert_ok else '⚠️ no configurado (solo entorno de pruebas)' }}.</li>
+      <li>Remisión a la AEAT con {{ 'tu certificado electrónico' if config.LOCAL_MODE else 'el certificado de la instalación' }}: {{ '✅ configurado' if cert_ok else '⚠️ no configurado (solo entorno de pruebas)' }}.{% if config.LOCAL_MODE or current_user.is_admin %} <a href="{{ url_for('verifactu.certificate') }}">{{ 'Ver o cambiar' if cert_ok else 'Configurarlo' }}</a>{% endif %}</li>
     </ul>
     <p class="mt-2 mb-0"><a href="{{ url_for('verifactu.declaration') }}"><i class="bi bi-file-earmark-check"></i> Declaración responsable del sistema</a></p>
   </div></div></div>

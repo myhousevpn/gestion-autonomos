@@ -381,7 +381,7 @@ def test_mcp_readonly_token(client, app):
     assert r.json["result"]["isError"]
 
 
-def test_verifactu_production_needs_certificate_and_starts_new_chain(app, auth_client, user):
+def test_verifactu_production_needs_certificate_and_starts_new_chain(app, auth_client, user, tmp_path):
     """La leyenda VERI*FACTU solo aparece si el registro se remite a la AEAT: producción exige certificado."""
     import io
 
@@ -403,8 +403,15 @@ def test_verifactu_production_needs_certificate_and_starts_new_chain(app, auth_c
     auth_client.post("/verifactu/produccion", data={"confirm": "PRODUCCION"})
     db.session.refresh(s)
     assert s.verifactu_environment == "pruebas"  # sigue faltando el certificado
+    from tests.conftest import certificado_de_prueba
+
+    # rutas que no existen: tampoco basta (la AEAT rechazaría los envíos)
     app.config.update(VERIFACTU_CERT_PEM="/x/cert.pem", VERIFACTU_KEY_PEM="/x/key.pem", OPERATOR_NIF="B12345674",
                       OPERATOR_NAME="Gestoría Ejemplo SL")
+    auth_client.post("/verifactu/produccion", data={"confirm": "PRODUCCION"})
+    db.session.refresh(s)
+    assert s.verifactu_environment == "pruebas"
+    certificado_de_prueba(app, tmp_path)
     auth_client.post("/verifactu/produccion", data={"confirm": "PRODUCCION"})
     db.session.refresh(s)
     assert s.verifactu_environment == "produccion"

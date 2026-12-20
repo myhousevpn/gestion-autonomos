@@ -16,12 +16,22 @@
       <dt class="col-sm-4">Huella anterior</dt><dd class="col-sm-8"><code class="hash">{{ rec.prev_hash or '(primer registro)' }}</code></dd>
       <dt class="col-sm-4">Huella (SHA-256)</dt><dd class="col-sm-8"><code class="hash">{{ rec.hash }}</code></dd>
       <dt class="col-sm-4">Cadena de cálculo</dt><dd class="col-sm-8"><code class="hash">{{ rec.hash_input }}</code></dd>
-      <dt class="col-sm-4">Estado de envío</dt><dd class="col-sm-8">{{ rec.submission_status }}{% if rec.csv_aeat %} · CSV {{ rec.csv_aeat }}{% endif %}</dd>
+      {% if rec.subsanacion or rec.rechazo_previo %}<dt class="col-sm-4">Subsanación</dt><dd class="col-sm-8">Sí{% if rec.rechazo_previo %} · rechazo previo {{ rec.rechazo_previo }}{% endif %}</dd>{% endif %}
+      <dt class="col-sm-4">Estado de envío</dt><dd class="col-sm-8">{{ {'pendiente': 'Pendiente', 'enviado': 'Enviado, sin respuesta', 'aceptado': 'Aceptado por la AEAT', 'aceptado_errores': 'Aceptado con errores', 'rechazado': 'Rechazado por la AEAT'}.get(rec.submission_status, rec.submission_status) }}{% if rec.csv_aeat %} · CSV {{ rec.csv_aeat }}{% endif %}{% if rec.send_attempts %} · {{ rec.send_attempts }} intento{{ 's' if rec.send_attempts != 1 }}{% endif %}{% if rec.incidencia %} · con incidencia técnica{% endif %}</dd>
+      {% if rec.error_code or rec.error_description %}<dt class="col-sm-4">Respuesta de la AEAT</dt><dd class="col-sm-8">{% if rec.error_code %}<strong>Error {{ rec.error_code }}</strong>: {% endif %}{{ rec.error_description }}</dd>{% endif %}
+      {% if rec.superseded_by_id %}<dt class="col-sm-4">Subsanado por</dt><dd class="col-sm-8"><a href="{{ url_for('verifactu.record', record_id=rec.superseded_by_id) }}">el registro siguiente</a></dd>{% endif %}
     </dl>
+    {% if puede_subsanar %}
+    <hr>
+    <p class="small mb-2">{% if rec.submission_status == 'rechazado' %}La AEAT <strong>rechazó</strong> este registro: no consta allí.{% else %}La AEAT lo aceptó <strong>con errores</strong>.{% endif %} Si el error era del programa o de la transmisión, genera el registro de subsanación (se encadena y se remite en el siguiente envío). Si el error está en los datos de la factura (importe, cliente, NIF…), lo que procede es una <strong>factura rectificativa</strong>.</p>
+    <form method="post" action="{{ url_for('verifactu.correct', record_id=rec.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-warning"><i class="bi bi-arrow-repeat"></i> Generar registro de subsanación</button></form>
+    {% endif %}
   </div></div></div>
   <div class="col-lg-4">{% if qr %}<div class="card text-center"><div class="card-body">
     <div class="small text-muted mb-2">QR tributario</div><div class="qr-box">{{ qr|safe }}</div>
-    <div class="fw-bold mt-2">VERI*FACTU</div><div class="small text-muted">Factura verificable en la sede electrónica de la AEAT</div>
+    {% if rec.environment == 'produccion' %}<div class="fw-bold mt-2">VERI*FACTU</div><div class="small text-muted">Factura verificable en la sede electrónica de la AEAT</div>
+    {% else %}<div class="fw-bold mt-2">Entorno de pruebas</div><div class="small text-muted">Registro de preproducción: la factura no es verificable ni lleva la leyenda VERI*FACTU</div>{% endif %}
     <a href="{{ rec.qr_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary mt-2">Cotejar en la AEAT <i class="bi bi-box-arrow-up-right"></i></a>
   </div></div>{% endif %}</div>
 </div>

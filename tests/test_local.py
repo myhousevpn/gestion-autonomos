@@ -468,8 +468,18 @@ def test_autoarranque_linux_con_y_sin_systemd(monkeypatch, tmp_path):
     monkeypatch.setattr(c, "ES_MAC", False)
     monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
-    monkeypatch.setattr(gestor.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.delenv("GA_HOME", raising=False)
+    activado = {"si": True}
+
+    def _run(args, *a, **k):
+        salida = "enabled" if "is-enabled" in args and activado["si"] else ""
+        return subprocess.CompletedProcess(args, 0, salida, "")
+
+    monkeypatch.setattr(gestor.subprocess, "run", _run)
+    version = {"v": "v1"}
+    monkeypatch.setattr(c, "version_actual", lambda: version["v"])
     xdg = tmp_path / ".config" / "autostart"
+    unidad = tmp_path / ".config" / "systemd" / "user" / "gestion-autonomos.service"
 
     monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: False)
     gestor.instalar_autoarranque()
@@ -478,17 +488,186 @@ def test_autoarranque_linux_con_y_sin_systemd(monkeypatch, tmp_path):
     monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: True)
     gestor.instalar_autoarranque()            # sin la entrada que arrancaba otro gestor; con la que abre la web
     assert sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos-abrir.desktop"]
-    assert (tmp_path / ".config" / "systemd" / "user" / "gestion-autonomos.service").exists()
-    assert gestor.autoarranque_instalado().endswith(".service")
+    assert unidad.exists() and gestor.autoarranque_instalado().endswith(".service")
 
-    # tras una actualización: se rehace la que falte o haya cambiado, sin volver a poner lo que el usuario quitó
+    # Tras una actualización: el usuario la quitó → no vuelve; la desactivó en su escritorio → no se toca
     (xdg / "gestion-autonomos-abrir.desktop").unlink()
-    assert gestor.refrescar_autoarranque() == [str(xdg / "gestion-autonomos-abrir.desktop")]
+    version["v"] = "v2"
     assert gestor.refrescar_autoarranque() == []
+    assert not (xdg / "gestion-autonomos-abrir.desktop").exists()
+    (xdg / "gestion-autonomos-abrir.desktop").write_text(gestor.escritorio_xdg_abrir().replace(
+        "X-GNOME-Autostart-enabled=true", "X-GNOME-Autostart-enabled=false").replace("abrir --al", "abrir  --al"))
+    version["v"] = "v3"
+    assert gestor.refrescar_autoarranque() == []
+    assert "enabled=false" in (xdg / "gestion-autonomos-abrir.desktop").read_text()
+
+    # Una vez por versión
+    (xdg / "gestion-autonomos-abrir.desktop").write_text(gestor.escritorio_xdg_abrir().replace(" --al-iniciar-sesion",
+                                                                                              ""))
+    assert gestor.refrescar_autoarranque() == []                       # misma versión: no mira
+    version["v"] = "v4"
+    assert gestor.refrescar_autoarranque() == [str(xdg / "gestion-autonomos-abrir.desktop")]
+
+    # Vuelta a una instalación sin systemd: se quita el servicio (no arrancan dos gestores)
+    monkeypatch.setattr(gestor, "_systemd_usuario_disponible", lambda: False)
+    gestor.instalar_autoarranque()
+    assert not unidad.exists() and sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos.desktop"]
 
     quitados = gestor.quitar_autoarranque()
-    assert len(quitados) == 2 and not list(xdg.iterdir()) and gestor.autoarranque_instalado() == ""
+    assert len(quitados) == 1 and not list(xdg.iterdir()) and gestor.autoarranque_instalado() == ""
+    version["v"] = "v5"
     assert gestor.refrescar_autoarranque() == []
+
+
+def test_refrescar_instalacion_antigua_con_systemd(monkeypatch, tmp_path):
+    """Instalada con systemd antes de esta función (y con un .desktop de antes): se arregla una vez."""
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", False)
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    monkeypatch.delenv("GA_HOME", raising=False)
+    monkeypatch.setattr(gestor.subprocess, "run",
+                        lambda args, *a, **k: subprocess.CompletedProcess(args, 0, "enabled", ""))
+    monkeypatch.setattr(c, "version_actual", lambda: "v2")
+    xdg = tmp_path / ".config" / "autostart"
+    xdg.mkdir(parents=True)
+    unidad = tmp_path / ".config" / "systemd" / "user" / "gestion-autonomos.service"
+    unidad.parent.mkdir(parents=True)
+    unidad.write_text(gestor.unidad_systemd())
+    viejo = gestor.escritorio_xdg().replace(" --al-iniciar-sesion", "")
+    (xdg / "gestion-autonomos.desktop").write_text(viejo)
+    hechos = gestor.refrescar_autoarranque()
+    assert sorted(p.name for p in xdg.iterdir()) == ["gestion-autonomos-abrir.desktop"] and len(hechos) == 2
+    assert c.leer_estado()["entrada_abrir_creada"] is True
+
+
+def test_refrescar_no_toca_los_de_otra_instalacion(monkeypatch, tmp_path):
+    """Un gestor de otra carpeta (o con otro GA_HOME) no reescribe los ficheros de arranque de la instalación real."""
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    monkeypatch.setattr(c, "ES_MAC", True)
+    monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("GA_HOME", raising=False)
+    monkeypatch.setattr(c, "version_actual", lambda: "v9")
+    plist = gestor._ruta_plist()
+    plist.parent.mkdir(parents=True)
+    ajeno = gestor.plist_launchd().replace(str(c.APP_DIR), "/Users/otra/gestion-autonomos")
+    plist.write_text(ajeno.replace("--al-iniciar-sesion", "--gestionado"))
+    assert gestor.refrescar_autoarranque() == []
+    # con GA_HOME de pruebas y el HOME real, tampoco
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "pruebas"))
+    plist.write_text(gestor.plist_launchd().replace("<key>EnvironmentVariables</key>", "").replace(
+        str(tmp_path / "pruebas"), "").replace("--al-iniciar-sesion", "--gestionado"))
+    assert gestor.refrescar_autoarranque() == []
+
+
+def test_xdg_con_ga_home_personalizado(monkeypatch, tmp_path):
+    import shlex
+
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "mi config"))
+    for texto in (gestor.escritorio_xdg(), gestor.escritorio_xdg_abrir()):
+        exec_ = next(ln for ln in texto.splitlines() if ln.startswith("Exec="))[5:]
+        partes = shlex.split(exec_)
+        assert partes[:2] == ["env", f"GA_HOME={tmp_path / 'mi config'}"] and "--al-iniciar-sesion" in partes
+
+
+def test_opciones_futuras_no_impiden_arrancar(monkeypatch):
+    from local import gestor
+
+    vistos = []
+    monkeypatch.setattr(gestor, "arrancar", lambda *a: vistos.append(a) or 0)
+    assert gestor.main(["arrancar", "--gestionado", "--opcion-de-una-version-nueva"]) == 0
+    assert vistos == [(True, False, False)]
+    with pytest.raises(SystemExit):
+        gestor.main(["estado", "--opcion-rara"])
+
+
+def test_estado_desde_dos_hilos(monkeypatch, tmp_path):
+    import threading
+
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    errores = []
+
+    def _escribe(k):
+        try:
+            for i in range(150):
+                c.guardar_estado({k: i})
+        except Exception as exc:  # noqa: BLE001
+            errores.append(exc)
+
+    hilos = [threading.Thread(target=_escribe, args=(k,)) for k in ("a", "b")]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert not errores and c.leer_estado() == {"a": 149, "b": 149}
+
+
+def test_dos_aperturas_a_la_vez_una_pestana(monkeypatch, tmp_path):
+    """La entrada del escritorio y un gestor intentan abrir a la vez: una sola pestaña."""
+    import threading
+
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(c, "servidor_activo", lambda *a, **k: True)
+    abiertas = []
+    monkeypatch.setattr(c, "abrir_url", lambda u: (abiertas.append(u), __import__("time").sleep(0.2)) and True)
+    hilos = [threading.Thread(target=gestor.abrir_al_iniciar) for _ in range(3)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert len(abiertas) == 1
+
+
+def test_actualizacion_al_arrancar_hereda_la_apertura(monkeypatch, tmp_path):
+    """Si al encender se instala una actualización antes de que responda la web, el gestor reiniciado la abre."""
+    import time as _t
+
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.setattr(c, "APP_DIR", tmp_path)
+    monkeypatch.setattr(gestor, "refrescar_autoarranque", lambda: [])
+    monkeypatch.setattr(gestor, "debe_abrir_al_iniciar", lambda g: True)
+    monkeypatch.setattr(gestor, "actualizar", lambda **k: {"actualizada": True, "mensaje": "v2"})
+    cancelado = []
+
+    def _abrir_lento(gestionado=False, cancelar=None, **k):
+        fin = _t.time() + 5
+        while not cancelar():
+            if _t.time() > fin:
+                return False
+            _t.sleep(0.01)
+        cancelado.append(True)
+        return False
+
+    monkeypatch.setattr(gestor, "abrir_al_iniciar", _abrir_lento)
+    reinicios = []
+    monkeypatch.setattr(gestor, "_reiniciarse", lambda g, abrir=False: reinicios.append((g, abrir)) or 0)
+    assert gestor._supervisar(True, al_iniciar=True) == 0
+    assert reinicios == [(True, True)]
+    for _ in range(200):
+        if cancelado:
+            break
+        _t.sleep(0.01)
+    assert cancelado == [True]            # el hilo de este proceso no la abre: lo hará el reiniciado
+    # sin el indicador, el reinicio no abre nada
+    reinicios.clear()
+    assert gestor._supervisar(True) == 0
+    assert reinicios == [(True, False)]
 
 
 def test_refrescar_autoarranque_windows_y_mac(monkeypatch, tmp_path):
@@ -497,21 +676,28 @@ def test_refrescar_autoarranque_windows_y_mac(monkeypatch, tmp_path):
 
     monkeypatch.setattr(gestor.Path, "home", lambda: tmp_path)
     monkeypatch.setenv("APPDATA", str(tmp_path / "AppData"))
+    monkeypatch.delenv("GA_HOME", raising=False)
+    version = {"v": "v1"}
+    monkeypatch.setattr(c, "version_actual", lambda: version["v"])
     monkeypatch.setattr(c, "ES_MAC", False)
     monkeypatch.setattr(c, "ES_WINDOWS", True)
     vbs = gestor._ruta_inicio_windows()
     assert gestor.refrescar_autoarranque() == []                     # no instalado: no se crea
+    assert not vbs.exists()
     vbs.parent.mkdir(parents=True)
-    vbs.write_text("' antiguo\r\n", encoding="utf-16", newline="")
+    vbs.write_text(gestor.vbs_windows().replace(" --al-iniciar-sesion", ""), encoding="utf-16", newline="")
+    version["v"] = "v2"
     assert gestor.refrescar_autoarranque() == [str(vbs)]
     assert vbs.read_bytes().decode("utf-16") == gestor.vbs_windows()   # con BOM y \r\n
+    version["v"] = "v3"
     assert gestor.refrescar_autoarranque() == []                     # ya al día: no se reescribe
 
     monkeypatch.setattr(c, "ES_WINDOWS", False)
     monkeypatch.setattr(c, "ES_MAC", True)
     plist = gestor._ruta_plist()
     plist.parent.mkdir(parents=True)
-    plist.write_text("<plist/>", encoding="utf-8")
+    plist.write_text(gestor.plist_launchd().replace("\n      <string>--al-iniciar-sesion</string>", ""))
+    version["v"] = "v4"
     assert gestor.refrescar_autoarranque() == [str(plist)]
     assert "--al-iniciar-sesion" in plist.read_text(encoding="utf-8")
 

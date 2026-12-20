@@ -233,7 +233,7 @@ Lo que Claude descarga (PDF de facturas, ficheros de la AEAT, copias) lo guarda 
 
 **No tienes que acordarte de nada.** La aplicación arranca sola al encender el ordenador, se **actualiza sola** y te avisa:
 
-1. **Al encender el ordenador se abre sola en tu navegador** (en unos segundos, o un par de minutos si justo se está actualizando). Inicias sesión con tu contraseña y el código del móvil y ves en Inicio lo que te toca. Si prefieres que no se abra, dile a Claude *«no abras la app al encender el ordenador»* (y *«vuelve a abrirla al encender»* para recuperarlo).
+1. **Al encender el ordenador se abre sola en tu navegador** (en unos segundos, o unos minutos si justo se está actualizando). Inicias sesión con tu contraseña y el código del móvil y ves en Inicio lo que te toca. Si prefieres que no se abra, dile a Claude *«no abras la app al encender el ordenador»* (y *«vuelve a abrirla al encender»* para recuperarlo).
 2. **Aviso del ordenador**: cada día a partir de las **9:00** (o al encenderlo, si es más tarde) te salta un **aviso** con lo que vence en los próximos 2 días. Por ejemplo: *«El 303 del 4T vence el 30 de enero»*. **Púlsalo y se abre la app** en tu navegador, en la pantalla de Inicio con lo que te toca.
    - **Windows**: es una notificación normal (abajo a la derecha); haz clic en ella.
    - **Mac**: es una ventanita con el botón **Abrir la app** (o **Más tarde**).

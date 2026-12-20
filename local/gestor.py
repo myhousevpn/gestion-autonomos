@@ -147,22 +147,24 @@ def unidad_systemd() -> str:
         + "\n[Install]\nWantedBy=default.target\n")
 
 
+def _exec_xdg(*orden: str) -> str:
+    py, gestor = str(c.venv_python()), str(c.APP_DIR / "local" / "gestor.py")
+    env = f'env "GA_HOME={c.ga_home()}" ' if c.ga_home_personalizado() else ""
+    return f'Exec={env}"{py}" "{gestor}" ' + " ".join(orden) + "\n"
+
+
 def escritorio_xdg() -> str:
     """Alternativa a systemd (WSL, escritorios sin sesión de systemd): se lanza al entrar en el escritorio."""
-    py, gestor = str(c.venv_python()), str(c.APP_DIR / "local" / "gestor.py")
     return ("[Desktop Entry]\nType=Application\nName=Gestión Autónomos\n"
             "Comment=Web local, actualizaciones y avisos de plazos\n"
-            f'Exec="{py}" "{gestor}" arrancar {AL_INICIAR}\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n'
-            "Terminal=false\n")
+            + _exec_xdg("arrancar", AL_INICIAR) + "X-GNOME-Autostart-enabled=true\nNoDisplay=true\nTerminal=false\n")
 
 
 def escritorio_xdg_abrir() -> str:
     """Con systemd, el servicio arranca sin pantalla: esta entrada del escritorio solo abre la web al iniciar sesión."""
-    py, gestor = str(c.venv_python()), str(c.APP_DIR / "local" / "gestor.py")
     return ("[Desktop Entry]\nType=Application\nName=Gestión Autónomos (abrir la web)\n"
             "Comment=Abre la web local en el navegador al iniciar sesión\n"
-            f'Exec="{py}" "{gestor}" abrir {AL_INICIAR}\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n'
-            "Terminal=false\n")
+            + _exec_xdg("abrir", AL_INICIAR) + "X-GNOME-Autostart-enabled=true\nNoDisplay=true\nTerminal=false\n")
 
 
 def plist_launchd() -> str:
@@ -267,11 +269,17 @@ def instalar_autoarranque() -> str:
         _ruta_xdg("-abrir").parent.mkdir(parents=True, exist_ok=True)
         _ruta_xdg("-abrir").write_text(escritorio_xdg_abrir(), encoding="utf-8")
         _ruta_xdg().unlink(missing_ok=True)          # por si antes se instaló sin systemd: no arrancar dos veces
+        c.guardar_estado({"entrada_abrir_creada": True, "autoarranque_revisado": c.version_actual()})
         return f"Servicio de usuario de systemd: {path} (y {_ruta_xdg('-abrir')} para abrir la web)"
     path = _ruta_xdg()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(escritorio_xdg(), encoding="utf-8")
     _ruta_xdg("-abrir").unlink(missing_ok=True)      # esta entrada ya abre la web
+    if _ruta_unidad().exists():                      # antes con systemd: que no arranquen dos gestores
+        subprocess.run(["systemctl", "--user", "disable", f"{SERVICIO}.service"], capture_output=True)
+        _ruta_unidad().unlink(missing_ok=True)
+        (_ruta_unidad().parent / "default.target.wants" / f"{SERVICIO}.service").unlink(missing_ok=True)
+    c.guardar_estado({"autoarranque_revisado": c.version_actual()})
     return f"Inicio automático del escritorio: {path}"
 
 
@@ -314,18 +322,59 @@ def autoarranque_instalado() -> str:
     return ""
 
 
+def _es_de_esta_instalacion(texto: str) -> bool:
+    """¿El fichero de arranque es de esta carpeta y esta configuración? Los de otra copia de la app (o los que se
+    instalaron con otro GA_HOME) no se tocan."""
+    from xml.sax.saxutils import escape
+
+    def _esta(valor: str) -> bool:
+        return valor in texto or escape(valor) in texto
+
+    if not _esta(str(c.APP_DIR / "local" / "gestor.py")):
+        return False
+    return _esta(str(c.ga_home())) if c.ga_home_personalizado() else "GA_HOME" not in texto
+
+
+def _desactivado_por_el_usuario(texto: str) -> bool:
+    """Los escritorios (GNOME, KDE…) desactivan una entrada de inicio así, sin borrarla: se respeta."""
+    t = texto.replace(" ", "")
+    return "X-GNOME-Autostart-enabled=false" in t or "\nHidden=true" in t
+
+
+def _systemd_activado() -> bool:
+    try:
+        r = subprocess.run(["systemctl", "--user", "is-enabled", f"{SERVICIO}.service"], capture_output=True,
+                           text=True, timeout=10)
+        return r.stdout.strip() == "enabled"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def refrescar_autoarranque() -> list[str]:
-    """Tras una actualización pueden cambiar los ficheros de arranque: se reescriben los que están instalados (sin
-    reiniciar nada; valen desde el próximo inicio de sesión). Si el usuario quitó el arranque, no se vuelve a poner."""
+    """Tras una actualización pueden cambiar los ficheros de arranque: una vez por versión se reescriben los de esta
+    instalación que estén puestos (sin reiniciar nada; valen desde el próximo inicio de sesión). No se vuelve a poner
+    lo que el usuario quitó o desactivó."""
+    version = c.version_actual()
+    est = c.leer_estado()
+    if est.get("autoarranque_revisado") == version:
+        return []
     hechos = []
 
-    def _reescribir(path: Path, contenido: str, enc: str = "utf-8", crear: bool = False) -> None:
+    def _leer(path: Path, enc: str = "utf-8") -> str:
         try:
-            if (path.exists() and path.read_bytes().decode(enc) != contenido) or (crear and not path.exists()):
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(contenido, encoding=enc, newline="" if enc == "utf-16" else None)
-                hechos.append(str(path))
-        except (OSError, UnicodeError) as exc:
+            return path.read_bytes().decode(enc) if path.exists() else ""
+        except (OSError, UnicodeError):
+            return ""
+
+    def _reescribir(path: Path, contenido: str, enc: str = "utf-8") -> None:
+        actual = _leer(path, enc)
+        if not actual or actual == contenido or not _es_de_esta_instalacion(actual) \
+                or _desactivado_por_el_usuario(actual):
+            return
+        try:
+            path.write_text(contenido, encoding=enc, newline="" if enc == "utf-16" else None)
+            hechos.append(str(path))
+        except OSError as exc:
             c.log(f"No se pudo actualizar {path}: {exc}")
 
     if c.ES_WINDOWS:
@@ -333,9 +382,27 @@ def refrescar_autoarranque() -> list[str]:
     elif c.ES_MAC:
         _reescribir(_ruta_plist(), plist_launchd())
     else:
-        _reescribir(_ruta_xdg(), escritorio_xdg())
-        if _ruta_unidad().exists():
-            _reescribir(_ruta_xdg("-abrir"), escritorio_xdg_abrir(), crear=True)
+        unidad = _leer(_ruta_unidad())
+        con_systemd = bool(unidad) and _es_de_esta_instalacion(unidad) and _systemd_activado()
+        xdg = _leer(_ruta_xdg())
+        if con_systemd and xdg and _es_de_esta_instalacion(xdg):
+            _ruta_xdg().unlink(missing_ok=True)     # arrancaban dos gestores (instalación antigua)
+            hechos.append(f"{_ruta_xdg()} (quitado: ya arranca con systemd)")
+        else:
+            _reescribir(_ruta_xdg(), escritorio_xdg())
+        if con_systemd and not est.get("entrada_abrir_creada"):
+            # Instalación anterior a esta función: se añade una vez (si luego la quitas, no vuelve).
+            try:
+                _ruta_xdg("-abrir").parent.mkdir(parents=True, exist_ok=True)
+                if not _ruta_xdg("-abrir").exists():
+                    _ruta_xdg("-abrir").write_text(escritorio_xdg_abrir(), encoding="utf-8")
+                    hechos.append(str(_ruta_xdg("-abrir")))
+                c.guardar_estado({"entrada_abrir_creada": True})
+            except OSError as exc:
+                c.log(f"No se pudo crear {_ruta_xdg('-abrir')}: {exc}")
+        else:
+            _reescribir(_ruta_xdg("-abrir"), escritorio_xdg_abrir())
+    c.guardar_estado({"autoarranque_revisado": version})
     return hechos
 
 
@@ -372,12 +439,17 @@ def marcar_apertura(sesion: bool = False) -> None:
     c.guardar_estado(cambios)
 
 
-def abrir_al_iniciar(espera: float = 600, gestionado: bool = False, cancelar=None,
+def abrir_al_iniciar(espera: float = 1800, gestionado: bool = False, cancelar=None,
                      lanzar_si_no_responde: bool = False) -> bool:
-    """Espera a que responda la web local y la abre en el navegador (la portada lleva al inicio de sesión)."""
+    """Espera a que responda la web local (al encender puede estar actualizándose) y la abre en el navegador (la
+    portada lleva al inicio de sesión). Con el cerrojo de apertura y comprobando otra vez justo antes: si lo intentan
+    dos procesos (o el gestor se reinicia a la vez), solo se abre una pestaña."""
+    def _cancelado() -> bool:
+        return cancelar is not None and bool(cancelar())
+
     fin = time.time() + espera
     while not c.servidor_activo():
-        if cancelar is not None and cancelar():
+        if _cancelado():
             return False
         if time.time() > fin:
             if lanzar_si_no_responde and c.asegurar_servidor(60):
@@ -385,12 +457,25 @@ def abrir_al_iniciar(espera: float = 600, gestionado: bool = False, cancelar=Non
             c.log("No abro la web al iniciar sesión: no responde.")
             return False
         time.sleep(2)
-    if cancelar is not None and cancelar():
+    cerrojo = _esperar_cerrojo(c.CERROJO_APERTURA, 30)
+    if cerrojo is None:
         return False
-    marcar_apertura(sesion=gestionado)
-    ok = c.abrir_url(c.url_base() + "/")
-    c.log("Web abierta en el navegador al iniciar sesión." if ok else "No se pudo abrir el navegador.")
-    return ok
+    try:
+        if _cancelado() or not debe_abrir_al_iniciar(gestionado):
+            return False
+        ok = c.abrir_url(c.url_base() + "/")
+        marcar_apertura(sesion=gestionado)
+        c.log("Web abierta en el navegador al iniciar sesión." if ok else "No se pudo abrir el navegador.")
+        return ok
+    finally:
+        cerrojo.soltar()
+
+
+def _esperar_apertura_en_curso() -> None:
+    """Deja terminar una apertura que esté a medias (p. ej. antes de reiniciar el gestor o de pararlo)."""
+    cerrojo = _esperar_cerrojo(c.CERROJO_APERTURA, 15)
+    if cerrojo is not None:
+        cerrojo.soltar()
 
 
 # =================================================================================================================
@@ -636,7 +721,7 @@ def arrancar(gestionado: bool = False, tras_reinicio: bool = False, al_iniciar: 
     if cerrojo is None:
         c.log("El gestor ya está en marcha.")
         if al_iniciar and debe_abrir_al_iniciar(False):     # lo arrancó antes Claude: se abre igualmente
-            abrir_al_iniciar(espera=120)
+            abrir_al_iniciar(espera=600)
         return 0
     try:
         (c.ga_home() / "logs").mkdir(parents=True, exist_ok=True)
@@ -683,6 +768,8 @@ def _supervisar(gestionado: bool, al_iniciar: bool = False) -> int:
 
     def _reinicio() -> int:
         pendiente, apertura["pendiente"] = apertura["pendiente"], False
+        if pendiente:
+            _esperar_apertura_en_curso()   # si ya la estaba abriendo, el nuevo lo verá hecho y no repite
         return _reiniciarse(gestionado, abrir=pendiente)
 
     cfg = c.leer_config()
@@ -761,7 +848,9 @@ def _supervisar(gestionado: bool, al_iniciar: bool = False) -> int:
     finally:
         if parar["si"]:
             # Cierre normal (fin de sesión, «parar»): en el próximo inicio de sesión se vuelve a abrir la web.
+            apertura["pendiente"] = False
             try:
+                _esperar_apertura_en_curso()
                 c.guardar_estado({"web_abierta_en_sesion": 0})
             except OSError:
                 pass
@@ -871,9 +960,12 @@ def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool
         c.guardar_estado({"version": v, "instalada": c.ahora()})
 
         c.progreso_instalacion("Arranque automático", paso=6, total=total + 3)
-        marcar_apertura()     # launchd/systemd arrancan el gestor ya: que no abra otra pestaña además de esta
+        # launchd/systemd arrancan el gestor ya: que no abra otra pestaña además de la del instalador, ni más tarde en
+        # esta sesión si launchd lo relanza (se marca otra vez después: al pararlo con «bootout» se borra la marca).
+        marcar_apertura(sesion=True)
         if autoarranque:
             print("· Arranque al iniciar sesión: " + instalar_autoarranque())
+            marcar_apertura(sesion=True)
         if claude_desktop:
             hechos = c.configurar_claude_desktop()
             print("· Claude Desktop: " + (", ".join(hechos) or "no encontrado"))
@@ -950,7 +1042,13 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("autoarranque")
     s.add_argument("--quitar", action="store_true")
     sub.add_parser("desinstalar")
-    a = p.parse_args(argv)
+    a, desconocidos = p.parse_known_args(argv)
+    if desconocidos:
+        # Los ficheros de arranque pueden llevar opciones de una versión más nueva (p. ej. si se vuelve a una
+        # anterior): mejor arrancar sin ellas que no arrancar.
+        if a.orden not in ("arrancar", "abrir"):
+            p.error("opciones desconocidas: " + " ".join(desconocidos))
+        c.log("Opciones desconocidas (se ignoran): " + " ".join(desconocidos))
 
     if a.orden == "instalar":
         return instalar(not a.sin_claude_desktop, not a.sin_autoarranque, not a.no_abrir)
@@ -973,7 +1071,7 @@ def main(argv: list[str] | None = None) -> int:
     elif a.orden == "abrir" and a.al_iniciar:
         # Entrada del escritorio en Linux con systemd: espera a la web que arranca el servicio y la abre.
         if debe_abrir_al_iniciar(False):
-            abrir_al_iniciar(espera=180, lanzar_si_no_responde=True)
+            abrir_al_iniciar(espera=900, lanzar_si_no_responde=True)
     elif a.orden == "abrir":
         ok = c.asegurar_servidor()
         ruta = a.ruta if a.ruta.startswith("/") else "/" + a.ruta

@@ -22,6 +22,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from datetime import datetime
@@ -63,9 +64,12 @@ def _leer_json(path: Path, defecto):
         return defecto
 
 
+_ESCRITURA = threading.RLock()   # el gestor escribe estado.json desde dos hilos (avisos y abrir la web)
+
+
 def _escribir_json(path: Path, data, privado: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.{threading.get_ident()}.tmp")
     modo = 0o600 if privado else 0o644
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, modo)   # privado: 600 desde el primer byte
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -88,8 +92,9 @@ def leer_config() -> dict:
 
 
 def guardar_config(cambios: dict) -> dict:
-    cfg = _mezclar(leer_config(), cambios)
-    _escribir_json(ga_home() / "config.json", cfg)
+    with _ESCRITURA:
+        cfg = _mezclar(leer_config(), cambios)
+        _escribir_json(ga_home() / "config.json", cfg)
     return cfg
 
 
@@ -130,8 +135,9 @@ def leer_estado() -> dict:
 
 
 def guardar_estado(cambios: dict) -> dict:
-    est = _mezclar(leer_estado(), cambios)
-    _escribir_json(ga_home() / "estado.json", est)
+    with _ESCRITURA:
+        est = _mezclar(leer_estado(), cambios)
+        _escribir_json(ga_home() / "estado.json", est)
     return est
 
 
@@ -315,6 +321,7 @@ def cerrojo_ocupado(nombre: str) -> bool:
 
 CERROJO_GESTOR = "gestor.lock"            # lo tiene el gestor (arrancar) mientras está en marcha
 CERROJO_ACTUALIZACION = "actualizando.lock"
+CERROJO_APERTURA = "abriendo.lock"         # abrir la web al iniciar sesión: una sola pestaña aunque lo intenten dos
 
 
 def lanzar_en_segundo_plano(args: list[str], log_name: str = "salida.log") -> None:
@@ -342,7 +349,9 @@ def arranque_del_sistema() -> float | None:
         if ES_WINDOWS:
             import ctypes
 
-            return time.time() - ctypes.windll.kernel32.GetTickCount64() / 1000  # type: ignore[attr-defined]
+            tick = ctypes.windll.kernel32.GetTickCount64  # type: ignore[attr-defined]
+            tick.restype = ctypes.c_uint64                # sin esto ctypes lo corta a 32 bits (≈ 25 días)
+            return time.time() - tick() / 1000
         if ES_MAC:
             out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True, timeout=10).stdout
             m = re.search(r"sec\s*=\s*(\d+)", out)

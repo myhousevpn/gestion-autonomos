@@ -14,7 +14,8 @@ from ..fiscal.ccaa import CCAA
 from ..models import ApiToken, Invoice, InvoiceSeries, TaxProfile, UserSettings, utcnow
 from ..security import (audit, generate_recovery_codes, pop_secret, stash_secret, step_up_failed, verify_password,
                         verify_totp)
-from ..utils import parse_date, parse_decimal
+from ..tenancy import account_user_ids, current_holder
+from ..utils import parse_amount, parse_date, parse_decimal
 from ..verifactu import sender
 from ..verifactu.service import production_blockers
 
@@ -74,9 +75,9 @@ def index():
     tab = request.args.get("tab", "perfil")
     if tab not in TABS:
         tab = "perfil"
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
-    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-    series = InvoiceSeries.query.filter_by(user_id=current_user.id).order_by(InvoiceSeries.code).all()
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
+    settings = UserSettings.query.filter_by(user_id=current_holder.id).first()
+    series = InvoiceSeries.query.filter_by(user_id=current_holder.id).order_by(InvoiceSeries.code).all()
     tokens = ApiToken.query.filter_by(user_id=current_user.id).order_by(ApiToken.created_at.desc()).all()
     new_token = pop_secret("_new_token")
     new_codes = pop_secret("_new_codes")
@@ -85,7 +86,7 @@ def index():
                            tokens=tokens, new_token=new_token, new_codes=new_codes, ccaa=CCAA,
                            activity_keys=ACTIVITY_KEYS,
                            mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured(),
-                           verifactu_blockers=production_blockers(current_user.id),
+                           verifactu_blockers=production_blockers(current_holder.id),
                            token_lifetimes=TOKEN_LIFETIMES, token_default_days=TOKEN_DEFAULT_DAYS)
 
 
@@ -121,7 +122,7 @@ def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
     if has("nuevo_autonomo"):
         p.nuevo_autonomo = f.get("nuevo_autonomo") == "on"
     if has("rendimiento_neto_anterior"):
-        p.rendimiento_neto_anterior = parse_decimal(f.get("rendimiento_neto_anterior"), None)
+        p.rendimiento_neto_anterior = parse_amount(f.get("rendimiento_neto_anterior"))
     for flag in ("obligado_130", "obligado_111", "obligado_115", "obligado_349", "obligado_347"):
         if has(flag):
             setattr(p, flag, f.get(flag) == "on")
@@ -139,7 +140,7 @@ def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
 @bp.route("/perfil", methods=["POST"])
 @login_required
 def save_profile():
-    p = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    p = TaxProfile.query.filter_by(user_id=current_holder.id).first()
     for w in apply_tax_profile(p, request.form):
         flash(w, "warning")
     db.session.commit()
@@ -192,10 +193,10 @@ def apply_appearance(user_id: int, s: UserSettings, form, logo: bytes | None = N
 @bp.route("/apariencia", methods=["POST"])
 @login_required
 def save_appearance():
-    s = UserSettings.query.filter_by(user_id=current_user.id).first()
+    s = UserSettings.query.filter_by(user_id=current_holder.id).first()
     logo = request.files.get("logo")
     data = logo.read() if logo and logo.filename else None
-    for err in apply_appearance(current_user.id, s, request.form, data):
+    for err in apply_appearance(current_holder.id, s, request.form, data):
         flash(err, "danger")
     db.session.commit()
     flash("Apariencia actualizada.", "success")
@@ -205,7 +206,7 @@ def save_appearance():
 @bp.route("/logo")
 @login_required
 def logo():
-    p = logo_file(current_user.id)
+    p = logo_file(current_holder.id)
     if not p:
         abort(404)
     return send_file(p, max_age=300)
@@ -255,9 +256,9 @@ def apply_series(user_id: int, s: InvoiceSeries, form) -> tuple[list[str], list[
 @login_required
 def save_series():
     sid = request.form.get("id", type=int)
-    s = InvoiceSeries.query.filter_by(id=sid, user_id=current_user.id).first_or_404() if sid else \
-        InvoiceSeries(user_id=current_user.id)
-    errors, warnings = apply_series(current_user.id, s, request.form)
+    s = InvoiceSeries.query.filter_by(id=sid, user_id=current_holder.id).first_or_404() if sid else \
+        InvoiceSeries(user_id=current_holder.id)
+    errors, warnings = apply_series(current_holder.id, s, request.form)
     if errors:
         for e in errors:
             flash(e, "danger")
@@ -314,60 +315,21 @@ def reset_own_2fa():
 @limiter.limit(STEP_UP_LIMIT, methods=["POST"])
 def export_data():
     """Portabilidad (art. 20 RGPD): ZIP con todos tus datos y documentos. Requiere código 2FA."""
-    import io
-    import json
-    import zipfile
     from datetime import datetime as _dt
 
     from flask import Response
-
-    from ..documents.storage import document_path
-    from ..fiscal.libros import build_workbook
-    from ..models import Document, Invoice
 
     if not verify_totp(current_user, request.form.get("code", "")):
         flash("Código 2FA incorrecto.", "danger")
         return step_up_failed() or redirect(url_for("settings.index", tab="seguridad"))
     db.session.commit()  # persist TOTP counter (anti-replay)
 
-    from ..account_data import export_rows
+    from ..account_data import export_zip
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        data = {
-            "exportado": _dt.now().isoformat(timespec="seconds"),
-            "usuario": {"email": current_user.email, "nombre": current_user.name, "rol": current_user.role,
-                        "alta": current_user.created_at.isoformat(),
-                        "ultimo_acceso": current_user.last_login_at.isoformat() if current_user.last_login_at else None,
-                        "condiciones_aceptadas": {
-                            "version": current_user.terms_version,
-                            "fecha": current_user.terms_accepted_at.isoformat() if current_user.terms_accepted_at
-                            else None}},
-            "tablas": export_rows(current_user.id),
-        }
-        z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=1, default=str))
-        for doc in Document.query.filter_by(user_id=current_user.id).all():
-            path = document_path(doc)
-            if path.exists():
-                z.write(path, f"documentos/{doc.id}_{doc.original_name}")
-        logo = logo_file(current_user.id)
-        if logo:
-            z.write(logo, f"logotipo/{logo.name}")
-        years = sorted({inv.year for inv in Invoice.query.filter_by(user_id=current_user.id) if inv.year})
-        for y in years:
-            libros = build_workbook(current_user.id, y)
-            z.writestr(f"libros_registro/{libros.filename}", libros.content)
-        z.writestr("LEEME.txt", "Exportación de tus datos (art. 20 RGPD).\n"
-                   "datos.json: todos tus registros en JSON, tabla a tabla (facturas, gastos, contabilidad, "
-                   "inmuebles, Seguridad Social, trabajadores, nóminas, jornada, TicketBAI, Verifactu…).\n"
-                   "También incluye los datos de tu cuenta, la fecha en que aceptaste las condiciones, tus tokens "
-                   "de acceso (sin el secreto) y el registro de actividad de tu cuenta.\n"
-                   "documentos/: facturas y justificantes originales.\n"
-                   "logotipo/: el logotipo que subiste para tus facturas, si lo hay.\n"
-                   "libros_registro/: libros de facturas expedidas y recibidas por ejercicio (formato AEAT).\n")
+    content = export_zip(current_user)
     audit("data_export", "Exportación completa de datos")
     db.session.commit()
-    return Response(buf.getvalue(), mimetype="application/zip",
+    return Response(content, mimetype="application/zip",
                     headers={"Content-Disposition": f"attachment; filename=mis-datos-{_dt.now():%Y%m%d}.zip"})
 
 
@@ -394,7 +356,8 @@ def request_deletion():
     current_user.deletion_requested_at = utcnow()
     audit("account_deletion_requested", "Solicitud de baja de la cuenta")
     db.session.commit()
-    blockers = retention_blockers(current_user.id)
+    # La baja es de toda la cuenta: cuenta también la documentación de sus sociedades y comunidades, archivadas incluidas
+    blockers = list(dict.fromkeys(b for uid in account_user_ids(current_user.id) for b in retention_blockers(uid)))
     flash("Solicitud de baja registrada: el titular del servicio la atenderá en el plazo de un mes. Exporta antes "
           "tus datos. " + ("Como tu cuenta tiene " + "; ".join(blockers) + ", se desactivará y esos datos quedarán "
                            "bloqueados hasta que venzan los plazos legales; después se suprimirán."

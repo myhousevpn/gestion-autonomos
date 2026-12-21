@@ -21,6 +21,7 @@ from ..security import audit
 from ..extensions import db, limiter
 from ..models import ApiToken, User, utcnow
 from .tools import TOOLS, ToolError
+from . import holder_tools  # después de tools: se registra desde allí
 
 bp = Blueprint("mcp", __name__)
 MAX_BATCH = 20
@@ -28,7 +29,8 @@ MAX_BATCH = 20
 SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 SERVER_INFO = {"name": "gestion-autonomos", "title": "Gestión Autónomos (España)", "version": "1.0.0"}
 INSTRUCTIONS = (
-    "Eres el asistente de la app de gestión de un autónomo o microempresa en España. Puedes hacer todo lo que hace "
+    "Eres el asistente de la app de gestión de un autónomo o microempresa en España, que puede llevar además varias "
+    "sociedades y comunidades de bienes. Puedes hacer todo lo que hace "
     "la web.\n"
     "1. EMPIEZA SIEMPRE con 'panel_inicio': su lista 'lo_que_te_toca' dice qué está pendiente y con qué herramienta "
     "se resuelve. Para dudas de situación personal usa 'perfil_fiscal'.\n"
@@ -46,6 +48,13 @@ INSTRUCTIONS = (
     "criptomonedas en el extranjero ('listar_bienes_extranjero'); trámites con enlace oficial ('tramites', "
     "'tramites_laborales').\n"
     "6. Cuando expliques una regla, un importe o un plazo, cita la norma con 'fuentes_oficiales'.\n"
+    "7. VARIOS TITULARES: la misma cuenta puede llevar a la persona y a sus sociedades y comunidades de bienes "
+    "('listar_titulares', 'crear_titular', 'guardar_miembro_titular'), cada una con sus facturas, modelos, inmuebles y "
+    "contabilidad. Pasa 'titular_id' en cada llamada; si no está claro a nombre de quién va algo, pregúntalo antes de "
+    "guardar. Una comunidad de bienes reparte su renta con el modelo 184.\n"
+    "8. ALQUILERES: 'guardar_inmueble' (valor catastral, precio de adquisición…), 'guardar_inquilino', "
+    "'guardar_contrato_alquiler' (renta inicial) y, cada vez que cambie el precio, 'actualizar_renta_alquiler': así se "
+    "conserva el histórico ('historial_inmueble', 'obtener_inquilino').\n"
     "Las ediciones son parciales (envía solo lo que cambia). Fechas AAAA-MM-DD, importes en euros con punto "
     "decimal. Si una herramienta devuelve un error, léelo: dice qué falta o qué hacer. La cuenta (contraseña, 2FA, "
     "tokens, usuarios, exportación completa) solo se gestiona en la web."
@@ -121,7 +130,7 @@ def _handle(msg: dict, user: User, token: ApiToken):
         if tool.write and not token.can_write:
             return _rpc_result(id_, {"isError": True, "content": [
                 {"type": "text", "text": "Este token es de solo lectura."}]})
-        if user.terms_version != LEGAL_VERSION:
+        if user.terms_version != LEGAL_VERSION and not current_app.config.get("LOCAL_MODE"):
             return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text":
                                "El usuario tiene que entrar en la aplicación web y aceptar las condiciones de uso "
                                "vigentes antes de seguir usando el asistente."}]})
@@ -130,12 +139,16 @@ def _handle(msg: dict, user: User, token: ApiToken):
         if problem:
             return _rpc_result(id_, {"isError": True, "content": [{"type": "text", "text": problem}]})
         try:
-            data = tool.fn(user, args)
+            holder, args, several = holder_tools.resolve(user, tool, args)
+            g.mcp_holder_id = holder.id if several else None
+            data = tool.fn(holder, args)
+            if several and isinstance(data, dict):
+                data = {"titular": holder_tools.brief(holder), **data}
             if tool.write:
-                audit(f"mcp_{name}", f"token «{token.name}»", user_id=user.id)
+                audit(f"mcp_{name}", f"token «{token.name}»", user_id=holder.id)
                 db.session.commit()
             else:
-                _log_read(user, token, name)
+                _log_read(user, holder, token, name)
             text = json.dumps(data, ensure_ascii=False, default=str)
             return _rpc_result(id_, {"content": [{"type": "text", "text": text}], "structuredContent": data,
                                      "isError": False})
@@ -158,8 +171,8 @@ def _handle(msg: dict, user: User, token: ApiToken):
     return _rpc_error(id_, -32601, f"Método no soportado: {method}")
 
 
-def _log_read(user: User, token: ApiToken, tool_name: str) -> None:
-    """Deja constancia de las consultas del asistente: una línea por token y día con cuántas y de qué tipo.
+def _log_read(user: User, holder: User, token: ApiToken, tool_name: str) -> None:
+    """Deja constancia de las consultas del asistente: una línea por token, titular y día con cuántas y de qué tipo.
 
     Las consultas pueden incluir datos de terceros (clientes, trabajadores): el usuario debe poder saber qué se ha
     leído con cada token (art. 5.2 RGPD) sin llenar el registro con una fila por llamada.
@@ -167,11 +180,14 @@ def _log_read(user: User, token: ApiToken, tool_name: str) -> None:
     from datetime import datetime, time
 
     from ..models import AuditLog
+    from ..tenancy import holder_name
 
     start = datetime.combine(utcnow().date(), time.min)
     tag = f"token «{token.name}» (#{token.id})"
+    # audit() pone delante el nombre de la entidad cuando la consulta es sobre una de ellas
+    prefix = f"[{holder_name(holder)}] " if holder.is_entity else ""
     row = (AuditLog.query.filter(AuditLog.user_id == user.id, AuditLog.action == "mcp_consultas",
-                                 AuditLog.created_at >= start, AuditLog.detail.like(tag + "%"))
+                                 AuditLog.created_at >= start, AuditLog.detail.startswith(prefix + tag, autoescape=True))
            .order_by(AuditLog.id.desc()).first())
     count, tools = 0, []
     if row is not None:
@@ -185,9 +201,9 @@ def _log_read(user: User, token: ApiToken, tool_name: str) -> None:
         tools.append(tool_name)
     detail = f"{tag}: {count + 1} consultas · herramientas: {', '.join(tools)}"[:2000]
     if row is None:
-        audit("mcp_consultas", detail, user_id=user.id)
+        audit("mcp_consultas", detail, user_id=holder.id)
     else:
-        row.detail = detail
+        row.detail = (prefix + detail)[:2000]
 
 
 def _check_args(tool, args) -> str | None:
@@ -215,10 +231,12 @@ def _domain_errors() -> tuple:
     from ..verifactu.service import VerifactuError
 
     from ..labor.service import LaborError
+    from ..rentals.service import RentalError
+    from ..tenancy import HolderError
     from ..ticketbai.service import TicketBaiError
 
     return (InvoiceError, QuoteError, FinanceError, ExportError, VerifactuError, UploadError, LaborError,
-            TicketBaiError)
+            TicketBaiError, RentalError, HolderError)
 
 
 @bp.route("/mcp", methods=["POST"])

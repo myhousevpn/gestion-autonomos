@@ -1,0 +1,4 @@
+{% macro forma_options(formas, formas_atribucion, selected=None) -%}
+<optgroup label="Pagan Impuesto sobre Sociedades">{% for k, l in formas.items() %}<option value="{{ k }}" {{ 'selected' if selected == k }}>{{ l }}</option>{% endfor %}</optgroup>
+<optgroup label="Atribución de rentas (tributan sus miembros)">{% for k, l in formas_atribucion.items() %}<option value="{{ k }}" {{ 'selected' if selected == k }}>{{ l }}</option>{% endfor %}</optgroup>
+{%- endmacro %}

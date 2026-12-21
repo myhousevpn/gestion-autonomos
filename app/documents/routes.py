@@ -7,11 +7,12 @@ from __future__ import annotations
 
 from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file,
                    url_for)
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..extensions import db
 from ..models import Document, Invoice
 from ..security import audit
+from ..tenancy import current_holder
 from ..utils import safe_next
 from .storage import UploadError, delete_document, document_path, save_upload
 
@@ -19,13 +20,13 @@ bp = Blueprint("documents", __name__, url_prefix="/documentos")
 
 
 def _own(doc_id: int) -> Document:
-    return Document.query.filter_by(id=doc_id, user_id=current_user.id).first_or_404()
+    return Document.query.filter_by(id=doc_id, user_id=current_holder.id).first_or_404()
 
 
 @bp.route("/")
 @login_required
 def index():
-    q = Document.query.filter_by(user_id=current_user.id)
+    q = Document.query.filter_by(user_id=current_holder.id)
     kind = request.args.get("tipo")
     if kind:
         q = q.filter_by(kind=kind)
@@ -37,7 +38,7 @@ def index():
                                                Invoice.number.ilike(f"%{term}%"),
                                                Invoice.contact_name.ilike(f"%{term}%")))
     docs = q.order_by(Document.uploaded_at.desc()).limit(500).all()
-    invoices = (Invoice.query.filter(Invoice.user_id == current_user.id, Invoice.status != "anulada")
+    invoices = (Invoice.query.filter(Invoice.user_id == current_holder.id, Invoice.status != "anulada")
                 .order_by(Invoice.issue_date.desc(), Invoice.id.desc()).limit(300).all())
     return render_template("documents/index.html", docs=docs, term=term, invoices=invoices)
 
@@ -47,12 +48,12 @@ def index():
 def upload():
     invoice_id = request.form.get("invoice_id", type=int)
     if invoice_id:
-        Invoice.query.filter_by(id=invoice_id, user_id=current_user.id).first_or_404()
+        Invoice.query.filter_by(id=invoice_id, user_id=current_holder.id).first_or_404()
     files = request.files.getlist("files")
     saved = 0
     for f in files:
         try:
-            save_upload(current_user.id, f, invoice_id=invoice_id)
+            save_upload(current_holder.id, f, invoice_id=invoice_id)
             saved += 1
         except UploadError as exc:
             flash(f"{f.filename}: {exc}", "danger")
@@ -103,7 +104,7 @@ def link(doc_id):
     doc = _own(doc_id)
     invoice_id = request.form.get("invoice_id", type=int)
     if invoice_id:
-        Invoice.query.filter_by(id=invoice_id, user_id=current_user.id).first_or_404()
+        Invoice.query.filter_by(id=invoice_id, user_id=current_holder.id).first_or_404()
     if doc.generated and doc.invoice and doc.invoice.is_locked:
         flash("El PDF archivado de una factura emitida no puede desvincularse ni moverse a otra factura.", "warning")
         return redirect(safe_next(request.form.get("next")) or url_for("documents.index"))

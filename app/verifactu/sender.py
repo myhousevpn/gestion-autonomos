@@ -51,7 +51,7 @@ def send_pending(user_id: int) -> dict:
         from .service import certificate_authorized
 
         if not certificate_authorized(user_id):
-            return {"sent": 0, "error": "El administrador no ha autorizado a este usuario a remitir a la AEAT con el "
+            return {"sent": 0, "error": "El administrador no ha autorizado a este titular a remitir a la AEAT con el "
                                         "certificado de la instalación (hace falta su apoderamiento o colaboración "
                                         "social)."}
     pending = (VerifactuRecord.query.filter_by(user_id=user_id, submission_status="pendiente", environment=env)

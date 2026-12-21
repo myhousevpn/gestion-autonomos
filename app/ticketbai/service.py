@@ -86,14 +86,15 @@ def production_blocker(user_id: int, license_code: str | None) -> str | None:
     en el registro de la Hacienda Foral (licencia) y el envío con el certificado de la instalación requiere la
     autorización del administrador (apoderamiento del obligado tributario).
     """
-    from ..verifactu.service import certificate_authorized
+    from ..verifactu.service import _whom, certificate_authorized
 
     if not (license_code or "").strip():
         return ("Para el entorno de producción de TicketBAI hace falta la licencia que da la Hacienda Foral al "
                 "inscribir el software: indícala o sigue en pruebas.")
     if not certificate_authorized(user_id):
-        return ("Para el entorno de producción de TicketBAI el administrador tiene que autorizarte a usar el "
-                "certificado de la instalación (requiere tu apoderamiento).")
+        whom, whose = _whom(user_id)
+        return (f"Para el entorno de producción de TicketBAI hace falta que el administrador {whom} a usar el "
+                f"certificado de la instalación (requiere {whose} apoderamiento).")
     return None
 
 

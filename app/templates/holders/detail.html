@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% from "holders/_forma.html" import forma_options %}
+{% block title %}{{ holder_name(h) }}{% endblock %}
+{% block page_title %}{{ holder_name(h) }}{% endblock %}
+{% block content %}
+{% set cb = p.is_atribucion %}
+{% set who = 'Comunero o partícipe' if cb else 'Socio' %}
+<nav class="mb-3"><a href="{{ url_for('holders.index') }}" class="small"><i class="bi bi-arrow-left"></i> Mis sociedades</a></nav>
+<div class="row g-3">
+<div class="col-xl-5">
+  <form method="post" action="{{ url_for('holders.edit', hid=h.id) }}" class="card mb-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="card-header fw-semibold"><i class="bi bi-building"></i> Datos de la entidad</div>
+    <div class="card-body row g-3">
+      <div class="col-12"><label class="form-label" for="name">Nombre o razón social *</label><input class="form-control" id="name" name="name" value="{{ holder_name(h) }}" required maxlength="150"></div>
+      <div class="col-12"><label class="form-label" for="forma">Forma jurídica</label><select class="form-select" id="forma" name="forma">{{ forma_options(formas, formas_atribucion, p.forma_juridica) }}</select></div>
+      <div class="col-6"><label class="form-label" for="nif">NIF</label><input class="form-control text-uppercase" id="nif" name="nif" value="{{ p.nif or '' }}" maxlength="12"></div>
+      <div class="col-6"><label class="form-label" for="fc">Constitución</label><input type="date" class="form-control" id="fc" name="fecha_constitucion" value="{{ p.fecha_constitucion or '' }}"></div>
+      <div class="col-12"><button class="btn btn-primary btn-sm"><i class="bi bi-check-lg"></i> Guardar</button></div>
+    </div>
+    <div class="card-body border-top small">
+      {% if cb %}No paga IRPF ni Impuesto sobre Sociedades: reparte su renta entre los comuneros (modelo 184) y cada uno la declara. El IVA y las retenciones sí los presenta la entidad con su NIF.{% else %}Paga el Impuesto sobre Sociedades (modelos 200 y 202) y lleva su contabilidad.{% endif %}
+      {% if h.is_active %}<div class="d-flex flex-wrap gap-2 mt-2">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('bio.index', titular=h.id) }}"><i class="bi bi-clipboard-check"></i> Perfil y obligaciones</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('settings.index', tab='perfil', titular=h.id) }}"><i class="bi bi-gear"></i> Dirección, series y logotipo</a></div>{% endif %}
+    </div>
+  </form>
+  <div class="card"><div class="card-header fw-semibold"><i class="bi bi-archive"></i> Archivar o eliminar</div><div class="card-body small">
+    <p>Archivar la quita del menú y conserva todo. Eliminar borra sus datos y solo es posible si no hay facturas, nóminas ni registros que la ley obligue a guardar.</p>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{{ url_for('holders.archive', hid=h.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="archivar" value="{{ '1' if h.is_active else '0' }}"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-archive"></i> {{ 'Archivar' if h.is_active else 'Recuperar' }}</button></form>
+      <form method="post" action="{{ url_for('holders.delete', hid=h.id) }}" data-confirm="¿Eliminar {{ holder_name(h) }} con todos sus datos? No se puede deshacer."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar</button></form>
+    </div></div></div>
+</div>
+<div class="col-xl-7" id="miembros">
+  <div class="card">
+    <div class="card-header d-flex justify-content-between"><span class="fw-semibold"><i class="bi bi-people"></i> {{ 'Comuneros o partícipes' if cb else 'Socios' }}</span><span class="badge text-bg-{{ 'success' if not members or (total > 99.98 and total < 100.02) else 'warning' }}">Hoy: {{ total|num }} %</span></div>
+    {% for w in warnings %}<div class="alert alert-warning small rounded-0 mb-0 py-2"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}
+    {% macro fields(m, k) %}
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-md-6"><label class="form-label small" for="mn{{ k }}">Nombre *</label><input class="form-control form-control-sm" id="mn{{ k }}" name="name" value="{{ m.name if m else '' }}" required maxlength="200"></div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="mf{{ k }}">NIF</label><input class="form-control form-control-sm text-uppercase" id="mf{{ k }}" name="nif" value="{{ m.nif or '' if m else '' }}" maxlength="12"></div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="mp{{ k }}">Participación *</label><div class="input-group input-group-sm"><input class="form-control" id="mp{{ k }}" name="pct" value="{{ m.pct|num(4) if m else '' }}" inputmode="decimal" required><span class="input-group-text">%</span></div></div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="ms{{ k }}">Desde</label><input type="date" class="form-control form-control-sm" id="ms{{ k }}" name="start_date" value="{{ m.start_date or '' if m else '' }}"></div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="me{{ k }}">Hasta</label><input type="date" class="form-control form-control-sm" id="me{{ k }}" name="end_date" value="{{ m.end_date or '' if m else '' }}"></div>
+      <div class="col-md-6"><label class="form-label small" for="mv{{ k }}">Provincia de residencia</label><input class="form-control form-control-sm" id="mv{{ k }}" name="province" value="{{ m.province or '' if m else '' }}"></div>
+      <div class="col-md-6"><label class="form-label small" for="ml{{ k }}">E-mail</label><input class="form-control form-control-sm" type="email" id="ml{{ k }}" name="email" value="{{ m.email or '' if m else '' }}"></div>
+      <div class="col-md-6"><label class="form-label small" for="mt{{ k }}">Teléfono</label><input class="form-control form-control-sm" id="mt{{ k }}" name="phone" value="{{ m.phone or '' if m else '' }}"></div>
+      <div class="col-md-6"><label class="form-label small" for="mo{{ k }}">Notas</label><input class="form-control form-control-sm" id="mo{{ k }}" name="notes" value="{{ m.notes or '' if m else '' }}"></div>
+      <div class="col-md-6 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="mm{{ k }}" name="is_manager" {{ 'checked' if m and m.is_manager }}><label class="form-check-label small" for="mm{{ k }}">{{ 'Representante' if cb else 'Administrador' }}</label></div></div>
+      <div class="col-12"><button class="btn btn-sm btn-primary"><i class="bi bi-check-lg"></i> Guardar</button></div>
+    {% endmacro %}
+    <div class="list-group list-group-flush">
+    {% for m in members %}
+      <details class="list-group-item">
+        <summary class="d-flex flex-wrap gap-2 align-items-center"><span class="fw-semibold">{{ m.name }}</span><span class="small text-muted">{{ m.nif or 'sin NIF' }}{% if m.start_date %} · desde {{ m.start_date|fdate }}{% endif %}{% if m.end_date %} · hasta {{ m.end_date|fdate }}{% endif %}</span>{% if m.is_manager %}<span class="badge text-bg-light border">{{ 'Representante' if cb else 'Administrador' }}</span>{% endif %}<span class="ms-auto fw-semibold">{{ m.pct|num }} %</span><i class="bi bi-pencil text-muted"></i></summary>
+        <form method="post" action="{{ url_for('holders.member_save', hid=h.id, mid=m.id) }}" class="row g-2 mt-2">{{ fields(m, m.id) }}</form>
+        <form method="post" action="{{ url_for('holders.member_delete', hid=h.id, mid=m.id) }}" class="mt-2" data-confirm="¿Eliminar a {{ m.name }}? Si ha dejado la entidad, ponle fecha en «Hasta» en vez de eliminar."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-trash"></i> Eliminar</button></form>
+      </details>
+    {% endfor %}
+    </div>
+    <div class="card-body {{ 'border-top' if members }}">
+      <h6 class="small fw-semibold">Añadir {{ who|lower }}</h6>
+      <form method="post" action="{{ url_for('holders.member_save', hid=h.id) }}" class="row g-2">{{ fields(None, 'n') }}</form>
+    </div>
+    <div class="card-footer small text-muted">{% if cb %}Si cambia un porcentaje, pon fecha de «Hasta» en la línea actual y añade otra con el nuevo: el 184 reparte la renta por días. Si tú eres comunero, usa el mismo NIF que en tu perfil: tu parte entrará sola en tu 130 y en tu Renta.{% else %}La participación de cada socio en el capital. Si se vende una participación, pon la fecha de «Hasta» y añade al nuevo socio.{% endif %}</div>
+  </div>
+</div>
+</div>
+{% endblock %}

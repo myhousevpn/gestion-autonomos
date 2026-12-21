@@ -93,7 +93,8 @@ def retention_blockers(user_id: int, today=None) -> list[str]:
 
 
 def delete_all(user_id: int) -> None:
-    """Borra todos los datos del usuario (comprobar antes ``retention_blockers``)."""
+    """Borra todos los datos de un titular (comprobar antes ``retention_blockers``). Una cuenta con sociedades se
+    borra titular a titular (ver ``admin.delete_user``)."""
     if retention_blockers(user_id):
         raise ValueError("Hay datos que la ley obliga a conservar.")
     audit = db.metadata.tables.get("audit_log")
@@ -103,3 +104,64 @@ def delete_all(user_id: int) -> None:
             db.session.execute(t.update().where(t.c.user_id == user_id).values(user_id=None, detail=None, ip=None))
         else:
             db.session.execute(t.delete().where(t.c.user_id == user_id))
+
+
+def export_zip(user) -> bytes:
+    """ZIP de portabilidad (art. 20 RGPD) con todos los datos y documentos del usuario. Lo usan la web (Ajustes →
+    Seguridad, con código 2FA) y el MCP local de Claude Desktop (``exportar_todos_mis_datos``)."""
+    import io
+    import json
+    import zipfile
+    from datetime import datetime as _dt
+
+    from .documents.storage import document_path
+    from .fiscal.libros import build_workbook
+    from .models import Document, Invoice
+    from .settings.routes import logo_file
+
+    from .tenancy import entities_of, holder_name
+
+    def add_holder(z, holder, prefix: str) -> None:
+        """Documentos, logotipo y libros registro de un titular."""
+        for doc in Document.query.filter_by(user_id=holder.id).all():
+            path = document_path(doc)
+            if path.exists():
+                z.write(path, f"{prefix}documentos/{doc.id}_{doc.original_name}")
+        logo = logo_file(holder.id)
+        if logo:
+            z.write(logo, f"{prefix}logotipo/{logo.name}")
+        for y in sorted({inv.year for inv in Invoice.query.filter_by(user_id=holder.id) if inv.year}):
+            libros = build_workbook(holder.id, y)
+            z.writestr(f"{prefix}libros_registro/{libros.filename}", libros.content)
+
+    entities = entities_of(user.id, include_archived=True)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        data = {
+            "exportado": _dt.now().isoformat(timespec="seconds"),
+            "usuario": {"email": user.email, "nombre": user.name, "rol": user.role,
+                        "alta": user.created_at.isoformat(),
+                        "ultimo_acceso": user.last_login_at.isoformat() if user.last_login_at else None,
+                        "condiciones_aceptadas": {
+                            "version": user.terms_version,
+                            "fecha": user.terms_accepted_at.isoformat() if user.terms_accepted_at else None}},
+            "tablas": export_rows(user.id),
+        }
+        if entities:
+            data["entidades"] = [{"id": e.id, "nombre": holder_name(e), "alta": e.created_at.isoformat(),
+                                  "archivada": not e.is_active, "tablas": export_rows(e.id)} for e in entities]
+        z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=1, default=str))
+        add_holder(z, user, "")
+        for e in entities:
+            add_holder(z, e, f"sociedades/{e.id}/")
+        z.writestr("LEEME.txt", "Exportación de tus datos (art. 20 RGPD).\n"
+                   "datos.json: todos tus registros en JSON, tabla a tabla (facturas, gastos, contabilidad, "
+                   "inmuebles, Seguridad Social, trabajadores, nóminas, jornada, TicketBAI, Verifactu…).\n"
+                   "También incluye los datos de tu cuenta, la fecha en que aceptaste las condiciones, tus tokens "
+                   "de acceso (sin el secreto) y el registro de actividad de tu cuenta.\n"
+                   "documentos/: facturas y justificantes originales.\n"
+                   "logotipo/: el logotipo que subiste para tus facturas, si lo hay.\n"
+                   "libros_registro/: libros de facturas expedidas y recibidas por ejercicio (formato AEAT).\n"
+                   "sociedades/: lo mismo para cada sociedad o comunidad de bienes que llevas (el número de la carpeta "
+                   "es su «id» en datos.json, apartado «entidades»).\n")
+    return buf.getvalue()

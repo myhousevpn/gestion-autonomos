@@ -2,7 +2,7 @@
 
 # Gestión Autónomos (Flask)
 
-Aplicación web para la **gestión fiscal completa de autónomos y pequeñas sociedades (microempresas) en España**: facturación, gastos, modelos de la AEAT, calendario de plazos, dashboards, Verifactu y servidor MCP para conectar asistentes de IA. Segura (2FA obligatorio), multiusuario, 100 % responsive y lista para desplegar en **PythonAnywhere**.
+Aplicación web para la **gestión fiscal completa de autónomos y pequeñas sociedades (microempresas) en España**: facturación, gastos, modelos de la AEAT, calendario de plazos, dashboards, Verifactu y servidor MCP para conectar asistentes de IA. Segura (2FA obligatorio), multiusuario y 100 % responsive. Se instala de dos formas: **en tu ordenador con Claude Desktop** (instalación personal: Claude la instala desde la conversación, se actualiza sola y te avisa de los plazos) o **en la nube** (PythonAnywhere).
 
 > ⚠️ La app **facilita** el día a día fiscal y prepara **borradores**: los modelos se presentan en la Sede electrónica de la AEAT, por el usuario o por su asistente de IA en su navegador y con su OK (la app da la guía, el fichero y guarda el justificante).
 
@@ -16,7 +16,7 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
 
 1. [Funcionalidades](#funcionalidades)
 2. [Tecnología y estructura](#tecnología-y-estructura)
-3. [Instalación local](#instalación-local)
+3. [Instalación local (con Claude Desktop)](#instalación-local) · [manual paso a paso](docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md) · [guía técnica](docs/INSTALACION_LOCAL.md)
 4. [Despliegue en PythonAnywhere](#despliegue-en-pythonanywhere)
 5. [Configuración del 2FA (usuarios)](#configuración-del-2fa-usuarios)
 6. [Verifactu](#verifactu)
@@ -51,7 +51,7 @@ Aplicación web para la **gestión fiscal completa de autónomos y pequeñas soc
 **Verifactu** — estructura completa ya implementada y **activable con un solo botón** en Ajustes:
 huella SHA-256 encadenada (validada con los vectores oficiales de la AEAT), registros de alta y anulación **inalterables a nivel de base de datos**, QR tributario y leyenda «VERI*FACTU» en el PDF, XML `RegistroAlta`/`RegistroAnulacion`, verificación de integridad de la cadena y remisión SOAP opcional con certificado.
 
-**Modelos AEAT**: 303, 390, 130, 131, 100, 111, 190, 115, 180, 349, 347 y 036; para sociedades, 200 (Impuesto sobre Sociedades), 202 (pagos fraccionados, modalidades de cuota y de base), 123, 193 y 232; **369** (ventanilla única), **720** y **721** (bienes y criptomonedas en el extranjero). Fuera de la AEAT: **420 y 425** (IGIC, Agencia Tributaria Canaria) e **IPSI** (Ceuta y Melilla).
+**Modelos AEAT**: 303, 390, 130, 131, 100, 111, 190, 115, 180, 349, 347 y 036; para comunidades de bienes, 184; para sociedades, 200 (Impuesto sobre Sociedades), 202 (pagos fraccionados, modalidades de cuota y de base), 123, 193 y 232; **369** (ventanilla única), **720** y **721** (bienes y criptomonedas en el extranjero). Fuera de la AEAT: **420 y 425** (IGIC, Agencia Tributaria Canaria) e **IPSI** (Ceuta y Melilla).
 Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consejos), **cálculo automático de casillas** a partir de tus facturas, **fichero en el formato oficial de la AEAT** (formato BOE, listo para «Importar» en el formulario o para «Presentación mediante fichero») en 303, 130, 131, 111, 115, 390, 190, 180, 347 y 349 (diseños verificados campo a campo con los ficheros oficiales, incluidos los de 2026), borrador en **PDF/CSV/JSON**, botón **«Abrir en la AEAT»** y **«Marcar como presentado»** con fecha, CSV y justificante. **Libros registro unificados de IVA e IRPF** en el formato electrónico común de la AEAT, listos para **importar en Renta WEB** (rendimientos de la actividad y retenciones de la declaración anual), en el formulario del 130 y en Pre303.
 
 **Cumplimiento normativo**: validación del contenido obligatorio de las facturas (RD 1619/2012: NIF y domicilio del destinatario, límite de simplificadas, serie específica de rectificativas, menciones de exención/ISP), inalterabilidad de facturas emitidas, **declaración responsable** Verifactu, página de **privacidad** (RGPD/LOPDGDD, solo cookie técnica), **exportación completa de datos** (portabilidad) y supresión de usuarios respetando la conservación legal.
@@ -71,6 +71,10 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 **Ventanilla única de la UE (OSS)**: ventas a distancia y servicios electrónicos a particulares de otros países de la UE con el **IVA del país del cliente** (tipos generales 2026 de la TEDB de la Comisión Europea), control del umbral de 10.000 € (art. 73 LIVA), bloqueo si el cliente es empresa o no hay alta, factura sin retención con la mención del régimen de la Unión, **modelo 369** por país y tipo con correcciones, casillas 123 del 303 y 126 del 390, y Verifactu/TicketBAI con clave 17 y calificación N2.
 
 **Bienes en el extranjero (720 y 721)**: cuentas, valores, fondos, seguros, inmuebles y criptomonedas custodiadas fuera de España con las claves, subclaves y condiciones oficiales; valor a 31 de diciembre y saldo medio del 4T; regla de los 50.000 € por bloque, nueva declaración si crece más de 20.000 € y bajas obligatorias (arts. 42 bis, 42 ter, 42 quater y 54 bis RGAT); borrador con origen A/M/C listo para copiar en el formulario de la Sede; avisos en el calendario y en «Lo que te toca».
+
+**Varias sociedades en una cuenta**: el mismo usuario lleva lo suyo como persona y todas sus sociedades y **comunidades de bienes**, cada una con su NIF, series, facturas, modelos, inmuebles, personal y contabilidad aislados. Comunidades en atribución de rentas: comuneros con porcentaje y fechas, **modelo 184** y la parte de cada comunero en su 130 y su Renta. Un selector en el menú cambia de titular y cada formulario queda ligado al titular con el que se abrió.
+
+**Inquilinos e histórico de precios**: ficha de cada inquilino, actualizaciones de renta con fecha y motivo, fianzas, historial por inmueble con los periodos vacíos y mensualidades generadas con la renta vigente cada día.
 
 **Inmuebles en alquiler** (rendimientos del capital inmobiliario en la Renta): inmuebles con referencia catastral y % de titularidad, contratos, mensualidades automáticas, gastos clasificados según el art. 13 RIRPF con su factura, límite de intereses y reparaciones con arrastre de 4 años, amortización (3 % sin suelo, mejoras, muebles al 10 %) por días alquilados, **reducción por alquiler de vivienda** según la fecha del contrato (60 %; 90/70/60/50 %; y la escala del RDL 29/2026 para contratos desde el 01-12-2026, con prórroga tácita), rendimiento mínimo entre parientes, imputación de rentas de días vacíos, retenciones y **ficha para Renta WEB** (pantalla y CSV). Guía de gastos deducibles integrada.
 
@@ -94,6 +98,8 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 
 **Fuentes oficiales**: repositorio de más de 100 normas y documentos oficiales (BOE, AEAT, Seguridad Social, SEPE, Haciendas Forales, Agencia Tributaria Canaria, Ciudades de Ceuta y Melilla, Comisión Europea) con su enlace, fecha, ámbito y qué toma la app de cada uno; página `/fuentes`, «Base legal» al pie de las pantallas, herramienta MCP `fuentes_oficiales` y [`docs/FUENTES_OFICIALES.md`](docs/FUENTES_OFICIALES.md) (se regenera con `flask --app app fuentes-md`).
 
+**Instalación local con Claude Desktop**: extensión `.mcpb` o script (Windows, macOS y Linux) que instala la app en el ordenador del usuario desde la propia conversación, con actualizaciones automáticas desde GitHub al encender, avisos de plazos como notificación del sistema, entrevista fiscal guiada por Claude y un MCP local con acceso completo (carpetas, navegador, ficheros de la AEAT). Ver [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
+
 **MCP**: servidor integrado (Streamable HTTP) con **paridad completa con la web**: presupuestos, facturas, cobros, contactos, documentos, modelos y ficheros AEAT, libros registro, calendario, gastos, inmuebles, Seguridad Social, ajustes y Verifactu. El usuario puede llevar su fiscalidad entera hablando con Claude, Grok o ChatGPT sin abrir la app.
 
 ---
@@ -104,11 +110,14 @@ Para cada uno: explicación pedagógica (qué es, quién, cuándo, cómo, consej
 - argon2-cffi, pyotp, cryptography (Fernet), ReportLab (PDF), qrcode.
 - Bootstrap 5.3, Bootstrap Icons, Chart.js 4 y fuente Inter **empaquetados en `app/static/vendor`** (sin CDN: funciona con CSP estricta).
 - SQLite por defecto; MySQL soportado (recomendado en planes de pago de PythonAnywhere).
+- En local: waitress como servidor web y una extensión de Claude Desktop (MCPB, Node sin dependencias).
 
 ```
 gestion-autonomos/
 ├── wsgi.py                  # Punto de entrada WSGI (PythonAnywhere)
-├── mcp_stdio_bridge.py      # Puente MCP stdio → HTTP (Claude Desktop)
+├── mcp_stdio_bridge.py      # Puente MCP stdio → HTTP (Claude Desktop con la app en la nube)
+├── local/                   # Instalación local: instalar.sh/.ps1, gestor.py (arranque, actualizaciones, avisos),
+│                            #   mcp_local.py (MCP de Claude Desktop con acceso completo), claude-extension/ y dist/*.mcpb
 ├── requirements.txt  .env.example  migrations/
 ├── app/
 │   ├── __init__.py          # create_app(): extensiones, blueprints, seguridad
@@ -116,6 +125,8 @@ gestion-autonomos/
 │   ├── auth/       # login + 2FA + códigos de recuperación
 │   ├── admin/      # usuarios, roles, auditoría
 │   ├── main/       # inicio
+│   ├── holders/    # sociedades y comunidades de bienes de la cuenta (reglas en tenancy.py)
+│   ├── rentals/    # inmuebles, inquilinos, contratos e histórico de rentas
 │   ├── contacts/   # clientes y proveedores
 │   ├── invoices/   # facturas (services.py = reglas de negocio)
 │   ├── documents/  # almacenamiento seguro + visor
@@ -129,6 +140,37 @@ gestion-autonomos/
 ---
 
 ## Instalación local
+
+<img src="docs/img/local-alta.png" alt="Alta de la cuenta en la instalación local" width="300" align="right">
+
+La app en tu ordenador, solo para ti, llevada desde **Claude Desktop**. **Manual paso a paso para el usuario** (instalación en Windows, macOS o Linux, alta, entrevista fiscal y presentación en la AEAT): [`docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md`](docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md). Guía técnica: [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
+
+| | En tu ordenador (local) | En la nube (PythonAnywhere) |
+|---|---|---|
+| Para quién | Una persona, en su ordenador | Varios usuarios o acceso desde cualquier sitio |
+| Datos | En tu ordenador | En el servidor |
+| Asistente de IA | Claude Desktop con acceso completo (app, carpetas, navegador) | Cualquier cliente MCP con un token |
+| Actualizaciones | Solas desde GitHub, al encender y cada 24 h | Instalador de PythonAnywhere |
+| Avisos de plazos | Notificación del sistema y Claude te lo propone | Correo (opcional) |
+
+**Con la extensión de Claude Desktop (recomendado)**
+
+1. Instala [`local/dist/gestion-autonomos.mcpb`](local/dist/gestion-autonomos.mcpb) (doble clic) y pon en sus ajustes un **token de GitHub de solo lectura** (el repositorio es privado: *fine-grained*, solo `gestion-autonomos`, *Contents: Read-only*).
+2. Dile a Claude *«Instala Gestión Autónomos»*. Comprueba el equipo, te dice qué va a instalar, te pide tu nombre y e-mail y, con tu «sí», instala lo que falte (git y Python; Windows o macOS te piden permiso), descarga la app, la configura y abre el navegador para que crees tu cuenta (nombre y e-mail ya escritos; la contraseña y el 2FA los pones tú en la web).
+3. Dile *«Empieza con Gestión Autónomos»*: Claude te entrevista sobre tu situación fiscal, te pregunta qué modelos crees que te tocan, lo compara con tu perfil y te dice qué tienes que hacer.
+
+**Con un script** (sin la extensión): `bash local/instalar.sh` en macOS y Linux, `powershell -ExecutionPolicy Bypass -File local\instalar.ps1` en Windows. Hacen lo mismo y añaden el MCP a la configuración de Claude Desktop. En Linux, donde Claude Desktop no tiene versión oficial, conéctalo a Claude Code: `claude mcp add gestion-autonomos -- ~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/mcp_local.py`.
+
+**Qué queda funcionando**
+
+- **Web local** en http://127.0.0.1:8710, que solo responde en tu ordenador.
+- **Arranque automático** al iniciar sesión (systemd de usuario, LaunchAgent de macOS o carpeta Inicio de Windows): busca **actualizaciones en GitHub** y las instala (copia previa, dependencias, migraciones y vuelta atrás si algo falla; nunca pisa cambios o commits locales), arranca la web, **la abre en el navegador** (una vez por inicio de sesión; se puede desactivar) y la mantiene en marcha.
+- **Avisos**: cada día, un aviso del sistema con lo que vence en los próximos 2 días (configurable); al pulsarlo se abre la app. Al abrir Claude, revisa los avisos y te propone hacerlo él: buscar y subir los gastos que falten, preparar el modelo y acompañarte en la Sede de la AEAT (guiado, o con su navegador si lo tiene; tú te identificas y das el «sí» antes de enviar).
+- **MCP local con acceso completo**: las herramientas de la app más las del ordenador: buscar y leer facturas en tus carpetas, adjuntarlas por su ruta, guardar en disco lo que se descarga, abrir la web y la Sede, copias, exportación completa. Prompts listos en Claude Desktop: *Empezar*, *Revisar mis avisos*, *Presentar un modelo* y *Subir mis facturas de gastos*.
+
+Código en [`local/`](local/); mantenimiento con `local/gestor.py` (`estado`, `actualizar`, `avisos`, `abrir`, `parar`, `desinstalar`).
+
+### Para desarrollar
 
 ```bash
 git clone https://github.com/myhousevpn/gestion-autonomos.git
@@ -298,10 +340,12 @@ Resumen (detalle en [`docs/VERIFACTU.md`](docs/VERIFACTU.md)):
 
 ## Servidor MCP (Claude, ChatGPT…)
 
+> **En local** no hace falta nada de esto: el instalador (o la extensión `.mcpb`) conecta Claude Desktop al MCP local `local/mcp_local.py`, sin token y con las herramientas del ordenador. Ver [`docs/INSTALACION_LOCAL.md`](docs/INSTALACION_LOCAL.md).
+
 Endpoint: `POST https://TU_USUARIO.pythonanywhere.com/mcp` (JSON-RPC 2.0, *Streamable HTTP* sin estado, protocolo `2025-06-18`).
 Autenticación: `Authorization: Bearer <token>` — créalo en **Ajustes → Integración IA (MCP)** (lectura o lectura+escritura; revocable).
 
-El MCP tiene **paridad completa con la web** (148 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
+El MCP tiene **paridad completa con la web** (161 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
 
 | Área | Herramientas |
 |---|---|
@@ -313,7 +357,8 @@ El MCP tiene **paridad completa con la web** (148 herramientas): todo lo que se 
 | Modelos AEAT | `proximos_modelos`, `estado_presentaciones`, `calcular_modelo`, `info_modelo`, `descargar_fichero_modelo` (BOE oficial, PDF, CSV, JSON), `guardar_borrador_modelo`✔, `marcar_modelo_presentado`✔ (con justificante), `desmarcar_modelo_presentado`✔, `descargar_libros_registro`, `calendario_fiscal`, `ayuda_comunidad_autonoma` |
 | Cuadro de mando | `resumen_ingresos_gastos` (con los filtros del dashboard) |
 | Mis gastos | `guia_deducibilidad`, `registrar_gasto`✔, `registrar_gastos`✔, `clasificar_gasto`✔, `editar_gasto`✔, `eliminar_gasto`✔, `importar_facturas_a_gastos`✔, `listar_gastos`, `resumen_finanzas` |
-| Inmuebles | `listar_inmuebles`, `obtener_inmueble`, `calcular_rendimiento_alquiler`, `guia_gastos_alquiler`, `guardar_inmueble`✔, `guardar_contrato_alquiler`✔, `generar_rentas_alquiler`✔, `registrar_ingreso_inmueble`✔, `editar_ingreso_inmueble`✔, `registrar_gasto_inmueble`✔, `editar_gasto_inmueble`✔, `guardar_pendiente_inmueble`✔, `eliminar_elemento_inmueble`✔ |
+| Mis sociedades | `listar_titulares`, `crear_titular`✔, `editar_titular`✔, `eliminar_titular`✔, `guardar_miembro_titular`✔, `eliminar_miembro_titular`✔. Todas las demás admiten `titular_id` |
+| Inmuebles | `listar_inmuebles`, `obtener_inmueble`, `historial_inmueble`, `listar_inquilinos`, `obtener_inquilino`, `guardar_inquilino`✔, `eliminar_inquilino`✔, `actualizar_renta_alquiler`✔, `eliminar_actualizacion_renta`✔, `calcular_rendimiento_alquiler`, `guia_gastos_alquiler`, `guardar_inmueble`✔, `guardar_contrato_alquiler`✔, `generar_rentas_alquiler`✔, `registrar_ingreso_inmueble`✔, `editar_ingreso_inmueble`✔, `registrar_gasto_inmueble`✔, `editar_gasto_inmueble`✔, `guardar_pendiente_inmueble`✔, `eliminar_elemento_inmueble`✔ |
 | Seguridad Social | `seguridad_social` (cuotas, regularización y trámites), `guardar_datos_reta`✔, `generar_cuotas_ss`✔, `registrar_pago_seguridad_social`✔, `pagar_cuotas_vencidas_ss`✔, `editar_pago_ss`✔, `deshacer_pago_ss`✔, `eliminar_pago_ss`✔ |
 | Ajustes | `obtener_ajustes`, `guardar_datos_fiscales`✔, `guardar_serie`✔, `guardar_apariencia`✔ (color del PDF, pie y logo) |
 | Personal y nóminas | `resumen_personal`, `obtener_trabajador`, `guardar_trabajador`✔, `eliminar_trabajador`✔, `tipos_contrato_laboral`, `guardar_contrato_laboral`✔, `extinguir_contrato_laboral`✔ (simula el finiquito por defecto), `calcular_nominas`✔, `listar_nominas`, `obtener_nomina`, `ajustar_nomina`✔, `cambiar_estado_nomina`✔, `eliminar_nomina`✔, `simular_nomina`, `calcular_retencion_irpf`, `seguros_sociales_trabajadores`, `registrar_pago_seguros_sociales`✔, `fichar_jornada`✔, `resumen_jornada`, `anular_fichaje`✔, `certificado_retenciones`, `tramites_laborales`, `descargar_nomina_pdf`, `descargar_contrato_laboral_pdf`, `descargar_finiquito_pdf`, `descargar_certificado_retenciones_pdf` |
@@ -370,9 +415,10 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 - **Sesiones revocables**: cerrar sesión, cambiar la contraseña o un restablecimiento del administrador invalidan todas las sesiones abiertas de ese usuario.
 - **Administración con 2FA**: crear, desactivar, restablecer o eliminar cuentas exige que el administrador confirme su código 2FA (válido 10 minutos).
 - **Datos sensibles cifrados en reposo** (afiliación, IBAN, discapacidad y situación familiar de los trabajadores) con `DATA_ENCRYPTION_KEY` o, si no se define, una clave derivada de `SECRET_KEY`.
-- **Tokens del asistente de IA**: de solo lectura y con caducidad por defecto (90 días), revocables, con sus consultas anotadas en el registro de actividad; se revocan al restablecer la contraseña.
+- **Tokens del asistente de IA**: de solo lectura y con caducidad por defecto (90 días), revocables, con sus consultas anotadas en el registro de actividad (por titular, si llevas sociedades); se revocan al restablecer la contraseña.
 - **Facturas inalterables**: numeración sin repeticiones, PDF archivado al emitir y registros Verifactu/TicketBAI que no se pueden modificar ni borrar.
 - `SECRET_KEY` propia y de al menos 32 caracteres (la app no arranca con la del ejemplo); `flask --app wsgi check-production` repasa el resto.
+- **Instalación local** (`LOCAL_MODE`): la web solo escucha en `127.0.0.1` y va por http, así que la cookie no lleva `Secure` ni se envía HSTS; el 2FA sigue siendo obligatorio en la web. El MCP local no usa tokens: corre como tu usuario en tu ordenador. El token de GitHub de las actualizaciones es de solo lectura y se guarda con permisos 600.
 
 ---
 
@@ -382,7 +428,7 @@ Detalle de casillas y supuestos en [`docs/MODELOS.md`](docs/MODELOS.md).
 pip install -r requirements.txt
 python -m pytest -q
 ```
-Más de 250 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario), presupuestos (ciclo completo hasta la factura y el 303), cobrada/no cobrada, la paridad del MCP con la web (incluido el aislamiento entre usuarios y los tokens de solo lectura), **nóminas** (algoritmo de retenciones de la AEAT con sus cifras, bases y cuotas, pagas extra, solidaridad, bajas médicas y pago delegado, finiquitos, 111/190 y asientos), **TicketBAI** (vector oficial del CRC-8, QR, firma XAdES verificada, cadena, LROE, Navarra) y el repositorio de **fuentes oficiales** (toda referencia del código existe y es https).
+Más de 450 tests: flujo completo de login con 2FA (incluida la protección anti-replay y el bloqueo), creación de usuarios, numeración y cronología de facturas, inmutabilidad, rectificativas, PDF, aislamiento de documentos entre usuarios, validación de subidas, **huella Verifactu contra los vectores oficiales de la AEAT**, encadenamiento e inalterabilidad, cálculos de 303/130/111/115/347/349, reglas del calendario, renderizado de todas las páginas, el servidor MCP, **los ficheros oficiales AEAT (longitudes, posiciones, codificación)** y los controles de cumplimiento (contenido legal de facturas, libros registro, RGPD) y los alquileres (límite y arrastre de intereses y reparaciones, amortización, todas las reducciones por fecha de contrato, parientes, imputación, cifras del caso práctico del manual de la AEAT, pantallas y herramientas MCP), Mis gastos (clasificación, paso a factura y a inmueble, MCP) y Seguridad Social (tramos 2026, cuotas, tarifa plana, pagos como gasto, regularización, calendario), presupuestos (ciclo completo hasta la factura y el 303), cobrada/no cobrada, la paridad del MCP con la web (incluido el aislamiento entre usuarios y los tokens de solo lectura), **nóminas** (algoritmo de retenciones de la AEAT con sus cifras, bases y cuotas, pagas extra, solidaridad, bajas médicas y pago delegado, finiquitos, 111/190 y asientos), **TicketBAI** (vector oficial del CRC-8, QR, firma XAdES verificada, cadena, LROE, Navarra) el repositorio de **fuentes oficiales** (toda referencia del código existe y es https), las **sociedades y comunidades de bienes** (aislamiento, modelo 184, histórico de inquilinos y rentas, migración), y la **instalación local** (MCP local de extremo a extremo por stdio, ficheros por ruta, descargas a disco, avisos, comparación de modelos, `.env`, configuración de Claude Desktop, arranque automático, actualizador contra un repositorio de prueba con vuelta atrás, sintaxis de los instaladores, extensión de Claude Desktop y paquete `.mcpb` al día).
 
 ---
 
@@ -409,6 +455,10 @@ bash uat/build_all.sh /tmp/uat_resultados /tmp/UAT_Gestion_Autonomos
 ---
 
 ## Actualizar la aplicación
+
+**Instalación local**: no hace falta hacer nada; se actualiza sola al encender el ordenador y cada 24 horas. Para hacerlo en el momento, pídeselo a Claude (*«actualiza Gestión Autónomos»*) o ejecuta `.venv/bin/python local/gestor.py actualizar` (en Windows, `.venv\Scripts\python.exe local\gestor.py actualizar`).
+
+**PythonAnywhere**:
 
 ```bash
 cd ~/gestion-autonomos

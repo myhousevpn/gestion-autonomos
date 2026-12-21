@@ -211,6 +211,12 @@ def _limited_for_year(prop: Property, year: int, factor: Decimal) -> tuple[Decim
     return income, {k: money(v) for k, v in out.items()}
 
 
+def _is_company(prop: Property) -> bool:
+    from .service import tax_regime
+
+    return tax_regime(prop.user_id) == "empresa"
+
+
 def _carryover_chain(prop: Property, year: int, factor: Decimal):
     """Aplica el límite de intereses + reparación año a año hasta ``year``.
 
@@ -308,7 +314,19 @@ def compute(prop: Property, year: int) -> RentalYear:
         r.warnings.append("Hay días alquilados pero ningún ingreso registrado este año.")
 
     # Intereses y reparación con límite y arrastre de 4 años ---------------
-    current, applied_cur, applied_prev, left, expired = _carryover_chain(prop, year, factor)
+    company = _is_company(prop)
+    if company:  # el límite del art. 23.1.a LIRPF y su arrastre no existen en el Impuesto sobre Sociedades
+        _, current = _limited_for_year(prop, year, factor)
+        applied_cur, applied_prev, left, expired = sum(current.values(), ZERO), {}, {}, {}
+        r.warnings.append("Este inmueble es de una sociedad: sus alquileres tributan en el Impuesto sobre Sociedades "
+                          "(modelo 200), no en la Renta. No hay reducción por vivienda ni imputación de rentas, y el "
+                          "edificio se amortiza con la tabla del Impuesto sobre Sociedades (viviendas y oficinas, 2 % "
+                          "al año como máximo). Usa estas cifras como control: la contabilidad es la que manda.")
+        if _d(prop.depreciation_pct) > 2 and prop.use in {"vivienda", "local"}:
+            r.warnings.append("El porcentaje de amortización supera el 2 % de la tabla para edificios de viviendas y "
+                              "oficinas: corrígelo en el inmueble salvo que sea una nave industrial (3 %).")
+    else:
+        current, applied_cur, applied_prev, left, expired = _carryover_chain(prop, year, factor)
     r.limited_current = current
     r.limited_applied_current = money(applied_cur)
     r.pending_applied = {o: money(v) for o, v in applied_prev.items()}
@@ -404,11 +422,12 @@ def compute(prop: Property, year: int) -> RentalYear:
             continue
         lr = LeaseResult(lease=lease, days=len(ld), income=money(inc * factor))
         lr.share = money(r.net * inc / total_income) if total_income else ZERO
-        base_red = rules.contract_reduction(lease, prop)
+        base_red = rules.contract_reduction(lease, prop) if not company else \
+            rules.Reduction(ZERO, "Sin reducción: la aplica solo quien declara el alquiler en su Renta (IRPF).")
         vat_warning = rules.short_let_vat_warning(lease, prop)
         if vat_warning and vat_warning not in r.warnings:
             r.warnings.append(vat_warning)
-        ext = rules.extension_reduction(lease)
+        ext = rules.extension_reduction(lease) if not company else None
         lr.reasons.append(base_red.reason)
         r.warnings += [w for w in base_red.warnings if w not in r.warnings]
         if ext and ld:
@@ -425,7 +444,7 @@ def compute(prop: Property, year: int) -> RentalYear:
         if lr.share > 0 and lr.pct > 0:
             lr.reduction = money(lr.share * lr.pct / HUNDRED)
         lr.reduced = lr.share - lr.reduction
-        if lease.related_party:
+        if lease.related_party and not company:
             lr.minimum = money(ibase * rate / HUNDRED * len(ld) / dy * factor)
             if lr.reduced < lr.minimum:
                 lr.reasons.append(f"Inquilino pariente: se declara el rendimiento mínimo ({fmt_eur(lr.minimum)}).")
@@ -439,7 +458,7 @@ def compute(prop: Property, year: int) -> RentalYear:
 
     # Imputación de rentas por los días no alquilados ------------------------
     r.imputation_rate = rate
-    if prop.urban:
+    if prop.urban and not company:
         r.imputed_days = len(owned) - len(rented)
         if r.imputed_days > 0:
             r.imputed_income = money(ibase * rate / HUNDRED * r.imputed_days / dy * factor)
@@ -515,7 +534,7 @@ def renta_sheet(r: RentalYear) -> list[dict]:
     for lr in r.leases:
         if lr.reduction or lr.pct:
             add("Resultado", f"Reducción {lr.pct} % — {lr.lease.tenant_name}", lr.reduction, " ".join(lr.reasons))
-        if lr.lease.related_party:
+        if lr.minimum:
             add("Resultado", f"Rendimiento mínimo por parentesco — {lr.lease.tenant_name}", lr.minimum)
     add("Resultado", "Rendimiento neto reducido", r.reduced_net)
     if r.withholding:

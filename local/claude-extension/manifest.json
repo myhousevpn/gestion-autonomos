@@ -1,0 +1,105 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "gestion-autonomos",
+  "display_name": "Gestión Autónomos (en tu ordenador)",
+  "version": "1.0.0",
+  "description": "Instala Gestión Autónomos en tu ordenador y llévala desde Claude: facturas, gastos, modelos de la AEAT, avisos de plazos y presentación guiada.",
+  "long_description": "Extensión para la instalación local y personal de Gestión Autónomos (autónomos y microempresas en España).\n\n**Instalación desde la conversación**: dile a Claude «Instala Gestión Autónomos». Comprueba el equipo, instala lo que falte (Python, git; Windows o macOS te pedirán permiso), descarga la aplicación de GitHub, la configura y abre la web local para que crees tu cuenta. Después Claude te hace una entrevista sobre tu situación fiscal y te dice qué modelos te tocan.\n\n**Acceso completo**: todas las herramientas de la app (más de 150) y las del ordenador: buscar y leer facturas en tus carpetas, subirlas por su ruta, guardar en disco los ficheros de la AEAT, abrir la Sede en tu navegador y acompañarte paso a paso, copias y exportación.\n\n**Siempre al día**: al encender el ordenador se comprueba si hay una versión nueva en GitHub y se instala sola; cada día salta un aviso de lo que vence en los próximos días (2 por defecto) y, al abrir Claude, te propone hacerlo por ti.\n\nTus datos se quedan en tu ordenador. Si prefieres la versión en la nube, rellena «URL del MCP en la nube» y su token.",
+  "author": {
+    "name": "Gestión Autónomos",
+    "url": "https://github.com/myhousevpn/gestion-autonomos"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/myhousevpn/gestion-autonomos"
+  },
+  "documentation": "https://github.com/myhousevpn/gestion-autonomos/blob/main/docs/INSTALACION_LOCAL.md",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "GA_GITHUB_TOKEN": "${user_config.github_token}",
+        "GA_DIR": "${user_config.carpeta_instalacion}",
+        "GA_PUERTO": "${user_config.puerto}",
+        "GA_DIAS_AVISO": "${user_config.dias_aviso}",
+        "GA_MCP_URL": "${user_config.url_nube}",
+        "GA_MCP_TOKEN": "${user_config.token_nube}"
+      }
+    }
+  },
+  "tools_generated": true,
+  "prompts_generated": true,
+  "tools": [
+    {"name": "comprobar_equipo", "description": "Comprueba si Gestión Autónomos está instalada y qué hace falta."},
+    {"name": "instalar_gestion_autonomos", "description": "Instala (o repara y actualiza) la aplicación en este ordenador."},
+    {"name": "progreso_instalacion", "description": "Cómo va la instalación y qué está haciendo."},
+    {"name": "estado_instalacion", "description": "Cuenta, versión, actualizaciones, web local y avisos."},
+    {"name": "abrir_aplicacion", "description": "Abre la web local (también el alta de la cuenta)."},
+    {"name": "avisos_pendientes", "description": "Lo que vence en los próximos días, con la propuesta para hacerlo."},
+    {"name": "guardar_perfil_fiscal", "description": "Guarda la entrevista fiscal y calcula qué modelos te tocan."},
+    {"name": "comparar_modelos", "description": "Compara los modelos que crees que te tocan con los de tu perfil."},
+    {"name": "buscar_archivos", "description": "Busca facturas (PDF e imágenes) en tus carpetas."},
+    {"name": "registrar_factura_recibida", "description": "Registra un gasto con su factura (por ruta del fichero)."},
+    {"name": "calcular_modelo", "description": "Calcula cualquier modelo de la AEAT con tus datos."},
+    {"name": "preparar_presentacion_aeat", "description": "Guarda el fichero oficial y te acompaña en la Sede de la AEAT."},
+    {"name": "actualizar_aplicacion", "description": "Busca e instala la última versión desde GitHub."}
+  ],
+  "keywords": ["autónomos", "facturas", "AEAT", "IVA", "IRPF", "modelo 303", "modelo 130", "Verifactu", "España"],
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {"node": ">=18.0.0"}
+  },
+  "user_config": {
+    "github_token": {
+      "type": "string",
+      "title": "Token de GitHub (solo lectura)",
+      "description": "El repositorio es privado. Crea un token «fine-grained» con acceso solo a gestion-autonomos y permiso Contents: Read-only. Se usa para descargar la app y sus actualizaciones.",
+      "sensitive": true,
+      "required": false
+    },
+    "carpeta_instalacion": {
+      "type": "directory",
+      "title": "Carpeta de la aplicación",
+      "description": "Dónde se instala la aplicación (y donde quedan tus datos, en la subcarpeta instance).",
+      "default": "${HOME}/gestion-autonomos",
+      "required": false
+    },
+    "puerto": {
+      "type": "number",
+      "title": "Puerto de la web local",
+      "description": "La web se abre en http://127.0.0.1:<puerto>. Cámbialo solo si otro programa lo usa.",
+      "default": 8710,
+      "min": 1024,
+      "max": 65535,
+      "required": false
+    },
+    "dias_aviso": {
+      "type": "number",
+      "title": "Días de antelación de los avisos",
+      "description": "Cuántos días antes de que venza un modelo te avisa el ordenador (y Claude al abrirlo).",
+      "default": 2,
+      "min": 0,
+      "max": 30,
+      "required": false
+    },
+    "url_nube": {
+      "type": "string",
+      "title": "URL del MCP en la nube (opcional)",
+      "description": "Solo si usas la app instalada en un servidor (PythonAnywhere): https://TU_USUARIO.pythonanywhere.com/mcp. Déjalo vacío para la instalación local.",
+      "required": false
+    },
+    "token_nube": {
+      "type": "string",
+      "title": "Token del MCP en la nube (opcional)",
+      "description": "El token ga_… de Ajustes → Integración IA de tu app en la nube.",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}

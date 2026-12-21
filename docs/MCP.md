@@ -9,6 +9,17 @@ El servidor implementa el transporte **Streamable HTTP** del Model Context Proto
 - Los tokens de **solo lectura** no ven las herramientas de escritura en `tools/list`.
 - Límite: 120 peticiones/minuto por IP.
 
+## MCP local (Claude Desktop en el ordenador del usuario)
+
+En la [instalación local](INSTALACION_LOCAL.md) Claude Desktop no usa este endpoint: arranca `local/mcp_local.py` por **stdio**, que carga la app y atiende con el mismo `_handle` (mismas herramientas, validaciones y auditoría) como el usuario de la instalación, con un token interno «Claude Desktop (este ordenador)» sin secreto. Añade:
+
+- Herramientas solo locales (`local/herramientas_locales.py`, nunca en `POST /mcp`): `estado_instalacion`, `abrir_aplicacion`, `avisos_pendientes`, `configurar_avisos`, `comparar_modelos`, `buscar_archivos`, `leer_archivo`, `abrir_en_el_ordenador`, `preparar_presentacion_aeat`, `actualizar_aplicacion`, `copia_de_seguridad`, `exportar_todos_mis_datos`, `restablecer_2fa`.
+- `ruta_archivo` en cada herramienta que admite `contenido_base64`, y los ficheros que devuelven las herramientas se guardan en *Documentos/Gestión Autónomos* (`ruta_local` en lugar del Base64).
+- Prompts (`prompts/list`): `empezar`, `revisar_avisos`, `presentar_modelo`, `subir_gastos`.
+- Instrucciones que piden revisar `avisos_pendientes` al empezar cada conversación.
+
+La extensión `local/dist/gestion-autonomos.mcpb` envuelve este servidor y añade la instalación desde la conversación (`comprobar_equipo`, `instalar_gestion_autonomos`, `progreso_instalacion`).
+
 ## Prueba rápida con curl
 
 ```bash
@@ -83,13 +94,23 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 - «Véndele el curso online a este cliente particular de Lyon»: `estado_ventanilla_unica` (¿has pasado 10.000 €? ¿estás dado de alta?) y `crear_factura` con `operacion=oss` (y `pais_oss=FR` si el contacto no lo indica). Sin alta o con cliente empresa, la app lo rechaza y explica por qué.
 - «¿Tengo que presentar el 720? Tengo 60.000 € en N26 y 0,5 BTC en Kraken»: `guardar_bien_extranjero` para cada bien (con su `valoracion`: `valor`, `saldo_medio_4t` o, en criptomonedas, `unidades` y `valor_unitario`) y `listar_bienes_extranjero` con el ejercicio. `calcular_modelo` con `modelo=720` o `721` da el borrador.
 
+## Varias sociedades
+
+El token es de la cuenta (la persona). Cada herramienta de negocio admite `titular_id`, el id de `listar_titulares`:
+
+- Con un solo titular no hace falta indicarlo.
+- Con varios, las **escrituras lo exigen** (si falta, el error enumera los titulares) y las consultas sin él son de la persona. El resultado dice siempre de quién es (`titular`) y los enlaces abren la web en ese titular.
+- Un `titular_id` de otra cuenta o archivado se rechaza.
+
+Ejemplos: «Crea la CB que tengo con mi hermano al 50 %» → `crear_titular`; «sube un 3 % la renta del local de la CB desde enero» → `actualizar_renta_alquiler`; «¿qué inquilinos ha tenido el piso y qué pagaban?» → `historial_inmueble`; «¿cuánto me toca de la CB?» → `calcular_modelo` con `modelo=184`.
+
 ## Herramientas
 
-Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`, `accounting_tools.py`, `aeat_tools.py`, `labor_tools.py`, `foral_tools.py`, `territorial_tools.py`, `legal_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
+Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`, `accounting_tools.py`, `aeat_tools.py`, `labor_tools.py`, `foral_tools.py`, `territorial_tools.py`, `legal_tools.py`, `holder_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
 
 ## Añadir una herramienta
 
 1. Si la pantalla tiene lógica propia, sácala a una función de servicio (como `apply_series`, `export_model`, `set_paid`) y llámala desde la ruta y desde la herramienta: una sola fuente de verdad.
-2. Escribe `def mi_herramienta(user, args) -> dict` (lanza `ToolError` o el error de negocio del módulo para errores visibles al modelo).
+2. Escribe `def mi_herramienta(user, args) -> dict`: `user` ya es el titular elegido y `titular_id` se añade solo al esquema (lanza `ToolError` o el error de negocio del módulo para errores visibles al modelo).
 3. Regístrala con `_reg(Tool(nombre, título, descripción, json_schema, función, write=..., destructive=...))`.
 4. Añade un test en `tests/test_mcp_parity.py`.

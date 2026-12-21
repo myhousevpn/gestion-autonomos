@@ -6,7 +6,6 @@ must change it on first login and must configure 2FA before accessing anything.
 from __future__ import annotations
 
 import secrets
-
 import time
 from functools import wraps
 
@@ -16,8 +15,9 @@ from flask_login import current_user, login_required
 from ..auth.routes import ensure_user_rows
 from ..extensions import db, limiter
 from ..models import AuditLog, RecoveryCode, User
-from ..security import (admin_required, audit, hash_password, pop_secret, stash_secret, step_up_failed,
-                        verify_totp)
+from ..security import (SECURITY_ACTIONS, admin_required, audit, hash_password, pop_secret, stash_secret,
+                        step_up_failed, verify_totp)
+from ..tenancy import holder_name
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -70,7 +70,13 @@ def _temp_password() -> str:
 @login_required
 @admin_required
 def users():
-    return render_template("admin/users.html", users=User.query.order_by(User.created_at).all(),
+    users = User.query.filter(User.owner_id.is_(None)).order_by(User.created_at).all()
+    # Cada sociedad o comunidad es otro obligado tributario: el certificado se autoriza una a una
+    entities = {}
+    for e in User.query.filter(User.owner_id.isnot(None)).order_by(User.name, User.id):
+        if e.is_active or e.can_use_certificate:
+            entities.setdefault(e.owner_id, []).append(e)
+    return render_template("admin/users.html", users=users, entities=entities, holder_name=holder_name,
                            temp_password=pop_secret("_temp_password"), confirmed=admin_confirmed())
 
 
@@ -101,6 +107,8 @@ def create_user():
 
 def _get_other_user(user_id: int) -> User:
     user = db.session.get(User, user_id) or abort(404)
+    if user.is_entity:  # las sociedades se llevan desde la cuenta de su dueño, no desde la administración
+        abort(404)
     if user.id == current_user.id:
         abort(403)
     return user
@@ -179,14 +187,19 @@ def reset_password(user_id):
 @admin_required
 @confirmation_required
 def toggle_certificate(user_id):
-    """Autoriza (o deja de autorizar) a un usuario a remitir a la administración tributaria con el certificado de
-    la instalación. El administrador debe tener su apoderamiento o actuar como colaborador social."""
+    """Autoriza (o deja de autorizar) a un titular (la persona o una de sus sociedades) a remitir a la administración
+    tributaria con el certificado de la instalación. El administrador debe tener el apoderamiento de ese titular o actuar
+    como colaborador social."""
     user = db.session.get(User, user_id) or abort(404)  # también vale para uno mismo
     user.can_use_certificate = not user.can_use_certificate
-    audit("user_certificate", f"{user.email} -> {'autorizado' if user.can_use_certificate else 'sin autorización'}")
+    who = user.email
+    if user.is_entity:
+        nif = f", NIF {user.profile.nif}" if user.profile and user.profile.nif else ""
+        who = f"{holder_name(user)}{nif} (cuenta {db.session.get(User, user.owner_id).email})"
+    audit("user_certificate", f"{who} -> {'autorizado' if user.can_use_certificate else 'sin autorización'}")
     db.session.commit()
-    flash(f"{user.email}: " + ("autorizado a remitir con el certificado de la instalación."
-                               if user.can_use_certificate else "ya no puede remitir con el certificado."), "success")
+    flash(f"{who}: " + ("autorización concedida para remitir con el certificado de la instalación."
+                    if user.can_use_certificate else "ya no puede remitir con el certificado."), "success")
     return redirect(url_for("admin.users"))
 
 
@@ -196,39 +209,30 @@ def toggle_certificate(user_id):
 @confirmation_required
 def delete_user(user_id):
     """Supresión (art. 17 RGPD) limitada por la obligación legal de conservar la documentación fiscal."""
-    import shutil
-
-    from flask import current_app
-
     from ..account_data import delete_all, retention_blockers
+    from ..tenancy import account_user_ids, remove_upload_folder, upload_folder
 
     user = _get_other_user(user_id)
-    blockers = retention_blockers(user.id)
+    ids = account_user_ids(user.id)  # la persona y todas sus sociedades y comunidades, archivadas incluidas
+    blockers = list(dict.fromkeys(b for uid in ids for b in retention_blockers(uid)))
     if blockers:
         flash("No se puede eliminar todavía: tiene " + "; ".join(blockers) + ". La ley obliga a conservarlos. "
               "Desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando "
               "venzan esos plazos; antes, ofrécele «Exportar mis datos».", "warning")
         return redirect(url_for("admin.users"))
     email = user.email
-    folder = current_app.config["UPLOAD_FOLDER"] + f"/{user.id}"
-    delete_all(user.id)
-    db.session.delete(user)
+    folders = [upload_folder(uid) for uid in ids]
+    for uid in reversed(ids):
+        delete_all(uid)
+        db.session.expire_all()
+        db.session.delete(db.session.get(User, uid))
+        db.session.flush()
     audit("user_deleted", email)
     db.session.commit()
-    shutil.rmtree(folder, ignore_errors=True)
+    for folder in folders:
+        remove_upload_folder(folder)
     flash(f"Usuario {email} eliminado junto con sus datos.", "success")
     return redirect(url_for("admin.users"))
-
-
-# Eventos de seguridad y de administración: el administrador ve su detalle. De los eventos de negocio de otros
-# usuarios (facturas, asientos, inquilinos, documentos…) solo ve el tipo y la fecha: su detalle es del usuario.
-SECURITY_ACTIONS = {
-    "login", "login_failed", "logout", "account_locked", "2fa_enabled", "2fa_failed", "2fa_reset_self",
-    "recovery_code_used", "recovery_codes_regenerated", "password_changed", "setup_admin", "terms_accepted",
-    "user_created", "user_role", "user_active", "user_reset_2fa", "user_reset_password", "user_deleted",
-    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled", "admin_confirmed",
-    "user_certificate", "account_deletion_requested", "account_deletion_cancelled",
-}
 
 
 @bp.route("/auditoria")

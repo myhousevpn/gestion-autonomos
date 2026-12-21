@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from flask import (Blueprint, Response, abort, flash, redirect, render_template, request, url_for)
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..documents.storage import UploadError, save_bytes, save_upload
 from ..extensions import db
@@ -15,6 +15,7 @@ from ..pdf import invoice_pdf
 from ..security import audit
 import re
 
+from ..tenancy import current_holder
 from ..utils import parse_date, safe_next
 from . import services
 from .services import InvoiceError
@@ -24,7 +25,7 @@ PER_PAGE = 25
 
 
 def _own(invoice_id: int) -> Invoice:
-    return Invoice.query.filter_by(id=invoice_id, user_id=current_user.id).first_or_404()
+    return Invoice.query.filter_by(id=invoice_id, user_id=current_holder.id).first_or_404()
 
 
 def logo_path(user_id: int):
@@ -42,7 +43,7 @@ def _num(v) -> str:
 
 
 def _form_values(direction: str, inv: Invoice | None, form) -> tuple[dict, list[dict]]:
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
     if form is not None:
         vals = {k: form.get(k) for k in form.keys()}
         for flag in ("deductible", "is_investment_good", "paid"):
@@ -103,10 +104,10 @@ def tax_info_for(profile, oss: dict | None) -> dict:
 
 
 def _form_context(direction: str, inv: Invoice | None = None, form=None):
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
     kinds = ("cliente", "ambos") if direction == "emitida" else ("proveedor", "ambos")
-    contacts = Contact.query.filter(Contact.user_id == current_user.id, Contact.kind.in_(kinds)).order_by(Contact.name).all()
-    series = InvoiceSeries.query.filter_by(user_id=current_user.id, active=True).order_by(InvoiceSeries.code).all()
+    contacts = Contact.query.filter(Contact.user_id == current_holder.id, Contact.kind.in_(kinds)).order_by(Contact.name).all()
+    series = InvoiceSeries.query.filter_by(user_id=current_holder.id, active=True).order_by(InvoiceSeries.code).all()
     vals, lines = _form_values(direction, inv, form)
     has_re = any(str(l.get("surcharge_rate") or "0") not in {"0", "0.00", ""} for l in lines)
     from ..fiscal.libros import CONCEPTOS_GASTO, CONCEPTOS_INGRESO, GASTO_POR_CATEGORIA, INGRESO_POR_CATEGORIA
@@ -121,7 +122,7 @@ def _form_context(direction: str, inv: Invoice | None = None, form=None):
     from ..models import TAX_KINDS, operation_kinds_for
 
     tax = vals.get("tax_kind") or _ind.tax_for_profile(profile)
-    oss = _ind.oss_status(current_user.id) if direction == "emitida" and tax == "IVA" else None
+    oss = _ind.oss_status(current_holder.id) if direction == "emitida" and tax == "IVA" else None
     tax_info = tax_info_for(profile, oss)
     return dict(pgc_suggestions=sugg, conceptos=conceptos, concepto_por_categoria=by_cat, direction=direction, inv=inv, contacts=contacts, series=series, profile=profile, vals=vals,
                 lines=lines, has_re=has_re, tax_kinds=TAX_KINDS, tax=tax, tax_info=tax_info, oss=oss,
@@ -138,7 +139,7 @@ def index():
     direction = request.args.get("tipo", "emitida")
     if direction not in {"emitida", "recibida"}:
         direction = "emitida"
-    q = Invoice.query.filter_by(user_id=current_user.id, direction=direction)
+    q = Invoice.query.filter_by(user_id=current_holder.id, direction=direction)
     desde = parse_date(request.args.get("desde"))
     hasta = parse_date(request.args.get("hasta"))
     if desde:
@@ -169,8 +170,8 @@ def index():
                              db.func.coalesce(db.func.sum(Invoice.total), 0)).first()
     page = q.options(db.selectinload(Invoice.documents)).order_by(Invoice.issue_date.desc(), Invoice.id.desc()).paginate(
         page=request.args.get("page", 1, type=int), per_page=PER_PAGE, error_out=False)
-    contacts = Contact.query.filter_by(user_id=current_user.id).order_by(Contact.name).all()
-    base_q = Invoice.query.filter_by(user_id=current_user.id, direction=direction, status=open_status)
+    contacts = Contact.query.filter_by(user_id=current_holder.id).order_by(Contact.name).all()
+    base_q = Invoice.query.filter_by(user_id=current_holder.id, direction=direction, status=open_status)
     pending = base_q.with_entities(db.func.count(Invoice.id), db.func.coalesce(db.func.sum(Invoice.total), 0)).first()
     overdue = base_q.filter(Invoice.due_date.isnot(None), Invoice.due_date < date.today()).count()
     return render_template("invoices/index.html", page=page, direction=direction, totals=totals,
@@ -187,17 +188,17 @@ def index():
 def new(direction):
     if direction not in {"emitida", "recibida"}:
         abort(404)
-    inv = Invoice(user_id=current_user.id, direction=direction,
+    inv = Invoice(user_id=current_holder.id, direction=direction,
                   status="borrador" if direction == "emitida" else "registrada")
     if request.method == "POST":
         try:
-            services.fill_from_form(inv, request.form, current_user.id)
+            services.fill_from_form(inv, request.form, current_holder.id)
             db.session.add(inv)
             db.session.flush()
             if direction == "recibida":
                 f = request.files.get("file")
                 if f and f.filename:
-                    save_upload(current_user.id, f, invoice_id=inv.id)
+                    save_upload(current_holder.id, f, invoice_id=inv.id)
             if direction == "emitida" and request.form.get("action") == "issue":
                 services.issue(inv)
                 flash(f"Factura {inv.number} emitida.", "success")
@@ -222,11 +223,11 @@ def edit(invoice_id):
         return redirect(url_for("invoices.detail", invoice_id=inv.id))
     if request.method == "POST":
         try:
-            services.fill_from_form(inv, request.form, current_user.id)
+            services.fill_from_form(inv, request.form, current_holder.id)
             db.session.flush()
             f = request.files.get("file")
             if f and f.filename:
-                save_upload(current_user.id, f, invoice_id=inv.id)
+                save_upload(current_holder.id, f, invoice_id=inv.id)
             if inv.direction == "emitida" and request.form.get("action") == "issue":
                 services.issue(inv)
                 flash(f"Factura {inv.number} emitida.", "success")
@@ -246,10 +247,10 @@ def edit(invoice_id):
 @login_required
 def detail(invoice_id):
     inv = _own(invoice_id)
-    rectifications = Invoice.query.filter_by(user_id=current_user.id, rectified_invoice_id=inv.id).all()
+    rectifications = Invoice.query.filter_by(user_id=current_holder.id, rectified_invoice_id=inv.id).all()
     from ..models import Quote
 
-    quote = Quote.query.filter_by(user_id=current_user.id, invoice_id=inv.id).first()
+    quote = Quote.query.filter_by(user_id=current_holder.id, invoice_id=inv.id).first()
     return render_template("invoices/detail.html", inv=inv, rectifications=rectifications, quote=quote,
                            categories={**INCOME_CATEGORIES, **EXPENSE_CATEGORIES}, operation_kinds=OPERATION_KINDS,
                            invoice_types=VERIFACTU_INVOICE_TYPES, today=date.today())

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'rentals/_parts.html' import rent_steps, lease_status with context %}
+{% block title %}{{ t.name }}{% endblock %}
+{% block page_title %}{{ t.name }}{% endblock %}
+{% block page_actions %}<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('rentals.tenant_form', tid=t.id) }}"><i class="bi bi-pencil"></i> <span class="d-none d-sm-inline">Editar</span></a>{% endblock %}
+{% block content %}
+<nav class="mb-3"><a href="{{ url_for('rentals.tenants') }}" class="small"><i class="bi bi-arrow-left"></i> Inquilinos</a></nav>
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card"><div class="card-header fw-semibold"><i class="bi bi-person"></i> Datos</div><table class="table table-sm mb-0"><tbody>
+    {% for label, v in [('NIF', t.nif), ('Teléfono', t.phone), ('E-mail', t.email), ('Nacimiento', t.birth_date|fdate if t.birth_date else None), ('Dirección', t.address), ('IBAN', t.iban), ('Notas', t.notes)] if v %}<tr><td class="text-muted">{{ label }}</td><td class="text-end text-break">{{ v }}</td></tr>{% else %}<tr><td class="text-muted">Sin más datos.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if not entries %}<form method="post" action="{{ url_for('rentals.tenant_delete', tid=t.id) }}" class="mt-3" data-confirm="¿Eliminar este inquilino?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i> Eliminar</button></form>{% endif %}</div>
+  <div class="col-lg-8">
+  {% for e in entries %}{% set lz = e.lease %}
+    <div class="card mb-3"><div class="card-header d-flex flex-wrap gap-2 align-items-center"><a class="fw-semibold" href="{{ url_for('rentals.detail', pid=lz.property_id, tab='historial') }}">{{ lz.property.alias }}</a> {{ lease_status(e.status) }}<span class="small text-muted ms-auto">{{ lz.start_date|fdate }} – {{ lz.end_date|fdate if lz.end_date else 'hoy' }}</span></div>
+      <div class="table-responsive">{{ rent_steps(e.history) }}</div>
+      <div class="card-body border-top small">Cobrado: <strong>{{ e.received|eur }}</strong>{% if e.unpaid %} · <span class="text-danger">Sin cobrar: <strong>{{ e.unpaid|eur }}</strong></span>{% endif %}{% if lz.deposit %} · Fianza: <strong>{{ lz.deposit|eur }}</strong>{{ ' (devuelta)' if lz.deposit_returned_on }}{% endif %}</div></div>
+  {% else %}<div class="card card-body text-center text-muted">Todavía no tiene contratos. Créalo desde el inmueble que le alquilas y elígelo en la lista.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

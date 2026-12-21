@@ -103,6 +103,16 @@ _S = [
            "reducción del art. 20), mínimos personales y familiares (art. 56-61), escala, rentas exentas "
            "(indemnizaciones por despido, art. 7.e) y rendimientos del capital inmobiliario (art. 22-23).",
            ("irpf", "retenciones", "nominas", "alquileres"), fecha="28/11/2006"),
+    Source("atribucion-rentas", "Entidades en régimen de atribución de rentas (comunidades de bienes, sociedades "
+           "civiles…): obligaciones", "Agencia Tributaria · Manual práctico de Renta 2025",
+           AEAT + "Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c10-regimenes-especiales-imputacion-"
+           "atribucion-rentas/regimen-atribucion-rentas/obligaciones-tributarias-atribucion-rentas.html",
+           "Arts. 86-90 de la Ley y 31, 70 y 112 del Reglamento del IRPF: reparto por porcentajes, pago fraccionado de "
+           "cada comunero, retenciones y modelo 184 en enero (sin actividad y hasta 3.000 €, exento).",
+           ("irpf", "alquileres"), tipo="Manual oficial", consultada="21/12/2026"),
+    Source("orden-184", "Orden HAP/2250/2015, modelo 184", "BOE · Ministerio de Hacienda", BOE_ACT + "BOE-A-2015-11596",
+           "Declaración informativa anual de las entidades en atribución de rentas. La orden decía febrero; el plazo "
+           "actual que publica la AEAT es enero.", ("irpf",), fecha="23/10/2015", consultada="21/12/2026"),
     Source("reglamento-irpf", "Real Decreto 439/2007, Reglamento del IRPF", "BOE · Ministerio de Economía y Hacienda",
            BOE + "rd/2007/03/30/439/con", "Pagos fraccionados (art. 109-112: 20 % del 130, 2 % de minoración), "
            "procedimiento general de retención sobre rendimientos del trabajo (art. 80-89: límites excluyentes "

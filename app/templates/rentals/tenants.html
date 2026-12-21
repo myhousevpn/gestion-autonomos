@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Inquilinos{% endblock %}
+{% block page_title %}Inquilinos{% endblock %}
+{% block page_actions %}<a class="btn btn-primary btn-sm" href="{{ url_for('rentals.tenant_form') }}"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nuevo inquilino</span></a>{% endblock %}
+{% block content %}
+<form method="get" class="mb-3"><label class="visually-hidden" for="q">Buscar</label><div class="input-group" style="max-width: 26rem"><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Nombre o NIF"><button class="btn btn-outline-secondary" aria-label="Buscar"><i class="bi bi-search"></i></button></div></form>
+<div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
+  <thead><tr><th>Inquilino</th><th>Inmueble y renta actual</th><th class="d-none d-md-table-cell">Contacto</th><th class="text-end">Contratos</th></tr></thead>
+  <tbody>{% for t, entries in rows %}
+    <tr><td><a class="fw-semibold" href="{{ url_for('rentals.tenant_detail', tid=t.id) }}">{{ t.name }}</a><div class="small text-muted">{{ t.nif or 'Sin NIF' }}</div></td>
+      <td>{% for e in entries if e.status == 'vigente' %}<div><a href="{{ url_for('rentals.detail', pid=e.lease.property_id, tab='historial') }}">{{ e.lease.property.alias }}</a> · <strong class="text-nowrap">{{ e.current|eur }}/mes</strong></div>{% else %}<span class="text-muted">{{ 'Antiguo inquilino' if entries else 'Sin contrato' }}</span>{% endfor %}</td>
+      <td class="d-none d-md-table-cell small">{{ t.phone or '' }}{% if t.email %}<div>{{ t.email }}</div>{% endif %}</td><td class="text-end">{{ entries|length }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-center text-muted py-4">{{ 'Ningún inquilino coincide.' if q else 'Aún no hay inquilinos. Se crean solos al registrar un contrato, o puedes añadirlos aquí.' }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

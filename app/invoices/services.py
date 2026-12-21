@@ -446,8 +446,8 @@ def create_rectificative(original: Invoice, reason: str) -> Invoice:
 def default_irpf_rate(profile: TaxProfile | None) -> Decimal:
     if not profile:
         return Decimal("15")
-    if profile.situacion == "empresa":
-        # Las sociedades no soportan retención en sus facturas (salvo casos como el alquiler de inmuebles urbanos)
+    if profile.is_entidad:
+        # Las sociedades y comunidades de bienes no soportan retención en sus facturas (salvo casos como el alquiler de inmuebles urbanos)
         return Decimal(profile.irpf_default_rate or 0)
     rate = Decimal("7") if profile.nuevo_autonomo else Decimal(profile.irpf_default_rate or 15)
     if profile.comunidad_autonoma in {"CE", "ML"} and rate in {Decimal("15"), Decimal("7")}:

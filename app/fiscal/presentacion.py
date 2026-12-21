@@ -49,12 +49,12 @@ HELP = {
 # Vía de presentación de cada modelo
 IMPORT_FORM = {"303", "390", "130", "131", "111", "115"}   # formulario web + «Importar» del fichero BOE
 TGVI = {"190", "180", "347", "349"}                         # «Presentación mediante fichero» (TGVI online)
-MANUAL_FORM = {"036", "202", "123", "193", "232"}           # formulario web rellenando casillas
+MANUAL_FORM = {"036", "202", "123", "193", "232", "184"}    # formulario web rellenando casillas
 KEY_BOXES = {
     "303": ["27", "45", "46", "69", "71"], "130": ["01", "02", "03", "04", "07", "19"],
     "131": ["01", "03", "05", "07"], "111": ["01", "02", "03", "28", "30"], "115": ["01", "02", "03", "05"],
     "390": [], "202": ["01", "03", "BASE", "IMP", "RES"], "123": ["DIV", "INT", "RET"],
-    "200": ["RC", "BI", "CI", "CL", "RET", "PF", "RES"], "193": ["01", "02"],
+    "200": ["RC", "BI", "CI", "CL", "RET", "PF", "RES"], "193": ["01", "02"], "184": ["AN", "IN", "RET", "N"],
 }
 
 RULES = [

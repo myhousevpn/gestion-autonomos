@@ -7,6 +7,7 @@ Flask-WTF>=1.2,<2          # Protección CSRF global
 Flask-Limiter>=3.5,<5      # Rate limiting (login, 2FA, MCP)
 Flask-Migrate>=4.0,<5      # Migraciones Alembic (opcional, recomendado en producción)
 python-dotenv>=1.0
+waitress>=3.0               # Servidor web de la instalación local (Windows, macOS y Linux)
 
 # Seguridad
 argon2-cffi>=23.1          # Hash de contraseñas (Argon2id)

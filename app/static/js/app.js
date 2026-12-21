@@ -91,6 +91,28 @@
     if (name) el.setAttribute("aria-label", name);
   });
 
+  // ---------- Varias sociedades en una cuenta ----------
+  // Cada formulario lleva el titular con el que se pintó la página: aunque en otra pestaña se cambie de sociedad,
+  // lo que se guarda aquí va a la sociedad que se está viendo.
+  var holderMeta = document.querySelector('meta[name="titular"]');
+  function stampHolder(form) {
+    if (!holderMeta || (form.getAttribute("method") || "get").toLowerCase() !== "post") return;
+    var f = form.querySelector('input[name="_titular"]');
+    if (!f) {
+      f = document.createElement("input");
+      f.type = "hidden";
+      f.name = "_titular";
+      form.appendChild(f);
+    }
+    f.value = holderMeta.content;
+  }
+  document.querySelectorAll("form").forEach(stampHolder);
+  document.addEventListener("submit", function (e) { stampHolder(e.target); }, true);
+  document.querySelectorAll("select[data-autosubmit]").forEach(function (s) {
+    s.addEventListener("change", function () { s.form.requestSubmit ? s.form.requestSubmit() : s.form.submit(); });
+  });
+  window.holderId = holderMeta ? holderMeta.content : "";
+
   // ---------- Confirm dialogs ----------
   document.addEventListener("submit", function (e) {
     var msg = e.target.dataset.confirm;

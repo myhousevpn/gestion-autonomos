@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import kpi, status_badge, result_badge, empty %}
 {% block title %}Inicio{% endblock %}
-{% block page_title %}Hola, {{ current_user.name.split(' ')[0] }} 👋{% endblock %}
+{% block page_title %}{% if titular.is_entity %}Inicio{% else %}Hola, {{ current_user.name.split(' ')[0] }} 👋{% endif %}{% endblock %}
 {% block page_actions %}
   <a href="{{ url_for('invoices.new', direction='emitida') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nueva factura</span></a>
   <a href="{{ url_for('invoices.new', direction='recibida') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-upload"></i> <span class="d-none d-sm-inline">Subir gasto</span></a>
@@ -15,6 +15,12 @@
 <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2"><i class="bi bi-info-circle"></i>
   <div class="flex-grow-1">{{ 'No eres autónomo' if profile.situacion == 'no_autonomo' else 'Eres autónomo societario' }}: tu obligación con Hacienda como persona física es la Renta. Usa <a href="{{ url_for('finance.index') }}">Mis gastos</a> e <a href="{{ url_for('rentals.index') }}">Inmuebles</a> para tus finanzas.</div>
   <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('bio.index') }}">Mi perfil</a></div>
+{% endif %}
+{% if atribucion %}
+<div class="card mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3"><i class="bi bi-people fs-4"></i>
+  <div class="flex-grow-1"><strong>Renta de {{ today.year }} a repartir entre los comuneros: {{ atribucion.result|eur }}</strong>
+    {% for row in atribucion.tables[0].rows %}<div class="small">{{ row.nombre }} ({{ row.pct }}): {{ (row.actividad + row.alquiler)|eur }}</div>{% else %}<div class="small">Añade los comuneros y sus porcentajes en <a href="{{ url_for('holders.index') }}">Mis sociedades</a>.</div>{% endfor %}</div>
+  <a class="btn btn-sm btn-outline-primary" href="{{ url_for('fiscal.model_detail', code='184', ejercicio=today.year, periodo='0A') }}">Modelo 184</a></div></div>
 {% endif %}
 {% if todo %}
 <div class="card mb-4 border-primary-subtle">

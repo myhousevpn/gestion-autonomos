@@ -52,6 +52,11 @@
       <form method="post" action="{{ url_for('admin.delete_user', user_id=u.id) }}" data-confirm="¿Eliminar definitivamente este usuario y todos sus datos? Solo es posible si no tiene documentación que deba conservarse."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-sm" title="Eliminar usuario" aria-label="Eliminar a {{ u.name }}" {{ off }}><i class="bi bi-trash"></i></button></form>
       {% endif %}
     </div>{% if u.id == current_user.id %} <span class="small text-muted">Tú</span>{% endif %}</td>
-  </tr>{% endfor %}</tbody>
+  </tr>{% for e in entities.get(u.id, []) %}<tr class="small">
+    <td data-label="Sociedad" class="ps-md-4" colspan="2"><span><i class="bi bi-building text-muted"></i> {{ holder_name(e) }}{% if e.profile and e.profile.nif %} · NIF {{ e.profile.nif }}{% endif %}{% if not e.is_active %} <span class="badge text-bg-secondary">Archivada</span>{% endif %}</span></td>
+    <td data-label="Envíos" colspan="4">{% if e.can_use_certificate %}<span class="badge text-bg-success">Autorizada a remitir con el certificado</span>{% else %}<span class="text-muted">Sin autorización para remitir con el certificado</span>{% endif %}</td>
+    <td class="text-end">{% set e_label = ('Quitar la autorización para remitir con el certificado' if e.can_use_certificate else 'Autorizar a remitir a Hacienda con el certificado de la instalación') ~ ' a ' ~ holder_name(e) %}
+      <form method="post" action="{{ url_for('admin.toggle_certificate', user_id=e.id) }}" data-confirm="{{ '¿Quitar la autorización?' if e.can_use_certificate else 'Solo debes autorizarla si tienes el apoderamiento de esta sociedad o actúas como colaborador social. ¿Autorizar?' }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm {{ 'btn-success' if e.can_use_certificate else 'btn-outline-secondary' }}" title="{{ e_label }}" aria-label="{{ e_label }}" {{ off }}><i class="bi bi-patch-check"></i></button></form></td>
+  </tr>{% endfor %}{% endfor %}</tbody>
 </table></div></div>
 {% endblock %}

@@ -104,17 +104,26 @@ def setup():
                 flash(e, "danger")
             return render_template("auth/setup.html", name=name, email=email)
         user = User(name=name, email=email, password_hash=hash_password(pwd), role="admin")
+        if current_app.config.get("LOCAL_MODE"):
+            # Instalación personal: el usuario es su propio titular y sus datos no salen de su ordenador
+            from ..legal.operator import LEGAL_VERSION
+
+            user.terms_version, user.terms_accepted_at = LEGAL_VERSION, utcnow()
         db.session.add(user)
         db.session.flush()
         if User.query.count() != 1:  # otra petición simultánea ya ha creado el administrador
             db.session.rollback()
             return redirect(url_for("auth.login"))
         ensure_user_rows(user)
-        audit("setup_admin", "Creado el primer administrador", user.id)
+        audit("setup_admin", "Creado el primer administrador" + (" (instalación local)" if
+              current_app.config.get("LOCAL_MODE") else ""), user.id)
         db.session.commit()
         flash("Administrador creado. Ahora inicia sesión y configura tu doble factor.", "success")
         return redirect(url_for("auth.login"))
-    return render_template("auth/setup.html")
+    # El asistente (Claude Desktop en la instalación local) puede abrir esta página con el nombre y el e-mail ya
+    # escritos: el usuario solo pone su contraseña.
+    return render_template("auth/setup.html", name=request.args.get("nombre", "")[:120],
+                           email=request.args.get("email", "")[:255], local=current_app.config.get("LOCAL_MODE"))
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +140,7 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         pwd = request.form.get("password", "")
-        user = User.query.filter_by(email=email).first()
+        user = User.query.filter_by(email=email, owner_id=None).first()
 
         # Misma respuesta y mismo tiempo exista o no la cuenta, esté o no bloqueada o desactivada: así el
         # formulario no sirve para averiguar qué correos tienen cuenta.

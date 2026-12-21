@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% block title %}{{ t.name or 'Nuevo inquilino' }}{% endblock %}
+{% block page_title %}{{ t.name if t.id else 'Nuevo inquilino' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-xl-8">
+<form method="post" class="card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-body row g-3">
+    <div class="col-md-8"><label class="form-label" for="name">Nombre y apellidos o razón social *</label><input class="form-control" id="name" name="name" value="{{ t.name or '' }}" required maxlength="200"></div>
+    <div class="col-md-4"><label class="form-label" for="nif">NIF {{ help_tip('Renta WEB pide el NIF de cada arrendatario.') }}</label><input class="form-control text-uppercase" id="nif" name="nif" value="{{ t.nif or '' }}" maxlength="30"></div>
+    <div class="col-md-5"><label class="form-label" for="email">E-mail</label><input class="form-control" type="email" id="email" name="email" value="{{ t.email or '' }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="phone">Teléfono</label><input class="form-control" id="phone" name="phone" value="{{ t.phone or '' }}" maxlength="30"></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="bd">Nacimiento {{ help_tip('La edad (18 a 35 años) puede aumentar la reducción por alquiler de vivienda.') }}</label><input class="form-control" type="date" id="bd" name="birth_date" value="{{ t.birth_date or '' }}"></div>
+    <div class="col-md-7"><label class="form-label" for="address">Dirección a efectos de notificaciones</label><input class="form-control" id="address" name="address" value="{{ t.address or '' }}"></div>
+    <div class="col-md-5"><label class="form-label" for="iban">IBAN desde el que paga</label><input class="form-control" id="iban" name="iban" value="{{ t.iban or '' }}" maxlength="40"></div>
+    <div class="col-12"><label class="form-label" for="notes">Notas</label><textarea class="form-control" id="notes" name="notes" rows="2">{{ t.notes or '' }}</textarea></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button><a class="btn btn-link" href="{{ url_for('rentals.tenant_detail', tid=t.id) if t.id else url_for('rentals.tenants') }}">Cancelar</a></div>
+  </div></form>
+</div></div>
+{% endblock %}

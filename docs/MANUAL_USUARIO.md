@@ -48,7 +48,9 @@ Cada capítulo describe un flujo completo, de principio a fin, con los pasos num
 | Personal y nóminas | Trabajadores, contratos, nóminas, seguros sociales, registro de jornada, finiquitos y trámites laborales |
 | Hacienda Foral | Solo si tributas en el País Vasco o Navarra: TicketBAI, registro encadenado, modelos y plazos forales |
 | Trámites | Lo que te toca hacer, explicado fácil, con el botón a la web oficial donde se hace |
-| Inmuebles en alquiler | Pisos, locales y garajes que alquilas: contratos, ingresos, gastos y ficha para la Renta |
+| Inmuebles en alquiler | Pisos, locales y garajes que alquilas: valor catastral, precio de adquisición, contratos, histórico de inquilinos y precios, ingresos, gastos y ficha para la Renta |
+| Inquilinos | Quién te alquila y quién te alquiló: contacto, contratos y rentas pagadas |
+| Mis sociedades | Tus sociedades y comunidades de bienes, cada una con sus datos separados, dentro de tu misma cuenta |
 | Contabilidad | Libro diario, mayor, sumas y saldos, balance y pérdidas y ganancias con el PGC de pymes; IVA, amortización, impuesto y cierre |
 | Calendario | Plazos de presentación |
 | Ayuda | Guía de obligaciones fiscales por comunidad autónoma |
@@ -72,6 +74,8 @@ Cuando la aplicación se instala por primera vez no tiene usuarios.
 1. Abre la dirección de la aplicación. Se mostrará la pantalla de bienvenida para crear el primer usuario.
 2. Escribe tu nombre, tu e-mail y una contraseña segura (mínimo 12 caracteres, con mayúsculas, minúsculas y al menos un número).
 3. Pulsa **Crear administrador**. Esta pantalla deja de estar disponible en cuanto existe un usuario.
+
+**En la instalación en tu ordenador** (apartado 10.5) la pantalla se abre sola al terminar de instalar, con tu nombre y tu e-mail ya escritos: pones la contraseña y pulsas **Crear mi cuenta**. Como la app es solo tuya, no hay condiciones de un proveedor que aceptar.
 
 Los demás usuarios los crea un administrador desde **Usuarios** (capítulo 11).
 
@@ -148,7 +152,7 @@ Los indicadores de **Ajustes → Perfil fiscal** («Modelos que presento») se r
 
 ### 3.0.1 Empresa y microempresa: la sociedad
 
-Si eliges **Empresa**, el usuario representa a la sociedad (su NIF empieza por letra: B para una SL, A para una SA, F para una cooperativa…). Si además eres el administrador, crea otro usuario para ti como **autónomo societario** y lleva allí tu cuota del RETA y tu Renta.
+Lo normal es que tu cuenta seas tú y que la sociedad se añada en **Mis sociedades** (apartado 3.0.2): así llevas con el mismo usuario tu Renta y tu cuota de autónomo societario, y aparte los impuestos de la sociedad. También puedes elegir **Empresa** en tu propio perfil si la cuenta es solo para la sociedad. Lo que sigue se rellena en el perfil de la sociedad.
 
 1. En **La actividad de la sociedad** indica a qué se dedica, el epígrafe del IAE y la **cifra de negocios del último ejercicio cerrado** (puedes escribir «300.000» o «300000»). Es el dato que decide los tipos del impuesto.
 2. En **Tu sociedad** indica la forma jurídica, la fecha de constitución, el **primer año con beneficio** (si es reciente, aplica el 15 % de entidad de nueva creación), el activo total, la plantilla media y la **modalidad del pago fraccionado** (sobre la cuota o sobre la base).
@@ -174,6 +178,28 @@ Las entidades patrimoniales no aplican los tipos reducidos (25 %). Fuente: Ley 2
 - **Seguridad Social**: la sociedad cotiza por sus trabajadores (Sistema RED); el administrador con control efectivo es autónomo societario a título personal.
 
 > **Importante.** La contabilidad por partida doble se lleva en **Contabilidad** (apartado 6.9). El 200 se presenta con **Sociedades WEB**, copiando el balance y la cuenta de pérdidas y ganancias que te da la app con su número de casilla.
+
+### 3.0.2 Varias sociedades y comunidades de bienes en la misma cuenta
+
+Con un solo usuario puedes llevar tus cosas como persona y todas las sociedades (SL, SA, cooperativa…) y comunidades de bienes que quieras. Cada una tiene **por separado** su NIF, facturas y series, gastos, clientes, modelos, calendario, inmuebles, inquilinos, personal, contabilidad y Verifactu o TicketBAI.
+
+1. Abre **Mis sociedades** y rellena **Añadir una sociedad o comunidad de bienes**: nombre, forma jurídica, NIF y comunidad autónoma.
+2. La app pasa a trabajar con ella. Completa **Mi perfil y obligaciones** para saber qué modelos le tocan.
+3. Para cambiar de una a otra usa el desplegable **Trabajas con**, arriba en el menú. El nombre de la sociedad activa se ve siempre en la cabecera.
+4. En **Datos y socios** (o **Datos y comuneros**) registra a cada miembro con su NIF, su porcentaje y sus fechas de entrada y salida.
+
+Si tienes varias pestañas abiertas no hay riesgo de mezclar datos: cada formulario se guarda en la sociedad con la que se abrió.
+
+**Cómo tributa cada una**
+
+| Forma | Impuesto sobre la renta | IVA y retenciones |
+|---|---|---|
+| SL, SA, cooperativa, sociedad civil **con** objeto mercantil | Impuesto sobre Sociedades (200 y 202) | Los presenta la sociedad |
+| Comunidad de bienes, sociedad civil **sin** objeto mercantil, herencia yacente | No paga: reparte su renta entre los comuneros (**modelo 184**, en enero) y cada uno la declara | Los presenta la comunidad con su NIF |
+
+**Si eres comunero.** Pon en la comunidad el mismo NIF que tienes en tu perfil. Tu parte de los ingresos, los gastos y las retenciones entra sola en tu 130 (si te toca) y en tu Renta. En los alquileres de vivienda, la comunidad atribuye el rendimiento sin la reducción y la aplica cada comunero en su Renta (art. 89 LIRPF). Si a mitad de año cambia un porcentaje, pon fecha de salida en la línea actual y añade otra: la app reparte por días. La comunidad no presenta el 184 si no tiene actividad económica y sus rentas no pasan de 3.000 € al año.
+
+**Archivar o eliminar.** Archivar quita la sociedad del menú y conserva sus datos. Eliminarla solo es posible si no hay facturas, nóminas o registros que la ley obligue a guardar.
 
 ### 3.1 Perfil fiscal
 
@@ -469,6 +495,7 @@ Si el validador de la AEAT muestra avisos (por ejemplo, un NIF no identificado),
 | 115 Retenciones de alquileres | Sí (`115.txt`) | Formulario → Importar |
 | 390 Resumen anual de IVA | Sí (`390.txt`, diseño del ejercicio) | Formulario → Importar |
 | 190 Resumen anual de retenciones | Sí (`.txt`) | Presentación mediante fichero |
+| 184 Atribución de rentas | No: PDF y CSV con el reparto | Formulario de la Sede |
 | 180 Resumen anual de alquileres | Sí (`.txt`) | Presentación mediante fichero |
 | 347 Operaciones con terceros | Sí (`.txt`) | Presentación mediante fichero |
 | 349 Operaciones intracomunitarias | Sí (`.txt`) | Presentación mediante fichero |
@@ -534,10 +561,10 @@ Si alquilas un piso, un local o un garaje, lo que ganas es un **rendimiento del 
 
 **Flujo completo**
 
-1. Abre **Inmuebles en alquiler → Nuevo inmueble**. Rellena el nombre, el tipo (vivienda, local, garaje), la **referencia catastral** (20 caracteres, está en el recibo del IBI) y tu **% de titularidad**.
+1. Abre **Inmuebles en alquiler → Nuevo inmueble** (si es de una sociedad, elígela antes en **Trabajas con**). Rellena el nombre, el tipo (vivienda, local, garaje), la **referencia catastral** (20 caracteres, está en el recibo del IBI) y tu **% de titularidad**.
 2. En **Adquisición y valores** escribe el precio de compra (o el valor declarado en Sucesiones o Donaciones), los gastos y tributos de la compra (notaría, registro, ITP o IVA, AJD, agencia), el **valor catastral total** y el **de la construcción**, ambos del recibo del IBI. Marca **Valores catastrales revisados desde 2012** si es tu caso, porque decide si la imputación es del 1,1 % o del 2 %. Si ya amortizabas el inmueble antes de usar la app, escribe lo amortizado hasta entonces.
-3. Pulsa **Guardar**. Se abre la ficha del inmueble.
-4. En la pestaña **Contratos** pulsa **Nuevo contrato**. Indica el inquilino, su NIF, el tipo de arrendamiento, la **fecha de firma** (decide la reducción), las fechas de inicio y fin y la renta mensual. Si el inquilino es tu cónyuge o un pariente hasta el tercer grado, márcalo. Rellena los datos de la reducción: zona tensionada, edad del inquilino, primer alquiler, última renta del contrato anterior, índice de precios, etc. Al guardar verás la **reducción sugerida** y su motivo.
+3. Pulsa **Guardar**. Se abre la ficha del inmueble. En **Datos del inmueble** tienes siempre a la vista el valor catastral, el precio de adquisición y el coste total con las mejoras.
+4. En la pestaña **Contratos** pulsa **Nuevo contrato**. Indica el inquilino, su NIF, el tipo de arrendamiento, la **fecha de firma** (decide la reducción), las fechas de inicio y fin, la **renta mensual inicial** y la fianza. El inquilino se elige de la lista o se crea al momento. Si el inquilino es tu cónyuge o un pariente hasta el tercer grado, márcalo. Rellena los datos de la reducción: zona tensionada, edad del inquilino, primer alquiler, última renta del contrato anterior, índice de precios, etc. Al guardar verás la **reducción sugerida** y su motivo.
 5. En el contrato pulsa **Generar rentas** del ejercicio. Se crea una mensualidad por cada mes del contrato, prorrateada en los meses incompletos, sin duplicar las que ya existen. Si un mes no te pagan, edítalo y desmarca **Cobrado**: se declara igualmente, porque la renta es exigible.
 6. En la pestaña **Gastos** registra cada gasto con su **categoría**, su importe (el del inmueble completo, IVA incluido), el proveedor y su factura o recibo. A la derecha verás si es deducible y cómo. El **reparto** indica qué parte cuenta:
    - **Anual** (IBI, seguro, intereses del año): solo la parte de los días alquilados.
@@ -588,6 +615,18 @@ Si en el contrato hay **prórroga tácita** desde una fecha posterior al 01-12-2
 - **Días sin alquilar**: si el inmueble es urbano, la ficha calcula la **renta imputada** de esos días, que se declara en «Imputación de rentas inmobiliarias».
 - **Copropiedad**: registra los importes del inmueble completo; la ficha aplica tu porcentaje.
 - **Retenciones**: si alquilas un local a una empresa o a un autónomo y te retiene el 19 %, indícalo en el contrato; las retenciones aparecen en la ficha.
+
+**Histórico de inquilinos y precios**
+
+- La pestaña **Inquilinos y precios** de cada inmueble enseña todos los inquilinos que ha tenido, las fechas, lo que pagaba cada uno en cada momento, lo cobrado, la fianza y los periodos vacíos. Se descarga en **CSV**.
+- Cuando suba o baje la renta (IPC, índice de referencia, acuerdo…), pulsa **Actualizar renta** y escribe desde qué día y la nueva renta o el porcentaje. No cambies la renta inicial del contrato: así se conservan los dos precios. Las mensualidades se generan con la renta que hubiera cada día.
+- Para reconstruir el pasado, añade también los contratos antiguos con sus fechas de inicio y fin.
+- En el menú **Inquilinos** está la ficha de cada uno (NIF, teléfono, e-mail) con todos los contratos que ha tenido contigo.
+
+**Inmuebles de una sociedad o de una comunidad**
+
+- **Sociedad** (SL, SA…): sus alquileres pagan el Impuesto sobre Sociedades. No hay reducción por vivienda ni imputación de rentas, y cada mensualidad se factura. Las facturas y la contabilidad son las que cuentan para los modelos; los inmuebles te sirven de control.
+- **Comunidad de bienes**: el rendimiento se reparte entre los comuneros en el 184. Los días sin alquilar generan renta imputada, que declara cada titular por su parte.
 
 > **Importante.** Si alquilas un local, la renta lleva IVA del 21 % y debes declararlo en tu 303; esta sección calcula el IRPF del alquiler. El alquiler turístico con servicios propios de hostelería es una actividad económica y no se declara aquí.
 
@@ -723,6 +762,7 @@ Si el último día cae en sábado, domingo o festivo nacional, el plazo se trasl
 - Cada vencimiento muestra su estado: **En plazo**, **Próximo**, **Vencido sin marcar** o **Presentado**. Al pulsarlo se abre el modelo. Si domicilias, se indica también la fecha límite de domiciliación.
 - **Añadir a mi calendario (.ics)**: descarga un archivo que puedes importar en Google Calendar, Outlook o el calendario del móvil.
 - **Recordatorios por e-mail**: actívalos en **Ajustes → Apariencia** (apartado 3.2).
+- **En la instalación en tu ordenador** (apartado 10.5) recibes además un **aviso del sistema** cada día con lo que vence en los próximos 2 días (puedes cambiarlo; al pulsarlo se abre la app), y Claude te lo recuerda al abrirlo y te propone hacerlo él.
 - **Ayuda** tiene un filtro por comunidad autónoma con las particularidades de cada una (Canarias, País Vasco, Navarra, Ceuta y Melilla).
 
 <!-- s7 -->
@@ -814,7 +854,8 @@ El servidor MCP permite llevar **toda la aplicación desde un asistente de IA** 
 | Modelos AEAT | proximos_modelos, estado_presentaciones, calcular_modelo, info_modelo, descargar_fichero_modelo (fichero oficial BOE, PDF, CSV o JSON), guardar_borrador_modelo, marcar_modelo_presentado, desmarcar_modelo_presentado, descargar_libros_registro, calendario_fiscal, ayuda_comunidad_autonoma |
 | Dashboards | resumen_ingresos_gastos |
 | Mis gastos | guia_deducibilidad, registrar_gasto, registrar_gastos, clasificar_gasto, editar_gasto, eliminar_gasto, importar_facturas_a_gastos, listar_gastos, resumen_finanzas |
-| Inmuebles en alquiler | listar_inmuebles, obtener_inmueble, calcular_rendimiento_alquiler, guia_gastos_alquiler, guardar_inmueble, guardar_contrato_alquiler, generar_rentas_alquiler, registrar_ingreso_inmueble, editar_ingreso_inmueble, registrar_gasto_inmueble, editar_gasto_inmueble, guardar_pendiente_inmueble, eliminar_elemento_inmueble |
+| Mis sociedades | listar_titulares, crear_titular, editar_titular (también archiva), eliminar_titular, guardar_miembro_titular, eliminar_miembro_titular. Las demás herramientas admiten `titular_id` para decir de quién se trata |
+| Inmuebles en alquiler | listar_inmuebles, obtener_inmueble, historial_inmueble, calcular_rendimiento_alquiler, guia_gastos_alquiler, guardar_inmueble, listar_inquilinos, obtener_inquilino, guardar_inquilino, eliminar_inquilino, guardar_contrato_alquiler, actualizar_renta_alquiler, eliminar_actualizacion_renta, generar_rentas_alquiler, registrar_ingreso_inmueble, editar_ingreso_inmueble, registrar_gasto_inmueble, editar_gasto_inmueble, guardar_pendiente_inmueble, eliminar_elemento_inmueble |
 | Seguridad Social | seguridad_social, guardar_datos_reta, generar_cuotas_ss, registrar_pago_seguridad_social, pagar_cuotas_vencidas_ss, editar_pago_ss, deshacer_pago_ss, eliminar_pago_ss |
 | Ajustes | obtener_ajustes, guardar_datos_fiscales, guardar_serie, guardar_apariencia |
 | Verifactu | estado_verifactu, obtener_registro_verifactu, activar_verifactu, enviar_verifactu |
@@ -834,6 +875,8 @@ Ejemplos de lo que puedes pedir:
 - «Genera el fichero del 303 del cuarto trimestre para importarlo en la Sede.»
 - «Registra esta factura de Iberdrola de 72,60 € del 3 de marzo» (con el PDF adjunto).
 - «¿Es deducible la derrama del ascensor de mi piso alquilado?»
+- «Añade la comunidad de bienes que tengo con mi hermano al 50 % y registra en ella el local.»
+- «Sube un 2,2 % la renta del piso de Mayor desde el 1 de abril.» · «¿Cuánto pagaba el inquilino anterior?»
 - «Da de alta a Marta con un indefinido de 24.000 € en 14 pagas y hazme las nóminas de enero.» · «¿Cuánto me cuesta contratar a alguien por 22.000 €?»
 - «Calcula el finiquito de Luis si lo despido el 31 de marzo por causas objetivas; no lo extingas todavía.»
 - «Mándame en PDF las nóminas de marzo y el certificado de retenciones de Luis.»
@@ -844,18 +887,35 @@ Ejemplos de lo que puedes pedir:
 
 ### 10.3 Qué no hace el asistente
 
-- **Tu cuenta** solo se gestiona en la web, a propósito: contraseña, doble factor y códigos de recuperación, crear o revocar tokens, «Exportar mis datos» y todo lo de administración (usuarios, roles, auditoría). Así una IA nunca puede darse acceso a sí misma.
+- **Tu cuenta** solo se gestiona en la web, a propósito (en tu ordenador hay algunas excepciones, apartado 10.5): contraseña, doble factor y códigos de recuperación, crear o revocar tokens, «Exportar mis datos» y todo lo de administración (usuarios, roles, auditoría). Así una IA nunca puede darse acceso a sí misma.
 - **Presentar ante los organismos** lo haces tú: en la AEAT el asistente prepara el fichero y te guía con un navegador, pero te identificas tú y das el «sí» antes de enviar. Las altas y bajas en la Seguridad Social y el pago de los seguros sociales (Sistema RED), Contrat@ y Certific@2 del SEPE y los modelos de las Haciendas Forales se hacen en sus sedes. La app calcula los importes, prepara los documentos y te recuerda los plazos. Las excepciones son Verifactu y TicketBAI: el asistente los envía, siempre con tu permiso.
 - **Pantallas de consulta**: el manual, la privacidad y la declaración responsable de Verifactu se leen en la web. Los gráficos de Inicio y las descargas en CSV no salen como tales, pero el asistente tiene los mismos datos. El calendario `.ics` se da como enlace para suscribirte.
 
 ### 10.4 Seguridad
 
-- Por MCP **no** se puede: cambiar la contraseña, configurar el 2FA, crear o revocar tokens, gestionar usuarios ni exportar todos tus datos. Eso solo se hace en la web, con tu sesión y tu segundo factor. Así, aunque alguien obtuviera tu token, no podría quedarse con tu cuenta ni llevarse todos tus datos de golpe.
+- Por MCP **no** se puede (en la versión en servidor; en tu ordenador, ver 10.5): cambiar la contraseña, configurar el 2FA, crear o revocar tokens, gestionar usuarios ni exportar todos tus datos. Eso solo se hace en la web, con tu sesión y tu segundo factor. Así, aunque alguien obtuviera tu token, no podría quedarse con tu cuenta ni llevarse todos tus datos de golpe.
 - Las herramientas que borran, anulan o no tienen vuelta atrás (eliminar o anular, emitir una factura, enviar Verifactu o TicketBAI, cerrar el ejercicio, extinguir un contrato…) van marcadas para que tu asistente te pida confirmación. Activar Verifactu exige además que confirmes escribiendo «ACTIVAR».
 - Las reglas legales son las mismas que en la web: una factura emitida no se puede editar ni borrar por MCP; se rectifica o se anula.
 - Usa un token de **solo lectura** si solo quieres hacer consultas.
 - Revoca un token en cuanto dejes de usarlo o si sospechas que se ha filtrado (**Revocar**).
 - Cada acción de escritura hecha por un asistente queda en la auditoría con el nombre del token.
+
+### 10.5 Instalación en tu ordenador con Claude Desktop
+
+Además de en un servidor, puedes tener la aplicación **en tu propio ordenador** (Windows o macOS; también Linux), solo para ti y llevada desde **Claude Desktop**. Manual paso a paso: `docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md` del repositorio (guía técnica: `docs/INSTALACION_LOCAL.md`).
+
+1. Instala la extensión `gestion-autonomos.mcpb` (doble clic) y pon en sus ajustes el token de GitHub de solo lectura.
+2. Escribe a Claude *«Instala Gestión Autónomos»*. Te dice qué va a instalar y, con tu «sí», lo hace; solo tienes que aceptar si Windows o macOS te piden permiso.
+3. Se abre el navegador para crear tu cuenta (apartado 2.1) y configurar el 2FA.
+4. Escribe *«Empieza con Gestión Autónomos»*: Claude te pregunta por tu situación y por los modelos que crees que te tocan, los compara con los que te tocan de verdad y te dice qué hacer.
+
+Qué cambia respecto a la versión en servidor:
+
+- **Se pone en marcha sola** al encender el ordenador, en `http://127.0.0.1:8710` (solo accesible desde tu ordenador), **se abre sola en el navegador** (una vez por inicio de sesión; díselo a Claude si prefieres que no) y **se actualiza sola** desde GitHub al arrancar y cada 24 horas.
+- **Avisos de plazos** del sistema (capítulo 7). Cuando abres Claude, revisa los avisos y te propone, por ejemplo, *«¿Quieres que suba los gastos que faltan y prepare el 303?»*.
+- **Claude tiene acceso completo**, sin tokens: además de todo lo del apartado 10.2, busca y lee tus facturas en tus carpetas (Descargas, Escritorio, Documentos), las registra por su ruta, guarda en *Documentos → Gestión Autónomos* los PDF y ficheros que descarga, abre la web y la Sede de la AEAT, hace copias de seguridad, exporta todos tus datos y puede restablecer tu 2FA si cambias de móvil (escribiendo «RESTABLECER»).
+- **Presentar en la AEAT**: Claude prepara el fichero y abre la Sede. Tú te identificas (con certificado, Cl@ve o DNIe; Claude nunca escribe tus claves) y, o bien sigues sus pasos, o bien, si tiene acceso a un navegador, él carga el fichero y rellena por ti. Antes de **Firmar y enviar** te enseña el resultado y espera tu «sí».
+- La contraseña de la web sigue escribiéndose solo en la web, y el 2FA sigue siendo obligatorio.
 
 <!-- s10 -->
 ## 11. Administración, privacidad y protección de datos
@@ -868,7 +928,7 @@ En **Usuarios** el administrador puede:
 - Cambiar el **rol** (administrador o usuario). Cada usuario solo ve sus propios datos; el administrador además gestiona cuentas.
 - **Desactivar** o reactivar una cuenta (impide el acceso sin borrar nada).
 - Antes de cualquiera de estas acciones, **confirmar su propio código 2FA** (vale 10 minutos): así una sesión de administrador abierta en un equipo desatendido no basta para tomar el control de otras cuentas.
-- **Autorizar el certificado** (icono de la insignia): permite a ese usuario pasar Verifactu a producción y remitir a Hacienda con el certificado de la instalación. Hazlo solo si te ha otorgado su apoderamiento o actúas como colaborador social.
+- **Autorizar el certificado** (icono de la insignia): permite a ese usuario pasar Verifactu a producción y remitir a Hacienda con el certificado de la instalación. Hazlo solo si te ha otorgado su apoderamiento o actúas como colaborador social. Las **sociedades y comunidades de bienes** de cada usuario aparecen debajo de él, con su nombre y su NIF, y se autorizan **una a una**: cada una es un obligado tributario distinto y necesita su propio apoderamiento.
 - Ver las **bajas solicitadas** por los usuarios (aparecen marcadas en la lista) para atenderlas en el plazo de un mes.
 - **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso. Al hacerlo se cierran las sesiones abiertas de ese usuario y, con la contraseña, se revocan sus tokens del asistente de IA. La contraseña temporal se muestra una sola vez.
 - **Eliminar** un usuario. Solo es posible si no tiene documentación dentro del plazo legal de conservación: facturas y registros de facturación de los últimos 6 años, o nóminas y registro de jornada de los últimos 4. En ese caso se borran todos sus datos y archivos. Si la tiene, desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando venzan los plazos.
@@ -970,6 +1030,7 @@ Si faltan los datos del titular del servicio (aviso legal y privacidad), el admi
 | DUA | Documento único administrativo de las importaciones; permite deducir el IVA pagado en aduana |
 | Libros registro unificados | Libros de IVA e IRPF en un solo Excel con el formato de la AEAT, importables en Renta WEB y en el 130 |
 | Huella | Resumen criptográfico (SHA-256) que encadena los registros Verifactu |
+| Atribución de rentas | Régimen de las comunidades de bienes: la entidad no paga impuesto sobre la renta; la reparte entre sus comuneros y cada uno la declara |
 | Imputación de rentas inmobiliarias | Renta que se declara por un inmueble urbano no alquilado ni usado como vivienda habitual (1,1 % o 2 % del valor catastral) |
 | ISP | Inversión del sujeto pasivo: el cliente declara el IVA en lugar del vendedor |
 | IVA repercutido / soportado | El que cobras en tus facturas / el que pagas en tus gastos |

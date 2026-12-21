@@ -14,6 +14,7 @@ from ..fiscal.ccaa import CCAA
 from ..models import ApiToken, Invoice, InvoiceSeries, TaxProfile, UserSettings, utcnow
 from ..security import (audit, generate_recovery_codes, pop_secret, stash_secret, step_up_failed, verify_password,
                         verify_totp)
+from ..tenancy import current_holder
 from ..utils import parse_date, parse_decimal
 from ..verifactu import sender
 from ..verifactu.service import production_blockers
@@ -71,9 +72,9 @@ def index():
     tab = request.args.get("tab", "perfil")
     if tab not in TABS:
         tab = "perfil"
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
-    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-    series = InvoiceSeries.query.filter_by(user_id=current_user.id).order_by(InvoiceSeries.code).all()
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
+    settings = UserSettings.query.filter_by(user_id=current_holder.id).first()
+    series = InvoiceSeries.query.filter_by(user_id=current_holder.id).order_by(InvoiceSeries.code).all()
     tokens = ApiToken.query.filter_by(user_id=current_user.id).order_by(ApiToken.created_at.desc()).all()
     new_token = pop_secret("_new_token")
     new_codes = pop_secret("_new_codes")
@@ -135,7 +136,7 @@ def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
 @bp.route("/perfil", methods=["POST"])
 @login_required
 def save_profile():
-    p = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    p = TaxProfile.query.filter_by(user_id=current_holder.id).first()
     for w in apply_tax_profile(p, request.form):
         flash(w, "warning")
     db.session.commit()
@@ -188,10 +189,10 @@ def apply_appearance(user_id: int, s: UserSettings, form, logo: bytes | None = N
 @bp.route("/apariencia", methods=["POST"])
 @login_required
 def save_appearance():
-    s = UserSettings.query.filter_by(user_id=current_user.id).first()
+    s = UserSettings.query.filter_by(user_id=current_holder.id).first()
     logo = request.files.get("logo")
     data = logo.read() if logo and logo.filename else None
-    for err in apply_appearance(current_user.id, s, request.form, data):
+    for err in apply_appearance(current_holder.id, s, request.form, data):
         flash(err, "danger")
     db.session.commit()
     flash("Apariencia actualizada.", "success")
@@ -201,7 +202,7 @@ def save_appearance():
 @bp.route("/logo")
 @login_required
 def logo():
-    p = logo_file(current_user.id)
+    p = logo_file(current_holder.id)
     if not p:
         abort(404)
     return send_file(p, max_age=300)
@@ -251,9 +252,9 @@ def apply_series(user_id: int, s: InvoiceSeries, form) -> tuple[list[str], list[
 @login_required
 def save_series():
     sid = request.form.get("id", type=int)
-    s = InvoiceSeries.query.filter_by(id=sid, user_id=current_user.id).first_or_404() if sid else \
-        InvoiceSeries(user_id=current_user.id)
-    errors, warnings = apply_series(current_user.id, s, request.form)
+    s = InvoiceSeries.query.filter_by(id=sid, user_id=current_holder.id).first_or_404() if sid else \
+        InvoiceSeries(user_id=current_holder.id)
+    errors, warnings = apply_series(current_holder.id, s, request.form)
     if errors:
         for e in errors:
             flash(e, "danger")

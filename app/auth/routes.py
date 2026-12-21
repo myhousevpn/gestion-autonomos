@@ -140,7 +140,7 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         pwd = request.form.get("password", "")
-        user = User.query.filter_by(email=email).first()
+        user = User.query.filter_by(email=email, owner_id=None).first()
 
         # Misma respuesta y mismo tiempo exista o no la cuenta, esté o no bloqueada o desactivada: así el
         # formulario no sirve para averiguar qué correos tienen cuenta.

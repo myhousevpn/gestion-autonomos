@@ -28,11 +28,15 @@ def _load(token: str, action: str, max_age: int) -> tuple[dict, User]:
     user = db.session.get(User, data["u"])
     if not user or not user.is_active or data["m"] not in MODELS:
         abort(404)
+    if user.is_entity:  # sociedad o comunidad: vale mientras siga activa la cuenta de la persona que la lleva
+        owner = db.session.get(User, user.owner_id)
+        if not owner or not owner.is_active:
+            abort(404)
     if data.get("t") is not None:  # enlace generado para un asistente de IA: vale mientras su token siga activo
         from ..models import ApiToken
 
         tok = db.session.get(ApiToken, data["t"])
-        if not tok or tok.user_id != user.id or tok.revoked_at is not None:
+        if not tok or tok.user_id != user.account_id or tok.revoked_at is not None:
             abort(404)
         if action == "justificante" and not tok.can_write:
             abort(404)

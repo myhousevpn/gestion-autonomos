@@ -71,7 +71,7 @@ def create_app(config_name: str | None = None) -> Flask:
         if not uid.isdigit():
             return None
         user = db.session.get(User, int(uid))
-        if not user or not user.is_active:
+        if not user or not user.is_active or user.is_entity:  # una entidad nunca inicia sesión
             return None
         # sesión emitida antes de cerrar sesión, cambiar la contraseña o restablecer el 2FA: ya no vale
         return user if hmac.compare_digest(nonce, user.session_nonce or "") else None
@@ -98,10 +98,11 @@ def create_app(config_name: str | None = None) -> Flask:
     from .legal.routes import bp as legal_bp
     from .labor.routes import bp as labor_bp
     from .ticketbai.routes import bp as ticketbai_bp
+    from .holders.routes import bp as holders_bp
 
     for bp in (auth_bp, admin_bp, main_bp, contacts_bp, invoices_bp, documents_bp, verifactu_bp,
                fiscal_bp, rentals_bp, finance_bp, bio_bp, quotes_bp, social_bp, dashboard_bp, settings_bp, mcp_bp,
-               accounting_bp, presentacion_bp, legal_bp, labor_bp, ticketbai_bp):
+               accounting_bp, presentacion_bp, legal_bp, labor_bp, ticketbai_bp, holders_bp):
         app.register_blueprint(bp)
 
     # The MCP endpoint is authenticated with bearer tokens, not cookies: no CSRF.
@@ -141,13 +142,21 @@ def _register_context(app: Flask) -> None:
     app.jinja_env.globals["tax_rate_options"] = _rate_options
     app.jinja_env.globals["default_tax_rate"] = lambda tax: f"{_ind.default_rate(tax, None).normalize():f}"
 
+    from .tenancy import current_holder, holder_name, holders_of
+
+    app.jinja_env.globals["holder_name"] = holder_name
+
     @app.context_processor
     def inject_branding():
         settings = None
         profile = None
+        holder = None
+        holders = []
         if current_user.is_authenticated:
-            settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-            profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+            holder = current_holder._get_current_object()
+            holders = holders_of(current_user._get_current_object())
+            settings = UserSettings.query.filter_by(user_id=holder.id).first()
+            profile = TaxProfile.query.filter_by(user_id=holder.id).first()
         from .ticketbai.service import territory_of
         from .fiscal.indirectos import tax_for_profile
 
@@ -155,7 +164,7 @@ def _register_context(app: Flask) -> None:
         if current_user.is_authenticated:
             from .models import ForeignAsset
 
-            has_foreign = ForeignAsset.query.filter_by(user_id=current_user.id).first() is not None
+            has_foreign = ForeignAsset.query.filter_by(user_id=holder.id).first() is not None
         legal_missing = []
         if current_user.is_authenticated and current_user.is_admin and not app.config.get("LOCAL_MODE"):
             from .legal.operator import missing as _legal_missing
@@ -166,6 +175,8 @@ def _register_context(app: Flask) -> None:
             "impuesto_indirecto": tax_for_profile(profile),
             "tiene_bienes_extranjero": has_foreign,
             "brand": settings,
+            "titular": holder,
+            "titulares": holders,
             "profile": profile,
             "territorio_fiscal": territory_of(profile) if profile else "comun",
             "app_name": (profile.nombre_comercial if profile and profile.nombre_comercial else "Gestión Autónomos"),
@@ -227,6 +238,10 @@ def _register_guards(app: Flask) -> None:
                 not app.config.get("LOCAL_MODE"):
             return redirect(url_for("main.accept_terms"))
         return None
+
+    from .tenancy import register_holder_guard
+
+    register_holder_guard(app)
 
 
 def _register_errors(app: Flask) -> None:

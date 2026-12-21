@@ -1,8 +1,11 @@
 """Database models.
 
-Every business table carries ``user_id``: each autónomo only ever sees his own
-data (multi-tenant by user). Monetary amounts use ``Numeric(12, 2)`` and are
-handled as ``Decimal`` in Python — never floats.
+Every business table carries ``user_id``: the *titular* (holder) of the data. A titular is a
+row of ``users``: either the account itself (the person who logs in) or one of the entities
+that person manages (sociedades, comunidades de bienes…), which are rows without login linked
+to the account by ``owner_id``. So every titular has its own NIF, invoice series, Verifactu
+chain, tax models and accounting, fully isolated from the others (see ``app/tenancy.py``).
+Monetary amounts use ``Numeric(12, 2)`` and are handled as ``Decimal`` in Python — never floats.
 """
 from __future__ import annotations
 
@@ -65,9 +68,24 @@ class User(UserMixin, db.Model):
     # cambiarlo (cerrar sesión, cambiar la contraseña, restablecer el 2FA…), todas las anteriores dejan de valer.
     session_nonce = db.Column(db.String(32))
 
+    # Titulares adicionales (sociedades, comunidades de bienes…): filas sin acceso propio que pertenecen a una cuenta.
+    # NULL = es una cuenta (persona que inicia sesión). Una entidad nunca inicia sesión: su e-mail es un marcador y su
+    # contraseña no es un resumen válido. Se llevan todas desde la cuenta propietaria (app/tenancy.py).
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE", name="fk_users_owner"), index=True)
+
     profile = db.relationship("TaxProfile", uselist=False, back_populates="user", cascade="all, delete-orphan")
     settings = db.relationship("UserSettings", uselist=False, back_populates="user", cascade="all, delete-orphan")
     recovery_codes = db.relationship("RecoveryCode", back_populates="user", cascade="all, delete-orphan")
+
+    @property
+    def is_entity(self) -> bool:
+        """Titular adicional (sociedad, comunidad de bienes…) que se lleva desde otra cuenta; no inicia sesión."""
+        return self.owner_id is not None
+
+    @property
+    def account_id(self) -> int:
+        """Cuenta (persona que inicia sesión) a la que pertenece este titular."""
+        return self.owner_id or self.id
 
     @property
     def is_active(self) -> bool:  # used by Flask-Login
@@ -191,7 +209,8 @@ class TaxProfile(db.Model):
 
     # Bio fiscal: quién es el usuario y a qué se dedica (deriva los modelos que debe presentar)
     situacion = db.Column(db.String(20), nullable=False, default="autonomo")
-    # autonomo | empresa | societario | no_autonomo
+    # autonomo | empresa | atribucion (comunidad de bienes, sociedad civil sin objeto mercantil, herencia yacente) |
+    # societario | comunero (autónomo solo a través de una entidad en atribución de rentas) | no_autonomo
     situacion_laboral = db.Column(db.String(20))  # asalariado | pensionista | desempleado | estudiante | otro
     bio = db.Column(db.Text)
     tipo_actividad = db.Column(db.String(20), nullable=False, default="profesional")
@@ -214,7 +233,9 @@ class TaxProfile(db.Model):
     renta_anterior_a_devolver = db.Column(db.Boolean, nullable=False, default=False)  # 130: art. 109.2 RIRPF (2027)
 
     # Empresa (situacion = "empresa"): datos de la sociedad
-    forma_juridica = db.Column(db.String(20))  # sl | sa | cooperativa | sociedad_civil | otra
+    # sl | sa | cooperativa | sociedad_civil | otra · atribución: comunidad_bienes | sociedad_civil_simple |
+    # herencia_yacente | otra_atribucion
+    forma_juridica = db.Column(db.String(25))
     fecha_constitucion = db.Column(db.Date)
     ejercicio_no_natural = db.Column(db.Boolean, nullable=False, default=False)
     activo_total = db.Column(db.Numeric(14, 2))
@@ -252,9 +273,21 @@ class TaxProfile(db.Model):
         return self.situacion == "empresa"
 
     @property
+    def is_atribucion(self) -> bool:
+        """Entidad en régimen de atribución de rentas (arts. 86-90 LIRPF): comunidad de bienes, sociedad civil sin
+        objeto mercantil, herencia yacente… Lleva IVA y retenciones con su NIF, pero la renta tributa en sus miembros."""
+        return self.situacion == "atribucion"
+
+    @property
+    def is_entidad(self) -> bool:
+        """No es una persona física: empresa o entidad en atribución de rentas."""
+        return self.is_empresa or self.is_atribucion
+
+    @property
     def has_activity(self) -> bool:
-        """Presenta modelos de actividad (IVA, retenciones…) con su propio NIF: autónomo o empresa."""
-        return self.is_autonomo or self.is_empresa
+        """Presenta modelos de actividad (IVA, retenciones…) con su propio NIF: autónomo, empresa o comunidad de
+        bienes."""
+        return self.is_autonomo or self.is_entidad
 
     @property
     def is_modulos(self) -> bool:
@@ -263,6 +296,32 @@ class TaxProfile(db.Model):
     @property
     def complete(self) -> bool:
         return all([self.nif, self.nombre_fiscal, self.direccion, self.codigo_postal, self.municipio])
+
+
+class EntityMember(db.Model):
+    """Comunero, socio o partícipe de una entidad (``user_id`` = la entidad).
+
+    En una comunidad de bienes, el porcentaje reparte la renta entre los comuneros (modelo 184 y atribución al 130 y a
+    la Renta de cada uno). En una sociedad es la participación en el capital."""
+
+    __tablename__ = "entity_members"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    nif = db.Column(db.String(20))
+    pct = db.Column(db.Numeric(7, 4), nullable=False)   # 33,3333 %
+    is_manager = db.Column(db.Boolean, nullable=False, default=False)  # administrador o representante
+    start_date = db.Column(db.Date)   # NULL = desde siempre
+    end_date = db.Column(db.Date)     # último día en la entidad; NULL = sigue
+    province = db.Column(db.String(120))
+    email = db.Column(db.String(255))
+    phone = db.Column(db.String(30))
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    def active_on(self, day: date) -> bool:
+        return (self.start_date is None or self.start_date <= day) and (self.end_date is None or self.end_date >= day)
 
 
 class UserSettings(db.Model):
@@ -801,6 +860,25 @@ class Property(db.Model):
         return "1"
 
 
+class Tenant(db.Model):
+    """Inquilino: su ficha es una sola aunque tenga varios contratos o varios inmuebles a lo largo del tiempo."""
+    __tablename__ = "tenants"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    nif = db.Column(db.String(30))
+    email = db.Column(db.String(255))
+    phone = db.Column(db.String(30))
+    birth_date = db.Column(db.Date)
+    address = db.Column(db.String(255))   # domicilio a efectos de notificaciones, si no es el inmueble alquilado
+    iban = db.Column(db.String(40))       # cuenta desde la que paga o a la que se devuelve la fianza
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    leases = db.relationship("Lease", back_populates="tenant", order_by="Lease.start_date")
+
+
 class Lease(db.Model):
     """Contrato de arrendamiento (determina la reducción del art. 23.2 LIRPF)."""
     __tablename__ = "leases"
@@ -808,13 +886,20 @@ class Lease(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
-    tenant_name = db.Column(db.String(200), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("tenants.id", ondelete="SET NULL", name="fk_leases_tenant"),
+                          index=True)
+    tenant_name = db.Column(db.String(200), nullable=False)  # como figura en el contrato
     tenant_nif = db.Column(db.String(30))
     kind = db.Column(db.String(15), nullable=False, default="vivienda")  # vivienda | temporada | turistico | local | otro
     contract_date = db.Column(db.Date, nullable=False)
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date)
+    # Renta INICIAL del contrato (la que cuenta para la reducción del 90 % y los límites). Las actualizaciones
+    # posteriores están en ``rents``: la renta vigente en una fecha la da ``rent_on``.
     monthly_rent = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    deposit = db.Column(db.Numeric(12, 2))             # fianza legal (art. 36 LAU)
+    extra_guarantee = db.Column(db.Numeric(12, 2))     # garantías adicionales (depósito, aval)
+    deposit_returned_on = db.Column(db.Date)
     vat_rate = db.Column(db.Numeric(5, 2), nullable=False, default=0)        # 21 en locales sujetos a IVA
     withholding_rate = db.Column(db.Numeric(5, 2), nullable=False, default=0)  # 19 si el inquilino retiene (115)
     related_party = db.Column(db.Boolean, nullable=False, default=False)  # cónyuge o pariente hasta 3.er grado
@@ -835,7 +920,47 @@ class Lease(db.Model):
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
+    def rent_on(self, day: date) -> Decimal:
+        """Renta mensual vigente un día: la última actualización con efectos en esa fecha o antes, o la inicial."""
+        current = Decimal(self.monthly_rent or 0)
+        for r in sorted(self.rents, key=lambda x: x.effective_date):
+            if r.effective_date > day:
+                break
+            current = Decimal(r.monthly_rent)
+        return current
+
+    @property
+    def current_rent(self) -> Decimal:
+        """Renta vigente hoy (o la última que tuvo, si el contrato ya terminó)."""
+        day = date.today()
+        if self.end_date and self.end_date < day:
+            day = self.end_date
+        return self.rent_on(max(day, self.start_date))
+
+    # Al final: «property» tapa el decorador del mismo nombre dentro de la clase
     property = db.relationship("Property", back_populates="leases")
+    tenant = db.relationship("Tenant", back_populates="leases")
+    rents = db.relationship("LeaseRent", back_populates="lease", cascade="all, delete-orphan",
+                            order_by="LeaseRent.effective_date")
+
+
+class LeaseRent(db.Model):
+    """Cambio de la renta de un contrato (IPC, índice de referencia, acuerdo…): forma el histórico de precios."""
+    __tablename__ = "lease_rents"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lease_id = db.Column(db.Integer, db.ForeignKey("leases.id", ondelete="CASCADE"), nullable=False, index=True)
+    effective_date = db.Column(db.Date, nullable=False)
+    monthly_rent = db.Column(db.Numeric(12, 2), nullable=False)
+    reason = db.Column(db.String(15), nullable=False, default="acuerdo")
+    # ipc | irav | acuerdo | mejoras | rebaja | otro
+    notes = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    lease = db.relationship("Lease", back_populates="rents")
+
+    __table_args__ = (db.UniqueConstraint("lease_id", "effective_date", name="uq_lease_rent_date"),)
 
 
 class RentalIncome(db.Model):

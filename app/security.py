@@ -237,8 +237,34 @@ def client_ip() -> str:
     return remote_ip()
 
 
+# Eventos de seguridad y de administración: el administrador ve su detalle. De los eventos de negocio de otros
+# usuarios (facturas, asientos, inquilinos, documentos…) solo ve el tipo y la fecha: su detalle es del usuario.
+SECURITY_ACTIONS = {
+    "login", "login_failed", "logout", "account_locked", "2fa_enabled", "2fa_failed", "2fa_reset_self",
+    "recovery_code_used", "recovery_codes_regenerated", "password_changed", "setup_admin", "terms_accepted",
+    "user_created", "user_role", "user_active", "user_reset_2fa", "user_reset_password", "user_deleted",
+    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled",
+}
+# Eventos de la cuenta y no de un titular concreto: no llevan delante el nombre de la entidad
+ACCOUNT_ACTIONS = (SECURITY_ACTIONS - {"verifactu_enabled"}) | {"holder_created", "holder_deleted"}
+
+
 def audit(action: str, detail: str = "", user_id: int | None = None) -> None:
-    uid = user_id if user_id is not None else (current_user.id if current_user.is_authenticated else None)
+    """Registro de actividad. Se guarda siempre en la cuenta de la persona; si el dato es de una de sus entidades,
+    el detalle empieza por su nombre."""
+    from .models import User
+    from .tenancy import current_holder, holder_name
+
+    if user_id is not None:
+        holder = db.session.get(User, user_id)
+        uid = holder.account_id if holder is not None else user_id
+    elif current_user.is_authenticated:
+        holder = current_holder._get_current_object() if action not in ACCOUNT_ACTIONS else current_user
+        uid = current_user.id
+    else:
+        holder, uid = None, None
+    if holder is not None and holder.is_entity:
+        detail = f"[{holder_name(holder)}] {detail}"
     db.session.add(AuditLog(user_id=uid, action=action, detail=detail[:2000], ip=client_ip()))
 
 

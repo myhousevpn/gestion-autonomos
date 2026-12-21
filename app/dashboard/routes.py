@@ -4,10 +4,11 @@ from __future__ import annotations
 from datetime import date
 
 from flask import Blueprint, jsonify, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..models import EXPENSE_CATEGORIES, INCOME_CATEGORIES, OPERATION_KINDS, Contact
 from ..stats import base_query, dashboard_data
+from ..tenancy import current_holder
 from ..utils import parse_date
 
 bp = Blueprint("dashboard", __name__, url_prefix="/dashboards")
@@ -32,7 +33,7 @@ def _filters():
 @bp.route("/")
 @login_required
 def index():
-    contacts = Contact.query.filter_by(user_id=current_user.id).order_by(Contact.name).all()
+    contacts = Contact.query.filter_by(user_id=current_holder.id).order_by(Contact.name).all()
     f = _filters()
     return render_template("dashboard/index.html", contacts=contacts, f=f,
                            categories={**INCOME_CATEGORIES, **EXPENSE_CATEGORIES}, operation_kinds=OPERATION_KINDS)
@@ -45,7 +46,7 @@ def data():
     gran = request.args.get("agrupar", "month")
     if gran not in {"day", "month", "quarter", "year"}:
         gran = "month"
-    payload = dashboard_data(current_user.id, f["start"], f["end"], direction=f["direction"],
+    payload = dashboard_data(current_holder.id, f["start"], f["end"], direction=f["direction"],
                              contact_id=f["contact_id"], category=f["category"], status=f["status"],
                              operation_kind=f["operation_kind"], granularity=gran)
     return jsonify(payload)
@@ -56,7 +57,7 @@ def data():
 def invoices():
     """Drill-down list (click on a bar / slice → invoices behind it)."""
     f = _filters()
-    rows = base_query(current_user.id, f["start"], f["end"], f["direction"], f["contact_id"], f["category"],
+    rows = base_query(current_holder.id, f["start"], f["end"], f["direction"], f["contact_id"], f["category"],
                       f["status"], f["operation_kind"])
     contact_name = request.args.get("nombre")
     if contact_name:

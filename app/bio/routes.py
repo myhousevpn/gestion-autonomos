@@ -4,17 +4,18 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..extensions import db
 from ..fiscal import obligations as ob
 from ..fiscal.calendar import applicable_models
 from ..fiscal.ccaa import CCAA
-from ..models import SocialSecurityProfile, TaxProfile
+from ..models import SocialSecurityProfile, TaxProfile, User
 from ..security import audit
 from ..fiscal import sociedades as soc
 from ..fiscal import tramites
-from ..utils import parse_date, parse_decimal
+from ..tenancy import current_holder
+from ..utils import parse_amount, parse_date
 
 bp = Blueprint("bio", __name__, url_prefix="/mi-perfil")
 
@@ -27,14 +28,7 @@ BOOL_FIELDS = ("retenciones_70", "tiene_empleados", "paga_profesionales", "alqui
 MONEY_FIELDS = ("cifra_negocios_anterior", "activo_total", "plantilla_media", "ventas_ue_particulares_anterior")
 
 
-def _parse_amount(raw):
-    """Importes grandes escritos a la española: «1.200.000», «180.000», «95.000,50» o «95000.5»."""
-    import re
-
-    text = str(raw).strip().replace("€", "").replace(" ", "")
-    if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", text):
-        text = text.replace(".", "").replace(",", ".")
-    return parse_decimal(text, None)
+_parse_amount = parse_amount
 
 
 def get_profile(user_id: int) -> TaxProfile:
@@ -92,14 +86,31 @@ def apply_bio(p: TaxProfile, data: dict, *, bools_present: bool = True) -> list[
     if "igic_regimen" in data:
         if data["igic_regimen"] not in {"general", "repep"}:
             errors.append("Régimen del IGIC no válido.")
-        elif data["igic_regimen"] == "repep" and (data.get("situacion") or p.situacion) == "empresa":
+        elif data["igic_regimen"] == "repep" and (data.get("situacion") or p.situacion) in {"empresa", "atribucion"}:
             errors.append("El régimen del pequeño empresario del IGIC es solo para personas físicas.")
         else:
             p.igic_regimen = data["igic_regimen"]
     if "oss_desde" in data:
         p.oss_desde = parse_date(data.get("oss_desde")) if data.get("oss_desde") else None
     if "forma_juridica" in data:
-        p.forma_juridica = data["forma_juridica"] if data["forma_juridica"] in soc.FORMAS_JURIDICAS else None
+        forma = data["forma_juridica"] or None
+        if forma and forma not in soc.FORMAS:
+            errors.append("Forma jurídica no válida.")
+        else:
+            p.forma_juridica = forma
+    # La forma jurídica tiene que ser de la situación elegida (una CB no tributa como sociedad, ni al revés)
+    if p.situacion == "empresa" and p.forma_juridica in soc.FORMAS_ATRIBUCION or \
+            p.situacion == "atribucion" and p.forma_juridica in soc.FORMAS_JURIDICAS:
+        if data.get("forma_juridica"):
+            errors.append("Esa forma jurídica no corresponde a la situación elegida: las comunidades de bienes, "
+                          "sociedades civiles sin objeto mercantil y herencias yacentes van en «Comunidad de bienes u "
+                          "otra entidad en atribución de rentas»; las sociedades, en «Empresa».")
+        else:
+            p.forma_juridica = None
+    holder = db.session.get(User, p.user_id)
+    if holder is not None and holder.is_entity and p.situacion not in {"empresa", "atribucion"}:
+        errors.append("Este titular es una entidad: su situación solo puede ser empresa o atribución de rentas. Lo tuyo "
+                      "como persona se lleva en tu propio perfil.")
     if data.get("modalidad_202") in soc.MODALIDADES_202:
         p.modalidad_202 = data["modalidad_202"]
     if "fecha_constitucion" in data:
@@ -135,7 +146,7 @@ def apply_bio(p: TaxProfile, data: dict, *, bools_present: bool = True) -> list[
 @bp.route("/", methods=["GET", "POST"])
 @login_required
 def index():
-    p = get_profile(current_user.id)
+    p = get_profile(current_holder.id)
     if request.method == "POST":
         before = set(applicable_models(p))
         data = {k: v for k, v in request.form.items() if k != "csrf_token"}
@@ -162,6 +173,7 @@ def index():
     db.session.commit()
     return render_template("bio/index.html", p=p, s=ob.obligations(p), situaciones=ob.SITUACIONES,
                            laborales=ob.SITUACIONES_LABORALES, tipos=ob.TIPOS_ACTIVIDAD, clientes=ob.CLIENTES,
-                           ccaa=CCAA, formas=soc.FORMAS_JURIDICAS, modalidades=soc.MODALIDADES_202,
+                           ccaa=CCAA, formas=soc.FORMAS_JURIDICAS, formas_atribucion=soc.FORMAS_ATRIBUCION,
+                           es_entidad=current_holder.is_entity, modalidades=soc.MODALIDADES_202,
                            rates=soc.is_rates(p, date.today().year)[1] if p.situacion == "empresa" else None,
                            links=tramites.links())

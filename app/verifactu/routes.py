@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..extensions import db
 from ..models import UserSettings, VerifactuRecord
 from ..security import audit, qr_svg
+from ..tenancy import current_holder
 from . import sender
 from .service import VerifactuError, activate, go_live, production_blockers, verify_chain
 
@@ -16,10 +17,10 @@ bp = Blueprint("verifactu", __name__, url_prefix="/verifactu")
 @bp.route("/")
 @login_required
 def index():
-    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-    records = (VerifactuRecord.query.filter_by(user_id=current_user.id)
+    settings = UserSettings.query.filter_by(user_id=current_holder.id).first()
+    records = (VerifactuRecord.query.filter_by(user_id=current_holder.id)
                .order_by(VerifactuRecord.chain_seq.desc()).limit(200).all())
-    report = verify_chain(current_user.id)
+    report = verify_chain(current_holder.id)
     return render_template("verifactu/index.html", settings=settings, records=records, report=report,
                            cert_ok=sender.certificate_configured())
 
@@ -31,7 +32,7 @@ def enable():
         flash("Escribe ACTIVAR para confirmar la activación de Verifactu.", "warning")
         return redirect(url_for("settings.index", tab="verifactu"))
     try:
-        activate(current_user.id, request.form.get("environment", "pruebas"))
+        activate(current_holder.id, request.form.get("environment", "pruebas"))
     except VerifactuError as exc:
         flash(str(exc), "danger")
         return redirect(url_for("settings.index", tab="verifactu"))
@@ -50,7 +51,7 @@ def production():
         flash("Escribe PRODUCCION para confirmar el paso al entorno de producción.", "warning")
         return redirect(url_for("settings.index", tab="verifactu"))
     try:
-        go_live(current_user.id)
+        go_live(current_holder.id)
     except VerifactuError as exc:
         flash(str(exc), "danger")
         return redirect(url_for("settings.index", tab="verifactu"))
@@ -70,7 +71,7 @@ def declaration():
     from ..models import TaxProfile
     from .service import producer
 
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
     name, nif = producer(profile)
     cfg = current_app.config
     configured = bool(cfg.get("VERIFACTU_PRODUCER_NIF") or cfg.get("OPERATOR_NIF"))
@@ -83,14 +84,14 @@ def declaration():
 @bp.route("/registro/<int:record_id>")
 @login_required
 def record(record_id):
-    rec = VerifactuRecord.query.filter_by(id=record_id, user_id=current_user.id).first_or_404()
+    rec = VerifactuRecord.query.filter_by(id=record_id, user_id=current_holder.id).first_or_404()
     return render_template("verifactu/record.html", rec=rec, qr=qr_svg(rec.qr_url) if rec.qr_url else None)
 
 
 @bp.route("/registro/<int:record_id>.xml")
 @login_required
 def record_xml(record_id):
-    rec = VerifactuRecord.query.filter_by(id=record_id, user_id=current_user.id).first_or_404()
+    rec = VerifactuRecord.query.filter_by(id=record_id, user_id=current_holder.id).first_or_404()
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + (rec.xml_payload or "")
     return Response(xml, mimetype="application/xml",
                     headers={"Content-Disposition": f"attachment; filename=verifactu-{rec.chain_seq}.xml"})
@@ -99,7 +100,7 @@ def record_xml(record_id):
 @bp.route("/enviar", methods=["POST"])
 @login_required
 def send():
-    result = sender.send_pending(current_user.id)
+    result = sender.send_pending(current_holder.id)
     if result.get("error"):
         flash(result["error"], "warning")
     else:

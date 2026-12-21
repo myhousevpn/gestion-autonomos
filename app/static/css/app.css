@@ -250,3 +250,12 @@ code.hash { word-break: break-all; font-size: .78rem; }
   .entry-table td, .entry-table th { padding: .35rem .3rem; font-size: .78rem; }
   .entry-table th { text-transform: none; }
 }
+
+/* Titular (persona, sociedad o comunidad de bienes) con el que se trabaja */
+.holder-switch label { color: rgba(255,255,255,.65); }
+.holder-switch .form-select { font-weight: 600; }
+.topbar-holder { font-size: .78rem; font-weight: 600; line-height: 1.3; color: rgba(255,255,255,.82); max-width: 60vw;
+  -webkit-text-fill-color: currentColor; }
+
+/* Rutas largas en textos (manual, ayuda): se parten en vez de ensanchar la página en el móvil */
+main code { overflow-wrap: anywhere; }

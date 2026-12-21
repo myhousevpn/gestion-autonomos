@@ -1,6 +1,7 @@
 """Small shared helpers: Spanish formatting, parsing and date utilities."""
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -73,6 +74,15 @@ def parse_decimal(raw, default: Decimal | None = Decimal("0")) -> Decimal | None
         return default
     # «NaN», «Infinity» o «1e999» son Decimal válidos pero no importes: romperían los cálculos más adelante
     return value if value.is_finite() and abs(value) < Decimal("1e12") else default
+
+
+def parse_amount(raw, default: Decimal | None = None) -> Decimal | None:
+    """Importes grandes escritos a la española: «1.200.000», «180.000», «95.000,50» o «95000.5»."""
+    if isinstance(raw, str):
+        text = raw.strip().replace("€", "").replace(" ", "")
+        if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", text):
+            raw = text.replace(".", "").replace(",", ".")
+    return parse_decimal(raw, default)
 
 
 def parse_date(raw, default: date | None = None) -> date | None:

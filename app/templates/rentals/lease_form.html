@@ -13,16 +13,20 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="card-header fw-semibold"><i class="bi bi-file-earmark-text"></i> Contrato</div>
   <div class="card-body row g-3">
-    <div class="col-md-7"><label class="form-label" for="tn">Inquilino *</label><input class="form-control" id="tn" name="tenant_name" value="{{ lz.tenant_name or '' }}" required maxlength="200"></div>
-    <div class="col-md-5"><label class="form-label" for="tnif">NIF del inquilino {{ help_tip('Renta WEB pide el NIF de cada arrendatario.') }}</label><input class="form-control text-uppercase" id="tnif" name="tenant_nif" value="{{ lz.tenant_nif or '' }}"></div>
+    {% if tenants %}<div class="col-12"><label class="form-label" for="tid">Inquilino</label><select class="form-select" id="tid" name="tenant_id"><option value="">{{ 'Inquilino nuevo' if not lz.id else 'El de este contrato (corrige aquí sus datos)' }}</option>{% for t in tenants %}<option value="{{ t.id }}" {{ 'selected' if not lz.id and lz.tenant_id == t.id }}>{{ t.name }}{% if t.nif %} · {{ t.nif }}{% endif %}</option>{% endfor %}</select></div>{% endif %}
+    <div class="col-md-7" data-newtenant><label class="form-label" for="tn">Nombre del inquilino *</label><input class="form-control" id="tn" name="tenant_name" value="{{ lz.tenant_name or '' }}" required maxlength="200"></div>
+    <div class="col-md-5" data-newtenant><label class="form-label" for="tnif">NIF del inquilino {{ help_tip('Renta WEB pide el NIF de cada arrendatario.') }}</label><input class="form-control text-uppercase" id="tnif" name="tenant_nif" value="{{ lz.tenant_nif or '' }}"></div>
     <div class="col-12"><label class="form-label" for="kind">Tipo de arrendamiento</label><select class="form-select" id="kind" name="kind">{% for k, l in kinds.items() %}<option value="{{ k }}" {{ 'selected' if lz.kind == k }}>{{ l }}</option>{% endfor %}</select>
       <div class="form-text">La reducción solo se aplica a la vivienda habitual del inquilino. El alquiler turístico con servicios de hostelería es una actividad económica y no va aquí.</div></div>
     <div class="col-md-4"><label class="form-label" for="cd">Fecha de firma *</label><input type="date" class="form-control" id="cd" name="contract_date" value="{{ lz.contract_date or '' }}" required></div>
     <div class="col-6 col-md-4"><label class="form-label" for="st">Inicio del alquiler</label><input type="date" class="form-control" id="st" name="start_date" value="{{ lz.start_date or '' }}"></div>
     <div class="col-6 col-md-4"><label class="form-label" for="en">Fin {{ help_tip('Déjalo vacío si sigue vigente.') }}</label><input type="date" class="form-control" id="en" name="end_date" value="{{ lz.end_date or '' }}"></div>
-    <div class="col-md-4"><label class="form-label" for="mr">Renta mensual (sin IVA)</label><div class="input-group"><input class="form-control" id="mr" name="monthly_rent" value="{{ lz.monthly_rent|num if lz.monthly_rent else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-md-4"><label class="form-label" for="mr">Renta mensual inicial (sin IVA) {{ help_tip('La del primer mes del contrato. Si después sube o baja, no la cambies aquí: usa «Actualizar renta» en el historial y se guardarán los dos precios.') }}</label><div class="input-group"><input class="form-control" id="mr" name="monthly_rent" value="{{ lz.monthly_rent|num if lz.monthly_rent else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
     <div class="col-6 col-md-4"><label class="form-label" for="vat">IVA {{ help_tip('Los locales llevan IVA del 21 %; la vivienda está exenta.') }}</label><select class="form-select" id="vat" name="vat_rate"><option value="0" {{ 'selected' if not lz.vat_rate }}>Exento (vivienda)</option><option value="21" {{ 'selected' if lz.vat_rate == 21 }}>21 %</option></select></div>
     <div class="col-6 col-md-4"><label class="form-label" for="wr">Retención del inquilino {{ help_tip('Si el inquilino es empresa o autónomo y alquila un local para su actividad, te retiene el 19 % (lo ingresa con el modelo 115).') }}</label><select class="form-select" id="wr" name="withholding_rate"><option value="0" {{ 'selected' if not lz.withholding_rate }}>Sin retención</option><option value="19" {{ 'selected' if lz.withholding_rate == 19 }}>19 %</option></select></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="dep">Fianza {{ help_tip('Una mensualidad en vivienda y dos en otros usos (art. 36 LAU). No es ingreso: solo si te la quedas al final.') }}</label><div class="input-group"><input class="form-control" id="dep" name="deposit" value="{{ lz.deposit|num if lz.deposit is not none else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-6 col-md-4"><label class="form-label" for="eg">Garantía adicional</label><div class="input-group"><input class="form-control" id="eg" name="extra_guarantee" value="{{ lz.extra_guarantee|num if lz.extra_guarantee is not none else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
+    <div class="col-md-4"><label class="form-label" for="dr">Fianza devuelta el</label><input type="date" class="form-control" id="dr" name="deposit_returned_on" value="{{ lz.deposit_returned_on or '' }}"></div>
     <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="rp" name="related_party" {{ 'checked' if lz.related_party }}><label class="form-check-label" for="rp">El inquilino es mi cónyuge o un pariente hasta el tercer grado (incluidos afines) {{ help_tip('Entonces el rendimiento neto no puede ser inferior a la imputación de rentas (1,1 % o 2 % del valor catastral) de esos días.') }}</label></div></div>
   </div>
   <div class="card-header fw-semibold border-top"><i class="bi bi-percent"></i> Datos para la reducción por alquiler de vivienda</div>
@@ -45,4 +49,18 @@
   </div>
 </form>
 </div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const sel = document.getElementById('tid');
+  if (!sel) return;
+  const sync = () => document.querySelectorAll('[data-newtenant]').forEach(d => {
+    d.classList.toggle('d-none', !!sel.value);
+    d.querySelector('input').disabled = !!sel.value;
+  });
+  sel.addEventListener('change', sync);
+  sync();
+})();
+</script>
 {% endblock %}

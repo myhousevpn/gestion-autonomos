@@ -1,7 +1,6 @@
 """Inmuebles en alquiler: contratos, ingresos, gastos y ficha para la Renta."""
 from __future__ import annotations
 
-import calendar
 import csv
 import io
 import re
@@ -9,15 +8,16 @@ from datetime import date
 from decimal import Decimal
 
 from flask import Blueprint, Response, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..contacts.routes import validate_spanish_nif
 from ..documents.storage import UploadError, save_upload
 from ..extensions import db
-from ..models import Lease, Property, RentalCarryover, RentalExpense, RentalIncome, money
+from ..models import Lease, LeaseRent, Property, RentalCarryover, RentalExpense, RentalIncome, Tenant, money
 from ..security import audit
-from ..utils import parse_date, parse_decimal
-from . import rules
+from ..tenancy import current_holder
+from ..utils import csv_row, parse_amount, parse_date, parse_decimal
+from . import rules, service
 from .calculator import compute, renta_sheet
 
 bp = Blueprint("rentals", __name__, url_prefix="/inmuebles")
@@ -31,16 +31,16 @@ def _year() -> int:
 
 
 def _own_property(pid: int) -> Property:
-    return Property.query.filter_by(id=pid, user_id=current_user.id).first_or_404()
+    return Property.query.filter_by(id=pid, user_id=current_holder.id).first_or_404()
 
 
 def _own(model, oid: int):
-    return model.query.filter_by(id=oid, user_id=current_user.id).first_or_404()
+    return model.query.filter_by(id=oid, user_id=current_holder.id).first_or_404()
 
 
 def _money_field(form, name, errors, label, *, required=False, allow_negative=False):
     raw = form.get(name)
-    val = parse_decimal(raw, None)
+    val = parse_amount(raw)
     if val is None:
         if required or (raw or "").strip():
             errors.append(f"{label}: importe no válido.")
@@ -73,7 +73,7 @@ def _check_nif(nif: str | None, label: str, errors: list) -> str | None:
 @login_required
 def index():
     year = _year()
-    props = Property.query.filter_by(user_id=current_user.id).order_by(Property.alias).all()
+    props = Property.query.filter_by(user_id=current_holder.id).order_by(Property.alias).all()
     results = [(p, compute(p, year)) for p in props]
     totals = {
         "income": sum((r.income for _, r in results), Decimal(0)),
@@ -83,7 +83,8 @@ def index():
         "imputed": sum((r.imputed_income for _, r in results), Decimal(0)),
         "withholding": sum((r.withholding for _, r in results), Decimal(0)),
     }
-    return render_template("rentals/index.html", results=results, totals=totals, year=year)
+    return render_template("rentals/index.html", results=results, totals=totals, year=year, today=date.today(),
+                           regimen=service.tax_regime(current_holder.id))
 
 
 def _fill_property(p: Property, form) -> list[str]:
@@ -133,22 +134,24 @@ def _fill_property(p: Property, form) -> list[str]:
 @bp.route("/<int:pid>/editar", methods=["GET", "POST"])
 @login_required
 def property_form(pid=None):
-    p = _own_property(pid) if pid else Property(user_id=current_user.id, ownership_pct=Decimal("100"),
-                                                  depreciation_pct=Decimal("3"), cadastral_revised=True,
-                                                  urban=True, use="vivienda")
+    regimen = service.tax_regime(current_holder.id)
+    # Una sociedad amortiza con la tabla del Impuesto sobre Sociedades (edificios de viviendas y oficinas, 2 %)
+    p = _own_property(pid) if pid else Property(user_id=current_holder.id, ownership_pct=Decimal("100"),
+                                                  depreciation_pct=Decimal("2" if regimen == "empresa" else "3"),
+                                                  cadastral_revised=True, urban=True, use="vivienda")
     if request.method == "POST":
         errors = _fill_property(p, request.form)
         if errors:
             for e in errors:
                 flash(e, "danger")
-            return _render_keep("rentals/property_form.html", p=p, uses=rules.USES)
+            return _render_keep("rentals/property_form.html", p=p, uses=rules.USES, regimen=regimen)
         else:
             db.session.add(p)
             db.session.commit()
             audit("property_save", p.alias)
             flash("Inmueble guardado.", "success")
             return redirect(url_for("rentals.detail", pid=p.id))
-    return render_template("rentals/property_form.html", p=p, uses=rules.USES)
+    return render_template("rentals/property_form.html", p=p, uses=rules.USES, regimen=regimen)
 
 
 @bp.route("/<int:pid>/eliminar", methods=["POST"])
@@ -174,7 +177,8 @@ def detail(pid):
     return render_template("rentals/detail.html", p=p, r=r, year=year, sheet=renta_sheet(r), incomes=incomes,
                            expenses=expenses, tab=tab, categories=rules.CATEGORIES, concepts=rules.INCOME_CONCEPTS,
                            allocations=rules.ALLOCATIONS, lease_kinds=rules.LEASE_KINDS, today=date.today(),
-                           requirements=rules.REDUCTION_REQUIREMENTS)
+                           requirements=rules.REDUCTION_REQUIREMENTS, reasons=service.RENT_REASONS,
+                           history=service.property_history(p), regimen=service.tax_regime(p.user_id))
 
 
 @bp.route("/<int:pid>/ficha.csv")
@@ -208,10 +212,16 @@ def guide():
 # ---------------------------------------------------------------------------
 def _fill_lease(lz: Lease, form) -> list[str]:
     errors: list[str] = []
-    lz.tenant_name = (form.get("tenant_name") or "").strip()[:200]
+    chosen = None
+    if form.get("tenant_id"):
+        chosen = service.own_tenant(lz.user_id, form.get("tenant_id"))
+        if chosen is None:
+            errors.append("Ese inquilino no existe.")
+    lz.tenant_name = chosen.name if chosen else (form.get("tenant_name") or "").strip()[:200]
     if not lz.tenant_name:
         errors.append("Indica el nombre del inquilino.")
-    lz.tenant_nif = _check_nif(form.get("tenant_nif"), "NIF del inquilino", errors)
+    # Con un inquilino ya registrado mandan los datos de su ficha
+    lz.tenant_nif = _check_nif((chosen.nif if chosen else None) or form.get("tenant_nif"), "NIF del inquilino", errors)
     lz.kind = form.get("kind") if form.get("kind") in rules.LEASE_KINDS else "vivienda"
     lz.contract_date = parse_date(form.get("contract_date"))
     lz.start_date = parse_date(form.get("start_date")) or lz.contract_date
@@ -220,7 +230,17 @@ def _fill_lease(lz: Lease, form) -> list[str]:
         errors.append("La fecha de firma del contrato es obligatoria (determina la reducción aplicable).")
     if lz.start_date and lz.end_date and lz.end_date < lz.start_date:
         errors.append("La fecha de fin no puede ser anterior a la de inicio.")
-    lz.monthly_rent = _money_field(form, "monthly_rent", errors, "Renta mensual")
+    if lz.id and lz.start_date and any(
+            r.effective_date <= lz.start_date or (lz.end_date and r.effective_date > lz.end_date) for r in lz.rents):
+        errors.append("Hay actualizaciones de renta fuera de esas fechas: elimínalas antes de cambiar la duración del "
+                      "contrato.")
+    lz.monthly_rent = _money_field(form, "monthly_rent", errors, "Renta mensual inicial")
+    for f, label in (("deposit", "Fianza"), ("extra_guarantee", "Garantía adicional")):
+        given = (str(form.get(f) or "")).strip()
+        setattr(lz, f, _money_field(form, f, errors, label) if given else None)
+    lz.deposit_returned_on = parse_date(form.get("deposit_returned_on"))
+    if lz.deposit_returned_on and lz.start_date and lz.deposit_returned_on < lz.start_date:
+        errors.append("La fianza no se puede devolver antes de que empiece el contrato.")
     for f, label, allowed in (("vat_rate", "IVA", {0, 21}), ("withholding_rate", "Retención", {0, 19})):
         v = parse_decimal(form.get(f), Decimal(0))
         if v is None or v not in allowed:
@@ -231,7 +251,7 @@ def _fill_lease(lz: Lease, form) -> list[str]:
               "large_holder", "renewal_same_tenant"):
         setattr(lz, f, form.get(f) == "on")
     lz.price_limit = form.get("price_limit") if form.get("price_limit") in rules.PRICE_LIMIT else "sin_limite"
-    prev = parse_decimal(form.get("previous_rent"), None)
+    prev = parse_amount(form.get("previous_rent"))
     lz.previous_rent = money(prev) if prev and prev > 0 else None
     lz.tacit_extension_from = parse_date(form.get("tacit_extension_from"))
     ov = (form.get("reduction_override") or "").strip()
@@ -246,6 +266,8 @@ def _fill_lease(lz: Lease, form) -> list[str]:
     lz.notes = (form.get("notes") or "").strip() or None
     if lz.first_rental and lz.previous_rent:
         errors.append("Un primer alquiler no tiene renta del contrato anterior: marca solo una de las dos opciones.")
+    if not errors:
+        service.assign_tenant(lz, chosen)
     return errors
 
 
@@ -258,15 +280,23 @@ def lease_form(pid=None, lid=None):
         p = lz.property
     else:
         p = _own_property(pid)
-        lz = Lease(user_id=current_user.id, property_id=p.id, kind="vivienda" if p.use == "vivienda" else "local",
+        lz = Lease(user_id=current_holder.id, property_id=p.id, kind="vivienda" if p.use == "vivienda" else "local",
                    price_limit="sin_limite")
+        if request.args.get("inquilino"):
+            t = service.own_tenant(current_holder.id, request.args.get("inquilino"))
+            if t:
+                lz.tenant_id, lz.tenant_name, lz.tenant_nif = t.id, t.name, t.nif
+        before = max((x for x in p.leases if x.id), key=lambda x: x.start_date, default=None)
+        if before and p.use == "vivienda" and before.kind == "vivienda" and before.current_rent > 0:
+            lz.previous_rent = before.current_rent  # última renta del contrato anterior: decide la reducción
+    tenants = service.tenants_of(current_holder.id)
     if request.method == "POST":
         errors = _fill_lease(lz, request.form)
         if errors:
             for e in errors:
                 flash(e, "danger")
             return _render_keep("rentals/lease_form.html", p=p, lz=lz, kinds=rules.LEASE_KINDS,
-                                price_limits=rules.PRICE_LIMIT, preview=None, change=None,
+                                price_limits=rules.PRICE_LIMIT, tenants=tenants, preview=None, change=None,
                                 requirements=rules.REDUCTION_REQUIREMENTS)
         else:
             db.session.add(lz)
@@ -277,7 +307,7 @@ def lease_form(pid=None, lid=None):
                                     ejercicio=request.form.get("ejercicio", type=int) or lz.start_date.year))
     preview = rules.contract_reduction(lz, p) if lz.contract_date else None
     return render_template("rentals/lease_form.html", p=p, lz=lz, kinds=rules.LEASE_KINDS,
-                           price_limits=rules.PRICE_LIMIT, preview=preview, change=rules.rent_change(lz)
+                           price_limits=rules.PRICE_LIMIT, tenants=tenants, preview=preview, change=rules.rent_change(lz)
                            if lz.contract_date else None, requirements=rules.REDUCTION_REQUIREMENTS)
 
 
@@ -293,31 +323,24 @@ def lease_delete(lid):
 
 
 def generate_monthly_incomes(lz: Lease, year: int) -> int:
-    """Crea una renta por cada mes del año con contrato vigente (prorrateada en meses incompletos)."""
+    """Crea una renta por cada mes del año con contrato vigente, con la renta que hubiera cada día (prorrateada en
+    los meses incompletos o en los que cambia el precio)."""
     created = 0
     existing = {(i.date.year, i.date.month) for i in lz.property.incomes
                 if i.lease_id == lz.id and i.concept == "renta"}
     for month in range(1, 13):
-        first = date(year, month, 1)
-        last = date(year, month, days_in_month(year, month))
-        start = max(first, lz.start_date)
-        end = min(last, lz.end_date or last)
-        if end < start or (year, month) in existing:
+        if (year, month) in existing:
             continue
-        days = (end - start).days + 1
-        amount = money(Decimal(lz.monthly_rent) * days / days_in_month(year, month))
+        amount, start, days = service.month_rent(lz, year, month)
         if amount <= 0:
             continue
+        partial = days < service.days_in_month(year, month)
         db.session.add(RentalIncome(
             user_id=lz.user_id, property_id=lz.property_id, lease_id=lz.id, date=start, concept="renta",
             amount=amount, withholding=money(amount * Decimal(lz.withholding_rate) / 100), collected=True,
-            description=f"Renta {first.strftime('%m/%Y')}" + (f" ({days} días)" if days < (last - first).days + 1 else "")))
+            description=f"Renta {month:02d}/{year}" + (f" ({days} días)" if partial else "")))
         created += 1
     return created
-
-
-def days_in_month(year: int, month: int) -> int:
-    return calendar.monthrange(year, month)[1]
 
 
 @bp.route("/contratos/<int:lid>/generar-rentas", methods=["POST"])
@@ -325,7 +348,7 @@ def days_in_month(year: int, month: int) -> int:
 def lease_generate(lid):
     lz = _own(Lease, lid)
     year = _year()
-    if not lz.monthly_rent or lz.monthly_rent <= 0:
+    if lz.current_rent <= 0:
         flash("Indica la renta mensual del contrato para generar las mensualidades.", "warning")
     else:
         n = generate_monthly_incomes(lz, year)
@@ -342,7 +365,7 @@ def _attach(form_files, obj, errors):
     f = form_files.get("documento")
     if f and f.filename:
         try:
-            doc = save_upload(current_user.id, f, kind="justificante")
+            doc = save_upload(current_holder.id, f, kind="justificante")
             obj.document_id = doc.id
         except UploadError as exc:
             errors.append(f"Documento: {exc}")
@@ -402,7 +425,7 @@ def income_form(pid=None, iid=None):
     else:
         p = _own_property(pid)
         active = [lz for lz in p.leases if not lz.end_date or lz.end_date >= date.today()]
-        i = RentalIncome(user_id=current_user.id, property_id=p.id, date=date.today(), concept="renta",
+        i = RentalIncome(user_id=current_holder.id, property_id=p.id, date=date.today(), concept="renta",
                          collected=True, lease_id=active[-1].id if active else None)
     if request.method == "POST":
         errors = _fill_income(i, p, request.form, request.files)
@@ -439,7 +462,7 @@ def expense_form(pid=None, eid=None):
     else:
         p = _own_property(pid)
         cat = request.args.get("categoria")
-        e = RentalExpense(user_id=current_user.id, property_id=p.id, date=date.today(),
+        e = RentalExpense(user_id=current_holder.id, property_id=p.id, date=date.today(),
                           category=cat if cat in rules.CATEGORIES else None,
                           allocation=rules.CATEGORIES[cat].allocation if cat in rules.CATEGORIES else "anual")
     if request.method == "POST":
@@ -489,7 +512,7 @@ def save_carryover(p: Property, origin: int | None, amount) -> str | None:
 def carryover_save(pid):
     p = _own_property(pid)
     error = save_carryover(p, request.form.get("origin_year", type=int),
-                           parse_decimal(request.form.get("amount"), None))
+                           parse_amount(request.form.get("amount")))
     if error:
         flash(error, "danger")
     else:
@@ -497,3 +520,115 @@ def carryover_save(pid):
         flash("Pendiente de años anteriores guardado.", "success")
     return redirect(url_for("rentals.detail", pid=p.id, tab="pendientes", ejercicio=_year()))
 
+
+# ---------------------------------------------------------------------------
+# Histórico de rentas
+# ---------------------------------------------------------------------------
+@bp.route("/contratos/<int:lid>/rentas", methods=["POST"])
+@login_required
+def rent_update(lid):
+    lz = _own(Lease, lid)
+    f = request.form
+    try:
+        row, done, pending = service.update_rent(
+            lz, f.get("effective_date"), amount=f.get("monthly_rent"), pct=f.get("pct"),
+            reason=f.get("reason") or "acuerdo", notes=f.get("notes"), recalc=f.get("recalc") == "on")
+    except service.RentalError as exc:
+        db.session.rollback()
+        flash(str(exc), "danger")
+    else:
+        audit("lease_rent", f"{lz.property.alias}: {lz.tenant_name}, {row.monthly_rent} € desde "
+                            f"{row.effective_date:%d/%m/%Y}")
+        db.session.commit()
+        flash("Renta actualizada." + (f" Se han recalculado {done} mensualidad(es)." if done else "") +
+              (f" {pending} mensualidad(es) ya creadas siguen con la renta anterior: revísalas en Ingresos."
+               if pending else ""), "success")
+    return redirect(url_for("rentals.detail", pid=lz.property_id, tab="historial"))
+
+
+@bp.route("/rentas/<int:rid>/eliminar", methods=["POST"])
+@login_required
+def rent_delete(rid):
+    row = _own(LeaseRent, rid)
+    pid = row.lease.property_id
+    _, pending = service.delete_rent(row)
+    db.session.commit()
+    flash("Actualización eliminada." + (f" Revisa {pending} mensualidad(es) ya creadas con esa renta." if pending
+                                        else ""), "success")
+    return redirect(url_for("rentals.detail", pid=pid, tab="historial"))
+
+
+@bp.route("/<int:pid>/historial.csv")
+@login_required
+def history_csv(pid):
+    p = _own_property(pid)
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["Inquilino", "NIF", "Tipo", "Inicio del contrato", "Fin del contrato", "Renta desde", "Renta hasta",
+                "Renta mensual", "Variación %", "Motivo", "Notas"])
+    for e in service.property_history(p)["entries"]:
+        lz = e["lease"]
+        for s in e["history"]:
+            w.writerow(csv_row([lz.tenant_name, lz.tenant_nif or "", lz.kind, f"{lz.start_date:%d/%m/%Y}",
+                                f"{lz.end_date:%d/%m/%Y}" if lz.end_date else "", f"{s['from']:%d/%m/%Y}",
+                                f"{s['to']:%d/%m/%Y}" if s["to"] else "", str(s["rent"]).replace(".", ","),
+                                str(s["change"]).replace(".", ",") if s["change"] is not None else "", s["reason"],
+                                s["notes"] or ""]))
+    name = re.sub(r"[^A-Za-z0-9_-]+", "_", p.alias)[:40] or "inmueble"
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename=historial_{name}.csv"})
+
+
+# ---------------------------------------------------------------------------
+# Inquilinos
+# ---------------------------------------------------------------------------
+@bp.route("/inquilinos")
+@login_required
+def tenants():
+    q = (request.args.get("q") or "").strip().casefold()
+    rows = [(t, service.tenant_history(t)) for t in service.tenants_of(current_holder.id)
+            if not q or q in t.name.casefold() or q in (t.nif or "").casefold()]
+    return render_template("rentals/tenants.html", rows=rows, q=request.args.get("q") or "")
+
+
+@bp.route("/inquilinos/<int:tid>")
+@login_required
+def tenant_detail(tid):
+    t = _own(Tenant, tid)
+    return render_template("rentals/tenant_detail.html", t=t, entries=service.tenant_history(t),
+                           lease_kinds=rules.LEASE_KINDS)
+
+
+@bp.route("/inquilinos/nuevo", methods=["GET", "POST"])
+@bp.route("/inquilinos/<int:tid>/editar", methods=["GET", "POST"])
+@login_required
+def tenant_form(tid=None):
+    t = _own(Tenant, tid) if tid else Tenant(user_id=current_holder.id)
+    if request.method == "POST":
+        errors = service.fill_tenant(t, request.form)
+        if errors:
+            for e in errors:
+                flash(e, "danger")
+            return _render_keep("rentals/tenant_form.html", t=t)
+        db.session.add(t)
+        audit("tenant_save", t.name)
+        db.session.commit()
+        flash("Inquilino guardado.", "success")
+        return redirect(url_for("rentals.tenant_detail", tid=t.id))
+    return render_template("rentals/tenant_form.html", t=t)
+
+
+@bp.route("/inquilinos/<int:tid>/eliminar", methods=["POST"])
+@login_required
+def tenant_delete(tid):
+    t = _own(Tenant, tid)
+    name = t.name
+    try:
+        service.delete_tenant(t)
+    except service.RentalError as exc:
+        flash(str(exc), "warning")
+        return redirect(url_for("rentals.tenant_detail", tid=tid))
+    audit("tenant_delete", name)
+    db.session.commit()
+    flash("Inquilino eliminado.", "success")
+    return redirect(url_for("rentals.tenants"))

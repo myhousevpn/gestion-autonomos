@@ -26,11 +26,16 @@ PANTALLAS = {
 }
 
 
-def _reg(name, title, desc, props, fn, required=(), write=False, destructive=False, open_world=False):
+def _reg(name, title, desc, props, fn, required=(), write=False, destructive=False, open_world=False, titular=False):
+    """``titular``: la herramienta trabaja con los datos de un titular (la persona o una de sus sociedades)."""
     schema = {"type": "object", "properties": props, "additionalProperties": False}
     if required:
         schema["required"] = list(required)
-    t = Tool(name, title, desc, schema, fn, write=write, destructive=destructive)
+    if titular:
+        from app.mcp.holder_tools import with_param
+
+        schema = with_param(schema)
+    t = Tool(name, title, desc, schema, fn, write=write, destructive=destructive, account=not titular)
     t.open_world = open_world  # abre el navegador o toca ficheros del ordenador
     LOCALES[name] = t
 
@@ -138,14 +143,14 @@ def configurar_avisos(user, args):
 
 
 def avisos_pendientes(user, args):
-    from local.avisos import calcular
+    from local.avisos import calcular_todos
 
     if user is None:
         return {"avisos": [], "mensaje": "Aún no hay cuenta: ofrece crearla (abrir_aplicacion, pantalla "
                                          "'crear_cuenta') y hacer la entrevista del perfil."}
     cfg = c.leer_config()
     dias = int(args.get("dias") or (cfg.get("avisos") or {}).get("dias_antes", 2))
-    avisos = calcular(user, dias)
+    avisos = calcular_todos(user, dias)
     est = c.leer_estado()
     out = {"dias_antes": dias, "avisos": avisos, "hoy": date.today().isoformat()}
     if est.get("actualizacion_disponible"):
@@ -438,7 +443,7 @@ _reg("comparar_modelos", "Comparar los modelos que el usuario cree que le tocan 
      "Tras la entrevista y guardar_perfil_fiscal: compara la lista de modelos que el usuario cree que tiene que "
      "presentar con los que le tocan según su perfil, con el motivo de cada diferencia.",
      {"modelos_que_crees": {"type": "array", "items": {"type": "string"}, "description": "p. ej. ['303', '130']"}},
-     comparar_modelos, required=["modelos_que_crees"])
+     comparar_modelos, required=["modelos_que_crees"], titular=True)
 _reg("copia_de_seguridad", "Hacer una copia de seguridad",
      "Copia de la base de datos en la carpeta «Copias de seguridad» de Gestión Autónomos.", {}, copia_de_seguridad,
      write=True)
@@ -472,4 +477,4 @@ _reg("preparar_presentacion_aeat", "Preparar la presentación de un modelo en la
       "periodo": {"type": "string", "description": "1T-4T, 0A (anual), 1P-3P (202), AL/MO/BA (036)"},
       "abrir_sede": {"type": "boolean"}, "abrir_carpeta": {"type": "boolean"},
       "datos_adicionales": {"type": "object"}}, preparar_presentacion_aeat,
-     required=["modelo", "ejercicio", "periodo"], write=True, open_world=True)
+     required=["modelo", "ejercicio", "periodo"], write=True, open_world=True, titular=True)

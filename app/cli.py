@@ -209,6 +209,7 @@ def register_cli(app):
         from .fiscal.calendar import upcoming
         from .fiscal.catalog import MODELS
         from .fiscal.routes import deadline_status, filings_map
+        from .tenancy import holder_name
         from .utils import period_label
 
         cfg = current_app.config
@@ -223,6 +224,9 @@ def register_cli(app):
             user = db.session.get(User, s.user_id)
             if not user or not user.is_active:
                 continue
+            owner = db.session.get(User, user.account_id)  # los avisos de una sociedad van a quien la lleva
+            if not owner or not owner.is_active:
+                continue
             profile = TaxProfile.query.filter_by(user_id=user.id).first()
             filings = filings_map(user.id)
             today = date.today()
@@ -231,15 +235,16 @@ def register_cli(app):
                    (d.end - today).days in {s.reminder_days_before, 3, 1, 0}]
             if not due:
                 continue
-            body = ["Hola " + user.name + ",", "", "Tienes estos plazos fiscales próximos:", ""]
+            whose = f" de {holder_name(user)}" if user.is_entity else ""
+            body = ["Hola " + owner.name + ",", "", f"Tienes estos plazos fiscales próximos{whose}:", ""]
             for d in due:
                 body.append(f"• Modelo {d.model} ({period_label(d.period)} {d.fiscal_year}) — "
                             f"último día {d.end:%d/%m/%Y}. {MODELS[d.model].url}")
             body += ["", "Marca cada modelo como «Presentado» en la app cuando lo envíes.", "", "Gestión Autónomos"]
             msg = EmailMessage()
-            msg["Subject"] = f"Recordatorio: {len(due)} modelo(s) de Hacienda por presentar"
+            msg["Subject"] = f"Recordatorio: {len(due)} modelo(s) de Hacienda por presentar{whose}"
             msg["From"] = cfg["MAIL_FROM"] or cfg["MAIL_USERNAME"]
-            msg["To"] = user.email
+            msg["To"] = owner.email
             msg.set_content("\n".join(body))
             try:
                 with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=30) as smtp:

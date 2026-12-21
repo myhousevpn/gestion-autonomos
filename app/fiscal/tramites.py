@@ -68,6 +68,7 @@ SIMPLE = {
     "202": "En abril, octubre y diciembre la sociedad adelanta parte del Impuesto sobre Sociedades.",
     "123": "Ingresas el 19 % que has quitado de los dividendos o intereses que pagas a socios.",
     "193": "En enero haces la lista de dividendos e intereses pagados y lo que retuviste.",
+    "184": "En enero la comunidad de bienes cuenta lo que ha ganado y cuánto le toca a cada comunero.",
     "232": "En noviembre cuentas las operaciones grandes con socios, administradores o el grupo.",
 }
 
@@ -165,6 +166,11 @@ def _model_card(o) -> Tramite:
         steps = ["Descarga el fichero desde la app (en los que lo tienen) o ten a mano la lista.",
                  "Entra en la Sede de Hacienda con tu certificado y elige «Presentación mediante fichero» o el "
                  "formulario.", "Envíalo y guarda el justificante. Márcalo como presentado en la app."]
+    if o.code == "184":
+        steps = ["Revisa en la app los comuneros, sus porcentajes y las rentas del año.",
+                 "Entra en la Sede de Hacienda con el certificado de la entidad o de su representante.",
+                 "Copia las rentas y la parte de cada comunero, envíalo y guarda el justificante.",
+                 "En febrero, entrega a cada comunero sus cifras por escrito."]
     if o.code == "200":
         steps = ["Cierra la contabilidad del año en la app (Contabilidad → Cierre).",
                  "Entra en Sociedades WEB con el certificado de la empresa.",
@@ -189,7 +195,7 @@ def for_profile(profile) -> dict:
         else:
             continue
         cards.append({"t": t, "period": o.period, "reason": o.reason, "org": o.org})
-    before = BEFORE["empresa"] if profile.situacion == "empresa" else BEFORE["persona"]
+    before = BEFORE["empresa"] if profile.is_entidad else BEFORE["persona"]
     return {"antes": before, "tuyos": cards, "resumen": s.headline}
 
 

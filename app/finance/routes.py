@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 
 from flask import Blueprint, Response, flash, jsonify, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..contacts.routes import validate_spanish_nif
 from ..documents.storage import UploadError, save_upload
@@ -16,6 +16,7 @@ from ..extensions import db
 from ..models import EXPENSE_CATEGORIES, PersonalExpense, Property, money
 from ..rentals import rules as rental_rules
 from ..security import audit
+from ..tenancy import current_holder
 from ..utils import csv_row, parse_date, parse_decimal, safe_next
 from . import rules
 from .services import (FinanceError, classify, import_received_invoices, overview, register_as_business_invoice,
@@ -25,7 +26,7 @@ bp = Blueprint("finance", __name__, url_prefix="/gastos")
 
 
 def _own(eid: int) -> PersonalExpense:
-    return PersonalExpense.query.filter_by(id=eid, user_id=current_user.id).first_or_404()
+    return PersonalExpense.query.filter_by(id=eid, user_id=current_holder.id).first_or_404()
 
 
 def _range() -> tuple[date, date, str]:
@@ -50,7 +51,7 @@ def _range() -> tuple[date, date, str]:
 
 
 def _filtered(start: date, end: date):
-    q = PersonalExpense.query.filter(PersonalExpense.user_id == current_user.id, PersonalExpense.date >= start,
+    q = PersonalExpense.query.filter(PersonalExpense.user_id == current_holder.id, PersonalExpense.date >= start,
                                      PersonalExpense.date <= end)
     status = request.args.get("estado")
     if status in rules.FISCAL_STATUSES:
@@ -71,9 +72,9 @@ def _filtered(start: date, end: date):
 def index():
     start, end, preset = _range()
     rows = _filtered(start, end).limit(1000).all()
-    data = overview(current_user.id, start, end)
+    data = overview(current_holder.id, start, end)
     total_rows = db.session.query(db.func.count()).select_from(PersonalExpense).filter(
-        PersonalExpense.user_id == current_user.id).scalar()
+        PersonalExpense.user_id == current_holder.id).scalar()
     return render_template("finance/index.html", rows=rows, data=data, start=start, end=end, preset=preset,
                            statuses=rules.FISCAL_STATUSES, categories=rules.CATEGORIES,
                            payment_methods=rules.PAYMENT_METHODS, has_any=bool(total_rows))
@@ -83,7 +84,7 @@ def index():
 @login_required
 def data_json():
     start, end, _ = _range()
-    return jsonify(overview(current_user.id, start, end) | {"start": start.isoformat(), "end": end.isoformat()})
+    return jsonify(overview(current_holder.id, start, end) | {"start": start.isoformat(), "end": end.isoformat()})
 
 
 def _fill(e: PersonalExpense, form, files) -> list[str]:
@@ -122,14 +123,14 @@ def _fill(e: PersonalExpense, form, files) -> list[str]:
     f = files.get("documento") if files else None
     if not errors and f and f.filename:
         try:
-            e.document_id = save_upload(current_user.id, f, kind="justificante").id
+            e.document_id = save_upload(current_holder.id, f, kind="justificante").id
         except UploadError as exc:
             errors.append(f"Documento: {exc}")
     return errors
 
 
 def _render_form(e, **extra):
-    props = Property.query.filter_by(user_id=current_user.id).order_by(Property.alias).all()
+    props = Property.query.filter_by(user_id=current_holder.id).order_by(Property.alias).all()
     suggestions = {k: {"status": c.default_status, "pct": c.default_pct, "hint": c.hint}
                    for k, c in rules.CATEGORIES.items()}
     return render_template("finance/form.html", e=e, statuses=rules.FISCAL_STATUSES, categories=rules.CATEGORIES,
@@ -142,7 +143,7 @@ def _render_form(e, **extra):
 @bp.route("/<int:eid>/editar", methods=["GET", "POST"])
 @login_required
 def form(eid=None):
-    e = _own(eid) if eid else PersonalExpense(user_id=current_user.id, date=date.today(), category="otros",
+    e = _own(eid) if eid else PersonalExpense(user_id=current_holder.id, date=date.today(), category="otros",
                                               payment_method="tarjeta", fiscal_status="pendiente",
                                               deductible_pct=Decimal(0))
     if request.method == "POST":
@@ -198,7 +199,7 @@ def to_business(eid):
         flash("Primero clasifica el gasto como deducible de la actividad.", "warning")
         return redirect(url_for("finance.form", eid=e.id))
     try:
-        inv = register_as_business_invoice(e, current_user, request.form)
+        inv = register_as_business_invoice(e, current_holder, request.form)
         audit("expense_to_invoice", f"{e.id} → {inv.id}")
         flash("Registrado como factura recibida: ya cuenta en el 303, el 130 y los libros registro.", "success")
     except FinanceError as exc:
@@ -215,7 +216,7 @@ def to_rental(eid):
         flash("Primero clasifica el gasto como deducible del alquiler.", "warning")
         return redirect(url_for("finance.form", eid=e.id))
     try:
-        register_as_rental_expense(e, current_user.id, request.form.get("property_id", type=int) or 0,
+        register_as_rental_expense(e, current_holder.id, request.form.get("property_id", type=int) or 0,
                                    request.form.get("rental_category", ""), request.form.get("allocation"))
         flash("Anotado en el inmueble: ya cuenta en su ficha de la Renta.", "success")
     except FinanceError as exc:
@@ -227,7 +228,7 @@ def to_rental(eid):
 @bp.route("/importar-facturas", methods=["POST"])
 @login_required
 def import_invoices():
-    n = import_received_invoices(current_user.id)
+    n = import_received_invoices(current_holder.id)
     flash(f"{n} factura(s) recibida(s) añadida(s) al registro de gastos." if n else
           "Todas tus facturas recibidas ya estaban en el registro.", "success" if n else "info")
     return redirect(url_for("finance.index"))

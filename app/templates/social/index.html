@@ -9,8 +9,8 @@
 <a class="btn btn-primary btn-sm" href="{{ url_for('social.profile') }}"><i class="bi bi-person-gear"></i> <span class="d-none d-sm-inline">Mis datos RETA</span></a>
 {% endblock %}
 {% block content %}
-{% if current_user.profile and current_user.profile.situacion == 'empresa' %}
-<div class="alert alert-info d-flex gap-2"><i class="bi bi-building"></i><div>Este apartado es para la <strong>cuota de autónomo de una persona física</strong>. Una sociedad cotiza por sus trabajadores mediante el Sistema RED; el administrador o socio con control efectivo paga su cuota de <strong>autónomo societario</strong> a título personal (puede llevarla aquí con su propio usuario).</div></div>
+{% if profile and profile.is_entidad %}
+<div class="alert alert-info d-flex gap-2"><i class="bi bi-building"></i><div>Este apartado es para la <strong>cuota de autónomo de una persona física</strong>. Una sociedad cotiza por sus trabajadores mediante el Sistema RED; el administrador o socio con control efectivo paga su cuota de <strong>autónomo societario</strong> a título personal (se lleva en tu propio perfil, eligiéndote a ti en el menú).</div></div>
 {% endif %}
 {% if not p.start_date %}
 <div class="card card-body text-center py-5">

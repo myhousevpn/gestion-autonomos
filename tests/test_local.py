@@ -1163,7 +1163,7 @@ def test_los_avisos_del_dia_llevan_el_enlace_a_la_app(tmp_path, monkeypatch):
 
     monkeypatch.setattr(paquete_app, "create_app", lambda: AppFalsa())
     monkeypatch.setattr(avisos, "usuario_local", lambda app: object())
-    monkeypatch.setattr(avisos, "calcular", lambda user, dias: [{"id": "303-2026-4T", "texto": "El 303 vence"}])
+    monkeypatch.setattr(avisos, "calcular_todos", lambda user, dias: [{"id": "303-2026-4T", "texto": "El 303 vence"}])
     enviados = []
     monkeypatch.setattr(c, "notificar", lambda t, x, url=None: enviados.append((t, x, url)) or True)
     res = avisos.ejecutar(notificar=True)

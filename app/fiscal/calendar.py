@@ -6,6 +6,7 @@ Reglas generales (territorio común, AEAT):
   4T → 1-30 enero (303, 130, 131, 349) o 1-20 enero (111, 115).
 * Anuales: 390 → 1-30 enero · 190, 180 y 193 → 1-31 enero · 347 → febrero ·
   100 (Renta) → abril a 30 de junio.
+* Entidades en atribución de rentas: 184 → 1-31 enero.
 * Sociedades: 200 → 1-25 julio (25 días naturales tras los 6 meses del cierre, art. 124 LIS) ·
   202 → 1-20 de abril, octubre y diciembre del propio ejercicio (art. 40.1 LIS) ·
   123 → trimestral como el 111 · 232 → noviembre (mes siguiente a los 10 meses del cierre).
@@ -127,7 +128,7 @@ def applicable_models(profile) -> list[str]:
     if profile is None:
         return ["303", "390", "130", "100", "347"]
     return _applicable_models(profile) + [m for m in _territorial_models(profile)
-                                          if getattr(profile, "situacion", "autonomo") in {"autonomo", "empresa"}
+                                          if getattr(profile, "situacion", "autonomo") in {"autonomo", "empresa", "atribucion"}
                                           or m in {"720", "721"}]
 
 
@@ -135,8 +136,22 @@ def _applicable_models(profile) -> list[str]:
     situacion = getattr(profile, "situacion", "autonomo")
     if situacion in {"no_autonomo", "societario"}:
         return ["100"]  # la sociedad presenta sus propios modelos; el no autónomo, solo la Renta
+    if situacion == "comunero":  # el IVA y las retenciones los presenta la comunidad; el pago fraccionado, cada uno
+        return (["131"] if profile.regimen_irpf == "modulos" else ["130"] if profile.obligado_130 else []) + ["100"]
     ccaa = profile.comunidad_autonoma
     models: list[str] = []
+    if situacion == "atribucion":
+        if uses_iva(ccaa) and profile.regimen_iva not in {"exento", "recargo_equivalencia"}:
+            models += ["303", "390"]
+        if profile.obligado_111:
+            models += ["111", "190"]
+        if profile.obligado_115:
+            models += ["115", "180"]
+        if profile.obligado_349:
+            models.append("349")
+        if profile.obligado_347:
+            models.append("347")
+        return models + ["184"]
     if situacion == "empresa":
         if uses_iva(ccaa) and profile.regimen_iva != "exento":
             models += ["303", "390"]
@@ -197,7 +212,7 @@ def deadlines_for_fiscal_year(fy: int, models: list[str] | None = None) -> list[
             out.append(_mk(model, fy, "0A", date(fy + 1, 11, 1), date(fy + 1, 11, 30), domic=False))
         elif model == "390":
             out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 1, 30), domic=False))
-        elif model in {"190", "180"}:
+        elif model in {"190", "180", "184"}:
             out.append(_mk(model, fy, "0A", date(fy + 1, 1, 1), date(fy + 1, 1, 31), domic=False))
         elif model == "347":
             feb_end = date(fy + 1, 3, 1) - timedelta(days=1)

@@ -1,9 +1,11 @@
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import help_tip %}
+{% from 'rentals/_parts.html' import regimen_note with context %}
 {% block title %}{{ p.alias or 'Nuevo inmueble' }}{% endblock %}
 {% block page_title %}{{ p.alias if p.id else 'Nuevo inmueble' }}{% endblock %}
 {% block content %}
 <div class="row justify-content-center"><div class="col-xl-9">
+{{ regimen_note(regimen) }}
 <form method="post" class="card" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="card-header fw-semibold"><i class="bi bi-house"></i> Datos del inmueble</div>
@@ -28,7 +30,7 @@
     <div class="col-md-6"><label class="form-label" for="cv">Valor catastral total {{ help_tip('Del recibo del IBI del año.') }}</label><div class="input-group"><input class="form-control" id="cv" name="cadastral_value" value="{{ p.cadastral_value|num if p.cadastral_value else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
     <div class="col-md-6"><label class="form-label" for="cb">Valor catastral de la construcción {{ help_tip('El recibo del IBI separa suelo y construcción. Sirve para excluir el suelo, que no se amortiza.') }}</label><div class="input-group"><input class="form-control" id="cb" name="cadastral_building_value" value="{{ p.cadastral_building_value|num if p.cadastral_building_value else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
     <div class="col-md-6"><div class="form-check form-switch mt-md-4"><input class="form-check-input" type="checkbox" id="rev" name="cadastral_revised" {{ 'checked' if p.cadastral_revised }}><label class="form-check-label" for="rev">Valores catastrales revisados desde 2012 {{ help_tip('Si tu municipio revisó los valores catastrales con efectos desde 2012, la imputación de rentas es del 1,1 % en lugar del 2 %. Lo indica el recibo del IBI o la Sede del Catastro.') }}</label></div></div>
-    <div class="col-6 col-md-3"><label class="form-label" for="dp">% amortización {{ help_tip('Máximo 3 % anual sobre el mayor del coste o el valor catastral, sin el suelo.') }}</label><div class="input-group"><input class="form-control" id="dp" name="depreciation_pct" value="{{ p.depreciation_pct|num }}" inputmode="decimal"><span class="input-group-text">%</span></div></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="dp">% amortización {{ help_tip('Sociedades: 2 % al año como máximo en viviendas y oficinas, 3 % en naves (tabla del Impuesto sobre Sociedades), sin el suelo.' if regimen == 'empresa' else 'Máximo 3 % anual sobre el mayor del coste o el valor catastral, sin el suelo.') }}</label><div class="input-group"><input class="form-control" id="dp" name="depreciation_pct" value="{{ p.depreciation_pct|num }}" inputmode="decimal"><span class="input-group-text">%</span></div></div>
     <div class="col-6 col-md-3"><label class="form-label" for="pd">Amortización ya deducida {{ help_tip('Suma de lo amortizado en años que no tienes registrados en la app (tu parte). Sirve para no amortizar más del valor del inmueble.') }}</label><div class="input-group"><input class="form-control" id="pd" name="prior_depreciation" value="{{ p.prior_depreciation|num if p.prior_depreciation else '' }}" inputmode="decimal"><span class="input-group-text">€</span></div></div>
     <div class="col-12"><label class="form-label" for="notes">Notas</label><textarea class="form-control" id="notes" name="notes" rows="2">{{ p.notes or '' }}</textarea></div>
     <div class="col-12 d-flex gap-2"><button class="btn btn-primary"><i class="bi bi-check-lg"></i> Guardar</button><a href="{{ url_for('rentals.detail', pid=p.id) if p.id else url_for('rentals.index') }}" class="btn btn-link">Cancelar</a></div>

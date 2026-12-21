@@ -105,6 +105,7 @@
   if (qc) qc.addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(qc);
+    if (window.holderId) fd.set('_titular', window.holderId);
     const res = await fetch(me.dataset.quickUrl, { method: 'POST', body: fd, headers: { 'X-CSRFToken': me.dataset.csrf } });
     const data = await res.json();
     if (!data.ok) { $('qcErrors').textContent = data.errors.join(' '); return; }

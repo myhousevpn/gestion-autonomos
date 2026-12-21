@@ -13,7 +13,7 @@ from ..extensions import db
 from ..models import SocialSecurityPayment
 from ..security import audit
 from ..tenancy import current_holder
-from ..utils import parse_date, parse_decimal
+from ..utils import parse_date, parse_amount
 from . import rules
 from .rules import money
 from .services import (estimate_regularization, generate_year, get_profile, mark_overdue_paid, mark_paid,
@@ -73,9 +73,9 @@ def apply_ss_profile(p, f) -> list[str]:
     if p.start_date and p.end_date and p.end_date < p.start_date:
         errors.append("La baja no puede ser anterior al alta.")
     p.kind = f.get("kind") if f.get("kind") in KINDS else "persona_fisica"
-    inc = parse_decimal(f.get("expected_monthly_income"), None)
+    inc = parse_amount(f.get("expected_monthly_income"))
     p.expected_monthly_income = money(inc) if inc is not None and inc >= 0 else None
-    base = parse_decimal(f.get("chosen_base"), None)
+    base = parse_amount(f.get("chosen_base"))
     year = (p.start_date.year if p.start_date and p.start_date.year > date.today().year else date.today().year)
     yr = rules.year_rules(year)
     if base is not None:
@@ -160,12 +160,12 @@ def payment(pid=None):
             pay.kind = f.get("kind") if f.get("kind") in PAY_KINDS else "regularizacion"
             pay.year = f.get("year", type=int) or date.today().year
             pay.month = min(max(f.get("month", type=int) or 1, 1), 12)
-        amount = parse_decimal(f.get("amount"), None)
+        amount = parse_amount(f.get("amount"))
         if amount is None or amount <= 0:
             errors.append("El importe debe ser mayor que 0.")
         else:
             pay.amount = money(amount)
-        base = parse_decimal(f.get("base"), None)
+        base = parse_amount(f.get("base"))
         pay.base = money(base) if base else pay.base
         pay.due_date = parse_date(f.get("due_date"), pay.due_date)
         pay.description = (f.get("description") or "").strip()[:255] or PAY_KINDS[pay.kind]

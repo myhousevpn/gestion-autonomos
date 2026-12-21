@@ -17,7 +17,7 @@ from ..models import EXPENSE_CATEGORIES, PersonalExpense, Property, money
 from ..rentals import rules as rental_rules
 from ..security import audit
 from ..tenancy import current_holder
-from ..utils import csv_row, parse_date, parse_decimal, safe_next
+from ..utils import csv_row, parse_amount, parse_date, parse_decimal, safe_next
 from . import rules
 from .services import (FinanceError, classify, import_received_invoices, overview, register_as_business_invoice,
                        register_as_rental_expense)
@@ -92,7 +92,7 @@ def _fill(e: PersonalExpense, form, files) -> list[str]:
     e.date = parse_date(form.get("date"))
     if not e.date:
         errors.append("Fecha no válida.")
-    amount = parse_decimal(form.get("amount"), None)
+    amount = parse_amount(form.get("amount"))
     if amount is None or amount <= 0:
         errors.append("El importe debe ser mayor que 0.")
     else:

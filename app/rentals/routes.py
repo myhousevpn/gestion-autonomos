@@ -147,8 +147,8 @@ def property_form(pid=None):
             return _render_keep("rentals/property_form.html", p=p, uses=rules.USES, regimen=regimen)
         else:
             db.session.add(p)
-            db.session.commit()
             audit("property_save", p.alias)
+            db.session.commit()
             flash("Inmueble guardado.", "success")
             return redirect(url_for("rentals.detail", pid=p.id))
     return render_template("rentals/property_form.html", p=p, uses=rules.USES, regimen=regimen)
@@ -300,8 +300,8 @@ def lease_form(pid=None, lid=None):
                                 requirements=rules.REDUCTION_REQUIREMENTS)
         else:
             db.session.add(lz)
-            db.session.commit()
             audit("lease_save", f"{p.alias}: {lz.tenant_name}")
+            db.session.commit()
             flash("Contrato guardado.", "success")
             return redirect(url_for("rentals.detail", pid=p.id, tab="contratos",
                                     ejercicio=request.form.get("ejercicio", type=int) or lz.start_date.year))
@@ -551,6 +551,8 @@ def rent_update(lid):
 def rent_delete(rid):
     row = _own(LeaseRent, rid)
     pid = row.lease.property_id
+    audit("lease_rent_delete", f"{row.lease.property.alias}: {row.lease.tenant_name}, {row.monthly_rent} € desde "
+                               f"{row.effective_date:%d/%m/%Y}")
     _, pending = service.delete_rent(row)
     db.session.commit()
     flash("Actualización eliminada." + (f" Revisa {pending} mensualidad(es) ya creadas con esa renta." if pending

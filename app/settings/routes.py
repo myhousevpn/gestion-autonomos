@@ -15,7 +15,7 @@ from ..models import ApiToken, Invoice, InvoiceSeries, TaxProfile, UserSettings,
 from ..security import (audit, generate_recovery_codes, pop_secret, stash_secret, step_up_failed, verify_password,
                         verify_totp)
 from ..tenancy import current_holder
-from ..utils import parse_date, parse_decimal
+from ..utils import parse_amount, parse_date, parse_decimal
 from ..verifactu import sender
 from ..verifactu.service import production_blockers
 
@@ -118,7 +118,7 @@ def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
     if has("nuevo_autonomo"):
         p.nuevo_autonomo = f.get("nuevo_autonomo") == "on"
     if has("rendimiento_neto_anterior"):
-        p.rendimiento_neto_anterior = parse_decimal(f.get("rendimiento_neto_anterior"), None)
+        p.rendimiento_neto_anterior = parse_amount(f.get("rendimiento_neto_anterior"))
     for flag in ("obligado_130", "obligado_111", "obligado_115", "obligado_349", "obligado_347"):
         if has(flag):
             setattr(p, flag, f.get(flag) == "on")

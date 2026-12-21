@@ -541,3 +541,55 @@ def test_mcp_local_con_varias_sociedades(app, tmp_path, monkeypatch):
     data = json.loads(text)
     assert not err and data["titular"]["id"] == hid
     assert NIF_CB in Path(data["fichero"]["ruta_local"]).read_bytes().decode("latin-1")
+
+
+# ---------------------------------------------------------------------------
+# Importes a la española y registro de actividad
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("raw, value", [
+    ("80.000", "80000"), ("1.200.000", "1200000"), ("95.000,50", "95000.50"), ("-1.500", "-1500"), ("80.000 €", "80000"),
+    ("80,5", "80.5"), ("95000.5", "95000.5"), ("0.125", "0.125"), ("12.50", "12.50"), ("1234.567", "1234.567"),
+    (12.345, "12.345")])
+def test_importes_con_punto_de_miles(raw, value):
+    from app.utils import parse_amount
+
+    assert parse_amount(raw) == D(value)
+
+
+def test_los_formularios_de_euros_entienden_el_punto_de_miles(app, client, ana):
+    from app.fiscal.extranjero import save_asset, set_value
+    from app.models import PersonalExpense, TaxFiling
+
+    login(client, ana, app)
+    client.post("/gastos/nuevo", data={"date": "2026-03-01", "amount": "1.250", "concept": "Portátil",
+                                       "fiscal_status": "pendiente"})
+    assert PersonalExpense.query.filter_by(user_id=ana.id).one().amount == D("1250.00")
+    r = client.post(_url(app, "fiscal.save_draft", code="184"), data={
+        "ejercicio": "2026", "periodo": "0A", "inp_amortizaciones": "12.000"})
+    assert r.status_code == 302
+    draft = json.loads(TaxFiling.query.filter_by(user_id=ana.id, model="184").one().data_json)
+    assert D(str(draft["inputs"]["amortizaciones"])) == 12000
+    year = date.today().year - 1
+    cuenta = save_asset(ana.id, None, {"kind": "C", "description": "Cuenta", "country": "DE", "entity_name": "N26",
+                                       "identifier": "DE89370400440532013000"})
+    set_value(cuenta, year, {"value": "80.000", "average_q4": "75.000"})
+    assert cuenta.value_for(year).value == 80000 and cuenta.value_for(year).average_q4 == 75000
+    # En monedas virtuales el punto es decimal: 1.234 son 1,234 unidades
+    btc = save_asset(ana.id, None, {"kind": "M", "description": "BTC", "country": "MT", "entity_name": "Exchange"})
+    set_value(btc, year, {"units": "1.234", "unit_price": "50000", "price_source": "CoinMarketCap"})
+    assert btc.value_for(year).value == D("61700.00")
+
+
+def test_los_cambios_de_alquileres_quedan_en_el_registro(app, client, ana):
+    login(client, ana, app)
+    client.post(_url(app, "rentals.property_form"), data={"alias": "Ático", "use": "vivienda", "ownership_pct": "100"})
+    p = Property.query.filter_by(user_id=ana.id).one()
+    client.post(_url(app, "rentals.lease_form", pid=p.id), data={
+        "tenant_name": "Inés", "kind": "vivienda", "contract_date": "2024-01-01", "start_date": "2024-01-01",
+        "monthly_rent": "1.000"})
+    lz = Lease.query.filter_by(user_id=ana.id).one()
+    assert lz.monthly_rent == 1000
+    client.post(_url(app, "rentals.rent_update", lid=lz.id), data={"effective_date": "2025-01-01", "pct": "2"})
+    client.post(_url(app, "rentals.rent_delete", rid=LeaseRent.query.one().id))
+    done = {a for (a,) in db.session.query(AuditLog.action).filter_by(user_id=ana.id)}
+    assert {"property_save", "lease_save", "lease_rent", "lease_rent_delete"} <= done

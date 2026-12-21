@@ -112,8 +112,8 @@ def form(qid=None):
             db.session.add(q)
             if request.form.get("action") == "send":
                 services.mark_sent(q)
-            db.session.commit()
             audit("quote_save", q.number)
+            db.session.commit()
             flash(f"Presupuesto {q.number} guardado.", "success")
             return redirect(url_for("quotes.detail", qid=q.id))
         except QuoteError as exc:
@@ -175,8 +175,8 @@ def accept(qid):
     try:
         inv, warning = services.accept(q, create_invoice=create, issue_now=issue_now,
                                        series_id=request.form.get("series_id", type=int))
-        db.session.commit()
         audit("quote_accept", q.number + (f" → {inv.display_number}" if inv else ""))
+        db.session.commit()
     except QuoteError as exc:
         db.session.rollback()
         flash(str(exc), "danger")

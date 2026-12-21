@@ -19,7 +19,7 @@ from ..models import TaxFiling, TaxProfile, UserSettings
 from ..pdf import filing_pdf
 from ..security import audit
 from ..tenancy import current_holder
-from ..utils import PF_PERIODS, safe_next, parse_date, parse_decimal, period_label, quarter_of, quarter_range
+from ..utils import PF_PERIODS, normalize_amount, safe_next, parse_amount, parse_date, period_label, quarter_of, quarter_range
 from .calculators import calculate
 from .calendar import applicable_models, deadlines_between, deadlines_for_fiscal_year, upcoming
 from .catalog import MODELS, get_model
@@ -29,8 +29,11 @@ bp = Blueprint("fiscal", __name__)
 
 
 def _inputs(source) -> dict:
-    """Collect ``inp_*`` fields (last value wins: hidden '0' + checkbox '1' pattern)."""
-    return {k[4:]: source.getlist(k)[-1] for k in source.keys() if k.startswith("inp_")}
+    """Collect ``inp_*`` fields (last value wins: hidden '0' + checkbox '1' pattern).
+
+    Los importes escritos con punto de miles («80.000») se guardan ya como «80000»."""
+    out = {k[4:]: source.getlist(k)[-1] for k in source.keys() if k.startswith("inp_")}
+    return {k: normalize_amount(v) for k, v in out.items()}
 
 
 def _profile() -> TaxProfile | None:
@@ -255,7 +258,7 @@ def mark_filed(code):
     f.presented_at = datetime.combine(presented, datetime.min.time())
     f.csv_code = (request.form.get("csv_code") or "").strip()[:64] or None
     f.receipt_number = (request.form.get("receipt_number") or "").strip()[:64] or None
-    amount = parse_decimal(request.form.get("amount"), None)
+    amount = parse_amount(request.form.get("amount"))
     f.result_amount = amount if amount is not None else result.result
     rtype = request.form.get("result_type") or result.result_type
     f.result_type = rtype if rtype in {"ingresar", "devolver", "compensar", "cero", "negativa", "informativa"} else result.result_type
@@ -328,7 +331,7 @@ def libros_registro():
     hasta = request.args.get("hasta", "")
     if re.fullmatch(r"[1-4]T", hasta):
         until = quarter_range(year, int(hasta[0]))[1]
-    amort = parse_decimal(request.args.get("amortizacion"), Decimal(0))
+    amort = parse_amount(request.args.get("amortizacion"), Decimal(0))
     libros = build_workbook(current_holder.id, year, until=until, amortizacion=amort if amort > 0 else None)
     for w in libros.warnings:
         flash(w, "warning")

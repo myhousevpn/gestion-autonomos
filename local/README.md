@@ -1,6 +1,6 @@
 # Instalación local (personal) con Claude Desktop
 
-Guía para usuarios: [`docs/INSTALACION_LOCAL.md`](../docs/INSTALACION_LOCAL.md).
+Para instalarla: [manual paso a paso](../docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md). Guía técnica: [`docs/INSTALACION_LOCAL.md`](../docs/INSTALACION_LOCAL.md).
 
 | Fichero | Qué es |
 |---|---|

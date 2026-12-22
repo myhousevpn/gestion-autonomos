@@ -3,18 +3,19 @@
   "manifest_version": "0.3",
   "name": "gestion-autonomos",
   "display_name": "Gestión Autónomos (en tu ordenador)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Instala Gestión Autónomos en tu ordenador y llévala desde Claude: facturas, gastos, modelos de la AEAT, avisos de plazos y presentación guiada.",
-  "long_description": "Extensión para la instalación local y personal de Gestión Autónomos (autónomos y microempresas en España).\n\n**Instalación desde la conversación**: dile a Claude «Instala Gestión Autónomos». Comprueba el equipo, instala lo que falte (Python, git; Windows o macOS te pedirán permiso), descarga la aplicación de GitHub, la configura y abre la web local para que crees tu cuenta. Después Claude te hace una entrevista sobre tu situación fiscal y te dice qué modelos te tocan.\n\n**Acceso completo**: todas las herramientas de la app (más de 150) y las del ordenador: buscar y leer facturas en tus carpetas, subirlas por su ruta, guardar en disco los ficheros de la AEAT, abrir la Sede en tu navegador y acompañarte paso a paso, copias y exportación.\n\n**Siempre al día**: al encender el ordenador se comprueba si hay una versión nueva en GitHub y se instala sola; cada día salta un aviso de lo que vence en los próximos días (2 por defecto) y, al abrir Claude, te propone hacerlo por ti.\n\nTus datos se quedan en tu ordenador. Si prefieres la versión en la nube, rellena «URL del MCP en la nube» y su token.",
+  "long_description": "Extensión para la instalación local y personal de Gestión Autónomos (autónomos y microempresas en España).\n\n**Instalación desde la conversación**: dile a Claude «Instala Gestión Autónomos». Comprueba el equipo, instala lo que falte (Python, git; Windows o macOS te pedirán permiso), descarga la aplicación de GitHub, la configura y abre la web local para que crees tu cuenta. Después Claude te hace una entrevista sobre tu situación fiscal y te dice qué modelos te tocan.\n\n**Acceso completo**: todas las herramientas de la app (más de 150) y las del ordenador: buscar y leer facturas en tus carpetas, subirlas por su ruta, guardar en disco los ficheros de la AEAT, abrir la Sede en tu navegador y acompañarte paso a paso, copias y exportación.\n\n**Siempre al día**: al encender el ordenador se comprueba si hay una versión nueva en GitHub y se instala sola; cada día salta un aviso de lo que vence en los próximos días (2 por defecto) y, al abrir Claude, te propone hacerlo por ti.\n\nTus datos se guardan en tu ordenador; lo que Claude consulta para responderte se envía a Anthropic, como cualquier conversación.\n\nSoftware libre (MIT) «tal cual», sin garantías: los modelos son borradores que debes revisar y no sustituye a un asesor fiscal.\n\nSi prefieres la versión en la nube, rellena «URL del MCP en la nube» y su token.",
   "author": {
-    "name": "Gestión Autónomos",
+    "name": "MyHouseVPN",
     "url": "https://github.com/myhousevpn/gestion-autonomos"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/myhousevpn/gestion-autonomos"
   },
-  "documentation": "https://github.com/myhousevpn/gestion-autonomos/blob/main/docs/INSTALACION_LOCAL.md",
+  "documentation": "https://github.com/myhousevpn/gestion-autonomos/blob/main/docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md",
+  "license": "MIT",
   "icon": "icon.png",
   "server": {
     "type": "node",
@@ -23,7 +24,6 @@
       "command": "node",
       "args": ["${__dirname}/server/index.js"],
       "env": {
-        "GA_GITHUB_TOKEN": "${user_config.github_token}",
         "GA_DIR": "${user_config.carpeta_instalacion}",
         "GA_PUERTO": "${user_config.puerto}",
         "GA_DIAS_AVISO": "${user_config.dias_aviso}",
@@ -56,13 +56,6 @@
     "runtimes": {"node": ">=18.0.0"}
   },
   "user_config": {
-    "github_token": {
-      "type": "string",
-      "title": "Token de GitHub (solo lectura)",
-      "description": "El repositorio es privado. Crea un token «fine-grained» con acceso solo a gestion-autonomos y permiso Contents: Read-only. Se usa para descargar la app y sus actualizaciones.",
-      "sensitive": true,
-      "required": false
-    },
     "carpeta_instalacion": {
       "type": "directory",
       "title": "Carpeta de la aplicación",

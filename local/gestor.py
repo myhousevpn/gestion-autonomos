@@ -495,15 +495,17 @@ def consultar_github(rama: str) -> dict:
             f"La carpeta de la app está en la rama «{actual or 'ninguna'}» y las actualizaciones son de «{rama}»: "
             "no la toco para no perder ese trabajo.")}
     corta = c.git("rev-parse", "--is-shallow-repository", timeout=20).stdout.strip() == "true"
-    try:   # una copia «corta» (--depth) se completa: sin historia no se puede saber si hay trabajo propio
-        r = c.git("fetch", "--quiet", *(["--unshallow"] if corta else []), "origin", rama, autenticado=True,
-                  timeout=600)
+    # Una copia «corta» (--depth) se completa: sin historia no se puede saber si hay trabajo propio
+    orden = ["fetch", "--quiet", *(["--unshallow"] if corta else []), "origin", rama]
+    try:
+        r = c.git(*orden, timeout=600)               # el repositorio es público: sin token (uno caducado daría error)
+        if r.returncode != 0 and c.leer_token_github():
+            r = c.git(*orden, autenticado=True, timeout=600)     # copia privada del repositorio
     except (OSError, subprocess.SubprocessError) as exc:
         r = subprocess.CompletedProcess([], 1, "", str(exc))
     if r.returncode != 0:
         msg = (r.stderr or "").strip().splitlines()[-1:] or ["sin conexión"]
-        return {"estado": "sin_conexion", "motivo": "No se pudo consultar GitHub: " + msg[0] + (
-            " (falta el token de GitHub de solo lectura)" if not c.leer_token_github() else "")}
+        return {"estado": "sin_conexion", "motivo": "No se pudo consultar GitHub: " + msg[0]}
     local = c.git("rev-parse", "HEAD").stdout.strip()
     remota = c.git("rev-parse", "FETCH_HEAD").stdout.strip()
     out = {"local": local, "remota": remota}
@@ -789,6 +791,7 @@ def _supervisar(gestionado: bool, al_iniciar: bool = False) -> int:
     ajena = False
     fallos = 0
     proxima_actualizacion = time.time() + 24 * 3600
+    proxima_revision_claude = 0.0
     inicio = time.time()
 
     def _parar_web():
@@ -835,6 +838,11 @@ def _supervisar(gestionado: bool, al_iniciar: bool = False) -> int:
                     res = avisos(notificar=True)
                     c.log(f"Avisos del día: {len(res.get('avisos', []))} ({res.get('notificados', 0)} notificados)"
                           + (f" · error: {res['error']}" if res.get("error") else "."))
+                if time.time() > proxima_revision_claude:
+                    proxima_revision_claude = time.time() + 3600
+                    hechos = c.reparar_claude_desktop()
+                    if hechos:
+                        c.log("Conexión con Claude Desktop repuesta: " + ", ".join(hechos))
                 if cfg.get("actualizacion_automatica", True) and time.time() > proxima_actualizacion:
                     proxima_actualizacion = time.time() + 24 * 3600
                     res = actualizar(antes_de_instalar=_parar_web if c.ES_WINDOWS else None)
@@ -914,12 +922,28 @@ def estado() -> dict:
         "ultima_comprobacion": est.get("ultima_comprobacion"), "ultima_actualizacion": est.get("ultima_actualizacion"),
         "actualizacion_disponible": est.get("actualizacion_disponible", False),
         "ultimo_error": est.get("ultimo_error", ""), "avisos": cfg.get("avisos"),
-        "token_github": "guardado" if c.leer_token_github() else "no",
+        "token_github": "guardado" if c.leer_token_github() else "no hace falta (repositorio público)",
         "carpeta_documentos": str(c.carpeta_documentos()), **c.info_equipo(),
     }
 
 
-def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool = True) -> int:
+def _conectar_claude_desktop(reiniciar: bool) -> None:
+    """Pone el MCP en Claude Desktop. Si está abierto, lo cierra antes (con permiso) y lo abre después: lee la
+    configuración al arrancar y, si se cambia con él abierto, puede pisarla al cerrarse."""
+    cerrado = reiniciar and bool(c.pids_claude_desktop()) and c.cerrar_claude_desktop()
+    hechos = c.configurar_claude_desktop()
+    c.guardar_config({"claude_desktop": True})
+    print("· Claude Desktop: " + (", ".join(hechos) or "no encontrado"))
+    if not c.claude_desktop_instalado():
+        print("  Claude Desktop no está instalado: descárgalo de https://claude.com/download y tendrá la app conectada.")
+    elif cerrado and c.abrir_claude_desktop():
+        print("  Claude Desktop reiniciado, con la app ya conectada.")
+    else:
+        print("  Para que cargue la app: cierra Claude Desktop del todo (si está abierto) y ábrelo.")
+
+
+def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool = True,
+             reiniciar_claude: bool = False) -> int:
     total = 5
     try:
         c.progreso_instalacion("Configuración", paso=4, total=total + 3)
@@ -967,8 +991,7 @@ def instalar(claude_desktop: bool = True, autoarranque: bool = True, abrir: bool
             print("· Arranque al iniciar sesión: " + instalar_autoarranque())
             marcar_apertura(sesion=True)
         if claude_desktop:
-            hechos = c.configurar_claude_desktop()
-            print("· Claude Desktop: " + (", ".join(hechos) or "no encontrado"))
+            _conectar_claude_desktop(reiniciar_claude)
 
         c.progreso_instalacion("Arrancando la web local", paso=7, total=total + 3)
         for _ in range(10):                  # systemd o launchd la acaban de lanzar: dales unos segundos
@@ -1008,6 +1031,7 @@ def _sin_cuenta() -> bool:
 
 def desinstalar() -> dict:
     parar()
+    c.guardar_config({"claude_desktop": False})
     return {"arranque_automatico_quitado": quitar_autoarranque(),
             "claude_desktop": c.configurar_claude_desktop(quitar=True),
             "datos_conservados": [str(c.APP_DIR / "instance"), str(c.APP_DIR / ".env"), str(c.ga_home())],
@@ -1022,6 +1046,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--sin-claude-desktop", action="store_true")
     s.add_argument("--sin-autoarranque", action="store_true")
     s.add_argument("--no-abrir", action="store_true")
+    s.add_argument("--reiniciar-claude", action="store_true", help="si Claude Desktop está abierto, lo reinicia")
     s = sub.add_parser("arrancar")
     s.add_argument("--gestionado", action="store_true", help="lo lanza systemd o launchd")
     s.add_argument("--tras-reinicio", action="store_true", help=argparse.SUPPRESS)
@@ -1039,6 +1064,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument(AL_INICIAR, dest="al_iniciar", action="store_true", help="solo una vez por sesión, si está activado")
     s = sub.add_parser("claude-desktop")
     s.add_argument("--quitar", action="store_true")
+    s.add_argument("--esta-abierto", action="store_true", help="solo dice si Claude Desktop está abierto (si/no)")
     s = sub.add_parser("autoarranque")
     s.add_argument("--quitar", action="store_true")
     sub.add_parser("desinstalar")
@@ -1051,7 +1077,7 @@ def main(argv: list[str] | None = None) -> int:
         c.log("Opciones desconocidas (se ignoran): " + " ".join(desconocidos))
 
     if a.orden == "instalar":
-        return instalar(not a.sin_claude_desktop, not a.sin_autoarranque, not a.no_abrir)
+        return instalar(not a.sin_claude_desktop, not a.sin_autoarranque, not a.no_abrir, a.reiniciar_claude)
     if a.orden == "arrancar":
         return arrancar(a.gestionado, a.tras_reinicio, a.al_iniciar)
     if a.orden == "descargar":
@@ -1076,7 +1102,10 @@ def main(argv: list[str] | None = None) -> int:
         ok = c.asegurar_servidor()
         ruta = a.ruta if a.ruta.startswith("/") else "/" + a.ruta
         print(c.url_base() + ruta if ok and c.abrir_url(c.url_base() + ruta) else "No se pudo abrir la web local.")
+    elif a.orden == "claude-desktop" and a.esta_abierto:
+        print("si" if c.pids_claude_desktop() else "no")
     elif a.orden == "claude-desktop":
+        c.guardar_config({"claude_desktop": not a.quitar})
         print("\n".join(c.configurar_claude_desktop(quitar=a.quitar)) or "Nada que cambiar.")
     elif a.orden == "autoarranque":
         print("\n".join(quitar_autoarranque()) if a.quitar else instalar_autoarranque())

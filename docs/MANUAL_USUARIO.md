@@ -861,8 +861,8 @@ Ejemplos de lo que puedes pedir:
 
 Además de en un servidor, puedes tener la aplicación **en tu propio ordenador** (Windows o macOS; también Linux), solo para ti y llevada desde **Claude Desktop**. Manual paso a paso: `docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md` del repositorio (guía técnica: `docs/INSTALACION_LOCAL.md`).
 
-1. Instala la extensión `gestion-autonomos.mcpb` (doble clic) y pon en sus ajustes el token de GitHub de solo lectura.
-2. Escribe a Claude *«Instala Gestión Autónomos»*. Te dice qué va a instalar y, con tu «sí», lo hace; solo tienes que aceptar si Windows o macOS te piden permiso.
+1. Copia y pega en la terminal el comando de instalación de tu sistema (está en el manual paso a paso y en el README). También puedes instalar la extensión `gestion-autonomos.mcpb` y decirle a Claude *«Instala Gestión Autónomos»*.
+2. Acepta si Windows o macOS te piden permiso. La instalación conecta la app a Claude Desktop y, si lo tienes abierto, te ofrece reiniciarlo.
 3. Se abre el navegador para crear tu cuenta (apartado 2.1) y configurar el 2FA.
 4. Escribe *«Empieza con Gestión Autónomos»*: Claude te pregunta por tu situación y por los modelos que crees que te tocan, los compara con los que te tocan de verdad y te dice qué hacer.
 

@@ -302,3 +302,84 @@ def test_imputed_income_uses_the_progressive_scale_from_2027(app):
     assert ra.imputed_income + rb.imputed_income == D("4100.00")
     assert (ra.imputed_income, rb.imputed_income) == (D("2733.33"), D("1366.67"))
     assert any("escala" in w for w in ra.warnings)
+
+
+# ------------------------------------------------------------------ segunda tanda
+def test_130_la_palma_reduced_rate_only_from_third_quarter_2026(app):
+    """DA 57.ª LIRPF (RDL 23/2026): residentes en La Palma, pago fraccionado reducido un 60 % en 3T y 4T de 2026."""
+    u = make_user("palma@x.es")
+    p = TaxProfile.query.filter_by(user_id=u.id).first()
+    p.comunidad_autonoma, p.codigo_postal = "CN", "38700"
+    _income(u, "5000", date(2026, 2, 1))
+    _income(u, "5000", date(2026, 8, 1))
+    db.session.commit()
+    q1 = calculate("130", u.id, 2026, "1T", {"dificil_justificacion": "0"})
+    assert q1.box("04") == D("1000.00") and q1.inputs["ceuta_melilla"] == "0"
+    q3 = calculate("130", u.id, 2026, "3T", {"dificil_justificacion": "0"})
+    # 3T: 8 % de 10.000 = 800; ya se pagaron 1.000 en el 1T (al 20 %) → casilla 07 negativa, resultado 0
+    assert (q3.box("04"), q3.box("05"), q3.box("07"), q3.result) == (D("800.00"), D("1000.00"), D("-200.00"), D("0.00"))
+    assert any("La Palma" in w for w in q3.warnings)
+    # otro municipio canario, o 2027: tipo general
+    p.codigo_postal = "35001"
+    db.session.commit()
+    assert calculate("130", u.id, 2026, "3T", {"dificil_justificacion": "0"}).box("04") == D("2000.00")
+
+
+def test_short_let_vat_warning():
+    from types import SimpleNamespace
+
+    from app.rentals.rules import short_let_vat_warning
+
+    piso = SimpleNamespace(use="vivienda")
+
+    def lease(start, end, kind="turistico", vat="0"):
+        return SimpleNamespace(kind=kind, start_date=start, end_date=end, vat_rate=D(vat), tenant_name="Turista")
+
+    w = short_let_vat_warning(lease(date(2026, 12, 5), date(2026, 12, 12)), piso)
+    assert w and "10 %" in w and "7 noche" in w
+    assert short_let_vat_warning(lease(date(2026, 12, 5), date(2027, 1, 4)), piso)                 # 30 noches
+    assert short_let_vat_warning(lease(date(2026, 12, 5), date(2027, 1, 5)), piso) is None          # 31 noches
+    assert short_let_vat_warning(lease(date(2026, 11, 20), date(2026, 11, 27)), piso) is None       # antes del 1-12
+    assert short_let_vat_warning(lease(date(2026, 12, 5), date(2026, 12, 12), vat="10"), piso) is None
+    assert short_let_vat_warning(lease(date(2026, 12, 5), None, kind="vivienda"), piso) is None     # indefinido
+    assert short_let_vat_warning(lease(date(2026, 12, 5), date(2026, 12, 12), kind="local"),
+                                 SimpleNamespace(use="local")) is None
+
+
+def test_foral_deadlines_move_to_next_business_day():
+    from app.fiscal import foral
+
+    for territory in ("bizkaia", "gipuzkoa", "araba", "navarra"):
+        for d in foral.deadlines(territory, 2026) + foral.deadlines(territory, 2027):
+            assert d["fin"].weekday() < 5, (territory, d["modelo"], d["periodo"], d["fin"])
+
+
+def test_payroll_is_refused_for_years_without_parameters(app, user):
+    import pytest
+
+    from app.labor.service import FIRST_PAYROLL_YEAR, LaborError, generate_month
+
+    assert FIRST_PAYROLL_YEAR == 2026
+    with pytest.raises(LaborError):
+        generate_month(user.id, 2025, 6)
+
+
+def test_layout_year_note():
+    from app.fiscal.boe import layout_year_note
+
+    assert layout_year_note("190", 2026) is None
+    assert "diseño de registro de 2026" in layout_year_note("190", 2027)
+    assert layout_year_note("303", 2027) is None        # sin diseños por ejercicio
+
+
+def test_invoice_qr_keeps_quiet_zone_and_size():
+    """QR de 30 a 40 mm de lado con la zona de silencio de 4 módulos (ISO/IEC 18004)."""
+    from reportlab.lib.units import mm
+
+    from app.pdf import _qr_image
+
+    for url in ("https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=12345678Z&numserie=A1&fecha=01-01-2027&importe=1.00",
+                "https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345674&numserie=A2026-0001234567&fecha=31-12-2026&importe=123456.78"):
+        img = _qr_image(url)
+        side = img.drawWidth / mm
+        assert 34 <= side <= 46          # código de 31 mm más el margen

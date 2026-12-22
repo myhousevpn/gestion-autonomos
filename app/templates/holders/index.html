@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% from 'partials/_macros.html' import help_tip %}
+{% from "holders/_forma.html" import forma_options %}
+{% block title %}Mis sociedades{% endblock %}
+{% block page_title %}Mis sociedades{% endblock %}
+{% block content %}
+<div class="explain mb-4">
+  <h6><i class="bi bi-lightbulb"></i> Todo lo tuyo en una sola cuenta</h6>
+  <p>Añade tus sociedades (SL, SA, cooperativa…) y tus comunidades de bienes. Cada una lleva <strong>por separado</strong> sus facturas, gastos, modelos, inmuebles, inquilinos, personal y contabilidad, con su propio NIF. Cambia de una a otra en el menú de la izquierda: siempre verás con quién estás trabajando.</p>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl-4"><div class="card h-100 {{ 'border-primary' if titular.id == current_user.id }}"><div class="card-body d-flex flex-column">
+    <div class="d-flex justify-content-between gap-2"><h6 class="mb-1"><i class="bi bi-person"></i> {{ current_user.name }}</h6>{% if titular.id == current_user.id %}<span class="badge text-bg-primary align-self-start">En uso</span>{% endif %}</div>
+    <div class="small text-muted mb-3">Tú, como persona física{% if current_user.profile and current_user.profile.nif %} · {{ current_user.profile.nif }}{% endif %}</div>
+    {% if titular.id != current_user.id %}<form method="post" action="{{ url_for('holders.switch') }}" class="mt-auto"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="holder_id" value="{{ current_user.id }}"><button class="btn btn-sm btn-primary"><i class="bi bi-arrow-left-right"></i> Trabajar con esta</button></form>{% endif %}
+  </div></div></div>
+  {% for row in rows %}
+  <div class="col-md-6 col-xl-4"><div class="card h-100 {{ 'border-primary' if titular.id == row.h.id }} {{ 'opacity-75' if not row.h.is_active }}"><div class="card-body d-flex flex-column">
+    <div class="d-flex justify-content-between gap-2"><h6 class="mb-1"><i class="bi bi-{{ 'people' if row.p.is_atribucion else 'building' }}"></i> {{ holder_name(row.h) }}</h6>
+      {% if titular.id == row.h.id %}<span class="badge text-bg-primary align-self-start">En uso</span>{% elif not row.h.is_active %}<span class="badge text-bg-secondary align-self-start">Archivada</span>{% endif %}</div>
+    <div class="small text-muted">{{ todas.get(row.p.forma_juridica, 'Forma jurídica sin indicar') }} · {{ row.p.nif or 'sin NIF' }}</div>
+    {% if row.members %}<div class="small mt-2">{% for m in row.members if not m.end_date %}{{ m.name }} ({{ m.pct|num }} %){{ ' · ' if not loop.last }}{% endfor %}</div>{% endif %}
+    {% for w in row.warnings %}<div class="small text-warning-emphasis mt-2"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}
+    <div class="d-flex flex-wrap gap-2 mt-auto pt-3">
+      {% if row.h.is_active and titular.id != row.h.id %}<form method="post" action="{{ url_for('holders.switch') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="holder_id" value="{{ row.h.id }}"><button class="btn btn-sm btn-primary"><i class="bi bi-arrow-left-right"></i> Trabajar con esta</button></form>{% endif %}
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('holders.detail', hid=row.h.id) }}"><i class="bi bi-pencil"></i> Datos y {{ 'comuneros' if row.p.is_atribucion else 'socios' }}</a>
+    </div>
+  </div></div></div>
+  {% endfor %}
+</div>
+<form method="post" action="{{ url_for('holders.create') }}" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card-header fw-semibold"><i class="bi bi-plus-lg"></i> Añadir una sociedad o comunidad de bienes</div>
+  <div class="card-body row g-3 align-items-end">
+    <div class="col-md-6"><label class="form-label" for="name">Nombre o razón social *</label><input class="form-control" id="name" name="name" required maxlength="150" placeholder="Reformas Norte, S.L. · Hermanos Ruiz, C.B."></div>
+    <div class="col-md-6"><label class="form-label" for="forma">Forma jurídica * {{ help_tip('Una sociedad civil con objeto mercantil (comercio, industria, servicios) paga el Impuesto sobre Sociedades. Sin objeto mercantil (profesionales, agraria, forestal, minera) va en atribución de rentas, como la comunidad de bienes.') }}</label><select class="form-select" id="forma" name="forma" required><option value="">Elige…</option>{{ forma_options(formas, formas_atribucion) }}</select></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="nif">NIF</label><input class="form-control text-uppercase" id="nif" name="nif" maxlength="12" placeholder="B12345674"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="fc">Constitución</label><input type="date" class="form-control" id="fc" name="fecha_constitucion"></div>
+    <div class="col-md-4"><label class="form-label" for="ca">Comunidad autónoma</label><select class="form-select" id="ca" name="comunidad">{% for k, l in ccaa.items() %}<option value="{{ k }}" {{ 'selected' if current_user.profile and current_user.profile.comunidad_autonoma == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-2 d-grid"><button class="btn btn-primary">Añadir</button></div>
+  </div>
+</form>
+{% endblock %}

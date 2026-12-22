@@ -20,6 +20,28 @@ En la [instalación local](INSTALACION_LOCAL.md) Claude Desktop no usa este endp
 
 La extensión `local/dist/gestion-autonomos.mcpb` envuelve este servidor y añade la instalación desde la conversación (`comprobar_equipo`, `instalar_gestion_autonomos`, `progreso_instalacion`).
 
+## Conectar un cliente a la app en la nube
+
+Endpoint: `POST https://TU_USUARIO.pythonanywhere.com/mcp`. El token se crea en **Ajustes → Integración IA (MCP)** (lectura o lectura+escritura; revocable).
+
+**Claude Code**
+```bash
+claude mcp add --transport http --scope user gestion-autonomos https://TU_USUARIO.pythonanywhere.com/mcp \
+  --header "Authorization: Bearer ga_xxxxx"
+```
+**Claude Desktop** (puente stdio incluido, sin dependencias):
+```json
+{
+  "mcpServers": {
+    "gestion-autonomos": {
+      "command": "python3",
+      "args": ["/ruta/a/gestion-autonomos/mcp_stdio_bridge.py"],
+      "env": { "GA_MCP_URL": "https://TU_USUARIO.pythonanywhere.com/mcp", "GA_MCP_TOKEN": "ga_xxxxx" }
+    }
+  }
+}
+```
+
 ## Prueba rápida con curl
 
 ```bash
@@ -45,7 +67,7 @@ curl -s $URL -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 ## Todo sin abrir la web
 
-El MCP hace lo mismo que la web (ver la tabla del README). Ejemplos de conversación:
+El MCP hace lo mismo que la web (ver la [tabla de herramientas](#herramientas)). Ejemplos de conversación:
 
 - «Hazle un presupuesto a Acme (B12345674) de 40 horas de desarrollo a 45 € y el diseño por 1.800 €, válido 30 días, y pásamelo en PDF» → `guardar_presupuesto` + `descargar_presupuesto_pdf`.
 - «Acme ha aceptado el presupuesto de la web: factúralo ya» → `aceptar_presupuesto` con `emitir_factura=true`. La factura queda emitida y cuenta en el 303, el 130 y los libros.
@@ -94,13 +116,47 @@ El servidor es MCP estándar (Streamable HTTP, sin estado) con autenticación `A
 - «Véndele el curso online a este cliente particular de Lyon»: `estado_ventanilla_unica` (¿has pasado 10.000 €? ¿estás dado de alta?) y `crear_factura` con `operacion=oss` (y `pais_oss=FR` si el contacto no lo indica). Sin alta o con cliente empresa, la app lo rechaza y explica por qué.
 - «¿Tengo que presentar el 720? Tengo 60.000 € en N26 y 0,5 BTC en Kraken»: `guardar_bien_extranjero` para cada bien (con su `valoracion`: `valor`, `saldo_medio_4t` o, en criptomonedas, `unidades` y `valor_unitario`) y `listar_bienes_extranjero` con el ejercicio. `calcular_modelo` con `modelo=720` o `721` da el borrador.
 
+## Varias sociedades
+
+El token es de la cuenta (la persona). Cada herramienta de negocio admite `titular_id`, el id de `listar_titulares`:
+
+- Con un solo titular no hace falta indicarlo.
+- Con varios, las **escrituras lo exigen** (si falta, el error enumera los titulares) y las consultas sin él son de la persona. El resultado dice siempre de quién es (`titular`) y los enlaces abren la web en ese titular.
+- Un `titular_id` de otra cuenta o archivado se rechaza.
+
+Ejemplos: «Crea la CB que tengo con mi hermano al 50 %» → `crear_titular`; «sube un 3 % la renta del local de la CB desde enero» → `actualizar_renta_alquiler`; «¿qué inquilinos ha tenido el piso y qué pagaban?» → `historial_inmueble`; «¿cuánto me toca de la CB?» → `calcular_modelo` con `modelo=184`.
+
 ## Herramientas
 
-Ver la tabla del README. Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`, `accounting_tools.py`, `aeat_tools.py`, `labor_tools.py`, `foral_tools.py`, `territorial_tools.py`, `legal_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
+El MCP tiene **paridad completa con la web** (161 herramientas): todo lo que se hace en la app se puede hacer desde Claude, Grok o ChatGPT sin abrirla. Las ediciones son parciales (solo se envía lo que cambia) y usan exactamente las mismas validaciones que las pantallas. Las herramientas que borran o anulan llevan `destructiveHint` para que el cliente pida confirmación; las de escritura no aparecen con tokens de solo lectura.
+
+| Área | Herramientas |
+|---|---|
+| Situarse | `panel_inicio`, `perfil_fiscal`, `guardar_perfil_fiscal`✔ |
+| Clientes y proveedores | `listar_contactos`, `obtener_contacto`, `guardar_contacto`✔, `eliminar_contacto`✔ |
+| Presupuestos | `listar_presupuestos`, `obtener_presupuesto`, `guardar_presupuesto`✔, `marcar_presupuesto_enviado`✔, `aceptar_presupuesto`✔ (genera la factura y opcionalmente la emite), `facturar_presupuesto`✔, `rechazar_presupuesto`✔, `reabrir_presupuesto`✔, `duplicar_presupuesto`✔, `eliminar_presupuesto`✔, `descargar_presupuesto_pdf` |
+| Facturas | `listar_facturas` (filtro de cobro: pendientes, vencidas, cobradas), `obtener_factura`, `crear_factura`✔ (emitida o recibida, con líneas y fichero), `editar_factura`✔, `emitir_factura`✔, `marcar_factura_pagada`✔ (cobrada/pagada o pendiente), `duplicar_factura`✔, `rectificar_factura`✔, `anular_factura`✔, `eliminar_factura`✔, `descargar_factura_pdf`, `registrar_factura_recibida`✔ |
+| Documentos | `listar_documentos`, `descargar_documento`, `subir_documento`✔, `vincular_documento`✔, `eliminar_documento`✔ |
+| Modelos AEAT | `proximos_modelos`, `estado_presentaciones`, `calcular_modelo`, `info_modelo`, `descargar_fichero_modelo` (BOE oficial, PDF, CSV, JSON), `guardar_borrador_modelo`✔, `marcar_modelo_presentado`✔ (con justificante), `desmarcar_modelo_presentado`✔, `descargar_libros_registro`, `calendario_fiscal`, `ayuda_comunidad_autonoma` |
+| Cuadro de mando | `resumen_ingresos_gastos` (con los filtros del dashboard) |
+| Mis gastos | `guia_deducibilidad`, `registrar_gasto`✔, `registrar_gastos`✔, `clasificar_gasto`✔, `editar_gasto`✔, `eliminar_gasto`✔, `importar_facturas_a_gastos`✔, `listar_gastos`, `resumen_finanzas` |
+| Mis sociedades | `listar_titulares`, `crear_titular`✔, `editar_titular`✔, `eliminar_titular`✔, `guardar_miembro_titular`✔, `eliminar_miembro_titular`✔. Todas las demás admiten `titular_id` |
+| Inmuebles | `listar_inmuebles`, `obtener_inmueble`, `historial_inmueble`, `listar_inquilinos`, `obtener_inquilino`, `guardar_inquilino`✔, `eliminar_inquilino`✔, `actualizar_renta_alquiler`✔, `eliminar_actualizacion_renta`✔, `calcular_rendimiento_alquiler`, `guia_gastos_alquiler`, `guardar_inmueble`✔, `guardar_contrato_alquiler`✔, `generar_rentas_alquiler`✔, `registrar_ingreso_inmueble`✔, `editar_ingreso_inmueble`✔, `registrar_gasto_inmueble`✔, `editar_gasto_inmueble`✔, `guardar_pendiente_inmueble`✔, `eliminar_elemento_inmueble`✔ |
+| Seguridad Social | `seguridad_social` (cuotas, regularización y trámites), `guardar_datos_reta`✔, `generar_cuotas_ss`✔, `registrar_pago_seguridad_social`✔, `pagar_cuotas_vencidas_ss`✔, `editar_pago_ss`✔, `deshacer_pago_ss`✔, `eliminar_pago_ss`✔ |
+| Ajustes | `obtener_ajustes`, `guardar_datos_fiscales`✔, `guardar_serie`✔, `guardar_apariencia`✔ (color del PDF, pie y logo) |
+| Personal y nóminas | `resumen_personal`, `obtener_trabajador`, `guardar_trabajador`✔, `eliminar_trabajador`✔, `tipos_contrato_laboral`, `guardar_contrato_laboral`✔, `extinguir_contrato_laboral`✔ (simula el finiquito por defecto), `calcular_nominas`✔, `listar_nominas`, `obtener_nomina`, `ajustar_nomina`✔, `cambiar_estado_nomina`✔, `eliminar_nomina`✔, `simular_nomina`, `calcular_retencion_irpf`, `seguros_sociales_trabajadores`, `registrar_pago_seguros_sociales`✔, `fichar_jornada`✔, `resumen_jornada`, `anular_fichaje`✔, `certificado_retenciones`, `tramites_laborales`, `descargar_nomina_pdf`, `descargar_contrato_laboral_pdf`, `descargar_finiquito_pdf`, `descargar_certificado_retenciones_pdf` |
+| Hacienda Foral | `resumen_foral`, `plazos_forales`, `configurar_territorio`✔, `listar_ticketbai`, `enviar_ticketbai`✔ (exige `usuario_ha_confirmado`) |
+| Canarias, Ceuta, Melilla, OSS y extranjero | `impuesto_indirecto`, `estado_ventanilla_unica`, `listar_bienes_extranjero`, `guardar_bien_extranjero`✔, `eliminar_bien_extranjero`✔ (`crear_factura` admite `impuesto` y `pais_oss`; `calcular_modelo` calcula 420, 425, IPSI, 369, 720 y 721) |
+| Fuentes oficiales | `fuentes_oficiales` |
+| Verifactu | `estado_verifactu`, `obtener_registro_verifactu` (con XML), `activar_verifactu`✔ (exige `confirmacion="ACTIVAR"`), `enviar_verifactu`✔ |
+
+✔ = escritura. **Quedan fuera a propósito** (solo en la web): inicio de sesión, 2FA, contraseña, creación y revocación de tokens MCP, gestión de usuarios (admin) y la exportación completa de datos. Así, un token MCP robado no puede crear otros tokens, desactivar el 2FA ni sacar toda la base de datos de golpe.
+
+Los esquemas JSON completos los devuelve `tools/list`; el código está en `app/mcp/` (`tools.py`, `billing_tools.py`, `office_tools.py`, `finance_tools.py`, `rental_tools.py`, `bio_tools.py`, `accounting_tools.py`, `aeat_tools.py`, `labor_tools.py`, `foral_tools.py`, `territorial_tools.py`, `legal_tools.py`, `holder_tools.py`). Cada resultado se entrega como texto JSON y como `structuredContent`. Las anotaciones `readOnlyHint` y `destructiveHint` indican al cliente qué herramientas leen y cuáles borran o anulan.
 
 ## Añadir una herramienta
 
 1. Si la pantalla tiene lógica propia, sácala a una función de servicio (como `apply_series`, `export_model`, `set_paid`) y llámala desde la ruta y desde la herramienta: una sola fuente de verdad.
-2. Escribe `def mi_herramienta(user, args) -> dict` (lanza `ToolError` o el error de negocio del módulo para errores visibles al modelo).
+2. Escribe `def mi_herramienta(user, args) -> dict`: `user` ya es el titular elegido y `titular_id` se añade solo al esquema (lanza `ToolError` o el error de negocio del módulo para errores visibles al modelo).
 3. Regístrala con `_reg(Tool(nombre, título, descripción, json_schema, función, write=..., destructive=...))`.
 4. Añade un test en `tests/test_mcp_parity.py`.

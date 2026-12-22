@@ -12,7 +12,7 @@ from app.invoices.services import InvoiceError, issue, legal_checks
 from app.models import Contact, Invoice, InvoiceLine, InvoiceSeries, User
 from app.security import decrypt_secret
 
-from .conftest import login, make_user
+from .conftest import admin_confirm, login, make_user
 
 
 def _draft(user, contact=None, kind="nacional", itype="F1", price="100", legal=None):
@@ -196,6 +196,7 @@ def test_admin_cannot_delete_user_with_invoices(client, app):
     issue(_draft(other, c))
     db.session.commit()
     login(client, admin, app)
+    admin_confirm(client, admin)
     client.post(f"/admin/usuarios/{other.id}/eliminar")
     assert db.session.get(User, other.id) is not None
     empty = make_user("empty@x.es")

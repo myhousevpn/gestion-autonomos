@@ -11,6 +11,7 @@
   <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
   <meta name="theme-color" content="#1a1a1a">
+  {% if current_user.is_authenticated and titular %}<meta name="titular" content="{{ titular.id }}">{% endif %}
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.ico') }}" sizes="48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
@@ -37,6 +38,16 @@
       <span class="brand-name text-truncate">{{ app_name }}</span>
       <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Cerrar"></button>
     </div>
+    {% if titulares|length > 1 %}
+    <form method="post" action="{{ url_for('holders.switch') }}" class="holder-switch px-3 pb-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="small mb-1" for="holderSwitch">Trabajas con</label>
+      <select class="form-select form-select-sm" id="holderSwitch" name="holder_id" data-autosubmit>
+        {% for t in titulares %}<option value="{{ t.id }}" {{ 'selected' if titular.id == t.id }}>{{ holder_name(t) }}{{ ' (yo)' if not t.is_entity }}</option>{% endfor %}
+      </select>
+      <noscript><button class="btn btn-sm btn-outline-light w-100 mt-1">Cambiar</button></noscript>
+    </form>
+    {% endif %}
     <nav class="nav flex-column sidebar-nav">
       {{ nav('main.index', 'house', 'Inicio') }}
       <div class="nav-section">Facturación</div>
@@ -47,7 +58,8 @@
       {% if brand and brand.verifactu_enabled and territorio_fiscal == 'comun' %}{{ nav('verifactu.index', 'shield-check', 'Verifactu', 'verifactu.') }}{% endif %}
       <div class="nav-section">Finanzas</div>
       {{ nav('finance.index', 'wallet2', 'Mis gastos', 'finance.') }}
-      {{ nav('rentals.index', 'buildings', 'Inmuebles en alquiler', 'rentals.') }}
+      <a class="nav-link {{ 'active' if ep.startswith('rentals.') and not ep.startswith('rentals.tenant') }}" href="{{ url_for('rentals.index') }}"><i class="bi bi-buildings"></i><span>Inmuebles en alquiler</span></a>
+      {{ nav('rentals.tenants', 'person-lines-fill', 'Inquilinos', 'rentals.tenant') }}
       {{ nav('labor.index', 'person-badge', 'Personal y nóminas', 'labor.') }}
       {{ nav('accounting.index', 'journal-bookmark', 'Contabilidad', 'accounting.') }}
       <div class="nav-section">Hacienda y Seguridad Social</div>
@@ -64,6 +76,7 @@
       <div class="nav-section">Análisis</div>
       {{ nav('dashboard.index', 'bar-chart-line', 'Dashboards', 'dashboard.') }}
       <div class="nav-section">Cuenta</div>
+      {{ nav('holders.index', 'building', 'Mis sociedades', 'holders.') }}
       {{ nav('settings.index', 'gear', 'Ajustes', 'settings.') }}
       {% if current_user.is_admin %}{{ nav('admin.users', 'person-gear', 'Usuarios', 'admin.') }}{% endif %}
     </nav>
@@ -82,7 +95,7 @@
       <button class="btn btn-light d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Abrir menú">
         <i class="bi bi-list fs-5"></i>
       </button>
-      <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+      <div class="topbar-title">{% block page_title %}{% endblock %}{% if titular and titular.is_entity %}<div class="topbar-holder text-truncate"><i class="bi bi-building"></i> {{ holder_name(titular) }}</div>{% endif %}</div>
       <div class="ms-auto d-flex flex-wrap gap-2 align-items-center justify-content-end topbar-actions">
         {% block page_actions %}{% endblock %}
       </div>

@@ -19,30 +19,39 @@
   <div class="card-header fw-semibold"><i class="bi bi-person"></i> Quién eres</div>
   <div class="card-body row g-3">
     <div class="col-12">
-      {% for k, l in situaciones.items() %}
+      {% for k, l in situaciones.items() if not es_entidad or k in ('empresa', 'atribucion') %}
       <div class="form-check"><input class="form-check-input" type="radio" name="situacion" id="sit_{{ k }}" value="{{ k }}" {{ 'checked' if p.situacion == k }}><label class="form-check-label" for="sit_{{ k }}">{{ l }}</label></div>
       {% endfor %}
     </div>
     <div class="col-md-6" data-show="no_autonomo"><label class="form-label" for="lab">Situación</label><select class="form-select" id="lab" name="situacion_laboral"><option value="">—</option>{% for k, l in laborales.items() %}<option value="{{ k }}" {{ 'selected' if p.situacion_laboral == k }}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-md-6"><label class="form-label" for="ccaa">Comunidad autónoma (domicilio fiscal)</label><select class="form-select" id="ccaa" name="comunidad_autonoma">{% for k, l in ccaa.items() %}<option value="{{ k }}" {{ 'selected' if p.comunidad_autonoma == k }}>{{ l }}</option>{% endfor %}</select>
       <div class="form-text">¿País Vasco o Navarra? Al guardar se activa tu Hacienda Foral (TicketBAI en el País Vasco). <a href="{{ url_for('ticketbai.index') }}">Elegir territorio</a>. En Canarias facturas con IGIC y en Ceuta y Melilla con IPSI.</div></div>
-    <div class="col-md-6" id="igicBox" data-show="autonomo,empresa"><label class="form-label" for="igic">Régimen del IGIC (Canarias) {{ help_tip('Pequeño empresario o profesional (REPEP): personas físicas con un volumen de operaciones del año anterior de hasta 50.000 €. Facturas sin IGIC con la mención «Exención franquicia fiscal», no presentas el 420 y en enero presentas el 425. Se elige con el modelo 400 de la ATC.') }}</label>
+    <div class="col-md-6" id="igicBox" data-show="autonomo,empresa,atribucion"><label class="form-label" for="igic">Régimen del IGIC (Canarias) {{ help_tip('Pequeño empresario o profesional (REPEP): personas físicas con un volumen de operaciones del año anterior de hasta 50.000 €. Facturas sin IGIC con la mención «Exención franquicia fiscal», no presentas el 420 y en enero presentas el 425. Se elige con el modelo 400 de la ATC.') }}</label>
       <select class="form-select" id="igic" name="igic_regimen">{% for k, l in [('general', 'Régimen general (repercuto IGIC, modelo 420)'), ('repep', 'Pequeño empresario o profesional (sin IGIC)')] %}<option value="{{ k }}" {{ 'selected' if (p.igic_regimen or 'general') == k }}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-12"><label class="form-label" for="bio">Breve bio {{ help_tip('Unas líneas sobre ti y lo que haces. Tu asistente de IA la usa para clasificar mejor tus gastos.') }}</label>
       <textarea class="form-control" id="bio" name="bio" rows="3" maxlength="4000" placeholder="Ej.: Diseñadora gráfica freelance en Valencia. Trabajo desde casa para agencias españolas y algún cliente de Alemania. Alquilo un piso heredado.">{{ p.bio or '' }}</textarea></div>
-    <div class="col-12" data-show="autonomo,no_autonomo"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tca" name="trabaja_por_cuenta_ajena" {{ 'checked' if p.trabaja_por_cuenta_ajena }}><label class="form-check-label" for="tca">Además trabajo por cuenta ajena (tengo nómina)</label></div></div>
+    <div class="col-12" data-show="autonomo,no_autonomo,comunero"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="tca" name="trabaja_por_cuenta_ajena" {{ 'checked' if p.trabaja_por_cuenta_ajena }}><label class="form-check-label" for="tca">Además trabajo por cuenta ajena (tengo nómina)</label></div></div>
   </div>
 
-  <div data-show="autonomo,empresa">
-  <div class="card-header fw-semibold border-top"><i class="bi bi-briefcase"></i> <span data-show="autonomo">Tu actividad</span><span data-show="empresa">La actividad de la sociedad</span></div>
+  <div data-show="autonomo,empresa,atribucion,comunero">
+  <div class="card-header fw-semibold border-top"><i class="bi bi-briefcase"></i> <span data-show="autonomo,comunero">Tu actividad</span><span data-show="empresa">La actividad de la sociedad</span><span data-show="atribucion">La actividad de la comunidad</span></div>
   <div class="card-body row g-3">
     <div class="col-md-8"><label class="form-label" for="act">¿A qué se dedica?</label><input class="form-control" id="act" name="actividad" value="{{ p.actividad or '' }}" maxlength="255" placeholder="Diseño gráfico, fisioterapia, reformas, tienda de ropa, software…"></div>
     <div class="col-6 col-md-4"><label class="form-label" for="iae">Epígrafe IAE {{ help_tip('El que figura en el 036 (p. ej. 844 publicidad, 399 otros profesionales, 843.9 consultoría).') }}</label><input class="form-control" id="iae" name="epigrafe_iae" value="{{ p.epigrafe_iae or '' }}"></div>
-    <div class="col-6 col-md-4" data-show="autonomo"><label class="form-label" for="fa">Fecha de alta</label><input type="date" class="form-control" id="fa" name="fecha_alta" value="{{ p.fecha_alta or '' }}"></div>
-    <div class="col-md-8" data-show="autonomo"><label class="form-label" for="tipo">Tipo de actividad</label><select class="form-select" id="tipo" name="tipo_actividad">{% for k, v in tipos.items() %}<option value="{{ k }}" {{ 'selected' if p.tipo_actividad == k }} data-help="{{ v[1] }}">{{ v[0] }}</option>{% endfor %}</select><div class="form-text" id="tipoHelp"></div></div>
-    <div class="col-md-6" data-show="autonomo"><label class="form-label" for="cli">¿A quién facturas?</label><select class="form-select" id="cli" name="clientes">{% for k, l in clientes.items() %}<option value="{{ k }}" {{ 'selected' if p.clientes == k }}>{{ l }}</option>{% endfor %}</select></div>
-    <div class="col-md-6" data-show="autonomo"><label class="form-label" for="irpf">Cómo calculas el IRPF</label><select class="form-select" id="irpf" name="regimen_irpf">{% for k, l in [('directa_simplificada','Estimación directa simplificada (la más habitual)'),('directa_normal','Estimación directa normal'),('modulos','Módulos (estimación objetiva)')] %}<option value="{{ k }}" {{ 'selected' if p.regimen_irpf == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-4" data-show="autonomo,comunero"><label class="form-label" for="fa">Fecha de alta</label><input type="date" class="form-control" id="fa" name="fecha_alta" value="{{ p.fecha_alta or '' }}"></div>
+    <div class="col-md-8" data-show="autonomo,atribucion,comunero"><label class="form-label" for="tipo">Tipo de actividad</label><select class="form-select" id="tipo" name="tipo_actividad">{% for k, v in tipos.items() %}<option value="{{ k }}" {{ 'selected' if p.tipo_actividad == k }} data-help="{{ v[1] }}">{{ v[0] }}</option>{% endfor %}</select><div class="form-text" id="tipoHelp"></div></div>
+    <div class="col-md-6" data-show="autonomo,atribucion,comunero"><label class="form-label" for="cli">¿A quién facturas?</label><select class="form-select" id="cli" name="clientes">{% for k, l in clientes.items() %}<option value="{{ k }}" {{ 'selected' if p.clientes == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-6" data-show="autonomo,atribucion,comunero"><label class="form-label" for="irpf">Cómo se calcula el IRPF</label><select class="form-select" id="irpf" name="regimen_irpf">{% for k, l in [('directa_simplificada','Estimación directa simplificada (la más habitual)'),('directa_normal','Estimación directa normal'),('modulos','Módulos (estimación objetiva)')] %}<option value="{{ k }}" {{ 'selected' if p.regimen_irpf == k }}>{{ l }}</option>{% endfor %}</select></div>
     <div class="col-md-6"><label class="form-label" for="incn">Cifra de negocios del último ejercicio cerrado (€) {{ help_tip('Ventas y servicios sin IVA. Empresa: decide el tipo del Impuesto sobre Sociedades (microempresa < 1 M€, reducida dimensión < 10 M€). Autónomo: pon la de tu última Renta presentada (para los pagos de 2027, la del ejercicio 2025); desde 2027 decide si el 130 es del 19 % (< 250.000 €) o si no lo presentas (< 85.000 €).') }}</label><input class="form-control" id="incn" name="cifra_negocios_anterior" inputmode="decimal" value="{{ p.cifra_negocios_anterior if p.cifra_negocios_anterior is not none else '' }}" placeholder="Ej.: 180000"></div>
+  </div>
+  </div>
+
+  <div data-show="atribucion">
+  <div class="card-header fw-semibold border-top"><i class="bi bi-people"></i> La entidad</div>
+  <div class="card-body row g-3">
+    <div class="col-md-7"><label class="form-label" for="fja">Forma jurídica</label><select class="form-select" id="fja" name="forma_juridica"><option value="">—</option>{% for k, l in formas_atribucion.items() %}<option value="{{ k }}" {{ 'selected' if p.forma_juridica == k }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-md-5"><label class="form-label" for="fca">Fecha de constitución</label><input type="date" class="form-control" id="fca" name="fecha_constitucion" value="{{ p.fecha_constitucion or '' }}"></div>
+    <div class="col-12 small">{% if es_entidad %}Los comuneros y sus porcentajes se llevan en <a href="{{ url_for('holders.detail', hid=titular.id) }}">Mis sociedades</a>.{% else %}Si tú eres un comunero y además tienes tu propia actividad, añade la comunidad en <a href="{{ url_for('holders.index') }}">Mis sociedades</a> y deja aquí lo tuyo.{% endif %}</div>
   </div>
   </div>
 
@@ -59,23 +68,23 @@
   </div>
   </div>
 
-  <div data-show="autonomo,empresa">
+  <div data-show="autonomo,empresa,atribucion,comunero">
   <div class="card-header fw-semibold border-top"><i class="bi bi-ui-checks"></i> Responde sí o no</div>
   <div class="card-body">
     {% for f, label, tip, show in [
       ('nuevo_autonomo', 'Me di de alta este año o en los dos anteriores', 'Puedes aplicar una retención del 7 % en vez del 15 % en tus facturas a empresas.', 'autonomo'),
-      ('retenciones_70', 'El año pasado, al menos el 70 % de mis ingresos llevó retención de IRPF', 'Si eres profesional o agrario y lo cumples, no presentas el modelo 130.', 'autonomo'),
-      ('renta_anterior_a_devolver', 'Mi última Renta salió a devolver al menos lo que pagué en los 130', 'Desde 2027, con menos de 85.000 € de cifra de negocios, no presentas el 130 (RDL 43/2026).', 'autonomo'),
+      ('retenciones_70', 'El año pasado, al menos el 70 % de mis ingresos llevó retención de IRPF', 'Si eres profesional o agrario y lo cumples, no presentas el modelo 130.', 'autonomo,comunero'),
+      ('renta_anterior_a_devolver', 'Mi última Renta salió a devolver al menos lo que pagué en los 130', 'Desde 2027, con menos de 85.000 € de cifra de negocios, no presentas el 130 (RDL 43/2026).', 'autonomo,comunero'),
       ('cuota_200_positiva', 'El último Impuesto sobre Sociedades salió con cuota a pagar (antes de pagos fraccionados)', 'Con la modalidad de cuota, solo entonces hay pagos fraccionados (202).', 'empresa'),
-      ('actividad_exenta', 'La actividad está exenta de IVA (sanidad, educación reglada, seguros, finanzas…)', 'Art. 20 de la Ley del IVA: no se repercute IVA en las facturas.', 'autonomo,empresa'),
-      ('tiene_empleados', 'Hay trabajadores contratados', 'Se retiene IRPF de sus nóminas: modelos 111 y 190.', 'autonomo,empresa'),
+      ('actividad_exenta', 'La actividad está exenta de IVA (sanidad, educación reglada, seguros, finanzas…)', 'Art. 20 de la Ley del IVA: no se repercute IVA en las facturas.', 'autonomo,empresa,atribucion'),
+      ('tiene_empleados', 'Hay trabajadores contratados', 'Se retiene IRPF de sus nóminas: modelos 111 y 190.', 'autonomo,empresa,atribucion'),
       ('paga_administrador', 'La sociedad retribuye al administrador por su cargo', 'Retención del 35 % (19 % si la cifra de negocios fue inferior a 100.000 €): modelos 111 y 190.', 'empresa'),
-      ('paga_profesionales', 'Pago facturas de profesionales que llevan retención (gestor, abogado, freelance…)', 'Esas retenciones se ingresan en los modelos 111 y 190.', 'autonomo,empresa'),
-      ('alquila_local', 'Alquilo un local u oficina para la actividad', 'Se retiene el 19 % del alquiler: modelos 115 y 180.', 'autonomo,empresa'),
+      ('paga_profesionales', 'Pago facturas de profesionales que llevan retención (gestor, abogado, freelance…)', 'Esas retenciones se ingresan en los modelos 111 y 190.', 'autonomo,empresa,atribucion'),
+      ('alquila_local', 'Alquilo un local u oficina para la actividad', 'Se retiene el 19 % del alquiler: modelos 115 y 180.', 'autonomo,empresa,atribucion'),
       ('reparte_dividendos', 'La sociedad reparte dividendos o paga intereses a socios o prestamistas', 'Retención del 19 %: modelos 123 y 193.', 'empresa'),
-      ('operaciones_ue', 'Vendo o compro a empresas de otros países de la UE', 'Alta en el ROI y modelo 349.', 'autonomo,empresa'),
-      ('operaciones_fuera_ue', 'Vendo o compro fuera de la UE', 'Exportaciones, importaciones o servicios internacionales.', 'autonomo,empresa'),
-      ('operaciones_347', 'Algún cliente o proveedor supera 3.005,06 € al año (IVA incluido)', 'Modelo 347 en febrero.', 'autonomo,empresa'),
+      ('operaciones_ue', 'Vendo o compro a empresas de otros países de la UE', 'Alta en el ROI y modelo 349.', 'autonomo,empresa,atribucion'),
+      ('operaciones_fuera_ue', 'Vendo o compro fuera de la UE', 'Exportaciones, importaciones o servicios internacionales.', 'autonomo,empresa,atribucion'),
+      ('operaciones_347', 'Algún cliente o proveedor supera 3.005,06 € al año (IVA incluido)', 'Modelo 347 en febrero.', 'autonomo,empresa,atribucion'),
       ('operaciones_vinculadas', 'Operaciones con socios, administradores o el grupo de más de 250.000 € con una misma persona o entidad', 'Modelo 232 en noviembre (también operaciones específicas de más de 100.000 €).', 'empresa'),
       ('entidad_patrimonial', 'Más de la mitad del activo son inmuebles o participaciones no afectos a la actividad', 'Entidad patrimonial (art. 5.2 LIS): sin tipos de microempresa ni de reducida dimensión.', 'empresa'),
       ('ejercicio_no_natural', 'El ejercicio social no coincide con el año natural', 'Cambian los plazos del 200 y la base de los pagos fraccionados.', 'empresa')] %}
@@ -83,7 +92,7 @@
     {% endfor %}
   </div>
   </div>
-  <div data-show="autonomo,empresa">
+  <div data-show="autonomo,empresa,atribucion">
   <div class="card-header fw-semibold border-top"><i class="bi bi-globe-europe-africa"></i> Ventas a particulares de otros países de la UE</div>
   <div class="card-body row g-2">
     <div class="col-12 small text-muted">Ventas a distancia de productos y servicios electrónicos (descargas, SaaS, streaming…) a particulares de otros países de la UE: hasta 10.000 € al año llevan IVA español; por encima, el IVA del país del cliente con la ventanilla única (modelo 369). La app suma tus facturas y te avisa.</div>
@@ -131,6 +140,8 @@
   function sync() {
     const v = (document.querySelector('input[name=situacion]:checked') || {}).value || 'autonomo';
     document.querySelectorAll('[data-show]').forEach(el => el.classList.toggle('d-none', !el.dataset.show.split(',').includes(v)));
+    // Los campos de otra situación no se envían (hay dos bloques con la forma jurídica: sociedad y comunidad)
+    document.querySelectorAll('[name=forma_juridica], [name=fecha_constitucion]').forEach(el => { el.disabled = !!el.closest('.d-none'); });
   }
   function help() { tipoHelp.textContent = tipo.selectedOptions[0].dataset.help || ''; }
   const ccaa = document.getElementById('ccaa'), igic = document.getElementById('igicBox');

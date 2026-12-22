@@ -49,12 +49,18 @@ def _p(text, style):
     return Paragraph(escape(str(text or "")).replace("\n", "<br/>"), style)
 
 
-def _qr_image(data: str, size_mm: float = 32) -> Image:
-    img = qrcode.make(data, box_size=6, border=1)
+def _qr_image(data: str, code_mm: float = 31) -> Image:
+    """QR tributario: el código mide ``code_mm`` de lado (la norma pide entre 30 y 40 mm, tanto en Verifactu como
+    en TicketBAI), con corrección de errores de nivel M y la zona de silencio de 4 módulos de la ISO/IEC 18004."""
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=8, border=4)
+    qr.add_data(data)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     buf.seek(0)
-    return Image(buf, width=size_mm * mm, height=size_mm * mm)
+    side = code_mm * (qr.modules_count + 2 * qr.border) / qr.modules_count
+    return Image(buf, width=side * mm, height=side * mm)
 
 
 def _logo(path: Path | None, max_h=22 * mm, max_w=60 * mm):
@@ -248,14 +254,14 @@ def invoice_pdf(inv, profile, settings, logo_path: Path | None = None) -> bytes:
                       _p("QR de la preproducción de la AEAT. Documento sin validez como factura verificable.", st["s"])]
         qr_block = Table([[[_p("QR tributario:", st["s"]), _qr_image(alta.qr_url)],
                            legend + [_p(f"Huella: {alta.hash[:16]}…", st["s"])]]],
-                         colWidths=[40 * mm, 138 * mm])
+                         colWidths=[46 * mm, 132 * mm])
         qr_block.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
         story = [qr_block, Spacer(1, 2 * mm)] + story  # QR al principio, como recomienda la AEAT
 
     # TicketBAI (País Vasco): QR de 30-40 mm con el identificador TBAI debajo
     tbai = next((r for r in getattr(inv, "ticketbai_records", []) if r.record_type == "alta" and r.qr_url), None)
     if tbai:
-        qr_block = Table([[[_qr_image(tbai.qr_url, 32), _p(tbai.tbai_id, st["s"])],
+        qr_block = Table([[[_qr_image(tbai.qr_url), _p(tbai.tbai_id, st["s"])],
                            [_p("TicketBAI", st["b"]),
                             _p("Factura registrada en el sistema TicketBAI de la Hacienda Foral", st["s"])]]],
                          colWidths=[60 * mm, 118 * mm])

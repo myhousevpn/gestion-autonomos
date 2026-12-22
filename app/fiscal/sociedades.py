@@ -65,6 +65,14 @@ FORMAS_JURIDICAS = {
     "sociedad_civil": "Sociedad civil con objeto mercantil",
     "otra": "Otra entidad (asociación con actividad, fundación…)",
 }
+# Entidades en régimen de atribución de rentas (arts. 8.3 y 87 LIRPF; art. 6 LIS): no pagan Impuesto sobre Sociedades
+FORMAS_ATRIBUCION = {
+    "comunidad_bienes": "Comunidad de bienes (CB)",
+    "sociedad_civil_simple": "Sociedad civil sin objeto mercantil (profesionales, agraria…)",
+    "herencia_yacente": "Herencia yacente",
+    "otra_atribucion": "Otra entidad sin personalidad jurídica (comunidad de propietarios…)",
+}
+FORMAS = {**FORMAS_JURIDICAS, **FORMAS_ATRIBUCION}
 MODALIDADES_202 = {"cuota": "Sobre la cuota del último ejercicio (art. 40.2 LIS, 18 %)",
                    "base": "Sobre la base imponible del año en curso (art. 40.3 LIS)"}
 

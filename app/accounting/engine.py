@@ -19,11 +19,13 @@ Criterios contables (PGC de pymes, 5.ª parte, definiciones y relaciones contabl
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
 from ..extensions import db
 from ..models import (AccountingYear, Contact, Invoice, JournalEntry, JournalLine, LedgerAccount, TaxFiling, utcnow,
@@ -103,15 +105,30 @@ def delete_account(user_id: int, code) -> None:
     db.session.delete(acc)
 
 
+# Durante una sincronización se consultan miles de veces las mismas dos cosas (¿está cerrado el ejercicio?, ¿existe
+# la subcuenta de este contacto?). Se cargan una vez al empezar y se consultan en memoria: con 400 facturas, las
+# pantallas de contabilidad pasaban de 1.300 consultas. Solo vale mientras dura sync() (ContextVar por petición).
+_SYNC_CACHE: ContextVar[dict | None] = ContextVar("accounting_sync_cache", default=None)
+
+
+def _sync_cache(user_id: int) -> dict | None:
+    cache = _SYNC_CACHE.get()
+    return cache if cache is not None and cache["user_id"] == user_id else None
+
+
 def contact_account(user_id: int, base: str, contact: Contact | None, name_hint: str | None = None) -> str:
     """Subcuenta del cliente o proveedor (p. ej. 43000012) o la cuenta general si no hay contacto."""
     if not contact:
         return base
     code = f"{base}{contact.id:05d}"
-    acc = LedgerAccount.query.filter_by(user_id=user_id, code=code).first()
+    cache = _sync_cache(user_id)
+    acc = cache["accounts"].get(code) if cache else LedgerAccount.query.filter_by(user_id=user_id, code=code).first()
     name = (contact.name or name_hint or "Contacto")[:120]
     if not acc:
-        db.session.add(LedgerAccount(user_id=user_id, code=code, name=name, contact_id=contact.id))
+        acc = LedgerAccount(user_id=user_id, code=code, name=name, contact_id=contact.id)
+        db.session.add(acc)
+        if cache:
+            cache["accounts"][code] = acc
     elif acc.name != name:
         acc.name = name
     return code
@@ -130,6 +147,9 @@ def year_row(user_id: int, year: int) -> AccountingYear:
 
 
 def is_closed(user_id: int, year: int) -> bool:
+    cache = _sync_cache(user_id)
+    if cache:
+        return year in cache["closed"]
     row = AccountingYear.query.filter_by(user_id=user_id, year=year).first()
     return bool(row and row.status == "cerrado")
 
@@ -444,6 +464,18 @@ def _fingerprint_lines(lines: list[Line], when, concept):
 
 def sync(user_id: int, year: int | None = None) -> SyncReport:
     """Crea, actualiza o borra los asientos automáticos de facturas, cobros/pagos y pagos de modelos."""
+    token = _SYNC_CACHE.set({
+        "user_id": user_id,
+        "closed": {r.year for r in AccountingYear.query.filter_by(user_id=user_id, status="cerrado").all()},
+        "accounts": {a.code: a for a in LedgerAccount.query.filter_by(user_id=user_id).all()},
+    })
+    try:
+        return _sync(user_id, year)
+    finally:
+        _SYNC_CACHE.reset(token)
+
+
+def _sync(user_id: int, year: int | None) -> SyncReport:
     rep = SyncReport()
     profile = _profile(user_id)
     q = JournalEntry.query.filter(JournalEntry.user_id == user_id, JournalEntry.source.isnot(None),
@@ -452,7 +484,7 @@ def sync(user_id: int, year: int | None = None) -> SyncReport:
         q = q.filter(JournalEntry.year == year)
     existing = {e.source: e for e in q.all()}
 
-    invs = Invoice.query.filter(Invoice.user_id == user_id)
+    invs = Invoice.query.filter(Invoice.user_id == user_id).options(selectinload(Invoice.contact))
     if year:
         invs = invs.filter(func.coalesce(Invoice.operation_date, Invoice.issue_date).between(date(year - 1, 1, 1),
                                                                                               date(year, 12, 31))

@@ -4,7 +4,8 @@
   n.º 207, de 20-10-2025): general 7 % (art. 32.1), cero (art. 33), 1 % (art. 33 bis), superreducido 3 % (art. 34),
   reducido 5 % (art. 35), incrementados 9,5 % (arts. 39-41) y 15 % (art. 36) y especial 20 % (art. 37). Régimen
   especial del pequeño empresario o profesional (REPEP, arts. 89-91): personas físicas con volumen de operaciones del
-  año anterior ≤ 50.000 € (desde 2026); facturan sin IGIC con la mención «Exención franquicia fiscal» y no presentan
+  año anterior ≤ 50.000 € (de forma extraordinaria desde el 1-7-2026 y con carácter general desde 2027; antes,
+  30.000 €); facturan sin IGIC con la mención «Exención franquicia fiscal» y no presentan
   el 420, sí el resumen anual 425 (Agencia Tributaria Canaria).
 * **IPSI** (Ceuta y Melilla). Ley 8/1991: tipos entre el 0,5 % y el 10 % fijados por la ordenanza de cada ciudad;
   las prestaciones de servicios tributan con carácter general al 4 % (Ceuta: art. 33.Dos de su ordenanza, BOCCE

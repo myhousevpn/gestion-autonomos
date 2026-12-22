@@ -11,18 +11,21 @@
 #       actualizaciones, arranca la web y lanza los avisos de plazos) y el MCP en Claude Desktop.
 #    5. Abre el navegador para que crees tu cuenta. Después, en Claude Desktop: «Empieza con Gestión Autónomos».
 #
-#  CÓMO SE USA (PowerShell, sin permisos de administrador):
-#    powershell -ExecutionPolicy Bypass -File instalar.ps1
+#  CÓMO SE USA: copia y pega esta línea en PowerShell (sin permisos de administrador)
+#    irm https://raw.githubusercontent.com/myhousevpn/gestion-autonomos/main/local/instalar.ps1 -OutFile "$env:TEMP\instalar-ga.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\instalar-ga.ps1"
+#  Desde una copia del repositorio: powershell -ExecutionPolicy Bypass -File local\instalar.ps1
 #  o lo lanza la extensión de Claude Desktop (local\claude-extension), sin preguntas.
 #
-#  VARIABLES (opcionales): GA_DIR, GA_GITHUB_TOKEN, GA_RAMA, GA_PUERTO, GA_DIAS_AVISO, GA_DESDE_EXTENSION,
+#  VARIABLES (opcionales): GA_DIR, GA_REPO_URL, GA_GITHUB_TOKEN (solo con un repositorio privado), GA_RAMA, GA_PUERTO, GA_DIAS_AVISO, GA_DESDE_EXTENSION,
 #  GA_NO_INTERACTIVO, GA_NO_ABRIR, GA_NOMBRE, GA_EMAIL (las mismas que instalar.sh).
 #  Se puede volver a ejecutar: actualiza y repara sin tocar tus datos (instance\ y .env).
+#  Software libre «tal cual», sin garantías (LICENSE). Lee el descargo de responsabilidad del README.
 #  Compatible con Windows PowerShell 5.1 (el que trae Windows). Guardado en UTF-8 con BOM.
 # =============================================================================
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }   # sin consola (desde la extensión) no hay que
+$env:PYTHONIOENCODING = 'utf-8'   # si no, los acentos de lo que escribe Python llegan mal al registro
 # Windows PowerShell 5.1 puede usar TLS 1.0 por defecto: GitHub y astral.sh exigen TLS 1.2
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 
@@ -87,6 +90,8 @@ function Ejecutar($exe, [string[]]$argumentos) {
 }
 
 Escribir "=== Instalación $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') en $GaDir ==="
+Escribir "Úsala bajo tu responsabilidad: se ofrece «tal cual», sin garantías, y no sustituye a un asesor fiscal."
+Escribir 'Descargo completo: https://github.com/myhousevpn/gestion-autonomos#descargo-de-responsabilidad'
 trap { Fallo ("Error inesperado: " + $_.Exception.Message) }
 
 # =============================================================================
@@ -177,13 +182,6 @@ $Cred = Join-Path $GaHome 'credenciales.json'
 if (-not $Token -and (Test-Path $Cred)) {
   try { $Token = (Get-Content $Cred -Raw -Encoding UTF8 | ConvertFrom-Json).github_token } catch { $Token = '' }
 }
-if (-not $Token -and $Interactivo -and -not (Test-Path (Join-Path $GaDir '.git'))) {
-  Info 'El repositorio es privado: necesito un token de GitHub de SOLO LECTURA.'
-  Info 'GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token:'
-  Info '  Repository access: solo «gestion-autonomos» · Permissions → Contents: Read-only.'
-  $seguro = Read-Host '    Token (no se verá; Intro para probar sin token)' -AsSecureString
-  $Token = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro))
-}
 $env:GIT_TERMINAL_PROMPT = '0'
 if (Test-Path (Join-Path $GaDir '.git')) {
   # Ya instalada: trae la versión nueva solo si se puede sin perder nada (rama configurada, sin commits propios ni
@@ -199,9 +197,14 @@ if (Test-Path (Join-Path $GaDir '.git')) {
   if ($codigo -ne 0) { Info 'No se pudo comprobar si hay una versión nueva: sigo con la que hay.' }
 } elseif ((Test-Path $GaDir) -and (Get-ChildItem $GaDir -Force | Select-Object -First 1)) {
   Fallo "$GaDir ya existe y no es una instalación de la app. Elige otra carpeta (GA_DIR) o vacíala."
+} elseif ((Ejecutar $Git @('clone', '--quiet', '--branch', $Rama, $RepoUrl, $GaDir)) -eq 0) {   # público: sin token
+  Ok ('Descargada en ' + $GaDir + ' (' + (Salida $Git @('-C', $GaDir, 'rev-parse', '--short', 'HEAD')) + ').')
+} elseif (-not $Token) {
+  Fallo "No se pudo descargar la aplicación de $RepoUrl. Revisa tu conexión a Internet y vuelve a intentarlo."
 } else {
+  Info 'Reintento con el token de GitHub (repositorio privado).'
   $GitAuth = @()
-  if ($Token -and $RepoUrl.StartsWith('https://github.com/')) {
+  if ($RepoUrl.StartsWith('https://github.com/')) {
     $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$Token"))
     $v = [regex]::Match((Salida $Git @('--version')), '(\d+)\.(\d+)')
     if ($v.Success -and ([int]$v.Groups[1].Value -gt 2 -or ([int]$v.Groups[1].Value -eq 2 -and [int]$v.Groups[2].Value -ge 31))) {
@@ -216,8 +219,7 @@ if (Test-Path (Join-Path $GaDir '.git')) {
   $env:GIT_CONFIG_COUNT = $null; $env:GIT_CONFIG_KEY_0 = $null; $env:GIT_CONFIG_VALUE_0 = $null
   $GitAuth = @(); $basic = $null
   if ($r -ne 0) {
-    Fallo ('No se pudo descargar el repositorio. Si es privado, hace falta un token de GitHub de solo lectura ' +
-           '(en Claude Desktop: Configuración → Extensiones → Gestión Autónomos → Token de GitHub).')
+    Fallo "No se pudo descargar $($RepoUrl): revisa la conexión y que GA_GITHUB_TOKEN tenga acceso de lectura."
   }
   Ok ('Descargada en ' + $GaDir + ' (' + (Salida $Git @('-C', $GaDir, 'rev-parse', '--short', 'HEAD')) + ').')
 }
@@ -248,10 +250,19 @@ Ok 'Dependencias instaladas.'
 $argsGestor = @((Join-Path $GaDir 'local\gestor.py'), 'instalar')
 if ($env:GA_DESDE_EXTENSION) { $argsGestor += '--sin-claude-desktop' }
 if ($env:GA_NO_ABRIR) { $argsGestor += '--no-abrir' }
+if ($Interactivo -and (Salida $VenvPy @((Join-Path $GaDir 'local\gestor.py'), 'claude-desktop', '--esta-abierto')) -eq 'si') {
+  Escribir ''
+  Info 'Claude Desktop está abierto y tiene que reiniciarse para cargar la aplicación.'
+  $resp = Read-Host '    ¿Lo reinicio yo ahora? Se cortará lo que esté haciendo. [S/n]'
+  if ($resp -match '^\s*[nN]') { Info 'De acuerdo: ciérralo del todo y ábrelo tú al terminar.' }
+  else { $argsGestor += '--reiniciar-claude' }
+}
 $env:GA_GITHUB_TOKEN = $Token
 $code = Ejecutar $VenvPy $argsGestor
 $env:GA_GITHUB_TOKEN = $null; $Token = $null
 if ($code -ne 0) { Fallo 'La configuración final ha fallado.' }
+# Cómo ha quedado la conexión con Claude Desktop (lo demás está en el registro)
+Get-Content $Log -Tail 12 -Encoding UTF8 | Where-Object { $_ -match 'Claude Desktop' } | ForEach-Object { Write-Host "    $_" }
 
 # Sin comillas dobles dentro del código: Windows PowerShell 5.1 se las quitaría al pasárselo a Python
 $Puerto = Salida $VenvPy @('-c', "from local import comun; print(comun.leer_config().get('puerto', 8710))")
@@ -265,5 +276,6 @@ Escribir "     Configuración:  $GaHome\config.json   (avisos, actualizaciones)"
 Escribir ''
 Escribir '  SIGUIENTE PASO'
 Escribir "     1. Crea tu cuenta en la página que se ha abierto (o en http://127.0.0.1:$Puerto/setup)."
-Escribir '     2. Reinicia Claude Desktop y escribe:  «Empieza con Gestión Autónomos».'
+Escribir '     2. En Claude Desktop (si no se ha reiniciado solo, ciérralo del todo, también en el icono junto al'
+Escribir '        reloj, y ábrelo) escribe:  «Empieza con Gestión Autónomos».'
 exit 0

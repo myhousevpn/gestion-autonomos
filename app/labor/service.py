@@ -16,6 +16,7 @@ from ..models import (EmploymentContract, Employee, Payslip, PayrollSSPayment, T
 from . import finiquito as fin
 from . import payroll
 from .params import GROUPS, params_for
+from .params import _BY_YEAR as _PARAM_YEARS
 
 ZERO = D("0")
 
@@ -379,9 +380,17 @@ def generate_one(user_id: int, c: EmploymentContract, year: int, month: int, var
     return s
 
 
+FIRST_PAYROLL_YEAR = min(_PARAM_YEARS)  # primer año con parámetros oficiales de cotización en la app
+
+
 def generate_month(user_id: int, year: int, month: int, variables_by_contract: dict | None = None) -> list[Payslip]:
     if not 1 <= month <= 12:
         raise LaborError("Mes no válido.")
+    if year < FIRST_PAYROLL_YEAR:
+        # Los tipos, las bases y el algoritmo de retenciones de años anteriores no están en la app: calcularlas con
+        # los valores de otro año daría nóminas incorrectas.
+        raise LaborError(f"La aplicación calcula nóminas desde {FIRST_PAYROLL_YEAR}: no tiene los tipos de cotización "
+                         f"ni las tablas de retención de {year}.")
     out = []
     contracts = EmploymentContract.query.filter_by(user_id=user_id).all()
     for c in contracts:

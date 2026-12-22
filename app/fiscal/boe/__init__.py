@@ -57,6 +57,8 @@ NOT_APPLICABLE = {
     "123": "El modelo 123 se presenta en el formulario de la Sede: copia la base y las retenciones del borrador.",
     "193": "El modelo 193 se presenta por formulario o fichero en la Sede, con el detalle de cada perceptor (NIF, clave de "
            "la renta, importe y retención), que la app no registra.",
+    "184": "El modelo 184 se presenta en el formulario de la Sede: copia las rentas de la entidad y la parte de cada "
+           "comunero de la tabla del borrador.",
     "232": "El modelo 232 se presenta por formulario o fichero en la Sede con el detalle de cada operación vinculada; la "
            "app te ayuda a detectar los terceros que superan 250.000 €.",
     "420": "El 420 se confecciona con el programa de ayuda de la Agencia Tributaria Canaria y se presenta en su sede: "
@@ -149,6 +151,24 @@ def load_layout(model: str, year: int | None = None) -> dict:
         if applicable:
             return json.loads(applicable[-1].read_text(encoding="utf-8"))
     return json.loads((LAYOUT_DIR / f"{model}.json").read_text(encoding="utf-8"))
+
+
+def layout_year_note(model: str, year: int | None) -> str | None:
+    """Aviso cuando el fichero de un ejercicio se genera con el diseño de registro de uno anterior.
+
+    La AEAT publica un diseño por ejercicio para algunos modelos (190, 390): si el del año pedido todavía no está
+    en la app se usa el último, y hay que comprobar en la sede que no haya cambiado antes de importarlo.
+    """
+    if year is None:
+        return None
+    years = sorted(int(m.group(1)) for path in LAYOUT_DIR.glob(f"{model}_*.json")
+                   if (m := re.fullmatch(rf"{model}_(\d{{4}})\.json", path.name)))
+    applicable = [y for y in years if y <= int(year)]
+    if applicable and applicable[-1] < int(year):
+        return (f"El fichero del modelo {model} de {year} se genera con el diseño de registro de {applicable[-1]}, "
+                "el último incorporado. Antes de importarlo, comprueba en la sede de la AEAT si se ha publicado un "
+                f"diseño nuevo para {year}.")
+    return None
 
 
 def _value(src: dict, ctx: dict, boxes, rec: dict | None):

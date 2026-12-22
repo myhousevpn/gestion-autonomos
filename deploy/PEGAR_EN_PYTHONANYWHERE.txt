@@ -5,8 +5,8 @@
 #  2. Copia TODO este bloque (desde esta línea hasta la última) y pégalo en la consola.
 #  3. Responde a las preguntas. En 3-5 minutos tendrás la web funcionando.
 #
-#  Ten a mano: un token de GitHub de solo lectura del repositorio y tu token de la
-#  API de PythonAnywhere (Account → API token). El instalador te explica cómo crearlos.
+#  Ten a mano tu token de la API de PythonAnywhere (Account → API token). El instalador
+#  te explica cómo crearlo.
 # =============================================================================
 set +H
 cat > ~/instalar_gestion_autonomos.sh <<'__FIN_INSTALADOR_GESTION_AUTONOMOS__'
@@ -16,7 +16,7 @@ cat > ~/instalar_gestion_autonomos.sh <<'__FIN_INSTALADOR_GESTION_AUTONOMOS__'
 #
 #  QUÉ HACE, DE PRINCIPIO A FIN
 #    1. Comprueba que estás en PythonAnywhere y elige la versión de Python.
-#    2. Descarga la aplicación desde GitHub (repositorio privado) o la actualiza.
+#    2. Descarga la aplicación desde GitHub (repositorio público) o la actualiza.
 #    3. Crea el entorno virtual e instala las dependencias.
 #    4. Crea el fichero de configuración .env con una clave secreta aleatoria.
 #    5. Crea o actualiza la base de datos (SQLite) y el primer administrador.
@@ -28,7 +28,6 @@ cat > ~/instalar_gestion_autonomos.sh <<'__FIN_INSTALADOR_GESTION_AUTONOMOS__'
 #  CÓMO SE USA
 #    Abre una consola «Bash» en PythonAnywhere (pestaña Consoles → Bash) y pega
 #    el bloque de deploy/PEGAR_EN_PYTHONANYWHERE.txt. Te pedirá:
-#      - Un token de GitHub de solo lectura (para descargar el repositorio privado).
 #      - Tu token de la API de PythonAnywhere (Account → API token), si no está creado.
 #      - El e-mail, nombre y contraseña del administrador.
 #      - Opcional: el responsable del tratamiento de datos (RGPD).
@@ -52,8 +51,11 @@ cat > ~/instalar_gestion_autonomos.sh <<'__FIN_INSTALADOR_GESTION_AUTONOMOS__'
 #      remisión a la AEAT (Verifactu) necesitan un plan de pago. El resto funciona igual.
 #
 #  VARIABLES OPCIONALES (para instalaciones sin preguntas)
-#    GITHUB_TOKEN, API_TOKEN, ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD,
+#    API_TOKEN, ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD,
 #    PRIVACIDAD_RESPONSABLE, PRIVACIDAD_CONTACTO, REPO_URL, REPO_BRANCH, APP_DIR.
+#    GITHUB_TOKEN: solo si REPO_URL es una copia privada (token de solo lectura).
+#
+#  Software libre «tal cual», sin garantías (LICENSE). Lee el descargo de responsabilidad del README.
 #
 #  NOTA: este fichero no usa tabuladores ni el signo de exclamación a propósito,
 #  para que se pueda pegar tal cual en una consola sin que Bash lo altere.
@@ -84,7 +86,7 @@ PA_WSGI_DIR="${PA_WSGI_DIR:-/var/www}"
 # Tarea diaria: copia de seguridad en caliente de la base de datos (se conservan 7)
 # y recordatorios por e-mail (no hacen nada si no hay servidor de correo).
 # La hora es UTC, a una hora tranquila.
-TASK_COMMAND="cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi db-backup --keep 7; $VENV_DIR/bin/flask --app wsgi purge-audit; $VENV_DIR/bin/flask --app wsgi send-reminders"
+TASK_COMMAND="cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi db-backup --keep 7 --uploads; $VENV_DIR/bin/flask --app wsgi purge-audit; $VENV_DIR/bin/flask --app wsgi send-reminders"
 TASK_HOUR=3
 TASK_MINUTE=17
 
@@ -189,18 +191,11 @@ fi
 # =============================================================================
 paso "Código de la aplicación"
 # =============================================================================
-# El repositorio es privado: hace falta un token de GitHub de solo lectura.
-# Se usa solo para esta descarga y NO se guarda en el disco (va en una cabecera
-# temporal, no en la configuración de git).
+# El repositorio es público: no hace falta token. Solo con una copia privada se usa
+# GITHUB_TOKEN, que NO se guarda en el disco (va en una cabecera temporal).
 GIT_AUTH=()
-if [[ "$REPO_URL" == https://github.com/* ]]; then
-  if [[ -z "${GITHUB_TOKEN:-}" ]]; then
-    info "Necesito un token de GitHub de solo lectura para descargar el repositorio privado."
-    info "Créalo en GitHub → Settings → Developer settings → Fine-grained tokens:"
-    info "  Repository access: solo «gestion-autonomos» · Permissions → Contents: Read-only."
-  fi
-  preguntar_secreto GITHUB_TOKEN "Token de GitHub (no se verá al escribir)"
-  [[ -n "$GITHUB_TOKEN" ]] || fallo "Sin token de GitHub no puedo descargar el repositorio privado."
+export GIT_TERMINAL_PROMPT=0
+if [[ -n "$GITHUB_TOKEN" && "$REPO_URL" == https://github.com/* ]]; then
   BASIC=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')
   GIT_AUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $BASIC")
 fi
@@ -213,7 +208,7 @@ if [[ -d "$APP_DIR/.git" ]]; then
   fi
   ANTES=$(git -C "$APP_DIR" rev-parse --short HEAD)
   git "${GIT_AUTH[@]}" -C "$APP_DIR" fetch --quiet --depth 1 origin "$REPO_BRANCH" \
-    || fallo "No se pudo descargar la actualización. Revisa el token de GitHub."
+    || fallo "No se pudo descargar la actualización. Vuelve a intentarlo en unos minutos."
   git -C "$APP_DIR" reset --hard --quiet FETCH_HEAD
   DESPUES=$(git -C "$APP_DIR" rev-parse --short HEAD)
   if [[ "$ANTES" == "$DESPUES" ]]; then ok "Ya tenías la última versión ($DESPUES)."; else ok "Actualizada de $ANTES a $DESPUES."; fi
@@ -222,7 +217,7 @@ elif [[ -e "$APP_DIR" ]]; then
 else
   # --depth 1: solo la última versión, sin historial (ahorra disco).
   git "${GIT_AUTH[@]}" clone --quiet --depth 1 --branch "$REPO_BRANCH" "$REPO_URL" "$APP_DIR" \
-    || fallo "No se pudo descargar el repositorio. Comprueba que el token tiene acceso de lectura a «gestion-autonomos»."
+    || fallo "No se pudo descargar $REPO_URL. Vuelve a intentarlo en unos minutos."
   ok "Descargada en $APP_DIR ($(git -C "$APP_DIR" rev-parse --short HEAD))."
 fi
 unset GITHUB_TOKEN BASIC GIT_AUTH
@@ -560,7 +555,7 @@ cat <<FIN
     3. Completa «Mi perfil y obligaciones» y Ajustes → Perfil fiscal (NIF, dirección).
     4. Antes de dar acceso a otras personas, revisa la comprobación de arriba (también con
          cd $APP_DIR && $VENV_DIR/bin/flask --app wsgi check-production
-       ) y lee «Antes de abrir al público» en el README: datos del titular, contrato de encargo
+       ) y lee «Antes de abrir al público» en docs/DESPLIEGUE_PYTHONANYWHERE.md: datos del titular, contrato de encargo
        con PythonAnywhere y copias de seguridad.
 
   MANTENIMIENTO

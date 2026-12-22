@@ -14,7 +14,8 @@ from ..fiscal.ccaa import CCAA
 from ..models import ApiToken, Invoice, InvoiceSeries, TaxProfile, UserSettings, utcnow
 from ..security import (audit, generate_recovery_codes, pop_secret, stash_secret, step_up_failed, verify_password,
                         verify_totp)
-from ..utils import parse_date, parse_decimal
+from ..tenancy import account_user_ids, current_holder
+from ..utils import parse_amount, parse_date, parse_decimal
 from ..verifactu import sender
 from ..verifactu.service import production_blockers
 
@@ -30,6 +31,9 @@ ACTIVITY_KEYS = {
     "B04": "B04 — Producción de mejillón en batea", "B05": "B05 — Actividad pesquera",
     "C": "C — Actividades no iniciadas",
 }
+# Validez de los tokens del asistente de IA: días → texto. 0 = sin caducidad (no recomendado).
+TOKEN_LIFETIMES = {30: "30 días", 90: "90 días", 365: "1 año", 0: "Sin caducidad"}
+TOKEN_DEFAULT_DAYS = 90
 STEP_UP_LIMIT = "5/minute;20/hour"  # operaciones que piden de nuevo el código 2FA o la contraseña
 TABS = ["perfil", "apariencia", "series", "verifactu", "seguridad", "mcp"]
 
@@ -71,9 +75,9 @@ def index():
     tab = request.args.get("tab", "perfil")
     if tab not in TABS:
         tab = "perfil"
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
-    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-    series = InvoiceSeries.query.filter_by(user_id=current_user.id).order_by(InvoiceSeries.code).all()
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
+    settings = UserSettings.query.filter_by(user_id=current_holder.id).first()
+    series = InvoiceSeries.query.filter_by(user_id=current_holder.id).order_by(InvoiceSeries.code).all()
     tokens = ApiToken.query.filter_by(user_id=current_user.id).order_by(ApiToken.created_at.desc()).all()
     new_token = pop_secret("_new_token")
     new_codes = pop_secret("_new_codes")
@@ -82,7 +86,8 @@ def index():
                            tokens=tokens, new_token=new_token, new_codes=new_codes, ccaa=CCAA,
                            activity_keys=ACTIVITY_KEYS,
                            mcp_url=base + url_for("mcp.endpoint"), cert_ok=sender.certificate_configured(),
-                           verifactu_blockers=production_blockers())
+                           verifactu_blockers=production_blockers(current_holder.id),
+                           token_lifetimes=TOKEN_LIFETIMES, token_default_days=TOKEN_DEFAULT_DAYS)
 
 
 def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
@@ -117,7 +122,7 @@ def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
     if has("nuevo_autonomo"):
         p.nuevo_autonomo = f.get("nuevo_autonomo") == "on"
     if has("rendimiento_neto_anterior"):
-        p.rendimiento_neto_anterior = parse_decimal(f.get("rendimiento_neto_anterior"), None)
+        p.rendimiento_neto_anterior = parse_amount(f.get("rendimiento_neto_anterior"))
     for flag in ("obligado_130", "obligado_111", "obligado_115", "obligado_349", "obligado_347"):
         if has(flag):
             setattr(p, flag, f.get(flag) == "on")
@@ -135,7 +140,7 @@ def apply_tax_profile(p: TaxProfile, f, partial: bool = False) -> list[str]:
 @bp.route("/perfil", methods=["POST"])
 @login_required
 def save_profile():
-    p = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    p = TaxProfile.query.filter_by(user_id=current_holder.id).first()
     for w in apply_tax_profile(p, request.form):
         flash(w, "warning")
     db.session.commit()
@@ -188,10 +193,10 @@ def apply_appearance(user_id: int, s: UserSettings, form, logo: bytes | None = N
 @bp.route("/apariencia", methods=["POST"])
 @login_required
 def save_appearance():
-    s = UserSettings.query.filter_by(user_id=current_user.id).first()
+    s = UserSettings.query.filter_by(user_id=current_holder.id).first()
     logo = request.files.get("logo")
     data = logo.read() if logo and logo.filename else None
-    for err in apply_appearance(current_user.id, s, request.form, data):
+    for err in apply_appearance(current_holder.id, s, request.form, data):
         flash(err, "danger")
     db.session.commit()
     flash("Apariencia actualizada.", "success")
@@ -201,7 +206,7 @@ def save_appearance():
 @bp.route("/logo")
 @login_required
 def logo():
-    p = logo_file(current_user.id)
+    p = logo_file(current_holder.id)
     if not p:
         abort(404)
     return send_file(p, max_age=300)
@@ -251,9 +256,9 @@ def apply_series(user_id: int, s: InvoiceSeries, form) -> tuple[list[str], list[
 @login_required
 def save_series():
     sid = request.form.get("id", type=int)
-    s = InvoiceSeries.query.filter_by(id=sid, user_id=current_user.id).first_or_404() if sid else \
-        InvoiceSeries(user_id=current_user.id)
-    errors, warnings = apply_series(current_user.id, s, request.form)
+    s = InvoiceSeries.query.filter_by(id=sid, user_id=current_holder.id).first_or_404() if sid else \
+        InvoiceSeries(user_id=current_holder.id)
+    errors, warnings = apply_series(current_holder.id, s, request.form)
     if errors:
         for e in errors:
             flash(e, "danger")
@@ -328,6 +333,39 @@ def export_data():
                     headers={"Content-Disposition": f"attachment; filename=mis-datos-{_dt.now():%Y%m%d}.zip"})
 
 
+@bp.route("/seguridad/solicitar-baja", methods=["POST"])
+@login_required
+@limiter.limit(STEP_UP_LIMIT, methods=["POST"])
+def request_deletion():
+    """Derecho de supresión (art. 17 RGPD): el usuario pide la baja; el titular la tramita en un mes.
+
+    No borra nada: deja constancia de la fecha, avisa al administrador en «Usuarios» y, si hay documentación
+    sujeta a conservación legal, explica que la cuenta se desactivará y se suprimirá al vencer los plazos.
+    """
+    from ..account_data import retention_blockers
+
+    if request.form.get("cancel"):
+        current_user.deletion_requested_at = None
+        audit("account_deletion_cancelled", "")
+        db.session.commit()
+        flash("Has retirado la solicitud de baja.", "info")
+        return redirect(url_for("settings.index", tab="seguridad"))
+    if not verify_totp(current_user, request.form.get("code", "")):
+        flash("Código 2FA incorrecto.", "danger")
+        return step_up_failed() or redirect(url_for("settings.index", tab="seguridad"))
+    current_user.deletion_requested_at = utcnow()
+    audit("account_deletion_requested", "Solicitud de baja de la cuenta")
+    db.session.commit()
+    # La baja es de toda la cuenta: cuenta también la documentación de sus sociedades y comunidades, archivadas incluidas
+    blockers = list(dict.fromkeys(b for uid in account_user_ids(current_user.id) for b in retention_blockers(uid)))
+    flash("Solicitud de baja registrada: el titular del servicio la atenderá en el plazo de un mes. Exporta antes "
+          "tus datos. " + ("Como tu cuenta tiene " + "; ".join(blockers) + ", se desactivará y esos datos quedarán "
+                           "bloqueados hasta que venzan los plazos legales; después se suprimirán."
+                           if blockers else "Tu cuenta no tiene documentación sujeta a conservación legal: se "
+                                            "suprimirá por completo."), "success")
+    return redirect(url_for("settings.index", tab="seguridad"))
+
+
 # ---------------------------------------------------------------------------
 # MCP tokens
 # ---------------------------------------------------------------------------
@@ -338,9 +376,13 @@ def create_token():
     if ApiToken.query.filter_by(user_id=current_user.id, revoked_at=None).count() >= 10:
         flash("Máximo 10 tokens activos. Revoca alguno antes de crear otro.", "warning")
         return redirect(url_for("settings.index", tab="mcp"))
-    token, raw = ApiToken.generate(current_user.id, name, can_write=request.form.get("can_write") == "on")
+    days = request.form.get("days", TOKEN_DEFAULT_DAYS, type=int)
+    days = days if days in TOKEN_LIFETIMES else TOKEN_DEFAULT_DAYS
+    token, raw = ApiToken.generate(current_user.id, name, can_write=request.form.get("can_write") == "on",
+                                   days=days or None)
     db.session.add(token)
-    audit("mcp_token_created", name)
+    audit("mcp_token_created", f"{name} ({TOKEN_LIFETIMES[days].lower()}, "
+                               f"{'lectura y escritura' if token.can_write else 'solo lectura'})")
     db.session.commit()
     stash_secret("_new_token", raw)
     return redirect(url_for("settings.index", tab="mcp"))

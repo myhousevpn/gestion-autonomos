@@ -79,6 +79,25 @@ def _registered_this_year(user_id: int) -> str | None:
     return None
 
 
+def production_blocker(user_id: int, license_code: str | None) -> str | None:
+    """Por qué este usuario no puede poner TicketBAI en producción (None = puede).
+
+    En producción los ficheros llevan el identificador TBAI y el QR reales: el software tiene que estar inscrito
+    en el registro de la Hacienda Foral (licencia) y el envío con el certificado de la instalación requiere la
+    autorización del administrador (apoderamiento del obligado tributario).
+    """
+    from ..verifactu.service import _whom, certificate_authorized
+
+    if not (license_code or "").strip():
+        return ("Para el entorno de producción de TicketBAI hace falta la licencia que da la Hacienda Foral al "
+                "inscribir el software: indícala o sigue en pruebas.")
+    if not certificate_authorized(user_id):
+        whom, whose = _whom(user_id)
+        return (f"Para el entorno de producción de TicketBAI hace falta que el administrador {whom} a usar el "
+                f"certificado de la instalación (requiere {whose} apoderamiento).")
+    return None
+
+
 def keep_territory(profile: TaxProfile, before: tuple) -> str | None:
     """Tras modificar el perfil (comunidad autónoma, código postal…): si con ello ha cambiado el territorio fiscal
     y este año ya hay facturas registradas, restaura los datos anteriores y devuelve el motivo.

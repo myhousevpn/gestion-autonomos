@@ -36,7 +36,6 @@ const GA_DIR = path.resolve(expandHome(conf('GA_DIR', path.join(HOME, 'gestion-a
 const GA_HOME = path.resolve(expandHome(conf('GA_HOME', path.join(HOME, '.gestion-autonomos'))));
 const CLOUD_URL = conf('GA_MCP_URL', '');
 const CLOUD_TOKEN = conf('GA_MCP_TOKEN', '');
-const GITHUB_TOKEN = conf('GA_GITHUB_TOKEN', '');
 const VENV_PY = WIN ? path.join(GA_DIR, '.venv', 'Scripts', 'python.exe') : path.join(GA_DIR, '.venv', 'bin', 'python');
 const MCP_LOCAL = path.join(GA_DIR, 'local', 'mcp_local.py');
 const PROGRESS = path.join(GA_HOME, 'instalacion.json');
@@ -203,7 +202,7 @@ function checkComputer() {
     instalada: inst, instalacion_en_curso: installRunning(), modo: CLOUD_URL ? 'nube' : 'local',
     sistema: os.type() + ' ' + os.release() + ' (' + process.platform + ')', carpeta_aplicacion: GA_DIR,
     carpeta_configuracion: GA_HOME, git: gitV || 'no encontrado', python: pyV || 'no encontrado (3.10 o posterior)',
-    token_github: GITHUB_TOKEN ? 'configurado' : 'no configurado', ultima_instalacion: prog,
+    ultima_instalacion: prog,
   };
   const falta = [];
   if (!gitV) falta.push(WIN ? 'git (lo instalo con winget; Windows te pedirá permiso)'
@@ -214,9 +213,6 @@ function checkComputer() {
   out.lo_que_falta_y_se_instala = falta;
   if (CLOUD_URL) out.siguiente = 'Modo nube: las herramientas son las de tu servidor. No hace falta instalar nada.';
   else if (inst) out.siguiente = 'Ya está instalada: usa estado_instalacion y avisos_pendientes.';
-  else if (!GITHUB_TOKEN) out.siguiente = 'El repositorio es privado: antes de instalar, pide al usuario que añada un '
-    + 'token de GitHub de solo lectura en Configuración → Extensiones → Gestión Autónomos → «Token de GitHub» (fine-grained, '
-    + 'solo el repositorio gestion-autonomos, Contents: Read-only). Luego llama a instalar_gestion_autonomos.';
   else out.siguiente = 'Explica al usuario lo que se va a instalar y, con su «sí», llama a instalar_gestion_autonomos.';
   return out;
 }
@@ -233,7 +229,6 @@ function startInstall(args) {
     GA_DIR, GA_HOME, GA_DESDE_EXTENSION: '1', GA_NO_INTERACTIVO: '1',
   });
   for (const k of ['GA_MCP_URL', 'GA_MCP_TOKEN']) delete env[k];
-  if (GITHUB_TOKEN) env.GA_GITHUB_TOKEN = GITHUB_TOKEN; else delete env.GA_GITHUB_TOKEN;
   const puerto = args.puerto || conf('GA_PUERTO', '');
   const dias = args.dias_aviso !== undefined ? args.dias_aviso : conf('GA_DIAS_AVISO', '');
   if (puerto) env.GA_PUERTO = String(Math.round(+puerto)); else delete env.GA_PUERTO;
@@ -310,7 +305,7 @@ function installProgress() {
 
 const BOOT_TOOLS = [
   { name: 'comprobar_equipo', title: 'Comprobar el equipo para Gestión Autónomos',
-    description: 'Dice si Gestión Autónomos está instalada en este ordenador, qué falta (git, Python, token de GitHub) '
+    description: 'Dice si Gestión Autónomos está instalada en este ordenador, qué falta (git, Python) '
       + 'y cuál es el siguiente paso. Llámala antes de instalar.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true } },

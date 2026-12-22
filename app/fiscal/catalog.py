@@ -320,6 +320,28 @@ MODELS: dict[str, TaxModel] = {
               "cálculo del precio).",
               "Un préstamo de la sociedad al socio (o al revés) es operación vinculada: fija un interés de mercado."],
     ),
+    # ------------------------------------------------------------------ atribución de rentas
+    "184": TaxModel(
+        code="184", name="Modelo 184 — Declaración informativa anual de entidades en régimen de atribución de rentas",
+        short="Atribución de rentas", tax="Informativa", periodicity="anual", autoliquidacion=False, icon="people",
+        url="https://sede.agenciatributaria.gob.es/Sede/procedimientoini/GI04.shtml",
+        what=("Comunidades de bienes, sociedades civiles sin objeto mercantil y herencias yacentes informan de la renta "
+              "que han obtenido y de la parte que corresponde a cada comunero o partícipe. No se paga nada."),
+        who=("Las entidades en atribución de rentas que ejercen una actividad económica o cuyas rentas superan "
+             "3.000 € al año. No la presentan las que no tienen actividad y no pasan de 3.000 €."),
+        when="Del 1 al 31 de enero del año siguiente.",
+        how=("Ingresos y gastos de cada fuente de renta (actividad, alquileres…), retenciones soportadas y, por cada "
+             "miembro, NIF, domicilio, porcentaje y renta atribuida, con los cambios de composición del año."),
+        tips=["La entidad no paga IRPF: cada comunero lleva su parte a su Renta y a su modelo 130.",
+              "La reducción por alquiler de vivienda la aplica cada comunero en su Renta, no la entidad.",
+              "Un mes después del plazo hay que entregar a cada miembro un escrito con su renta y sus retenciones."],
+        steps=("Abre la página del modelo 184 en la Sede de la AEAT y entra en la presentación por formulario.",
+               "Identifícate con Cl@ve, certificado o DNIe del representante de la entidad.",
+               "Rellena los datos de la entidad y su representante, y las rentas por cada fuente con los importes de "
+               "esta página (actividad económica, capital inmobiliario).",
+               "Añade cada comunero o partícipe con su NIF, domicilio, porcentaje, renta atribuida y retenciones.",
+               "Valida, firma y envía. Guarda el justificante y márcalo aquí como presentado."),
+    ),
     # ------------------------------------------------------------------ IGIC (Agencia Tributaria Canaria)
     "420": TaxModel(
         code="420", name="Modelo 420 — IGIC. Régimen general. Autoliquidación trimestral", short="IGIC trimestral",

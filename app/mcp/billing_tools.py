@@ -43,6 +43,8 @@ def _s(v) -> str:
         return v.isoformat()
     if isinstance(v, Decimal):
         return format(v.normalize(), "f")
+    if isinstance(v, float):  # con coma decimal: «166.667» se leería como 166.667 €
+        return str(v).replace(".", ",")
     return str(v)
 
 

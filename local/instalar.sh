@@ -12,14 +12,16 @@
 #       (busca actualizaciones, arranca la web y lanza los avisos de plazos) y el MCP en Claude Desktop.
 #    5. Abre el navegador para que crees tu cuenta. Después, en Claude Desktop: «Empieza con Gestión Autónomos».
 #
-#  CÓMO SE USA
-#    bash instalar.sh                 (desde la carpeta descargada o desde una copia del repositorio)
+#  CÓMO SE USA: copia y pega esta línea en la Terminal
+#    curl -fsSL https://raw.githubusercontent.com/myhousevpn/gestion-autonomos/main/local/instalar.sh -o /tmp/instalar-ga.sh && bash /tmp/instalar-ga.sh
+#  Desde una copia del repositorio: bash local/instalar.sh
 #  o lo lanza la extensión de Claude Desktop (local/claude-extension), sin preguntas.
 #
 #  VARIABLES (opcionales)
 #    GA_DIR              carpeta de la aplicación (por defecto ~/gestion-autonomos)
-#    GA_GITHUB_TOKEN     token de GitHub de solo lectura (el repositorio es privado). Se guarda con permisos 600
-#                        en ~/.gestion-autonomos/credenciales.json para las actualizaciones automáticas.
+#    GA_REPO_URL         otro repositorio (por ejemplo, tu «fork»)
+#    GA_GITHUB_TOKEN     solo si ese repositorio es privado: token de GitHub de solo lectura. Se guarda con permisos
+#                        600 en ~/.gestion-autonomos/credenciales.json para las actualizaciones automáticas.
 #    GA_RAMA             rama de GitHub (main)          GA_PUERTO      puerto de la web local (8710)
 #    GA_DIAS_AVISO       días de antelación de los avisos (2)
 #    GA_DESDE_EXTENSION  1 = lo lanza la extensión de Claude Desktop (no toca claude_desktop_config.json)
@@ -28,15 +30,18 @@
 #    GA_NOMBRE, GA_EMAIL nombre y e-mail para dejar el alta de la cuenta ya rellena
 #
 #  Se puede volver a ejecutar: actualiza y repara sin tocar tus datos (instance/ y .env).
+#  Software libre «tal cual», sin garantías (LICENSE). Lee el descargo de responsabilidad del README.
 # =============================================================================
 set -Eeuo pipefail
 
 REPO_URL="${GA_REPO_URL:-https://github.com/myhousevpn/gestion-autonomos.git}"
 RAMA="${GA_RAMA:-main}"
 GA_HOME="${GA_HOME:-$HOME/.gestion-autonomos}"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# (vacío si se ejecuta con «curl … | bash»: no hay fichero)
+SCRIPT_DIR=""
+if [[ -f "${BASH_SOURCE[0]:-}" ]]; then SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; fi
 # Si el instalador está dentro de una copia del repositorio, se instala ahí.
-if [[ -z "${GA_DIR:-}" && -d "$SCRIPT_DIR/../.git" && -f "$SCRIPT_DIR/../wsgi.py" ]]; then
+if [[ -z "${GA_DIR:-}" && -n "$SCRIPT_DIR" && -d "$SCRIPT_DIR/../.git" && -f "$SCRIPT_DIR/../wsgi.py" ]]; then
   GA_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 fi
 GA_DIR="${GA_DIR:-$HOME/gestion-autonomos}"
@@ -51,6 +56,8 @@ if [[ -t 0 && -z "${GA_NO_INTERACTIVO:-}" ]]; then INTERACTIVO=1; fi
 
 exec > >(tee -a "$LOG") 2>&1
 echo "=== Instalación $(date '+%Y-%m-%d %H:%M:%S') en $GA_DIR ==="
+echo "Úsala bajo tu responsabilidad: se ofrece «tal cual», sin garantías, y no sustituye a un asesor fiscal."
+echo "Descargo completo: https://github.com/myhousevpn/gestion-autonomos#descargo-de-responsabilidad"
 
 json_esc() { local s=${1//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/ }; printf '%s' "$s"; }
 progreso() {  # fase estado paso mensaje
@@ -125,12 +132,6 @@ if [[ -z "$TOKEN" && -f "$GA_HOME/credenciales.json" ]]; then
   TOKEN="$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("github_token",""))' \
     "$GA_HOME/credenciales.json" 2>/dev/null || true)"
 fi
-if [[ -z "$TOKEN" && $INTERACTIVO -eq 1 && ! -d "$GA_DIR/.git" ]]; then
-  info "El repositorio es privado: necesito un token de GitHub de SOLO LECTURA."
-  info "GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token:"
-  info "  Repository access: solo «gestion-autonomos» · Permissions → Contents: Read-only."
-  read -r -s -p "    Token (no se verá al escribir; Intro para probar sin token): " TOKEN; echo
-fi
 export GIT_TERMINAL_PROMPT=0
 if [[ -d "$GA_DIR/.git" ]]; then
   # Ya instalada: trae la versión nueva solo si se puede sin perder nada (rama configurada, sin commits propios ni
@@ -140,7 +141,12 @@ if [[ -d "$GA_DIR/.git" ]]; then
     || info "No se pudo comprobar si hay una versión nueva: sigo con la que hay."
 elif [[ -e "$GA_DIR" && -n "$(ls -A "$GA_DIR" 2>/dev/null)" ]]; then
   fallo "$GA_DIR ya existe y no es una instalación de la app. Elige otra carpeta (GA_DIR) o vacíala."
+elif git clone --quiet --branch "$RAMA" "$REPO_URL" "$GA_DIR"; then     # repositorio público: sin token
+  ok "Descargada en $GA_DIR ($(git -C "$GA_DIR" rev-parse --short HEAD))."
+elif [[ -z "$TOKEN" ]]; then
+  fallo "No se pudo descargar la aplicación de $REPO_URL. Revisa tu conexión a Internet y vuelve a intentarlo."
 else
+  info "Reintento con el token de GitHub (repositorio privado)."
   GIT_AUTH=()
   if [[ -n "$TOKEN" && "$REPO_URL" == https://github.com/* ]]; then
     BASIC=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
@@ -154,8 +160,7 @@ else
     fi
   fi
   git ${GIT_AUTH[@]+"${GIT_AUTH[@]}"} clone --quiet --branch "$RAMA" "$REPO_URL" "$GA_DIR" \
-    || fallo "No se pudo descargar el repositorio. Si es privado, hace falta un token de GitHub de solo lectura \
-(en Claude Desktop: Ajustes → Extensiones → Gestión Autónomos → Token de GitHub)."
+    || fallo "No se pudo descargar $REPO_URL: revisa la conexión y que GA_GITHUB_TOKEN tenga acceso de lectura."
   unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 BASIC GIT_AUTH
   ok "Descargada en $GA_DIR ($(git -C "$GA_DIR" rev-parse --short HEAD))."
 fi
@@ -179,6 +184,14 @@ ok "Dependencias instaladas."
 ARGS=(instalar)
 if [[ -n "${GA_DESDE_EXTENSION:-}" ]]; then ARGS+=(--sin-claude-desktop); fi
 if [[ -n "${GA_NO_ABRIR:-}" ]]; then ARGS+=(--no-abrir); fi
+if [[ $INTERACTIVO -eq 1 && -z "${GA_DESDE_EXTENSION:-}" ]] \
+    && [[ "$(.venv/bin/python local/gestor.py claude-desktop --esta-abierto 2>/dev/null || true)" == "si" ]]; then
+  echo
+  info "Claude Desktop está abierto y tiene que reiniciarse para cargar la aplicación."
+  RESP=""
+  read -r -p "    ¿Lo reinicio yo ahora? Se cortará lo que esté haciendo. [S/n]: " RESP || true
+  case "$RESP" in [nN]*) info "De acuerdo: ciérralo del todo y ábrelo tú al terminar." ;; *) ARGS+=(--reiniciar-claude) ;; esac
+fi
 GA_GITHUB_TOKEN="$TOKEN" .venv/bin/python local/gestor.py "${ARGS[@]}" || fallo "La configuración final ha fallado."
 unset TOKEN
 trap - ERR
@@ -195,7 +208,8 @@ cat <<FIN
 
   SIGUIENTE PASO
      1. Crea tu cuenta en la página que se ha abierto (o en http://127.0.0.1:$PUERTO/setup).
-     2. Reinicia Claude Desktop y escribe:  «Empieza con Gestión Autónomos».
+     2. En Claude Desktop (si no se ha reiniciado solo, ciérralo del todo y ábrelo) escribe:
+        «Empieza con Gestión Autónomos».
         Claude te hará unas preguntas sobre tu situación fiscal y te dirá qué modelos te tocan.
 
 FIN

@@ -1,0 +1,63 @@
+# Instala la aplicación de verdad en Windows, macOS y Linux con los mismos scripts que copia y pega el usuario, y
+# comprueba la web local, la conexión con Claude Desktop y la desinstalación.
+name: Instaladores
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["local/**", "requirements.txt", ".github/workflows/instaladores.yml"]
+  pull_request:
+    paths: ["local/**", "requirements.txt", ".github/workflows/instaladores.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instaladores-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  instalar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      GA_NO_INTERACTIVO: "1"
+      GA_NO_ABRIR: "1"
+      GA_RAMA: prueba
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Rama local con lo que se prueba
+        run: git checkout -B prueba
+
+      - name: Instalar (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          set "GA_REPO_URL=%GITHUB_WORKSPACE%"
+          copy local\instalar.ps1 "%TEMP%\instalar-ga.ps1"
+          powershell -ExecutionPolicy Bypass -File "%TEMP%\instalar-ga.ps1"
+      - name: Instalar (macOS y Linux)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p ~/.config/Claude
+          cp local/instalar.sh /tmp/instalar-ga.sh
+          GA_REPO_URL="$GITHUB_WORKSPACE" /bin/bash /tmp/instalar-ga.sh
+
+      - name: Comprobar (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        env: {PYTHONIOENCODING: utf-8}     # solo aquí: el instalador se prueba con la configuración normal de Windows
+        run: '"%USERPROFILE%\gestion-autonomos\.venv\Scripts\python.exe" tests\comprobar_instalacion.py'
+      - name: Comprobar (macOS y Linux)
+        if: runner.os != 'Windows'
+        run: ~/gestion-autonomos/.venv/bin/python tests/comprobar_instalacion.py
+
+      - name: Registros
+        if: failure()
+        shell: bash
+        run: tail -n 60 ~/.gestion-autonomos/logs/*.log

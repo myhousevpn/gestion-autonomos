@@ -6,7 +6,7 @@ Dónde está cada cosa
                              (base de datos, documentos y copias) y la configuración en APP_DIR/.env.
     GA_HOME (~/.gestion-autonomos)
         config.json          puerto, rama, actualización automática, avisos, carpeta de documentos
-        credenciales.json    token de GitHub de solo lectura (permisos 600) para descargar actualizaciones
+        credenciales.json    solo con una copia privada del repositorio: token de GitHub de solo lectura (permisos 600)
         estado.json          versión, última comprobación, avisos ya notificados…
         instalacion.json     progreso de la instalación (lo lee la extensión de Claude Desktop)
         logs/                gestor.log, servidor.log, instalacion.log, salida.log (errores imprevistos)
@@ -19,6 +19,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -45,6 +46,7 @@ CONFIG_POR_DEFECTO = {
     "avisos": {"activados": True, "dias_antes": 2, "hora": 9},
     "carpeta_documentos": "",       # vacío = <Documentos>/Gestión Autónomos
     "usuario_email": "",            # vacío = el primer administrador
+    "claude_desktop": False,        # True = el MCP lo pone el instalador en Claude Desktop (no la extensión)
 }
 
 
@@ -503,7 +505,8 @@ def notificar(titulo: str, texto: str, url: str | None = None) -> bool:
 
 # --- Git (actualizaciones) ----------------------------------------------------------------------------------------
 def git_env_autenticacion() -> dict[str, str]:
-    """Cabecera con el token de GitHub para una sola orden de git. Va en variables de entorno (git 2.31+), no en la
+    """El repositorio es público y no hace falta token: solo lo usa quien instala desde una copia privada.
+    Cabecera con el token de GitHub para una sola orden de git. Va en variables de entorno (git 2.31+), no en la
     línea de órdenes, para que otros usuarios del equipo no la vean con «ps»; tampoco queda en .git/config."""
     token = leer_token_github()
     if not token:
@@ -576,12 +579,99 @@ def entrada_mcp() -> dict:
     return entry
 
 
-def configurar_claude_desktop(quitar: bool = False) -> list[str]:
+def claude_desktop_instalado() -> bool:
+    """¿Está Claude Desktop en este equipo? (no vale mirar su carpeta de configuración: la puede crear el instalador)."""
+    home = Path.home()
+    if ES_MAC:
+        return any((base / "Claude.app").exists() for base in (Path("/Applications"), home / "Applications"))
+    if ES_WINDOWS:
+        base = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+        return (base / "AnthropicClaude").is_dir() or any((base / "Packages").glob("Claude_*"))
+    return bool(shutil.which("claude-desktop"))
+
+
+# La aplicación de escritorio y Claude Code comparten nombre de proceso («claude»): se distinguen por la ruta. En
+# Windows, Claude Desktop vive en WindowsApps\Claude_… (instalador actual y Store) o en AnthropicClaude (el antiguo).
+_PS_CLAUDE = ("Get-Process -Name claude -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "
+              "'*\\WindowsApps\\Claude_*' -or $_.Path -like '*\\AnthropicClaude\\*' }")
+
+
+def _powershell(orden: str, timeout: int = 40) -> str:
+    try:
+        return subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", orden],
+                              capture_output=True, text=True, timeout=timeout, creationflags=0x08000000).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def pids_claude_desktop() -> list[int]:
+    """Procesos de la aplicación Claude Desktop abiertos ahora (en Linux no se mira: se pide reiniciarla a mano)."""
+    if ES_WINDOWS:
+        out = _powershell(_PS_CLAUDE + " | ForEach-Object { $_.Id }")
+        return [int(x) for x in out.split() if x.isdigit()]
+    if ES_MAC:
+        try:
+            out = subprocess.run(["ps", "-axo", "pid=,comm="], capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return []
+        filas = (ln.strip().split(None, 1) for ln in out.splitlines() if ln.strip())
+        return [int(f[0]) for f in filas if len(f) == 2 and f[1].endswith("/Claude.app/Contents/MacOS/Claude")]
+    return []
+
+
+def cerrar_claude_desktop(espera: float = 20) -> bool:
+    """Cierra Claude Desktop del todo (cerrar su ventana no basta: sigue en la bandeja o en el Dock). Devuelve True si
+    ya no está abierto. Solo con el permiso del usuario: lo pregunta el instalador."""
+    if ES_WINDOWS:
+        _powershell(_PS_CLAUDE + " | Stop-Process -Force -ErrorAction SilentlyContinue")
+    else:
+        for pid in pids_claude_desktop():
+            try:
+                os.kill(pid, signal.SIGTERM)       # cierre ordenado, como «Salir»
+            except OSError:
+                pass
+    fin = time.time() + espera
+    while pids_claude_desktop():
+        if time.time() > fin:
+            return False
+        time.sleep(0.5)
+    return True
+
+
+def abrir_claude_desktop() -> bool:
+    try:
+        if ES_MAC:
+            return subprocess.run(["open", "-a", "Claude"], capture_output=True, timeout=20).returncode == 0
+        if ES_WINDOWS:
+            return "abierto" in _powershell(
+                "$a = Get-StartApps | Where-Object { $_.Name -eq 'Claude' } | Select-Object -First 1; "
+                "if ($a) { Start-Process ('shell:AppsFolder\\' + $a.AppID); 'abierto' }")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def reparar_claude_desktop() -> list[str]:
+    """Vuelve a poner el MCP si la configuración de Claude Desktop se ha quedado sin la sección «mcpServers»: pasa si
+    Claude Desktop se instala después que la app, o si reescribe el fichero sin ella. Si la sección está y el
+    servidor no, es que el usuario lo ha quitado: se respeta. Solo si lo puso el instalador (no la extensión)."""
+    if not leer_config().get("claude_desktop"):
+        return []
+    faltan = []
+    for path in rutas_config_claude_desktop():
+        if path.parent.exists():
+            data = _leer_json(path, {}) if path.exists() else {}
+            if isinstance(data, dict) and "mcpServers" not in data:
+                faltan.append(path)
+    return configurar_claude_desktop(rutas=faltan) if faltan else []
+
+
+def configurar_claude_desktop(quitar: bool = False, rutas: list[Path] | None = None) -> list[str]:
     """Añade (o quita) el servidor MCP local en la configuración de Claude Desktop. Guarda copia (.bak)."""
     hechos = []
-    rutas = rutas_config_claude_desktop()
+    rutas = rutas_config_claude_desktop() if rutas is None else rutas
     for i, path in enumerate(rutas):
-        if not path.parent.exists() and (quitar or i > 0 or SISTEMA == "Linux"):
+        if not path.parent.exists() and (quitar or i > 0 or (SISTEMA == "Linux" and not claude_desktop_instalado())):
             continue    # la de la Store solo si existe; en Linux, solo si hay Claude Desktop; al quitar, donde haya
         data = {}
         if path.exists():

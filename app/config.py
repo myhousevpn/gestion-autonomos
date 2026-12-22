@@ -56,6 +56,10 @@ class Config:
     DEBUG = False
     TESTING = False
 
+    # Clave con la que se cifran en reposo los datos sensibles de los trabajadores (IBAN, afiliación, discapacidad).
+    # Vacía = se deriva de SECRET_KEY. Si se pierde o se cambia, esos datos no se pueden leer.
+    DATA_ENCRYPTION_KEY = os.environ.get("DATA_ENCRYPTION_KEY", "")
+
     # --- Database ---------------------------------------------------------
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL") or f"sqlite:///{INSTANCE_DIR / 'app.db'}"
     SQLALCHEMY_TRACK_MODIFICATIONS = False

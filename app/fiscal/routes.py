@@ -10,15 +10,16 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
+from flask_login import login_required
 
 from ..documents.storage import UploadError, save_upload
 from ..extensions import db
 from ..models import TaxFiling, TaxProfile, UserSettings
 from ..pdf import filing_pdf
 from ..security import audit
-from ..utils import PF_PERIODS, safe_next, parse_date, parse_decimal, period_label, quarter_of, quarter_range
+from ..tenancy import current_holder
+from ..utils import PF_PERIODS, normalize_amount, safe_next, parse_amount, parse_date, period_label, quarter_of, quarter_range
 from .calculators import calculate
 from .calendar import applicable_models, deadlines_between, deadlines_for_fiscal_year, upcoming
 from .catalog import MODELS, get_model
@@ -28,12 +29,15 @@ bp = Blueprint("fiscal", __name__)
 
 
 def _inputs(source) -> dict:
-    """Collect ``inp_*`` fields (last value wins: hidden '0' + checkbox '1' pattern)."""
-    return {k[4:]: source.getlist(k)[-1] for k in source.keys() if k.startswith("inp_")}
+    """Collect ``inp_*`` fields (last value wins: hidden '0' + checkbox '1' pattern).
+
+    Los importes escritos con punto de miles («80.000») se guardan ya como «80000»."""
+    out = {k[4:]: source.getlist(k)[-1] for k in source.keys() if k.startswith("inp_")}
+    return {k: normalize_amount(v) for k, v in out.items()}
 
 
 def _profile() -> TaxProfile | None:
-    return TaxProfile.query.filter_by(user_id=current_user.id).first()
+    return TaxProfile.query.filter_by(user_id=current_holder.id).first()
 
 
 def periods_for(code: str) -> list[tuple[str, str]]:
@@ -161,7 +165,7 @@ def models_index():
     profile = _profile()
     applicable = set(applicable_models(profile)) | {"036"}
     year = request.args.get("ejercicio", type=int) or date.today().year
-    filings = filings_map(current_user.id)
+    filings = filings_map(current_holder.id)
     status = {}
     for code in MODELS:
         if MODELS[code].periodicity in {"trimestral", "fraccionado"}:
@@ -184,28 +188,31 @@ def model_detail(code):
     if period not in dict(periods_for(code)):
         period = periods_for(code)[0][0]
     inputs = _inputs(request.values)
-    filing = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first()
+    filing = TaxFiling.query.filter_by(user_id=current_holder.id, model=code, year=year, period=period).first()
     if not inputs and filing and filing.data_json and filing.status != "pendiente":
         try:
             inputs = json.loads(filing.data_json).get("inputs", {})
         except ValueError:
             inputs = {}
-    result = calculate(code, current_user.id, year, period, inputs)
+    result = calculate(code, current_holder.id, year, period, inputs)
     profile = _profile()
     deadline = next((d for d in deadlines_for_fiscal_year(year, [code]) if d.period == period), None)
     foral = profile is not None and profile.comunidad_autonoma in FORAL
     no_iva = profile is not None and profile.comunidad_autonoma in NO_IVA and code in {"303", "390"}
-    from .boe import NOT_APPLICABLE, SUPPORTED, load_layout
+    from .boe import NOT_APPLICABLE, SUPPORTED, layout_year_note, load_layout
 
     boe_info = {"supported": code in SUPPORTED, "reason": NOT_APPLICABLE.get(code),
                 "design": load_layout(code, year)["design"] if code in SUPPORTED else None,
+                "design_note": layout_year_note(code, year) if code in SUPPORTED else None,
                 "informative": code in {"190", "180", "347", "349"}}
     from . import presentacion as pres
 
     def _ext(endpoint, **kw):
-        return url_for(endpoint, _external=True, **kw)
+        # Con PUBLIC_BASE_URL (detrás de un proxy, la app no siempre sabe que se sirve por https)
+        base = current_app.config.get("PUBLIC_BASE_URL")
+        return (base + url_for(endpoint, **kw)) if base else url_for(endpoint, _external=True, **kw)
 
-    guide = pres.guide(current_user.id, code, year, period, _ext, include_iban=False)
+    guide = pres.guide(current_holder.id, code, year, period, _ext, include_iban=False)
     return render_template("fiscal/model_detail.html", model=model, result=result, year=year, period=period,
                            boe=boe_info, guide=guide, guide_steps=pres.human_steps(guide),
                            periods=periods_for(code), filing=filing, deadline=deadline, foral=foral, no_iva=no_iva,
@@ -214,9 +221,9 @@ def model_detail(code):
 
 
 def _get_or_create_filing(code, year, period) -> TaxFiling:
-    f = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first()
+    f = TaxFiling.query.filter_by(user_id=current_holder.id, model=code, year=year, period=period).first()
     if not f:
-        f = TaxFiling(user_id=current_user.id, model=code, year=year, period=period)
+        f = TaxFiling(user_id=current_holder.id, model=code, year=year, period=period)
         db.session.add(f)
     return f
 
@@ -229,7 +236,7 @@ def save_draft(code):
     period = request.form.get("periodo")
     if not year or period not in dict(periods_for(code)):
         abort(400)
-    f, error = save_filing_draft(current_user.id, code, year, period, _inputs(request.form))
+    f, error = save_filing_draft(current_holder.id, code, year, period, _inputs(request.form))
     if error:
         flash(error, "warning")
     else:
@@ -247,14 +254,14 @@ def mark_filed(code):
     if not year or period not in dict(periods_for(code)):
         abort(400)
     inputs = _inputs(request.form)
-    result = calculate(code, current_user.id, year, period, inputs)
+    result = calculate(code, current_holder.id, year, period, inputs)
     f = _get_or_create_filing(code, year, period)
     f.status = "presentado"
     presented = parse_date(request.form.get("presented_at"), date.today())
     f.presented_at = datetime.combine(presented, datetime.min.time())
     f.csv_code = (request.form.get("csv_code") or "").strip()[:64] or None
     f.receipt_number = (request.form.get("receipt_number") or "").strip()[:64] or None
-    amount = parse_decimal(request.form.get("amount"), None)
+    amount = parse_amount(request.form.get("amount"))
     f.result_amount = amount if amount is not None else result.result
     rtype = request.form.get("result_type") or result.result_type
     f.result_type = rtype if rtype in {"ingresar", "devolver", "compensar", "cero", "negativa", "informativa"} else result.result_type
@@ -264,7 +271,7 @@ def mark_filed(code):
     receipt = request.files.get("receipt")
     if receipt and receipt.filename:
         try:
-            save_upload(current_user.id, receipt, filing_id=f.id, kind="justificante")
+            save_upload(current_holder.id, receipt, filing_id=f.id, kind="justificante")
         except UploadError as exc:
             flash(f"Justificante no guardado: {exc}", "warning")
     audit("filing_presented", f"{code} {year} {period}")
@@ -278,7 +285,7 @@ def mark_filed(code):
 def unmark_filed(code):
     year = request.form.get("ejercicio", type=int)
     period = request.form.get("periodo")
-    f = TaxFiling.query.filter_by(user_id=current_user.id, model=code, year=year, period=period).first_or_404()
+    f = TaxFiling.query.filter_by(user_id=current_holder.id, model=code, year=year, period=period).first_or_404()
     f.status = "borrador"
     f.presented_at = None
     audit("filing_unmarked", f"{code} {year} {period}")
@@ -297,7 +304,7 @@ def export(code, fmt):
     if fmt not in EXPORT_FORMATS:
         abort(404)
     try:
-        out = export_model(current_user.id, code, year, period, fmt, inputs)
+        out = export_model(current_holder.id, code, year, period, fmt, inputs)
     except ExportError as exc:
         flash(str(exc), "danger")
         return redirect(url_for("fiscal.model_detail", code=code, ejercicio=year, periodo=period))
@@ -327,8 +334,8 @@ def libros_registro():
     hasta = request.args.get("hasta", "")
     if re.fullmatch(r"[1-4]T", hasta):
         until = quarter_range(year, int(hasta[0]))[1]
-    amort = parse_decimal(request.args.get("amortizacion"), Decimal(0))
-    libros = build_workbook(current_user.id, year, until=until, amortizacion=amort if amort > 0 else None)
+    amort = parse_amount(request.args.get("amortizacion"), Decimal(0))
+    libros = build_workbook(current_holder.id, year, until=until, amortizacion=amort if amort > 0 else None)
     for w in libros.warnings:
         flash(w, "warning")
     audit("libros_export", f"{year} {hasta or 'anual'}")
@@ -356,7 +363,7 @@ def calendar_view():
     all_year = deadlines_between(date(year, 1, 1), date(year, 12, 31), profile)
     if only:
         all_year = [d for d in all_year if d.model == only]
-    filings = filings_map(current_user.id)
+    filings = filings_map(current_holder.id)
     items = [{"d": d, "status": deadline_status(d, filings, today)} for d in all_year]
     month_items = [i for i in items if i["d"].end >= start and i["d"].start <= end]
     # Grid: weeks starting on Monday
@@ -369,7 +376,7 @@ def calendar_view():
     next_m = (end + timedelta(days=1))
     from ..social.services import events_between
 
-    ss_events = [] if only else events_between(current_user.id, start, end)
+    ss_events = [] if only else events_between(current_holder.id, start, end)
     ss_by_day: dict[date, list] = {}
     for ev in ss_events:
         ss_by_day.setdefault(ev["date"], []).append(ev)
@@ -399,7 +406,7 @@ def calendar_ics():
     for d in items:
         model = MODELS[d.model]
         desc = f"{model.name}. Plazo: {d.start:%d/%m/%Y} - {d.end:%d/%m/%Y}. Presentación: {model.url}"
-        lines += ["BEGIN:VEVENT", f"UID:{d.key}-{current_user.id}@gestion-autonomos", f"DTSTAMP:{stamp}",
+        lines += ["BEGIN:VEVENT", f"UID:{d.key}-{current_holder.id}@gestion-autonomos", f"DTSTAMP:{stamp}",
                   f"DTSTART;VALUE=DATE:{d.end:%Y%m%d}", f"DTEND;VALUE=DATE:{(d.end + timedelta(days=1)):%Y%m%d}",
                   f"SUMMARY:Último día modelo {d.model} ({period_label(d.period)} {d.fiscal_year})",
                   "DESCRIPTION:" + desc.replace(",", "\\,").replace(";", "\\;"),
@@ -407,8 +414,8 @@ def calendar_ics():
                   "END:VALARM", "END:VEVENT"]
     from ..social.services import events_between
 
-    for ev in events_between(current_user.id, date(today.year, 1, 1), date(today.year + 1, 12, 31)):
-        uid = f"ss-{ev['kind']}-{ev['date']:%Y%m%d}-{current_user.id}@gestion-autonomos"
+    for ev in events_between(current_holder.id, date(today.year, 1, 1), date(today.year + 1, 12, 31)):
+        uid = f"ss-{ev['kind']}-{ev['date']:%Y%m%d}-{current_holder.id}@gestion-autonomos"
         lines += ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{ev['date']:%Y%m%d}",
                   f"DTEND;VALUE=DATE:{(ev['date'] + timedelta(days=1)):%Y%m%d}",
                   "SUMMARY:" + ev["title"].replace(",", "\\,"),
@@ -416,7 +423,7 @@ def calendar_ics():
     from .calendar import mercantile_events
 
     for ev in mercantile_events(profile, date(today.year, 1, 1), date(today.year + 1, 12, 31)):
-        uid = f"rm-{ev['date']:%Y%m%d}-{current_user.id}@gestion-autonomos"
+        uid = f"rm-{ev['date']:%Y%m%d}-{current_holder.id}@gestion-autonomos"
         lines += ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{ev['date']:%Y%m%d}",
                   f"DTEND;VALUE=DATE:{(ev['date'] + timedelta(days=1)):%Y%m%d}",
                   "SUMMARY:" + ev["title"].replace(",", "\\,"),
@@ -451,8 +458,8 @@ def foreign_assets():
     from . import extranjero as ext
 
     year = request.args.get("ejercicio", type=int) or date.today().year - 1
-    items = ext.assets(current_user.id)
-    res = {m: calculate(m, current_user.id, year, "0A") for m in ("720", "721")}
+    items = ext.assets(current_holder.id)
+    res = {m: calculate(m, current_holder.id, year, "0A") for m in ("720", "721")}
     return render_template("fiscal/foreign_assets.html", items=items, year=year, res=res, ext=ext,
                            years=list(range(date.today().year, date.today().year - 6, -1)))
 
@@ -470,11 +477,11 @@ def foreign_asset_form(asset_id=None):
     from ..models import ForeignAsset
     from . import extranjero as ext
 
-    asset = ForeignAsset.query.filter_by(id=asset_id, user_id=current_user.id).first_or_404() if asset_id else None
+    asset = ForeignAsset.query.filter_by(id=asset_id, user_id=current_holder.id).first_or_404() if asset_id else None
     year = request.values.get("ejercicio", type=int) or date.today().year - 1
     if request.method == "POST":
         try:
-            a = ext.save_asset(current_user.id, asset, _asset_form_data())
+            a = ext.save_asset(current_holder.id, asset, _asset_form_data())
             if any((request.form.get(k) or "").strip() for k in ("value", "units")):
                 ext.set_value(a, year, {k: request.form.get(k) for k in ("value", "average_q4", "units",
                                                                            "unit_price", "price_source",
@@ -498,7 +505,7 @@ def foreign_asset_form(asset_id=None):
 def foreign_asset_delete(asset_id):
     from ..models import ForeignAsset
 
-    a = ForeignAsset.query.filter_by(id=asset_id, user_id=current_user.id).first_or_404()
+    a = ForeignAsset.query.filter_by(id=asset_id, user_id=current_holder.id).first_or_404()
     audit("foreign_asset_deleted", f"{a.kind} {a.description}")
     db.session.delete(a)
     db.session.commit()

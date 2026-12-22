@@ -193,9 +193,10 @@ def run(u, env, P):
             env.go(B, "/mi-perfil/")
             fill(B, {"situacion": "empresa"})
             B.wait_for_timeout(300)
-            fill(B, {"forma_juridica": "sl", "fecha_constitucion": "2024-01-15", "actividad": "Desarrollo de software",
-                     "epigrafe_iae": "845", "comunidad_autonoma": "MD", "cifra_negocios_anterior": "180000", "activo_total": "90000",
-                     "plantilla_media": "2"})
+            # El perfil tiene otro bloque con estos dos campos (comunidades de bienes), oculto en este caso
+            fill(B, {"forma_juridica": "sl", "fecha_constitucion": "2024-01-15"}, "[data-show='empresa']")
+            fill(B, {"actividad": "Desarrollo de software", "epigrafe_iae": "845", "comunidad_autonoma": "MD",
+                     "cifra_negocios_anterior": "180000", "activo_total": "90000", "plantilla_media": "2"})
             B.locator("main form button.btn-primary").first.click()
             B.wait_for_load_state("networkidle")
             return expect_flash(B, "guardad")

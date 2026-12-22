@@ -1,8 +1,11 @@
 """Database models.
 
-Every business table carries ``user_id``: each autónomo only ever sees his own
-data (multi-tenant by user). Monetary amounts use ``Numeric(12, 2)`` and are
-handled as ``Decimal`` in Python — never floats.
+Every business table carries ``user_id``: the *titular* (holder) of the data. A titular is a
+row of ``users``: either the account itself (the person who logs in) or one of the entities
+that person manages (sociedades, comunidades de bienes…), which are rows without login linked
+to the account by ``owner_id``. So every titular has its own NIF, invoice series, Verifactu
+chain, tax models and accounting, fully isolated from the others (see ``app/tenancy.py``).
+Monetary amounts use ``Numeric(12, 2)`` and are handled as ``Decimal`` in Python — never floats.
 """
 from __future__ import annotations
 
@@ -15,7 +18,14 @@ from flask_login import UserMixin
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
+from .crypto_fields import EncryptedText
 from .extensions import db
+
+# Textos que pueden pasar de 64 KB (XML de registros, respuesta de la AEAT, casillas de un 347 o un 190 con cientos
+# de perceptores): en MySQL, TEXT se queda corto y en modo estricto daría error. En SQLite no cambia nada.
+from sqlalchemy.dialects import mysql as _mysql  # noqa: E402
+
+LongText = db.Text().with_variant(_mysql.MEDIUMTEXT(), "mysql")
 
 TWO = Decimal("0.01")
 
@@ -61,13 +71,34 @@ class User(UserMixin, db.Model):
     terms_version = db.Column(db.String(20))
     terms_accepted_at = db.Column(db.DateTime)
 
+    # El administrador autoriza a cada usuario a remitir a la administración tributaria con el certificado de la
+    # instalación (Verifactu en producción, TicketBAI): exige su apoderamiento o colaboración social.
+    can_use_certificate = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Baja solicitada por el propio usuario (art. 17 RGPD): el administrador la ve en «Usuarios»
+    deletion_requested_at = db.Column(db.DateTime)
+
     # Las sesiones son cookies firmadas, sin estado en el servidor: este valor va dentro de cada una y, al
     # cambiarlo (cerrar sesión, cambiar la contraseña, restablecer el 2FA…), todas las anteriores dejan de valer.
     session_nonce = db.Column(db.String(32))
 
+    # Titulares adicionales (sociedades, comunidades de bienes…): filas sin acceso propio que pertenecen a una cuenta.
+    # NULL = es una cuenta (persona que inicia sesión). Una entidad nunca inicia sesión: su e-mail es un marcador y su
+    # contraseña no es un resumen válido. Se llevan todas desde la cuenta propietaria (app/tenancy.py).
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE", name="fk_users_owner"), index=True)
+
     profile = db.relationship("TaxProfile", uselist=False, back_populates="user", cascade="all, delete-orphan")
     settings = db.relationship("UserSettings", uselist=False, back_populates="user", cascade="all, delete-orphan")
     recovery_codes = db.relationship("RecoveryCode", back_populates="user", cascade="all, delete-orphan")
+
+    @property
+    def is_entity(self) -> bool:
+        """Titular adicional (sociedad, comunidad de bienes…) que se lleva desde otra cuenta; no inicia sesión."""
+        return self.owner_id is not None
+
+    @property
+    def account_id(self) -> int:
+        """Cuenta (persona que inicia sesión) a la que pertenece este titular."""
+        return self.owner_id or self.id
 
     @property
     def is_active(self) -> bool:  # used by Flask-Login
@@ -116,17 +147,31 @@ class ApiToken(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     last_used_at = db.Column(db.DateTime)
     revoked_at = db.Column(db.DateTime)
+    expires_at = db.Column(db.DateTime)  # None = sin caducidad
 
     user = db.relationship("User")
+
+    @property
+    def expired(self) -> bool:
+        return bool(self.expires_at and self.expires_at <= utcnow())
+
+    @property
+    def usable(self) -> bool:
+        return self.revoked_at is None and not self.expired
 
     @staticmethod
     def hash_token(raw: str) -> str:
         return hashlib.sha256(raw.encode()).hexdigest()
 
     @classmethod
-    def generate(cls, user_id: int, name: str, can_write: bool = True) -> tuple["ApiToken", str]:
+    def generate(cls, user_id: int, name: str, can_write: bool = True,
+                 days: int | None = None) -> tuple["ApiToken", str]:
+        """Crea un token. ``days`` = días de validez (None, sin caducidad)."""
+        from datetime import timedelta
+
         raw = "ga_" + secrets.token_urlsafe(32)
-        token = cls(user_id=user_id, name=name, prefix=raw[:10], token_hash=cls.hash_token(raw), can_write=can_write)
+        token = cls(user_id=user_id, name=name, prefix=raw[:10], token_hash=cls.hash_token(raw), can_write=can_write,
+                    expires_at=(utcnow() + timedelta(days=days)) if days else None)
         return token, raw
 
 
@@ -191,7 +236,8 @@ class TaxProfile(db.Model):
 
     # Bio fiscal: quién es el usuario y a qué se dedica (deriva los modelos que debe presentar)
     situacion = db.Column(db.String(20), nullable=False, default="autonomo")
-    # autonomo | empresa | societario | no_autonomo
+    # autonomo | empresa | atribucion (comunidad de bienes, sociedad civil sin objeto mercantil, herencia yacente) |
+    # societario | comunero (autónomo solo a través de una entidad en atribución de rentas) | no_autonomo
     situacion_laboral = db.Column(db.String(20))  # asalariado | pensionista | desempleado | estudiante | otro
     bio = db.Column(db.Text)
     tipo_actividad = db.Column(db.String(20), nullable=False, default="profesional")
@@ -214,7 +260,9 @@ class TaxProfile(db.Model):
     renta_anterior_a_devolver = db.Column(db.Boolean, nullable=False, default=False)  # 130: art. 109.2 RIRPF (2027)
 
     # Empresa (situacion = "empresa"): datos de la sociedad
-    forma_juridica = db.Column(db.String(20))  # sl | sa | cooperativa | sociedad_civil | otra
+    # sl | sa | cooperativa | sociedad_civil | otra · atribución: comunidad_bienes | sociedad_civil_simple |
+    # herencia_yacente | otra_atribucion
+    forma_juridica = db.Column(db.String(25))
     fecha_constitucion = db.Column(db.Date)
     ejercicio_no_natural = db.Column(db.Boolean, nullable=False, default=False)
     activo_total = db.Column(db.Numeric(14, 2))
@@ -252,9 +300,21 @@ class TaxProfile(db.Model):
         return self.situacion == "empresa"
 
     @property
+    def is_atribucion(self) -> bool:
+        """Entidad en régimen de atribución de rentas (arts. 86-90 LIRPF): comunidad de bienes, sociedad civil sin
+        objeto mercantil, herencia yacente… Lleva IVA y retenciones con su NIF, pero la renta tributa en sus miembros."""
+        return self.situacion == "atribucion"
+
+    @property
+    def is_entidad(self) -> bool:
+        """No es una persona física: empresa o entidad en atribución de rentas."""
+        return self.is_empresa or self.is_atribucion
+
+    @property
     def has_activity(self) -> bool:
-        """Presenta modelos de actividad (IVA, retenciones…) con su propio NIF: autónomo o empresa."""
-        return self.is_autonomo or self.is_empresa
+        """Presenta modelos de actividad (IVA, retenciones…) con su propio NIF: autónomo, empresa o comunidad de
+        bienes."""
+        return self.is_autonomo or self.is_entidad
 
     @property
     def is_modulos(self) -> bool:
@@ -263,6 +323,32 @@ class TaxProfile(db.Model):
     @property
     def complete(self) -> bool:
         return all([self.nif, self.nombre_fiscal, self.direccion, self.codigo_postal, self.municipio])
+
+
+class EntityMember(db.Model):
+    """Comunero, socio o partícipe de una entidad (``user_id`` = la entidad).
+
+    En una comunidad de bienes, el porcentaje reparte la renta entre los comuneros (modelo 184 y atribución al 130 y a
+    la Renta de cada uno). En una sociedad es la participación en el capital."""
+
+    __tablename__ = "entity_members"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    nif = db.Column(db.String(20))
+    pct = db.Column(db.Numeric(7, 4), nullable=False)   # 33,3333 %
+    is_manager = db.Column(db.Boolean, nullable=False, default=False)  # administrador o representante
+    start_date = db.Column(db.Date)   # NULL = desde siempre
+    end_date = db.Column(db.Date)     # último día en la entidad; NULL = sigue
+    province = db.Column(db.String(120))
+    email = db.Column(db.String(255))
+    phone = db.Column(db.String(30))
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    def active_on(self, day: date) -> bool:
+        return (self.start_date is None or self.start_date <= day) and (self.end_date is None or self.end_date >= day)
 
 
 class UserSettings(db.Model):
@@ -487,11 +573,12 @@ class Invoice(db.Model):
 
     series = db.relationship("InvoiceSeries")
     contact = db.relationship("Contact")
-    # selectin: las líneas y los documentos de todas las facturas de un listado se cargan en una sola consulta
-    # (antes, una por factura: los modelos y los libros registro hacían cientos de consultas)
+    # selectin: las líneas de todas las facturas de una consulta se cargan de una vez (antes, una consulta por
+    # factura: los modelos y los libros registro hacían cientos). Los documentos solo hacen falta en los listados:
+    # allí se piden con selectinload (invoices.index, dashboards).
     lines = db.relationship("InvoiceLine", back_populates="invoice", cascade="all, delete-orphan",
                             order_by="InvoiceLine.position", lazy="selectin")
-    documents = db.relationship("Document", back_populates="invoice", lazy="selectin")
+    documents = db.relationship("Document", back_populates="invoice")
     rectified_invoice = db.relationship("Invoice", remote_side=[id])
     verifactu_records = db.relationship("VerifactuRecord", back_populates="invoice",
                                         order_by="VerifactuRecord.id")
@@ -678,14 +765,14 @@ class VerifactuRecord(db.Model):
     fecha_hora_huso = db.Column(db.String(40), nullable=False)
     hash = db.Column(db.String(64), nullable=False, unique=True)
     hash_input = db.Column(db.Text, nullable=False)
-    xml_payload = db.Column(db.Text)
+    xml_payload = db.Column(LongText)
     qr_url = db.Column(db.String(500))
     environment = db.Column(db.String(20), nullable=False, default="pruebas")
 
     # Campos de remisión (sí pueden actualizarse)
     submission_status = db.Column(db.String(20), nullable=False, default="pendiente")
     # pendiente | enviado | aceptado | aceptado_errores | rechazado
-    submission_response = db.Column(db.Text)
+    submission_response = db.Column(LongText)
     submitted_at = db.Column(db.DateTime)
     csv_aeat = db.Column(db.String(64))
 
@@ -733,7 +820,7 @@ class TaxFiling(db.Model):
     status = db.Column(db.String(15), nullable=False, default="pendiente")  # pendiente | borrador | presentado
     result_amount = db.Column(db.Numeric(12, 2))
     result_type = db.Column(db.String(20))  # ingresar | devolver | compensar | cero | negativa | informativa
-    data_json = db.Column(db.Text)          # snapshot de casillas al generar el borrador
+    data_json = db.Column(LongText)         # snapshot de casillas al generar el borrador
     presented_at = db.Column(db.DateTime)
     csv_code = db.Column(db.String(64))     # Código Seguro de Verificación del justificante
     receipt_number = db.Column(db.String(64))
@@ -801,6 +888,25 @@ class Property(db.Model):
         return "1"
 
 
+class Tenant(db.Model):
+    """Inquilino: su ficha es una sola aunque tenga varios contratos o varios inmuebles a lo largo del tiempo."""
+    __tablename__ = "tenants"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(200), nullable=False)
+    nif = db.Column(db.String(30))
+    email = db.Column(db.String(255))
+    phone = db.Column(db.String(30))
+    birth_date = db.Column(db.Date)
+    address = db.Column(db.String(255))   # domicilio a efectos de notificaciones, si no es el inmueble alquilado
+    iban = db.Column(db.String(40))       # cuenta desde la que paga o a la que se devuelve la fianza
+    notes = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    leases = db.relationship("Lease", back_populates="tenant", order_by="Lease.start_date")
+
+
 class Lease(db.Model):
     """Contrato de arrendamiento (determina la reducción del art. 23.2 LIRPF)."""
     __tablename__ = "leases"
@@ -808,13 +914,20 @@ class Lease(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     property_id = db.Column(db.Integer, db.ForeignKey("properties.id", ondelete="CASCADE"), nullable=False, index=True)
-    tenant_name = db.Column(db.String(200), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey("tenants.id", ondelete="SET NULL", name="fk_leases_tenant"),
+                          index=True)
+    tenant_name = db.Column(db.String(200), nullable=False)  # como figura en el contrato
     tenant_nif = db.Column(db.String(30))
     kind = db.Column(db.String(15), nullable=False, default="vivienda")  # vivienda | temporada | turistico | local | otro
     contract_date = db.Column(db.Date, nullable=False)
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date)
+    # Renta INICIAL del contrato (la que cuenta para la reducción del 90 % y los límites). Las actualizaciones
+    # posteriores están en ``rents``: la renta vigente en una fecha la da ``rent_on``.
     monthly_rent = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    deposit = db.Column(db.Numeric(12, 2))             # fianza legal (art. 36 LAU)
+    extra_guarantee = db.Column(db.Numeric(12, 2))     # garantías adicionales (depósito, aval)
+    deposit_returned_on = db.Column(db.Date)
     vat_rate = db.Column(db.Numeric(5, 2), nullable=False, default=0)        # 21 en locales sujetos a IVA
     withholding_rate = db.Column(db.Numeric(5, 2), nullable=False, default=0)  # 19 si el inquilino retiene (115)
     related_party = db.Column(db.Boolean, nullable=False, default=False)  # cónyuge o pariente hasta 3.er grado
@@ -835,7 +948,47 @@ class Lease(db.Model):
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
+    def rent_on(self, day: date) -> Decimal:
+        """Renta mensual vigente un día: la última actualización con efectos en esa fecha o antes, o la inicial."""
+        current = Decimal(self.monthly_rent or 0)
+        for r in sorted(self.rents, key=lambda x: x.effective_date):
+            if r.effective_date > day:
+                break
+            current = Decimal(r.monthly_rent)
+        return current
+
+    @property
+    def current_rent(self) -> Decimal:
+        """Renta vigente hoy (o la última que tuvo, si el contrato ya terminó)."""
+        day = date.today()
+        if self.end_date and self.end_date < day:
+            day = self.end_date
+        return self.rent_on(max(day, self.start_date))
+
+    # Al final: «property» tapa el decorador del mismo nombre dentro de la clase
     property = db.relationship("Property", back_populates="leases")
+    tenant = db.relationship("Tenant", back_populates="leases")
+    rents = db.relationship("LeaseRent", back_populates="lease", cascade="all, delete-orphan",
+                            order_by="LeaseRent.effective_date")
+
+
+class LeaseRent(db.Model):
+    """Cambio de la renta de un contrato (IPC, índice de referencia, acuerdo…): forma el histórico de precios."""
+    __tablename__ = "lease_rents"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lease_id = db.Column(db.Integer, db.ForeignKey("leases.id", ondelete="CASCADE"), nullable=False, index=True)
+    effective_date = db.Column(db.Date, nullable=False)
+    monthly_rent = db.Column(db.Numeric(12, 2), nullable=False)
+    reason = db.Column(db.String(15), nullable=False, default="acuerdo")
+    # ipc | irav | acuerdo | mejoras | rebaja | otro
+    notes = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    lease = db.relationship("Lease", back_populates="rents")
+
+    __table_args__ = (db.UniqueConstraint("lease_id", "effective_date", name="uq_lease_rent_date"),)
 
 
 class RentalIncome(db.Model):
@@ -1233,12 +1386,12 @@ class TicketBaiRecord(db.Model):
     signature_value = db.Column(db.Text)
     tbai_id = db.Column(db.String(39), unique=True)
     qr_url = db.Column(db.String(500))
-    xml = db.Column(db.Text, nullable=False)
+    xml = db.Column(LongText, nullable=False)
     signed = db.Column(db.Boolean, nullable=False, default=False)
     environment = db.Column(db.String(20), nullable=False, default="pruebas")
 
     submission_status = db.Column(db.String(20), nullable=False, default="pendiente")
-    submission_response = db.Column(db.Text)
+    submission_response = db.Column(LongText)
     submitted_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
@@ -1277,7 +1430,8 @@ class Employee(db.Model):
     first_name = db.Column(db.String(80), nullable=False)
     last_names = db.Column(db.String(120), nullable=False)
     nif = db.Column(db.String(20), nullable=False)
-    naf = db.Column(db.String(20))  # número de afiliación a la Seguridad Social
+    # Los datos más sensibles se guardan cifrados en reposo (app/crypto_fields.py): no se puede buscar por ellos.
+    naf = db.Column(EncryptedText)  # número de afiliación a la Seguridad Social
     birth_date = db.Column(db.Date)
     email = db.Column(db.String(255))
     phone = db.Column(db.String(30))
@@ -1285,20 +1439,20 @@ class Employee(db.Model):
     postal_code = db.Column(db.String(10))
     city = db.Column(db.String(120))
     province = db.Column(db.String(120))
-    iban = db.Column(db.String(40))
+    iban = db.Column(EncryptedText)
     # Modelo 145
     situacion_familiar = db.Column(db.Integer, nullable=False, default=3)
-    nif_conyuge = db.Column(db.String(20))
-    discapacidad = db.Column(db.String(6))  # "" | 33 | 33mov | 65
+    nif_conyuge = db.Column(EncryptedText)
+    discapacidad = db.Column(EncryptedText)  # "" | 33 | 33mov | 65 (dato de salud, art. 9 RGPD)
     movilidad_geografica = db.Column(db.Boolean, nullable=False, default=False)
     prestamo_vivienda = db.Column(db.Boolean, nullable=False, default=False)
     pension_compensatoria = db.Column(db.Numeric(12, 2))
     anualidades_alimentos = db.Column(db.Numeric(12, 2))
-    descendientes = db.Column(db.Text)  # JSON: [{"anio": 2020, "entero": true, "discapacidad": ""}]
-    ascendientes = db.Column(db.Text)  # JSON: [{"anio": 1950, "convivencia": 1, "discapacidad": ""}]
+    descendientes = db.Column(EncryptedText)  # JSON: [{"anio": 2020, "entero": true, "discapacidad": ""}]
+    ascendientes = db.Column(EncryptedText)  # JSON: [{"anio": 1950, "convivencia": 1, "discapacidad": ""}]
     irpf_manual_pct = db.Column(db.Numeric(5, 2))  # tipo pedido por el trabajador o tabla foral
     modelo145_fecha = db.Column(db.Date)
-    notes = db.Column(db.Text)
+    notes = db.Column(EncryptedText)  # pueden contener datos de salud (bajas, adaptaciones del puesto)
     active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(db.DateTime, nullable=False, default=utcnow, onupdate=utcnow)
@@ -1371,7 +1525,7 @@ class Payslip(db.Model):
     month = db.Column(db.Integer, nullable=False)
     kind = db.Column(db.String(12), nullable=False, default="mensual")  # mensual | finiquito
     variables = db.Column(db.Text)
-    result = db.Column(db.Text, nullable=False)
+    result = db.Column(LongText, nullable=False)
     gross = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
     taxable = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))
     net = db.Column(db.Numeric(12, 2), nullable=False, default=Decimal("0"))

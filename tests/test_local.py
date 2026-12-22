@@ -328,6 +328,85 @@ def test_claude_desktop_conserva_lo_que_hay(tmp_path, monkeypatch):
     assert "gestion-autonomos" not in json.loads(cfg.read_text())["mcpServers"]
 
 
+def test_claude_desktop_repone_el_mcp_solo_si_falta_la_seccion(tmp_path, monkeypatch):
+    """Claude Desktop instalado después que la app, o que reescribe su configuración sin «mcpServers»."""
+    from local import comun as c
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    cfg = tmp_path / "Claude" / "claude_desktop_config.json"
+    monkeypatch.setattr(c, "rutas_config_claude_desktop", lambda: [cfg])
+    cfg.parent.mkdir()
+    cfg.write_text('{"preferences": {"a": 1}}')
+    assert c.reparar_claude_desktop() == []                    # lo lleva la extensión: no se toca
+    c.guardar_config({"claude_desktop": True})
+    assert c.reparar_claude_desktop() == [str(cfg)]
+    data = json.loads(cfg.read_text())
+    assert data["preferences"] == {"a": 1} and "gestion-autonomos" in data["mcpServers"]
+    assert c.reparar_claude_desktop() == []
+    cfg.write_text('{"mcpServers": {}}')                        # lo ha quitado el usuario: se respeta
+    assert c.reparar_claude_desktop() == [] and json.loads(cfg.read_text()) == {"mcpServers": {}}
+    cfg.unlink()                                                # aún sin fichero (recién instalado)
+    assert c.reparar_claude_desktop() == [str(cfg)]
+    cfg.write_text("{roto")                                     # ilegible: no se pisa
+    assert c.reparar_claude_desktop() == [f"{cfg}: no es un JSON válido; no lo toco (añade la entrada a mano)."]
+    assert cfg.read_text() == "{roto"
+
+
+@pytest.mark.parametrize("reiniciar, abierto, pasos", [
+    (True, True, ["cerrar", "configurar", "abrir"]),            # nunca se escribe con Claude Desktop abierto
+    (False, True, ["configurar"]),                              # sin permiso no se cierra nada
+    (True, False, ["configurar"]),
+])
+def test_claude_desktop_se_reinicia_solo_con_permiso(tmp_path, monkeypatch, reiniciar, abierto, pasos):
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    hechos = []
+    monkeypatch.setattr(c, "claude_desktop_instalado", lambda: True)
+    monkeypatch.setattr(c, "pids_claude_desktop", lambda: [123] if abierto else [])
+    monkeypatch.setattr(c, "cerrar_claude_desktop", lambda: hechos.append("cerrar") or True)
+    monkeypatch.setattr(c, "configurar_claude_desktop", lambda: hechos.append("configurar") or ["x"])
+    monkeypatch.setattr(c, "abrir_claude_desktop", lambda: hechos.append("abrir") or True)
+    gestor._conectar_claude_desktop(reiniciar)
+    assert hechos == pasos and c.leer_config()["claude_desktop"] is True
+
+
+def test_claude_desktop_no_se_confunde_con_claude_code(monkeypatch):
+    from local import comun as c
+
+    monkeypatch.setattr(c, "ES_MAC", True)
+    monkeypatch.setattr(c, "ES_WINDOWS", False)
+    ps = ("  10 /Applications/Claude.app/Contents/MacOS/Claude\n  11 /Applications/Claude.app/Contents/Frameworks/"
+          "Claude Helper.app/Contents/MacOS/Claude Helper\n  12 /Users/x/.local/bin/claude\n  13 claude\n")
+    monkeypatch.setattr(c.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, ps, ""))
+    assert c.pids_claude_desktop() == [10]
+
+
+def test_actualizar_prueba_sin_token_y_solo_despues_con_el(tmp_path, monkeypatch):
+    """Con el repositorio público, un token antiguo caducado no puede impedir las actualizaciones."""
+    from local import comun as c
+    from local import gestor
+
+    monkeypatch.setenv("GA_HOME", str(tmp_path / "ga"))
+    monkeypatch.delenv("GA_GITHUB_TOKEN", raising=False)
+    monkeypatch.setattr(gestor, "_rama_actual", lambda: "main")
+    llamadas = []
+
+    def git(*args, autenticado=False, timeout=0):
+        if args[0] == "fetch":
+            llamadas.append(autenticado)
+            return subprocess.CompletedProcess(args, 0 if publico else 1, "", "fatal: no")
+        return subprocess.CompletedProcess(args, 0, "abc", "")
+
+    monkeypatch.setattr(c, "git", git)
+    c.guardar_token_github("caducado")
+    publico = True
+    assert gestor.consultar_github("main")["estado"] == "al_dia" and llamadas == [False]
+    publico, llamadas[:] = False, []
+    assert gestor.consultar_github("main")["estado"] == "sin_conexion" and llamadas == [False, True]
+
+
 def test_ficheros_de_arranque_automatico():
     from local import gestor
 
@@ -901,6 +980,43 @@ def test_instalador_sh_sintaxis():
     subprocess.run(["bash", "-n", str(LOCAL / "instalar.sh")], check=True)
 
 
+def test_comandos_para_copiar_y_pegar():
+    """Los mismos comandos en el README, en el manual y en la cabecera de cada instalador."""
+    base = "https://raw.githubusercontent.com/myhousevpn/gestion-autonomos/main/local/"
+    mac = f"curl -fsSL {base}instalar.sh -o /tmp/instalar-ga.sh && bash /tmp/instalar-ga.sh"
+    win = (f'irm {base}instalar.ps1 -OutFile "$env:TEMP\\instalar-ga.ps1"; '
+           'powershell -ExecutionPolicy Bypass -File "$env:TEMP\\instalar-ga.ps1"')
+    raiz = LOCAL.parent
+    for doc in ("README.md", "docs/MANUAL_INSTALACION_Y_PRIMEROS_PASOS.md"):
+        texto = (raiz / doc).read_text(encoding="utf-8")
+        assert mac in texto and win in texto, doc
+    assert mac in (LOCAL / "instalar.sh").read_text(encoding="utf-8")
+    assert win in (LOCAL / "instalar.ps1").read_text(encoding="utf-8-sig")
+
+
+def test_enlaces_de_la_documentacion():
+    """Ficheros y anclas a los que enlazan el README y los manuales."""
+    import re
+
+    raiz = LOCAL.parent
+
+    def anclas(path):
+        texto = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.S)
+        return {re.sub(r"[^\w\- ]", "", t.lower()).strip().replace(" ", "-")
+                for t in re.findall(r"^#+ (.+)$", texto, flags=re.M)}
+
+    fallos = []
+    for doc in [raiz / "README.md", raiz / "local" / "README.md", *(raiz / "docs").glob("*.md")]:
+        for enlace in re.findall(r"\]\(([^)\s]+)\)", doc.read_text(encoding="utf-8")):
+            if re.match(r"[a-z]+:", enlace):
+                continue
+            ruta, _, ancla = enlace.partition("#")
+            destino = (doc.parent / ruta).resolve() if ruta else doc
+            if not destino.exists() or (ancla and destino.suffix == ".md" and ancla not in anclas(destino)):
+                fallos.append(f"{doc.name}: {enlace}")
+    assert not fallos, fallos
+
+
 def test_instalador_ps1_utf8_con_bom():
     raw = (LOCAL / "instalar.ps1").read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf"), "PowerShell 5.1 lee como ANSI un .ps1 sin BOM (rompe los acentos)"
@@ -931,7 +1047,7 @@ def test_extension_claude_desktop():
     ext = LOCAL / "claude-extension"
     m = json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
     assert m["server"]["type"] == "node" and (ext / m["server"]["entry_point"]).exists()
-    assert m["user_config"]["github_token"]["sensitive"] is True
+    assert "github_token" not in m["user_config"], "el repositorio es público: la extensión no pide token"
     assert (ext / m["icon"]).exists()
 
 
@@ -1163,7 +1279,7 @@ def test_los_avisos_del_dia_llevan_el_enlace_a_la_app(tmp_path, monkeypatch):
 
     monkeypatch.setattr(paquete_app, "create_app", lambda: AppFalsa())
     monkeypatch.setattr(avisos, "usuario_local", lambda app: object())
-    monkeypatch.setattr(avisos, "calcular", lambda user, dias: [{"id": "303-2026-4T", "texto": "El 303 vence"}])
+    monkeypatch.setattr(avisos, "calcular_todos", lambda user, dias: [{"id": "303-2026-4T", "texto": "El 303 vence"}])
     enviados = []
     monkeypatch.setattr(c, "notificar", lambda t, x, url=None: enviados.append((t, x, url)) or True)
     res = avisos.ejecutar(notificar=True)

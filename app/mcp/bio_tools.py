@@ -39,7 +39,7 @@ def guardar_perfil_fiscal(user: User, args: dict) -> dict:
 
 
 _reg(Tool("perfil_fiscal", "Mi perfil fiscal y mis obligaciones",
-          "Bio del usuario (autónomo, empresa/sociedad, autónomo societario o no autónomo; a qué se dedica, a quién "
+          "Bio del titular (autónomo, empresa/sociedad, comunidad de bienes, autónomo societario, comunero o no autónomo; a qué se dedica, a quién "
           "factura, regímenes, tamaño de la sociedad y tipo del Impuesto sobre Sociedades) y la lista de modelos y "
           "obligaciones (AEAT, Seguridad Social, Registro Mercantil) con el motivo. Léela al empezar.",
           {"type": "object", "properties": {}, "additionalProperties": False}, perfil_fiscal))
@@ -58,8 +58,8 @@ _reg(Tool("guardar_perfil_fiscal", "Completar o actualizar mi perfil fiscal",
               "comunidad_autonoma": {"type": "string", "enum": list(CCAA)},
               "cifra_negocios_anterior": {"type": "number", "minimum": 0,
                                           "description": "Cifra de negocios (ventas sin IVA) del último ejercicio cerrado"},
-              "forma_juridica": {"type": "string", "enum": list(soc.FORMAS_JURIDICAS),
-                                 "description": "Solo empresa"},
+              "forma_juridica": {"type": "string", "enum": list(soc.FORMAS),
+                                 "description": "Solo empresa (sl, sa…) o atribución de rentas (comunidad_bienes…)"},
               "fecha_constitucion": _DATE,
               "activo_total": {"type": "number", "minimum": 0, "description": "Empresa: activo total al cierre"},
               "plantilla_media": {"type": "number", "minimum": 0, "description": "Empresa: plantilla media"},

@@ -90,6 +90,12 @@ def models(territory: str, year: int | None = None, persona_fisica: bool = True)
 
 
 def _applies(m: ForalModel, profile) -> bool:
+    # Una comunidad de bienes no paga IRPF ni Sociedades (tributan los comuneros); un comunero no declara el IVA
+    situacion = getattr(profile, "situacion", "autonomo")
+    if situacion == "atribucion" and m.who in ("autonomo", "empresa"):
+        return False
+    if situacion == "comunero" and m.who != "autonomo":
+        return False
     if m.who in ("todos", "autonomo", "empresa"):
         return True
     if m.who == "empleador":
@@ -104,7 +110,7 @@ def _applies(m: ForalModel, profile) -> bool:
 
 def deadlines(territory: str, year: int, profile=None) -> list[dict]:
     """Plazos orientativos del ejercicio ``year`` (los del 4.º trimestre y los anuales caen en ``year + 1``)."""
-    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") != "empresa"
+    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") not in {"empresa", "atribucion"}
     out = []
     for m in models(territory, year, persona):
         if profile is not None and not _applies(m, profile):
@@ -120,6 +126,18 @@ def deadlines(territory: str, year: int, profile=None) -> list[dict]:
             last = min(m.day_end, calendar.monthrange(y, m.month)[1])
             out.append({"modelo": m.code, "nombre": m.name, "periodo": f"Anual {year}",
                         "inicio": date(y, m.month, 1), "fin": date(y, m.month, last), "notas": m.notes})
+    from .calendar import next_business_day
+
+    for d in out:
+        # El plazo que termina en sábado, domingo o festivo nacional pasa al primer día hábil siguiente (los
+        # festivos propios de cada territorio no se tienen en cuenta: compruébalos en el calendario foral).
+        moved = next_business_day(d["fin"])
+        if moved != d["fin"]:
+            d["fin"] = moved
+            extra = "El último día cae en sábado, domingo o festivo: pasa al siguiente día hábil."
+            notes = d.get("notas")
+            d["notas"] = (list(notes) + [extra]) if isinstance(notes, (list, tuple)) else \
+                (f"{notes} {extra}".strip() if notes else extra)
     return sorted(out, key=lambda d: (d["fin"], d["modelo"]))
 
 
@@ -142,7 +160,7 @@ def overview(territory: str, profile=None, year: int | None = None) -> dict:
     name, url = HACIENDAS[territory]
     today = date.today()
     dl = [d for d in deadlines(territory, year - 1, profile) + deadlines(territory, year, profile) if d["fin"] >= today]
-    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") != "empresa"
+    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") not in {"empresa", "atribucion"}
     return {"territorio": territory, "nombre": NAMES[territory], "hacienda": name, "web": url,
             "modelos": [{"modelo": m.code, "nombre": m.name, "periodicidad": m.periodicity, "notas": m.notes}
                         for m in models(territory, year, persona) if profile is None or _applies(m, profile)],

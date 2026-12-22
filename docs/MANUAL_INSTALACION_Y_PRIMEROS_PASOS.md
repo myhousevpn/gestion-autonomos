@@ -1,141 +1,134 @@
-# Gestión Autónomos en tu ordenador con Claude Desktop
+# Manual de instalación y primeros pasos
 
-**Manual paso a paso: instalarla, crear tu cuenta, la primera conversación con Claude y cómo presentar tus modelos en la Agencia Tributaria (AEAT).**
+**Instalar Gestión Autónomos en tu ordenador, conectarla a Claude Desktop, crear tu cuenta y preparar tu primer modelo.**
 
-Este manual es para ti si quieres tener la aplicación **en tu propio ordenador** y llevar tus impuestos hablando con Claude. No hace falta saber de informática: Claude hace la instalación y te dice en cada momento qué tienes que hacer tú (normalmente, solo aceptar alguna ventana).
+No hace falta saber de informática. La instalación consiste en copiar una línea, pegarla y aceptar las ventanas que salgan.
 
-> **Tiempo total:** unos 20-30 minutos la primera vez (15 de ellos, esperando).
-> **Guía técnica** (carpetas, arranque automático, mantenimiento): [`INSTALACION_LOCAL.md`](INSTALACION_LOCAL.md).
+> **Tiempo:** unos 20 minutos la primera vez, de los que entre 3 y 6 son de espera.
+>
+> **Úsala bajo tu responsabilidad.** Se ofrece sin garantías, puede contener errores y no sustituye a un asesor fiscal. Antes de instalarla, lee el [descargo de responsabilidad](../README.md#descargo-de-responsabilidad).
 
 ---
 
 ## Índice
 
-1. [Antes de empezar: qué necesitas](#1-antes-de-empezar-qué-necesitas)
+1. [Qué necesitas](#qué-necesitas)
 2. [Paso 1 · Instala Claude Desktop](#paso-1--instala-claude-desktop)
-3. [Paso 2 · Crea tu llave de acceso a GitHub (token)](#paso-2--crea-tu-llave-de-acceso-a-github-token)
-4. [Paso 3 · Añade la extensión a Claude Desktop](#paso-3--añade-la-extensión-a-claude-desktop)
-5. [Paso 4 · Pídele a Claude que lo instale](#paso-4--pídele-a-claude-que-lo-instale)
-6. [Paso 5 · Crea tu cuenta en la web (con doble factor)](#paso-5--crea-tu-cuenta-en-la-web-con-doble-factor)
-7. [Paso 6 · La entrevista con Claude: tu perfil fiscal](#paso-6--la-entrevista-con-claude-tu-perfil-fiscal)
-8. [Paso 7 · Sube tus facturas y gastos](#paso-7--sube-tus-facturas-y-gastos)
-9. [El día a día: avisos y qué pedirle a Claude](#el-día-a-día-avisos-y-qué-pedirle-a-claude)
-10. [Presentar un modelo en la AEAT con Claude](#presentar-un-modelo-en-la-aeat-con-claude)
-11. [Linux: con Claude Code](#linux-con-claude-code)
-12. [Instalar sin la extensión (desde la terminal)](#instalar-sin-la-extensión-desde-la-terminal)
+3. [Paso 2 · Instala la aplicación](#paso-2--instala-la-aplicación): [Mac](#en-mac) · [Windows](#en-windows)
+4. [Paso 3 · Comprueba que Claude está conectado](#paso-3--comprueba-que-claude-está-conectado)
+5. [Paso 4 · Crea tu cuenta en la web (con doble factor)](#paso-4--crea-tu-cuenta-en-la-web-con-doble-factor)
+6. [Paso 5 · La entrevista con Claude: tu perfil fiscal](#paso-5--la-entrevista-con-claude-tu-perfil-fiscal)
+7. [Paso 6 · Sube tus facturas y gastos](#paso-6--sube-tus-facturas-y-gastos)
+8. [El día a día: avisos y qué pedirle a Claude](#el-día-a-día-avisos-y-qué-pedirle-a-claude)
+9. [Presentar un modelo en la AEAT con Claude](#presentar-un-modelo-en-la-aeat-con-claude)
+10. [Instalarla desde Claude, sin terminal](#instalarla-desde-claude-sin-terminal)
+11. [Linux y Claude Code](#linux-y-claude-code)
+12. [Conectar Claude a mano](#conectar-claude-a-mano)
 13. [Problemas frecuentes](#problemas-frecuentes)
 14. [Desinstalar](#desinstalar)
 
 ---
 
-## 1. Antes de empezar: qué necesitas
+## Qué necesitas
 
 | Necesitas | Detalle |
 |---|---|
-| **Un ordenador** | **Windows 10 u 11**, o **macOS** (Mac). En **Linux** también funciona, pero con Claude Code en lugar de Claude Desktop (apartado 11). |
+| **Un ordenador** | Mac, o Windows 10 u 11. En Linux también funciona: mira [Linux y Claude Code](#linux-y-claude-code). |
 | **Una cuenta de Claude** | La de [claude.ai](https://claude.ai). |
-| **Una llave (token) de GitHub de solo lectura** | El repositorio de la aplicación es privado. Si el repositorio es tuyo, la creas tú (Paso 2); si no, te la da su propietario. |
-| **Tu móvil** con una app de autenticación | Google Authenticator, Microsoft Authenticator, Authy o 1Password (gratis). Sirve para el doble factor de seguridad. |
-| **Conexión a Internet** | Para descargar la aplicación y lo que necesita. |
-| **Para presentar en la AEAT** | Tu forma habitual de identificarte en la Sede: **Cl@ve**, **certificado digital** o **DNIe**. |
+| **Tu móvil con una app de códigos** | Google Authenticator, Microsoft Authenticator, Authy o 1Password. Protege tu cuenta con un segundo paso (doble factor). |
+| **Conexión a Internet** | Para descargar la aplicación. |
+| **Para presentar en la AEAT** | Tu forma habitual de identificarte: Cl@ve, certificado digital o DNIe. |
 
-No necesitas permisos de administrador: todo se instala para tu usuario. Si a tu ordenador le falta algo (git o Python), la instalación lo pone y **Windows o macOS te pedirán permiso una vez**.
+**No** necesitas cuenta de GitHub ni saber programar. Si a tu ordenador le falta git o Python, el instalador los pone y puede que el sistema te pida permiso.
 
 ---
 
 ## Paso 1 · Instala Claude Desktop
 
-1. Entra en **[claude.ai/download](https://claude.ai/download)** y descarga Claude para tu sistema (Windows o Mac).
-2. Instálalo como cualquier programa:
+**Si ya lo tienes, pasa al Paso 2.**
+
+1. Entra en [claude.com/download](https://claude.com/download) y descarga la versión de tu sistema.
+2. Instálalo:
+   - **Mac**: abre el fichero descargado y arrastra **Claude** a **Aplicaciones**.
    - **Windows**: abre el fichero descargado y sigue los pasos.
-   - **Mac**: abre el `.dmg` y arrastra **Claude** a la carpeta **Aplicaciones**.
-3. Abre Claude e **inicia sesión** con tu cuenta.
+3. Abre Claude e inicia sesión.
 
 ---
 
-## Paso 2 · Crea tu llave de acceso a GitHub (token)
+## Paso 2 · Instala la aplicación
 
-La aplicación se descarga (y se actualiza sola) desde un repositorio privado de GitHub. Para ello necesita una **llave de solo lectura**: solo sirve para descargar, no puede cambiar nada.
+### En Mac
 
-> **¿El repositorio no es tuyo?** GitHub solo deja crear este tipo de llave al **propietario del repositorio** (o a los miembros de su organización). Pídele que la cree con estos mismos pasos y que te la pase por un canal privado; luego salta al Paso 3.
+1. **Abre la Terminal.** Pulsa `⌘ + espacio`, escribe `Terminal` y pulsa Intro. Se abre una ventana con texto.
+2. **Copia esta línea entera** (en GitHub, con el botón de copiar que aparece a su derecha):
 
-1. Entra en **[github.com](https://github.com)** con tu cuenta.
-2. Arriba a la derecha, pulsa tu **foto** → **Settings**.
-3. Abajo del todo en el menú de la izquierda: **Developer settings**.
-4. **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
-5. Rellena:
-   - **Token name**: `Gestión Autónomos en mi ordenador`.
-   - **Expiration**: la que prefieras (por ejemplo, 1 año). Cuando caduque, crea otro y cámbialo en la extensión (Paso 3).
-   - **Resource owner**: tu usuario (el propietario del repositorio).
-   - **Repository access** → **Only select repositories** → elige **gestion-autonomos**.
-   - **Permissions** → **Repository permissions** → **Contents** → **Read-only**. No actives nada más.
-6. Pulsa **Generate token** y **copia** el texto que aparece (empieza por `github_pat_…`). **Solo se ve una vez**: pégalo en el paso siguiente ahora mismo.
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/myhousevpn/gestion-autonomos/main/local/instalar.sh -o /tmp/instalar-ga.sh && bash /tmp/instalar-ga.sh
+   ```
 
-> 🔒 Este token se guarda en tu ordenador, protegido, y solo se usa para descargar actualizaciones. No lo pegues nunca en el chat de Claude.
+3. **Pégala** en la Terminal con `⌘ + V` y pulsa **Intro**.
+4. **Si sale la ventana** *«…requiere las herramientas de línea de comandos»*, pulsa **Instalar** y acepta. Tarda unos minutos. No cierres la Terminal: la instalación sigue sola.
 
----
+### En Windows
 
-## Paso 3 · Añade la extensión a Claude Desktop
+1. **Abre PowerShell.** Pulsa la tecla Windows, escribe `PowerShell` y pulsa Intro. Ábrelo de forma normal, no como administrador.
+2. **Copia esta línea entera** (en GitHub, con el botón de copiar que aparece a su derecha):
 
-1. **Descarga la extensión** `gestion-autonomos.mcpb`: te la da quien te ofreció la aplicación, o descárgala de GitHub (estando identificado): repositorio **gestion-autonomos** → carpeta **`local/dist`** → **`gestion-autonomos.mcpb`** → botón de **descarga** (*Download raw file*).
-2. **Haz doble clic** en el fichero. Se abre Claude Desktop con la ficha de la extensión **«Gestión Autónomos (en tu ordenador)»**. Pulsa **Instalar**.
-   - Si el doble clic no abre Claude: en Claude Desktop ve a **Configuración → Extensiones → Configuración avanzada → Instalar extensión…** y elige el fichero.
-3. **Pon el token**: en la configuración de la extensión, en **«Token de GitHub (solo lectura)»**, pega el token del Paso 2 y guarda.
-4. **El resto de opciones déjalas como están** salvo que sepas lo que haces:
+   ```powershell
+   irm https://raw.githubusercontent.com/myhousevpn/gestion-autonomos/main/local/instalar.ps1 -OutFile "$env:TEMP\instalar-ga.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\instalar-ga.ps1"
+   ```
 
-| Opción | Para qué es | Valor normal |
-|---|---|---|
-| Carpeta de la aplicación | Dónde se instala (y donde quedan tus datos) | `gestion-autonomos` en tu carpeta personal |
-| Puerto de la web local | La dirección de la web: `http://127.0.0.1:8710` | 8710 |
-| Días de antelación de los avisos | Cuántos días antes de un plazo te avisa | 2 |
-| URL / token del MCP en la nube | Solo si usas la app en un servidor (PythonAnywhere) | vacío |
+3. **Pégala** en PowerShell con `Ctrl + V` (o con el botón derecho del ratón) y pulsa **Intro**.
+4. **Si Windows pregunta** *«¿Quieres permitir que esta aplicación haga cambios en el dispositivo?»*, pulsa **Sí**. Está instalando git o Python.
 
-5. Comprueba que la extensión está **activada** (el interruptor encendido).
+> Tiene que ser **PowerShell**. En el «Símbolo del sistema» (cmd) la línea no funciona.
 
-> Los nombres exactos de los menús pueden cambiar un poco entre versiones de Claude Desktop.
+### Qué verás mientras se instala
 
----
+El instalador va contando los pasos, por ejemplo `==> [3/8] Entorno de Python y dependencias`. Ese es el más largo: puede estar unos minutos sin escribir nada nuevo. **No cierres la ventana.**
 
-## Paso 4 · Pídele a Claude que lo instale
+**Si tienes Claude Desktop abierto**, te hará una pregunta:
 
-1. Abre una **conversación nueva** en Claude Desktop y escribe:
+```
+Claude Desktop está abierto y tiene que reiniciarse para cargar la aplicación.
+¿Lo reinicio yo ahora? Se cortará lo que esté haciendo. [S/n]:
+```
 
-   > **Instala Gestión Autónomos**
+Pulsa **Intro** para que lo reinicie. Si Claude está a medias de algo, escribe `n` e Intro, y reinícialo tú después.
 
-   (O usa el botón **+** de la caja de texto → **Gestión Autónomos** → **Instalar Gestión Autónomos en este ordenador**.)
+Al terminar verás **«Gestión Autónomos está instalada en tu ordenador»** y se abrirá el navegador para crear tu cuenta. Ya puedes cerrar la terminal.
 
-2. Claude **comprueba tu ordenador** y te cuenta qué va a instalar. Por ejemplo:
-
-   > *Claude:* He revisado tu equipo: tienes Windows 11, falta Python y git está instalado. Voy a instalar Python 3.12 solo para tu usuario, descargar la aplicación en `C:\Users\Ana\gestion-autonomos`, preparar la web local en http://127.0.0.1:8710 y dejarla configurada para que arranque sola al encender el ordenador, se actualice y te avise de los plazos. **¿Me dices tu nombre y tu e-mail** para dejarte preparada el alta de tu cuenta? ¿Empiezo?
-
-3. **Respóndele** con tu nombre, tu e-mail y **«sí»**. (El e-mail será tu usuario para entrar en la web; la contraseña **no** se la digas: la escribirás tú en la web.)
-
-4. **Claude puede pedir permiso para usar sus herramientas** («¿Permitir que Gestión Autónomos use…?»). Pulsa **Permitir** (o *Permitir siempre* para esta conversación).
-
-5. **Si el sistema te pide algo, acéptalo.** Es lo único que tienes que hacer:
-
-   | Sistema | Qué puede aparecer | Qué haces |
-   |---|---|---|
-   | **Windows** | *«¿Quieres permitir que esta aplicación haga cambios en el dispositivo?»* (al instalar git o Python con *winget*) | **Sí** |
-   | **macOS** | *«El comando git requiere las herramientas de desarrollo para la línea de comandos»* | **Instalar** y acepta la licencia (tarda unos minutos) |
-   | **Linux** | Nada; si falta git, Claude te dirá que lo instales (`sudo apt install git`) | — |
-
-6. **Espera.** Claude te va contando cómo va (*«Instalando dependencias, 2 de 4 minutos…»*). La primera vez tarda **entre 3 y 6 minutos**. Puedes seguir usando el ordenador.
-
-7. Al terminar, **se abre tu navegador** en la página de alta de la cuenta, con tu nombre y tu e-mail ya escritos. Sigue con el Paso 5.
-
-> Si las herramientas de la aplicación no aparecen en Claude al terminar, **cierra Claude Desktop del todo y vuelve a abrirlo**.
+> **¿Se ha cortado?** Vuelve a pegar la misma línea. Es seguro repetirla y no borra tus datos.
 >
-> Si se interrumpe (se apaga el ordenador, se cierra Claude…), no pasa nada: dile otra vez *«Instala Gestión Autónomos»*. Es seguro repetirlo y no borra nada.
+> **¿Quieres ver qué hace antes de ejecutarlo?** Lee [`instalar.sh`](../local/instalar.sh) (Mac) o [`instalar.ps1`](../local/instalar.ps1) (Windows). Están comentados.
 
 ---
 
-## Paso 5 · Crea tu cuenta en la web (con doble factor)
+## Paso 3 · Comprueba que Claude está conectado
 
-Todo esto lo haces **tú en el navegador**. Claude te espera.
+El instalador **conecta la aplicación a Claude Desktop él solo**. No tienes que tocar ningún fichero.
+
+1. Si el instalador no reinició Claude Desktop, hazlo tú. **Cerrar la ventana no basta**, hay que salir del todo:
+   - **Mac**: con Claude delante, pulsa `⌘ + Q`. Vuelve a abrirlo.
+   - **Windows**: clic derecho en el icono de Claude, junto al reloj → **Salir**. Vuelve a abrirlo.
+2. Abre una conversación nueva y escribe:
+
+   > **¿Cómo está la instalación de Gestión Autónomos?**
+
+3. La primera vez, Claude te pide permiso para usar la aplicación. Pulsa **Permitir**.
+
+Si te responde con la versión y la dirección de la web, **está conectada**. Si dice que no la conoce, mira [Problemas frecuentes](#problemas-frecuentes).
+
+> **¿Has instalado Claude Desktop después que la aplicación?** También se conecta sola, como mucho en una hora o al reiniciar el ordenador. Luego cierra y abre Claude una vez.
+
+---
+
+## Paso 4 · Crea tu cuenta en la web (con doble factor)
+
+Esto lo haces **tú en el navegador**, en la página que ha abierto el instalador.
 
 1. **Alta de la cuenta** (`http://127.0.0.1:8710/setup`):
-   - Comprueba tu **nombre** y tu **e-mail**.
+   - Escribe tu **nombre** y tu **e-mail** (será tu usuario).
    - Escribe una **contraseña** dos veces: **mínimo 12 caracteres, con mayúsculas, minúsculas y al menos un número**. Apúntala en un lugar seguro.
    - Pulsa **Crear mi cuenta**.
 2. **Inicia sesión** con tu e-mail y tu contraseña → **Continuar**.
@@ -143,13 +136,13 @@ Todo esto lo haces **tú en el navegador**. Claude te espera.
    - En el móvil, abre tu app de autenticación, pulsa **«+»** y **escanea el código QR** de la pantalla.
    - Escribe el **código de 6 cifras** que te da la app → **Verificar y activar**.
 4. **Guarda tus códigos de recuperación** (pantalla *«Guarda tus códigos de recuperación»*): pulsa **Copiar** o **Imprimir** y guárdalos fuera del ordenador. Sirven para entrar si pierdes el móvil. Marca *«He guardado mis códigos en un lugar seguro»* → **Entrar en la aplicación**.
-5. Vuelve a Claude y escribe: **«Ya está»**.
+5. Vuelve a Claude y sigue con el Paso 5.
 
-> La web solo funciona **en tu ordenador** (no se puede abrir desde otro equipo ni desde Internet) y tus datos se quedan en él.
+> La web solo funciona **en tu ordenador** (no se puede abrir desde otro equipo ni desde Internet) y tus datos se guardan en él. Lo que Claude lee para responderte se envía a Anthropic, como cualquier conversación.
 
 ---
 
-## Paso 6 · La entrevista con Claude: tu perfil fiscal
+## Paso 5 · La entrevista con Claude: tu perfil fiscal
 
 Escribe:
 
@@ -210,7 +203,7 @@ Por último, Claude **configura los avisos** (2 días antes de cada plazo; puede
 
 ---
 
-## Paso 7 · Sube tus facturas y gastos
+## Paso 6 · Sube tus facturas y gastos
 
 Claude puede **buscar tus facturas en tu ordenador**, leerlas y registrarlas. Dile, por ejemplo:
 
@@ -298,38 +291,91 @@ Claude **prepara todo** y te **acompaña en la Sede electrónica** de la Agencia
 
 ---
 
-## Linux: con Claude Code
+## Instalarla desde Claude, sin terminal
 
-Claude Desktop no tiene versión oficial para Linux, pero la aplicación funciona igual (web local, actualizaciones y avisos). Para hablar con Claude:
+Es la alternativa al Paso 2 si prefieres no usar la terminal. **Elige una de las dos**: con las dos, las herramientas salen repetidas en Claude.
 
-1. Instala la aplicación desde la terminal (apartado 12).
-2. Instala [Claude Code](https://claude.com/claude-code) y conecta el servidor local:
-
-   ```bash
-   claude mcp add gestion-autonomos -- ~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/mcp_local.py
-   ```
-
-3. Abre `claude` y escribe *«Empieza con Gestión Autónomos»*. El resto, igual que en este manual.
+1. Descarga la extensión [`gestion-autonomos.mcpb`](https://github.com/myhousevpn/gestion-autonomos/raw/main/local/dist/gestion-autonomos.mcpb).
+2. En Claude Desktop abre **Configuración → Extensiones → Configuración avanzada → Instalar extensión…** y elige el fichero. En las versiones recientes, *Extensiones* está dentro de **Configuración → Aplicación de escritorio**, en **Gestionar**.
+3. Deja las opciones como están y comprueba que la extensión queda **activada**.
+4. En una conversación nueva, escribe **«Instala Gestión Autónomos»**. Claude revisa tu ordenador, te dice qué va a instalar y te pide tu nombre y tu e-mail. **No le digas la contraseña**: la escribes tú en la web.
+5. Responde **«sí»** y acepta los permisos que pidan Claude y tu sistema.
+6. Cuando termine, se abre el navegador. Sigue con el [Paso 4](#paso-4--crea-tu-cuenta-en-la-web-con-doble-factor).
 
 ---
 
-## Instalar sin la extensión (desde la terminal)
+## Linux y Claude Code
 
-Si prefieres no usar la extensión, descarga el instalador de GitHub (identificado en la web): carpeta **`local`** → **`instalar.ps1`** (Windows) o **`instalar.sh`** (Mac y Linux).
-
-**Windows** (PowerShell, sin ser administrador), desde la carpeta donde lo descargaste:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File instalar.ps1
-```
-
-**Mac o Linux** (Terminal):
+**Instalar en Linux.** Necesitas git (`sudo apt install git`) y la misma línea que en Mac:
 
 ```bash
-bash instalar.sh
+curl -fsSL https://raw.githubusercontent.com/myhousevpn/gestion-autonomos/main/local/instalar.sh -o /tmp/instalar-ga.sh && bash /tmp/instalar-ga.sh
 ```
 
-Te pide el **token de GitHub** (no se ve al escribirlo), instala lo que falte, añade la aplicación a Claude Desktop y abre el navegador para crear la cuenta. Después **cierra y abre Claude Desktop** y sigue desde el **Paso 6**.
+**Claude Desktop en Linux** está en beta para Ubuntu y Debian. Si ya lo tienes instalado, el instalador lo conecta: ciérralo del todo y ábrelo. Si lo instalas después, repite la línea.
+
+**Claude Code** (en Mac o Linux) se conecta con este comando:
+
+```bash
+claude mcp add --scope user gestion-autonomos -- ~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/mcp_local.py
+```
+
+En Windows, en PowerShell:
+
+```powershell
+claude mcp add --scope user gestion-autonomos -- "$HOME\gestion-autonomos\.venv\Scripts\python.exe" "$HOME\gestion-autonomos\local\mcp_local.py"
+```
+
+Después abre `claude` y escribe *«Empieza con Gestión Autónomos»*.
+
+---
+
+## Conectar Claude a mano
+
+Solo si la conexión automática no ha funcionado. Primero prueba este comando, que la vuelve a poner:
+
+```bash
+# Mac y Linux
+~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/gestor.py claude-desktop
+```
+
+```powershell
+# Windows (PowerShell)
+& "$HOME\gestion-autonomos\.venv\Scripts\python.exe" "$HOME\gestion-autonomos\local\gestor.py" claude-desktop
+```
+
+Cierra Claude Desktop del todo y ábrelo. Si sigue sin salir:
+
+1. En Claude Desktop abre **Configuración → Desarrollador → Editar configuración**. Se abre la carpeta con el fichero `claude_desktop_config.json`.
+2. Ábrelo con un editor de texto y añade esto, cambiando `TU_USUARIO`. Si ya hay otros servidores en `mcpServers`, añade solo la parte de `gestion-autonomos`, separada por una coma.
+
+   **Mac**
+
+   ```json
+   {
+     "mcpServers": {
+       "gestion-autonomos": {
+         "command": "/Users/TU_USUARIO/gestion-autonomos/.venv/bin/python",
+         "args": ["/Users/TU_USUARIO/gestion-autonomos/local/mcp_local.py"]
+       }
+     }
+   }
+   ```
+
+   **Windows** (con las barras dobles, tal cual)
+
+   ```json
+   {
+     "mcpServers": {
+       "gestion-autonomos": {
+         "command": "C:\\Users\\TU_USUARIO\\gestion-autonomos\\.venv\\Scripts\\python.exe",
+         "args": ["C:\\Users\\TU_USUARIO\\gestion-autonomos\\local\\mcp_local.py"]
+       }
+     }
+   }
+   ```
+
+3. Guarda, cierra Claude Desktop del todo y ábrelo.
 
 ---
 
@@ -337,23 +383,35 @@ Te pide el **token de GitHub** (no se ve al escribirlo), instala lo que falte, a
 
 | Qué pasa | Qué hacer |
 |---|---|
-| *«No se pudo descargar el repositorio»* | Falta el token o no tiene acceso: revisa el Paso 2 (solo el repositorio **gestion-autonomos**, *Contents: Read-only*) y que tu cuenta de GitHub tenga permiso. |
-| Las herramientas de la app no salen en Claude | Cierra Claude Desktop del todo (también del icono junto al reloj) y ábrelo otra vez. |
-| La instalación se cortó | Dile otra vez *«Instala Gestión Autónomos»*. Es seguro repetirlo. |
+| Claude no conoce la aplicación | Cierra Claude Desktop **del todo** (Paso 3) y ábrelo. Si sigue igual, vuelve a pegar la línea de instalación o [conéctalo a mano](#conectar-claude-a-mano). |
+| Funcionaba y ha dejado de salir en Claude | A veces Claude Desktop reescribe su configuración y borra la conexión. La aplicación la repone sola en una hora como mucho: después, cierra y abre Claude. |
+| La instalación se cortó o dio un error | Vuelve a pegar la línea. Si se repite, mira el final de `.gestion-autonomos/logs/instalacion.log`, en la carpeta de tu usuario. |
+| *«No se pudo descargar la aplicación»* | Revisa tu conexión. En redes de empresa, un cortafuegos puede bloquear GitHub. |
+| **Windows**: *«irm no se reconoce como un comando»* | Estás en el «Símbolo del sistema». Abre **PowerShell** y pega allí la línea. |
+| La línea da un error nada más pegarla | Seguramente se ha copiado a medias. Copia la línea entera, sin saltos, con el botón de copiar de GitHub. |
+| Las herramientas salen repetidas en Claude | Has instalado también la extensión. Desactívala en **Configuración → Extensiones**. |
+| *«El puerto lo usa otra aplicación»* | Repite la instalación con otro puerto. **Mac**: escribe `export GA_PUERTO=8720`, pulsa Intro y pega la línea. **Windows**: lo mismo con `$env:GA_PUERTO = "8720"`. |
 | La web no abre | Dile a Claude *«Ábreme la aplicación»*: la arranca si hace falta. |
-| *«El puerto lo usa otra aplicación»* | Cambia *Puerto de la web local* en la extensión (por ejemplo, a 8720) y dile a Claude *«Instala Gestión Autónomos»* otra vez: repara la instalación con el puerto nuevo. |
 | No te llegan los avisos | **Windows**: Configuración → Sistema → Notificaciones → activa **Windows PowerShell**. **Mac**: el aviso es una ventanita y no necesita permisos; comprueba que el ordenador estaba encendido a esa hora. Aunque no salgan, Claude te avisa al abrirlo. |
 | He perdido el móvil del doble factor | Entra con un **código de recuperación**, o dile a Claude *«restablece mi doble factor»*. |
-| El token de GitHub ha caducado | Crea uno nuevo (Paso 2) y cámbialo en la extensión (Paso 3). Las actualizaciones lo usan al volver a abrir Claude Desktop. |
 | Una actualización falló | No pasa nada: sigues con la versión anterior y se reintenta sola. Pregúntale a Claude *«¿Cómo está la instalación?»*. |
 
 ---
 
 ## Desinstalar
 
-En la terminal, dentro de la carpeta de la aplicación (o pídele a Claude que te guíe):
+**Mac y Linux** (Terminal):
 
-- **Windows**: `.venv\Scripts\python.exe local\gestor.py desinstalar`
-- **Mac / Linux**: `.venv/bin/python local/gestor.py desinstalar`
+```bash
+~/gestion-autonomos/.venv/bin/python ~/gestion-autonomos/local/gestor.py desinstalar
+```
 
-Quita el arranque automático y la conexión con Claude Desktop, pero **no borra tus datos**. Para borrarlo todo, elimina después la carpeta de la aplicación (`gestion-autonomos`) y la carpeta `.gestion-autonomos` de tu carpeta personal, y quita la extensión en Claude Desktop (**Configuración → Extensiones**).
+**Windows** (PowerShell):
+
+```powershell
+& "$HOME\gestion-autonomos\.venv\Scripts\python.exe" "$HOME\gestion-autonomos\local\gestor.py" desinstalar
+```
+
+Quita el arranque automático y la conexión con Claude Desktop, pero **no borra tus datos**. Si usaste la extensión, quítala también en **Configuración → Extensiones**.
+
+Para borrarlo todo, elimina después las carpetas `gestion-autonomos` y `.gestion-autonomos` de tu usuario. **La primera contiene tus facturas y documentos**: guarda antes una copia, porque tienes que conservarlos durante los plazos legales.

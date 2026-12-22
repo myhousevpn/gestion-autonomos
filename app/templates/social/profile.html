@@ -33,7 +33,7 @@
 (function () {
   const inc = document.getElementById('inc'), hint = document.getElementById('tramoHint');
   const rows = [...document.querySelectorAll('tr[data-min]')];
-  const parse = v => { v = (v || '').replace(/\s|€/g, ''); if (v.includes(',') && v.includes('.')) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(',', '.'); return parseFloat(v); };
+  const parse = v => { v = (v || '').replace(/\s|€/g, ''); if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ''); else if (v.includes(',') && v.includes('.')) v = v.replace(/\./g, '').replace(',', '.'); else v = v.replace(',', '.'); return parseFloat(v); };
   function show() { const n = parse(inc.value); rows.forEach(r => r.classList.remove('table-primary'));
     if (isNaN(n)) { hint.textContent = ''; return; }
     const r = rows.find(r => !r.dataset.to || n <= parseFloat(r.dataset.to)); r.classList.add('table-primary');

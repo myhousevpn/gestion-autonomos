@@ -111,7 +111,7 @@
   <div class="col-lg-7"><div class="card"><div class="card-body">
     <h2 class="h5 fw-bold"><i class="bi bi-shield-check text-primary"></i> Verifactu</h2>
     <p class="small">Al activarlo, cada factura que emitas generará un <strong>registro de facturación inalterable</strong>, encadenado con el anterior mediante una huella SHA-256, y la factura incluirá el <strong>código QR</strong>. En el entorno de <strong>producción</strong> los registros se remiten a la AEAT y la factura lleva la leyenda «VERI*FACTU», para que tu cliente pueda verificarla en la sede electrónica. En el de <strong>pruebas</strong> se usa la preproducción de la AEAT: sirve para comprobar que todo funciona, pero esas facturas no son verificables y lo indican.</p>
-    <p class="small text-muted">Fecha de obligatoriedad vigente: <strong>6 de octubre de 2028</strong> (RDL 43/2026). Puedes activarlo antes de forma voluntaria.</p>
+    <p class="small text-muted">Fecha de obligatoriedad vigente: <strong>6 de octubre de 2028</strong> (Real Decreto-ley 43/2026, pendiente de convalidación por el Congreso: si no se convalidara, volverían las fechas anteriores, 1 de enero de 2027 para sociedades y 1 de julio de 2027 para autónomos). Puedes activarlo antes de forma voluntaria.</p>
     {% if settings.verifactu_enabled %}
       <div class="alert alert-success {{ 'mb-0' if settings.verifactu_environment == 'produccion' }}"><i class="bi bi-check-circle-fill"></i> <strong>Verifactu activo</strong> desde el {{ settings.verifactu_enabled_at|fdatetime }} · entorno {{ 'producción' if settings.verifactu_environment == 'produccion' else 'pruebas' }}. <a href="{{ url_for('verifactu.index') }}" class="alert-link">Ver registros</a></div>
       {% if settings.verifactu_environment != 'produccion' %}
@@ -179,6 +179,21 @@
       <button class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Exportar</button>
     </form>
   </div></div></div>
+  <div class="col-12 order-last"><div class="card"><div class="card-body">
+    <h2 class="h6 fw-bold"><i class="bi bi-person-x"></i> Darme de baja (RGPD)</h2>
+    {% if current_user.deletion_requested_at %}
+      <p class="small">Pediste la baja el <strong>{{ current_user.deletion_requested_at|fdate }}</strong>. El titular del servicio la atenderá en el plazo de un mes. Mientras tanto puedes seguir usando la aplicación y exportar tus datos.</p>
+      <form method="post" action="{{ url_for('settings.request_deletion') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cancel" value="1">
+        <button class="btn btn-sm btn-outline-secondary">Retirar la solicitud</button></form>
+    {% else %}
+      <p class="small text-muted">Pide al titular del servicio que elimine tu cuenta. Antes, exporta tus datos. Si tu cuenta tiene facturas, nóminas o registros que la ley obliga a conservar, se desactivará y esos datos quedarán bloqueados hasta que venzan los plazos; si no, se suprimirá por completo.</p>
+      <form method="post" action="{{ url_for('settings.request_deletion') }}" class="d-flex gap-2" data-confirm="¿Solicitar la baja de tu cuenta?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="form-control form-control-sm" name="code" aria-label="Código 2FA" placeholder="Código 2FA" inputmode="numeric" maxlength="7" required style="max-width:170px">
+        <button class="btn btn-sm btn-outline-danger">Solicitar la baja</button>
+      </form>
+    {% endif %}
+  </div></div></div>
   <div class="col-lg-6"><div class="card h-100"><div class="card-body">
     <h2 class="h6 fw-bold"><i class="bi bi-phone"></i> Cambiar de móvil (2FA)</h2>
     <p class="small text-muted">Si vas a cambiar de teléfono, reconfigura el doble factor. Se cerrará tu sesión y al entrar escanearás un QR nuevo.</p>
@@ -207,19 +222,21 @@
       <form method="post" action="{{ url_for('settings.create_token') }}" class="row g-2 align-items-end">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="col-sm-6"><label class="form-label small" for="tokName">Nombre del token</label><input class="form-control form-control-sm" id="tokName" name="name" placeholder="Claude Desktop" required></div>
-        <div class="col-sm-3"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="can_write" id="cw"><label class="form-check-label" for="cw" title="Con escritura, el asistente puede crear y modificar datos (facturas, gastos, nóminas…)">Permitir escritura</label></div></div>
+        <div class="col-sm-3"><label class="form-label small" for="tokDays">Validez</label><select class="form-select form-select-sm" id="tokDays" name="days">{% for d, l in token_lifetimes.items() %}<option value="{{ d }}" {{ 'selected' if d == token_default_days }}>{{ l }}</option>{% endfor %}</select></div>
         <div class="col-sm-3"><button class="btn btn-sm btn-primary w-100">Crear token</button></div>
+        <div class="col-12"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="can_write" id="cw"><label class="form-check-label" for="cw">Permitir escritura (el asistente podrá crear y modificar facturas, gastos, nóminas…)</label></div></div>
       </form>
     </div></div>
     <div class="card"><div class="card-header">Tokens</div>
       <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-        <thead><tr><th>Nombre</th><th>Prefijo</th><th>Permisos</th><th>Último uso</th><th></th></tr></thead>
-        <tbody>{% for t in tokens %}<tr class="{{ 'text-muted' if t.revoked_at }}">
+        <thead><tr><th>Nombre</th><th>Prefijo</th><th>Permisos</th><th>Caduca</th><th>Último uso</th><th></th></tr></thead>
+        <tbody>{% for t in tokens %}<tr class="{{ 'text-muted' if not t.usable }}">
           <td>{{ t.name }}</td><td><code>{{ t.prefix }}…</code></td><td>{{ 'Lectura y escritura' if t.can_write else 'Solo lectura' }}</td>
+          <td>{{ t.expires_at|fdate if t.expires_at else 'No caduca' }}</td>
           <td>{{ t.last_used_at|fdatetime if t.last_used_at else 'Nunca' }}</td>
-          <td class="text-end">{% if t.revoked_at %}<span class="badge text-bg-secondary">Revocado</span>{% else %}
+          <td class="text-end">{% if t.revoked_at %}<span class="badge text-bg-secondary">Revocado</span>{% elif t.expired %}<span class="badge text-bg-secondary">Caducado</span>{% else %}
             <form method="post" action="{{ url_for('settings.revoke_token', token_id=t.id) }}" data-confirm="¿Revocar este token?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Revocar</button></form>{% endif %}</td>
-        </tr>{% else %}<tr><td colspan="5" class="text-muted small p-3">Aún no has creado tokens.</td></tr>{% endfor %}</tbody>
+        </tr>{% else %}<tr><td colspan="6" class="text-muted small p-3">Aún no has creado tokens.</td></tr>{% endfor %}</tbody>
       </table></div></div>
   </div>
   <div class="col-xl-5"><div class="card"><div class="card-body small">

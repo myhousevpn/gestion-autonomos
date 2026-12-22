@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import kpi, help_tip %}
+{% from 'rentals/_parts.html' import regimen_note with context %}
 {% block title %}Inmuebles en alquiler{% endblock %}
 {% block page_title %}Inmuebles en alquiler{% endblock %}
 {% block page_actions %}
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('rentals.tenants') }}"><i class="bi bi-person-lines-fill"></i> <span class="d-none d-sm-inline">Inquilinos</span></a>
 <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('rentals.guide') }}"><i class="bi bi-journal-check"></i> <span class="d-none d-sm-inline">Gastos deducibles</span></a>
 <form method="get" class="d-flex gap-2 align-items-center">
   <label class="small text-muted d-none d-sm-inline" for="ej">Ejercicio</label>
@@ -13,6 +15,8 @@
 <a class="btn btn-primary btn-sm" href="{{ url_for('rentals.property_form') }}"><i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Nuevo inmueble</span></a>
 {% endblock %}
 {% block content %}
+{{ regimen_note(regimen) }}
+{% if regimen != 'empresa' %}
 <div class="explain mb-4">
   <h6><i class="bi bi-lightbulb"></i> Alquileres en la declaración de la Renta</h6>
   <p>Registra cada inmueble que alquilas, sus contratos, lo que cobras y lo que pagas. La app calcula el
@@ -21,23 +25,24 @@
   fecha del contrato y la imputación de rentas de los días vacíos. Después te da una <strong>ficha</strong> con cada dato
   que pide Renta WEB, concepto por concepto. Estos rendimientos van en la Renta (modelo 100), no en el 130.</p>
 </div>
+{% endif %}
 {% if results %}
 <div class="row g-3 mb-4">
   <div class="col-6 col-xl-3">{{ kpi('Ingresos íntegros ' ~ year, totals.income|eur, 'cash-coin', 'primary', 'Tu parte, sin IVA') }}</div>
   <div class="col-6 col-xl-3">{{ kpi('Rendimiento neto', totals.net|eur, 'calculator', 'info', 'Ingresos − gastos − amortización') }}</div>
   <div class="col-6 col-xl-3">{{ kpi('Reducción vivienda', totals.reduction|eur, 'percent', 'success') }}</div>
-  <div class="col-6 col-xl-3">{{ kpi('Rendimiento neto reducido', totals.reduced|eur, 'buildings', 'warning', 'Lo que tributa') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Rendimiento neto reducido', totals.reduced|eur, 'buildings', 'warning', 'Orientativo: la reducción la aplica cada comunero' if regimen == 'atribucion' else 'Lo que tributa') }}</div>
 </div>
 <div class="card">
   <div class="table-responsive">
     <table class="table table-hover align-middle mb-0">
-      <thead><tr><th>Inmueble</th><th class="d-none d-md-table-cell">Uso</th><th class="text-end">Días alquilado</th><th class="text-end">Ingresos</th><th class="text-end d-none d-lg-table-cell">Gastos + amort.</th><th class="text-end">Neto reducido</th><th class="text-end d-none d-md-table-cell">Imputación {{ help_tip('Renta imputada por los días que el inmueble urbano no estuvo alquilado.') }}</th><th></th></tr></thead>
+      <thead><tr><th>Inmueble</th><th class="d-none d-md-table-cell">Inquilino y renta actual</th><th class="text-end">Días alquilado</th><th class="text-end">Ingresos</th><th class="text-end d-none d-lg-table-cell">Gastos + amort.</th><th class="text-end">Neto reducido</th><th class="text-end d-none d-md-table-cell">Imputación {{ help_tip('Renta imputada por los días que el inmueble urbano no estuvo alquilado.') }}</th><th></th></tr></thead>
       <tbody>
       {% for p, r in results %}
         <tr>
           <td><a class="fw-semibold" href="{{ url_for('rentals.detail', pid=p.id, ejercicio=year) }}">{{ p.alias }}</a>
             <div class="small text-muted text-truncate" style="max-width: 18rem">{{ p.address or '' }}{% if p.ownership_pct < 100 %} · {{ p.ownership_pct|num }} %{% endif %}</div></td>
-          <td class="d-none d-md-table-cell">{{ {'vivienda':'Vivienda','local':'Local','garaje':'Garaje','otro':'Otro'}[p.use] }}</td>
+          <td class="d-none d-md-table-cell">{% for lz in p.leases if lz.start_date <= today and (not lz.end_date or lz.end_date >= today) %}<div>{{ lz.tenant_name }} · <strong class="text-nowrap">{{ lz.current_rent|eur }}/mes</strong></div>{% else %}<span class="text-muted">Sin inquilino</span>{% endfor %}<div class="small text-muted">{{ {'vivienda':'Vivienda','local':'Local','garaje':'Garaje','otro':'Otro'}[p.use] }}</div></td>
           <td class="text-end">{{ r.days_rented }} / {{ r.days_owned }}</td>
           <td class="text-end">{{ r.income|eur }}</td>
           <td class="text-end d-none d-lg-table-cell">{{ r.expenses_total|eur }}</td>

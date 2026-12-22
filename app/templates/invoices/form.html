@@ -380,6 +380,7 @@
   document.getElementById('quickContactForm').addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    if (window.holderId) fd.set('_titular', window.holderId);
     const res = await fetch('{{ url_for('contacts.quick_create') }}', { method: 'POST', body: fd,
       headers: { 'X-CSRFToken': '{{ csrf_token() }}' } });
     const data = await res.json();

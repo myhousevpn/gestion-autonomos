@@ -91,6 +91,9 @@ def configure(app, engine: Engine) -> dict:
         dbapi_conn.isolation_level = None
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
+        # Lo borrado o sustituido se sobrescribe con ceros: sin esto, un dato eliminado o recién cifrado seguiría
+        # legible en las páginas libres del fichero (y en sus copias de seguridad).
+        cur.execute("PRAGMA secure_delete=ON")
         cur.execute(f"PRAGMA busy_timeout={timeout_ms}")
         if mode in {"wal", "delete", "truncate"}:
             cur.execute(f"PRAGMA journal_mode={mode.upper()}")

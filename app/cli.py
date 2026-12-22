@@ -7,6 +7,8 @@
     flask seed-demo EMAIL         Carga datos de ejemplo en la cuenta indicada (solo para probar)
     flask check-production        Comprueba que la instalación está lista para producción
     flask purge-audit             Aplica el plazo de conservación del registro de actividad
+    flask encrypt-data            Cifra los datos sensibles de trabajadores que sigan en claro
+    flask db-backup --uploads     Copia de la base de datos y de los documentos subidos
 """
 from __future__ import annotations
 
@@ -50,11 +52,30 @@ def register_cli(app):
     @app.cli.command("db-backup")
     @click.option("--dir", "folder", default=None, help="Carpeta destino (por defecto instance/backups).")
     @click.option("--keep", default=14, show_default=True, help="Copias que se conservan.")
-    def db_backup(folder, keep):
+    @click.option("--uploads", is_flag=True, help="Además, archiva los documentos subidos (facturas, justificantes).")
+    def db_backup(folder, keep, uploads):
         """Copia de seguridad en caliente de la base SQLite (segura con WAL y con usuarios conectados)."""
+        import os
+        import tarfile
         from pathlib import Path
 
         from .sqlite_tuning import backup
+
+        if uploads:
+            # Los documentos no están en la base de datos: sin ellos una restauración quedaría incompleta.
+            dest = Path(folder or Path(app.instance_path) / "backups")
+            dest.mkdir(parents=True, exist_ok=True)
+            source = Path(app.config["UPLOAD_FOLDER"])
+            archive = dest / f"uploads-{datetime.now():%Y%m%d-%H%M%S}.tar.gz"
+            with tarfile.open(archive, "w:gz") as tar:
+                if source.exists():
+                    tar.add(source, arcname="uploads")
+            os.chmod(archive, 0o600)
+            stale = sorted(dest.glob("uploads-*.tar.gz"))[:-keep] if keep > 0 else []
+            for f in stale:
+                f.unlink()
+            click.echo(f"Documentos archivados: {archive} ({archive.stat().st_size // 1024} KB). "
+                       f"Eliminados {len(stale)} antiguos.")
 
         if db.engine.dialect.name != "sqlite":
             # No es un error (la tarea programada sigue con lo siguiente): con MySQL las copias las hace el servidor
@@ -84,6 +105,15 @@ def register_cli(app):
             click.echo(f"WAL volcado: {out['checkpoint']['checkpointed']} de {out['checkpoint']['log_frames']} páginas.")
         if out["integrity_check"] != "ok" or out["foreign_key_errors"]:
             raise click.ClickException("La base de datos tiene problemas: restaura la última copia de seguridad.")
+
+    @app.cli.command("encrypt-data")
+    def encrypt_data():
+        """Cifra los datos sensibles de trabajadores que sigan guardados en claro (instalaciones antiguas)."""
+        from .crypto_fields import encrypt_pending
+
+        done = encrypt_pending()
+        db.session.commit()
+        click.echo(f"Datos sensibles cifrados en {done} fila(s)." if done else "No quedaba ningún dato en claro.")
 
     @app.cli.command("purge-audit")
     def purge_audit():
@@ -145,6 +175,16 @@ def register_cli(app):
             if not lacking and not missing_cols:
                 check(User.query.filter_by(role="admin").count() > 0, "Hay al menos un administrador.",
                       "No hay ningún administrador: créalo con «flask --app wsgi create-admin».")
+                from .crypto_fields import pending_plaintext
+
+                plain = pending_plaintext()
+                check(plain == 0, "Datos sensibles de los trabajadores cifrados en reposo.",
+                      f"Hay {plain} trabajador(es) con datos sensibles sin cifrar: ejecuta "
+                      "«flask --app wsgi encrypt-data».")
+                requests_pending = User.query.filter(User.deletion_requested_at.isnot(None)).count()
+                check(requests_pending == 0, "Sin solicitudes de baja pendientes.",
+                      f"Hay {requests_pending} solicitud(es) de baja sin atender (plazo de un mes, art. 12.3 RGPD): "
+                      "revísalas en Usuarios.", fatal=False)
         except Exception as exc:  # noqa: BLE001 - se informa al operador
             db.session.rollback()
             errors.append("No se puede usar la base de datos: " + str(exc).splitlines()[0])
@@ -155,7 +195,11 @@ def register_cli(app):
             backups = Path(app.instance_path) / "backups"
             recent = sorted(backups.glob("app-*.db")) if backups.exists() else []
             check(bool(recent), f"Hay copias de seguridad ({len(recent)}; la última, {recent[-1].name if recent else ''}).",
-                  "No hay copias de seguridad: programa «flask --app wsgi db-backup» a diario.", fatal=False)
+                  "No hay copias de seguridad: programa «flask --app wsgi db-backup --uploads» a diario.", fatal=False)
+            docs = sorted(backups.glob("uploads-*.tar.gz")) if backups.exists() else []
+            check(bool(docs), "Hay copia de los documentos subidos.",
+                  "No hay copia de los documentos subidos (facturas, justificantes): añade «--uploads» a la copia.",
+                  fatal=False)
 
         env_file = Path(app.root_path).parent / ".env"
         if env_file.exists() and os.name == "posix":
@@ -209,6 +253,7 @@ def register_cli(app):
         from .fiscal.calendar import upcoming
         from .fiscal.catalog import MODELS
         from .fiscal.routes import deadline_status, filings_map
+        from .tenancy import holder_name
         from .utils import period_label
 
         cfg = current_app.config
@@ -223,6 +268,9 @@ def register_cli(app):
             user = db.session.get(User, s.user_id)
             if not user or not user.is_active:
                 continue
+            owner = db.session.get(User, user.account_id)  # los avisos de una sociedad van a quien la lleva
+            if not owner or not owner.is_active:
+                continue
             profile = TaxProfile.query.filter_by(user_id=user.id).first()
             filings = filings_map(user.id)
             today = date.today()
@@ -231,15 +279,16 @@ def register_cli(app):
                    (d.end - today).days in {s.reminder_days_before, 3, 1, 0}]
             if not due:
                 continue
-            body = ["Hola " + user.name + ",", "", "Tienes estos plazos fiscales próximos:", ""]
+            whose = f" de {holder_name(user)}" if user.is_entity else ""
+            body = ["Hola " + owner.name + ",", "", f"Tienes estos plazos fiscales próximos{whose}:", ""]
             for d in due:
                 body.append(f"• Modelo {d.model} ({period_label(d.period)} {d.fiscal_year}) — "
                             f"último día {d.end:%d/%m/%Y}. {MODELS[d.model].url}")
             body += ["", "Marca cada modelo como «Presentado» en la app cuando lo envíes.", "", "Gestión Autónomos"]
             msg = EmailMessage()
-            msg["Subject"] = f"Recordatorio: {len(due)} modelo(s) de Hacienda por presentar"
+            msg["Subject"] = f"Recordatorio: {len(due)} modelo(s) de Hacienda por presentar{whose}"
             msg["From"] = cfg["MAIL_FROM"] or cfg["MAIL_USERNAME"]
-            msg["To"] = user.email
+            msg["To"] = owner.email
             msg.set_content("\n".join(body))
             try:
                 with smtplib.SMTP(cfg["MAIL_SERVER"], cfg["MAIL_PORT"], timeout=30) as smtp:

@@ -249,8 +249,11 @@ class ServidorLocal:
         return out
 
     def llamar(self, nombre, args: dict, id_) -> dict:
+        from flask import g
+
         from app.extensions import db
         from app.mcp import routes
+        from app.mcp import holder_tools
 
         if not isinstance(args, dict):
             return _texto_error("Los argumentos deben ser un objeto JSON.")
@@ -262,7 +265,11 @@ class ServidorLocal:
             if problema:
                 return _texto_error(problema)
             try:
-                data = tool.fn(user, args)
+                titular, args_titular, varios = holder_tools.resolve(user, tool, args) if user else (None, args, False)
+                g.mcp_holder_id = titular.id if varios else None
+                data = tool.fn(titular, args_titular)
+                if varios and isinstance(data, dict):
+                    data = {"titular": holder_tools.brief(titular), **data}
                 db.session.commit()
             except Exception as exc:  # noqa: BLE001
                 db.session.rollback()

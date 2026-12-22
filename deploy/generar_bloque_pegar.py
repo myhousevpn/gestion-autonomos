@@ -23,8 +23,8 @@ HEADER = """\
 #  2. Copia TODO este bloque (desde esta línea hasta la última) y pégalo en la consola.
 #  3. Responde a las preguntas. En 3-5 minutos tendrás la web funcionando.
 #
-#  Ten a mano: un token de GitHub de solo lectura del repositorio y tu token de la
-#  API de PythonAnywhere (Account → API token). El instalador te explica cómo crearlos.
+#  Ten a mano tu token de la API de PythonAnywhere (Account → API token). El instalador
+#  te explica cómo crearlo.
 # =============================================================================
 set +H
 cat > ~/instalar_gestion_autonomos.sh <<'{d}'

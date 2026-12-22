@@ -7,7 +7,7 @@
   <p class="mb-0">Es la lista oficial de cuentas del <strong>Plan General de Contabilidad de pymes</strong> (Real Decreto 1515/2007). El primer número dice la familia: 1 financiación, 2 lo que dura años, 3 almacén, 4 clientes, proveedores y Hacienda, 5 bancos y préstamos cortos, 6 gastos y 7 ingresos. Puedes crear <strong>subcuentas</strong> (por ejemplo, 5720001 para un segundo banco). Las de clientes y proveedores (43000012, 41000007…) las crea la app sola.</p></div>
 <div class="row g-3">
   <div class="col-lg-8">
-    <form method="get" class="mb-2 d-flex gap-2"><input class="form-control" name="q" value="{{ q }}" placeholder="Busca por número o nombre (p. ej. banco, 629, alquiler)"><button class="btn btn-outline-primary"><i class="bi bi-search"></i></button></form>
+    <form method="get" class="mb-2 d-flex gap-2"><input class="form-control" name="q" value="{{ q }}" placeholder="Busca por número o nombre (p. ej. banco, 629, alquiler)"><button class="btn btn-outline-primary" title="Buscar" aria-label="Buscar"><i class="bi bi-search"></i></button></form>
     <div class="card"><div class="table-responsive" style="max-height:70vh">
       <table class="table table-sm table-hover mb-0 small">
         <thead class="sticky-top bg-body"><tr><th style="width:8rem">Cuenta</th><th>Nombre</th><th class="text-end">Acciones</th></tr></thead>
@@ -19,7 +19,7 @@
             <td class="text-end text-nowrap">
               {% if i.code|length >= 3 and i.code in used %}<a href="{{ url_for('accounting.ledger', cuenta=i.code) }}" title="Ver el mayor"><i class="bi bi-book"></i></a>{% endif %}
               {% if i.own and i.code not in used %}
-              <form method="post" class="d-inline" onsubmit="return confirm('¿Borrar la subcuenta?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="code" value="{{ i.code }}"><button class="btn btn-link btn-sm p-0 text-danger"><i class="bi bi-trash"></i></button></form>
+              <form method="post" class="d-inline" onsubmit="return confirm('¿Borrar la subcuenta?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="code" value="{{ i.code }}"><button class="btn btn-link btn-sm p-0 text-danger" title="Borrar" aria-label="Borrar"><i class="bi bi-trash"></i></button></form>
               {% endif %}
             </td>
           </tr>

@@ -230,7 +230,7 @@ code.hash { word-break: break-all; font-size: .78rem; }
 .manual blockquote { border-left: 4px solid var(--brand-primary, #2563eb); background: var(--bs-tertiary-bg); padding: .75rem 1rem; border-radius: .375rem; }
 .manual blockquote p:last-child { margin-bottom: 0; }
 .manual table { font-size: .875rem; }
-.manual code { white-space: nowrap; }
+@media (min-width: 576px) { .manual code { white-space: nowrap; } }
 .manual h1 { font-size: 1.6rem; font-weight: 700; }
 
 /* Contabilidad */

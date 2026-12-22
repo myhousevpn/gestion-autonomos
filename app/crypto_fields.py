@@ -2,7 +2,8 @@
 
 Los campos declarados con ``EncryptedText`` se guardan cifrados en la base de datos (y, por tanto, en las copias
 de seguridad) y se leen descifrados de forma transparente. Se usa para los datos de los trabajadores que más daño
-harían si se filtraran: número de afiliación, IBAN, grado de discapacidad (dato de salud) y situación familiar.
+harían si se filtraran: número de afiliación, IBAN, grado de discapacidad (dato de salud), NIF del
+cónyuge, hijos y ascendientes, y notas. El código de situación familiar del modelo 145 (1, 2 o 3) no se cifra.
 
 Clave: ``DATA_ENCRYPTION_KEY`` si está definida; si no, se deriva de ``SECRET_KEY``. Sin esa clave los datos no se
 pueden leer: guarda una copia del ``.env`` fuera del servidor.

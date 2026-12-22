@@ -12,7 +12,7 @@ Cómo protege la aplicación las cuentas y los datos. Ninguna medida es infalibl
 - **Auditoría** de accesos y acciones sensibles (*Usuarios → Auditoría*): el administrador ve el detalle de los eventos de seguridad y solo el tipo y la fecha de las operaciones de negocio de otros usuarios. Las IP se borran al año y los eventos a los cinco años.
 - **Sesiones revocables**: cerrar sesión, cambiar la contraseña o un restablecimiento del administrador invalidan todas las sesiones abiertas de ese usuario.
 - **Administración con 2FA**: crear, desactivar, restablecer o eliminar cuentas exige que el administrador confirme su código 2FA (válido 10 minutos).
-- **Datos sensibles cifrados en reposo** (afiliación, IBAN, discapacidad y situación familiar de los trabajadores) con `DATA_ENCRYPTION_KEY` o, si no se define, una clave derivada de `SECRET_KEY`.
+- **Datos sensibles cifrados en reposo** (afiliación, IBAN, discapacidad, NIF del cónyuge, hijos y ascendientes, y notas de los trabajadores) con `DATA_ENCRYPTION_KEY` o, si no se define, una clave derivada de `SECRET_KEY`.
 - **Tokens del asistente de IA**: de solo lectura y con caducidad por defecto (90 días), revocables, con sus consultas anotadas en el registro de actividad (por titular, si llevas sociedades); se revocan al restablecer la contraseña.
 - **Facturas inalterables**: numeración sin repeticiones, PDF archivado al emitir y registros Verifactu/TicketBAI que no se pueden modificar ni borrar.
 - `SECRET_KEY` propia y de al menos 32 caracteres (la app no arranca con la del ejemplo); `flask --app wsgi check-production` repasa el resto.

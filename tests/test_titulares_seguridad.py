@@ -1,6 +1,6 @@
 """Sociedades de la cuenta con lo que protege los datos: certificado, baja, registro de consultas y cifrado."""
 import json
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 import sqlalchemy as sa
@@ -182,3 +182,38 @@ def test_se_actualiza_desde_cualquiera_de_las_dos_ramas(tmp_path, monkeypatch, b
         downgrade(revision="4c3db5bdaad9")
         assert not sa.inspect(db.engine).has_table("tenants")
         db.engine.dispose()
+
+
+def test_al_cifrar_no_quedan_restos_en_claro_en_el_fichero(tmp_path, monkeypatch):
+    """SQLite no borra de verdad lo que sustituye: sin secure_delete el IBAN seguía legible en las páginas libres."""
+    from flask_migrate import upgrade
+
+    from app import create_app
+    from app.config import TestingConfig
+
+    monkeypatch.setattr("logging.config.fileConfig", lambda *a, **k: None)
+    path = tmp_path / "m.db"
+    monkeypatch.setattr(TestingConfig, "SQLALCHEMY_DATABASE_URI", f"sqlite:///{path}")
+    app = create_app("testing")
+    iban = "ES9121000418450200051332"
+    with app.app_context():
+        upgrade(revision="4c3db5bdaad9")
+        meta = sa.MetaData()
+        rows = {"users": {"email": "a@ejemplo.es", "name": "Ana", "password_hash": "x"},
+                "employees": {"user_id": 1, "first_name": "Luis", "last_names": "Gil", "nif": "12345678Z", "iban": iban}}
+        with db.engine.begin() as c:
+            for name, values in rows.items():
+                table = sa.Table(name, meta, autoload_with=c, resolve_fks=False)
+                for col in table.columns:  # las columnas obligatorias que no importan aquí
+                    if not col.nullable and not col.primary_key and col.name not in values and col.server_default is None:
+                        kind = col.type.python_type
+                        values[col.name] = datetime(2026, 1, 1) if kind is datetime else kind(1)
+                # varias páginas de trabajadores: con una sola fila SQLite reutiliza el hueco y no queda resto
+                c.execute(table.insert(), [values] * (300 if name == "employees" else 1))
+        db.engine.dispose()
+        assert iban.encode() in path.read_bytes()
+        upgrade()
+        assert db.session.execute(sa.text("SELECT iban FROM employees")).scalar().startswith("enc:v1:")
+        db.session.remove()
+        db.engine.dispose()
+    assert not [f.name for f in tmp_path.glob("m.db*") if iban.encode() in f.read_bytes()]

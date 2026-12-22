@@ -132,8 +132,9 @@ También puedes hacerlo todo desde la web, sin Claude: [manual de usuario](docs/
 - **Avisos de plazos**: una notificación en el ordenador antes de cada vencimiento y un calendario que puedes exportar.
 - **Presentación acompañada**: Claude te guía en la Sede. **Tú te identificas y das el «sí» antes de enviar.**
 - **Seguridad Social, nóminas y contabilidad**: cuota de autónomos, trabajadores, contratos, nóminas y Plan General Contable de pymes.
-- **Alquileres**: ingresos, gastos y amortización para la Renta.
-- **Casos especiales**: Canarias (IGIC), Ceuta y Melilla (IPSI), País Vasco (TicketBAI), Navarra, ventas a la UE (OSS), bienes en el extranjero y pequeñas sociedades.
+- **Alquileres**: inquilinos, contratos, histórico de rentas, gastos y amortización para la Renta.
+- **Varias sociedades en una cuenta**: lo tuyo y tus sociedades o comunidades de bienes, cada una con sus facturas y modelos por separado.
+- **Casos especiales**: Canarias (IGIC), Ceuta y Melilla (IPSI), País Vasco (TicketBAI), Navarra, ventas a la UE (OSS), bienes en el extranjero, pequeñas sociedades y comunidades de bienes (modelo 184).
 - **Verifactu**: registros encadenados y código QR, si decides activarlo.
 
 Detalle completo en [Funcionalidades](docs/FUNCIONALIDADES.md). Las normas en las que se basa están en [Fuentes oficiales](docs/FUENTES_OFICIALES.md).
@@ -147,7 +148,7 @@ Detalle completo en [Funcionalidades](docs/FUNCIONALIDADES.md). Las normas en la
 - **Claude tiene acceso amplio**: puede buscar y leer ficheros en tus carpetas, y crear o cambiar datos de la aplicación. Lee lo que te pide confirmar antes de aceptar.
 - **La web solo se abre desde tu ordenador** y pide contraseña y doble factor. Protege también tu sesión de usuario: quien la use puede llegar a los ficheros.
 - **Tus claves de la AEAT no pasan por la aplicación.** No escribas contraseñas en el chat.
-- **Haz copias.** Guarda fuera del ordenador la carpeta `instance` y el fichero `.env`: sin él tendrías que volver a configurar el doble factor.
+- **Haz copias.** Guarda fuera del ordenador la carpeta `instance` y el fichero `.env`. **Sin el `.env` no se recuperan** los datos cifrados de los trabajadores (IBAN, afiliación…) y hay que volver a configurar el doble factor.
 
 ---
 
@@ -193,7 +194,7 @@ Para borrarlo todo, elimina después las carpetas `gestion-autonomos` y `.gestio
 - **No presenta nada por su cuenta.** Prepara borradores y ficheros; los presentas tú en la Sede.
 - **Solo sabe lo que registras.** Si falta una factura o está mal clasificada, el resultado estará mal.
 - **La normativa cambia.** Los formularios y los tipos se revisan casi cada año, y algunos parámetros pueden ir marcados como provisionales. Contrasta el borrador con el formulario oficial.
-- **No todos los modelos generan fichero.** Para los de sociedades, 420, 425, IPSI, 369, 720 y 721 da las cifras y las copias tú. Consulta [qué cubre cada modelo](docs/MODELOS.md).
+- **No todos los modelos generan fichero.** Para los de sociedades, 184, 420, 425, IPSI, 369, 720 y 721 da las cifras y las copias tú. Consulta [qué cubre cada modelo](docs/MODELOS.md).
 - **Verifactu es opcional y no se puede desactivar durante el ejercicio.** Lee [la guía](docs/VERIFACTU.md) antes de activarlo.
 - **Claude puede equivocarse** al leer un tiquet o interpretar una norma. Revisa lo que registra.
 
@@ -211,6 +212,7 @@ Si tu situación es compleja o tienes dudas, consulta a un asesor fiscal.
 | [Modelos](docs/MODELOS.md) · [Verifactu](docs/VERIFACTU.md) · [Fuentes oficiales](docs/FUENTES_OFICIALES.md) | Cálculos, casillas y normativa |
 | [Instalación local: guía técnica](docs/INSTALACION_LOCAL.md) | Carpetas, arranque, opciones y mantenimiento |
 | [Instalar en la nube](docs/DESPLIEGUE_PYTHONANYWHERE.md) | Para varias personas, en PythonAnywhere |
+| [Seguridad](docs/SEGURIDAD.md) | Cómo se protegen las cuentas y los datos |
 | [Servidor MCP](docs/MCP.md) | Herramientas y conexión con otros asistentes |
 
 ---
@@ -248,7 +250,7 @@ gestion-autonomos/
 
 **Tests**: `python -m pytest -q` (más de 400). Comprueban, entre otras cosas, la huella de Verifactu contra los ejemplos oficiales de la AEAT, los ficheros de los modelos posición a posición, las nóminas, el aislamiento entre usuarios y la instalación local. Las **pruebas de aceptación** recorren la aplicación con un navegador: `bash uat/build_all.sh <resultados> <documentos>` (necesita `uat/requirements.txt`, Graphviz y Node).
 
-**Seguridad**: contraseñas con Argon2id, doble factor obligatorio con secreto cifrado, CSRF, límite de intentos, CSP estricta, validación del tipo real de los ficheros subidos y registro de auditoría.
+**Seguridad**: contraseñas con Argon2id, doble factor obligatorio, datos sensibles cifrados, CSRF, límite de intentos y auditoría. Detalle en [Seguridad](docs/SEGURIDAD.md).
 
 **Colaborar**: abre una incidencia antes de un cambio grande, añade tests e indica la norma oficial si tocas un cálculo. Si cambias la extensión o los instaladores, ejecuta `python local/construir_extension.py`; si cambias el de PythonAnywhere, `python deploy/generar_bloque_pegar.py`. Lo que llega a `main` se instala solo en los ordenadores de quienes usan la aplicación.
 

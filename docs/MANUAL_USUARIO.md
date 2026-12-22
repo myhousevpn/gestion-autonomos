@@ -596,7 +596,10 @@ Solo son deducibles los gastos del periodo en que el inmueble está alquilado. L
 
 **Reducción por alquiler de vivienda**
 
-Solo para la vivienda habitual del inquilino; no se aplica a locales, alquileres de temporada ni turísticos. Se aplica sobre el rendimiento neto **positivo** y solo si declaras el alquiler antes de cualquier requerimiento de Hacienda.
+Solo para la vivienda habitual del inquilino; no se aplica a locales, alquileres de temporada ni turísticos.
+
+> **IVA en estancias cortas.** Desde el 1 de diciembre de 2026, el alquiler de una vivienda amueblada por 30 noches o menos al mismo inquilino no está exento de IVA: lleva el 10 % (arts. 20.Uno.23.º.e' y 91.Uno.2.2.º de la Ley del IVA, Real Decreto-ley 29/2026), salvo que sea la vivienda en la que tú resides. Supone alta en el censo (036), facturar con IVA y presentar el 303 y el 390. La aplicación te avisa cuando registras un contrato así sin IVA.
+ Se aplica sobre el rendimiento neto **positivo** y solo si declaras el alquiler antes de cualquier requerimiento de Hacienda.
 
 | Fecha de firma del contrato | Reducción |
 |---|---|
@@ -924,6 +927,9 @@ En **Usuarios** el administrador puede:
 - **Crear** un usuario con una contraseña temporal. El usuario deberá cambiarla y configurar su 2FA al entrar.
 - Cambiar el **rol** (administrador o usuario). Cada usuario solo ve sus propios datos; el administrador además gestiona cuentas.
 - **Desactivar** o reactivar una cuenta (impide el acceso sin borrar nada).
+- Antes de cualquiera de estas acciones, **confirmar su propio código 2FA** (vale 10 minutos): así una sesión de administrador abierta en un equipo desatendido no basta para tomar el control de otras cuentas.
+- **Autorizar el certificado** (icono de la insignia): permite a ese usuario pasar Verifactu a producción y remitir a Hacienda con el certificado de la instalación. Hazlo solo si te ha otorgado su apoderamiento o actúas como colaborador social. Las **sociedades y comunidades de bienes** de cada usuario aparecen debajo de él, con su nombre y su NIF, y se autorizan **una a una**: cada una es un obligado tributario distinto y necesita su propio apoderamiento.
+- Ver las **bajas solicitadas** por los usuarios (aparecen marcadas en la lista) para atenderlas en el plazo de un mes.
 - **Restablecer 2FA** o **Restablecer contraseña** cuando alguien pierde el acceso. Al hacerlo se cierran las sesiones abiertas de ese usuario y, con la contraseña, se revocan sus tokens del asistente de IA. La contraseña temporal se muestra una sola vez.
 - **Eliminar** un usuario. Solo es posible si no tiene documentación dentro del plazo legal de conservación: facturas y registros de facturación de los últimos 6 años, o nóminas y registro de jornada de los últimos 4. En ese caso se borran todos sus datos y archivos. Si la tiene, desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando venzan los plazos.
 
@@ -937,9 +943,11 @@ Si faltan los datos del titular del servicio (aviso legal y privacidad), el admi
 
 - **Acceso y portabilidad**: en **Ajustes → Seguridad → Exportar mis datos** introduce tu código 2FA y descarga un ZIP con todos tus datos en JSON, todos tus documentos y los libros registro de cada ejercicio.
 - **Rectificación**: puedes corregir tus datos y los de tus contactos en cualquier momento (salvo facturas emitidas, que se corrigen con una rectificativa).
-- **Supresión**: pídela al titular del servicio (su contacto está en el aviso legal). Si tu cuenta no contiene documentación sujeta a conservación legal se elimina por completo; si la contiene, se desactiva y los datos quedan bloqueados hasta que vencen los plazos.
+- **Supresión**: pídela en **Ajustes → Seguridad → Darme de baja** (con tu código 2FA) o escribiendo al titular del servicio (su contacto está en el aviso legal). Puedes retirar la solicitud mientras no se haya tramitado. Si tu cuenta no contiene documentación sujeta a conservación legal se elimina por completo; si la contiene, se desactiva y los datos quedan bloqueados hasta que vencen los plazos.
 - El **Aviso legal**, la **Política de privacidad y cookies** y las **Condiciones de uso** están enlazados al pie del menú lateral, en la portada y en la pantalla de inicio de sesión. La primera vez que entras (y cuando cambian) la aplicación te pide que aceptes las condiciones; la fecha queda registrada en tu cuenta. La aplicación solo usa una cookie técnica de sesión: no hay cookies de analítica ni de publicidad.
 - **Sesiones**: al cerrar sesión o cambiar la contraseña se cierran también las sesiones abiertas en otros dispositivos.
+- **Datos de tus trabajadores**: el número de afiliación, el IBAN, la discapacidad y la situación familiar se guardan cifrados.
+- **Tokens del asistente de IA**: se crean de solo lectura y con caducidad (90 días por defecto; puedes elegir 30 días, 1 año o sin caducidad). En el registro de actividad queda una línea por token y día con las consultas realizadas.
 
 <!-- s11 -->
 ## 12. Cumplimiento normativo
@@ -947,7 +955,7 @@ Si faltan los datos del titular del servicio (aviso legal y privacidad), el admi
 | Norma | Cómo la cumple la aplicación |
 |---|---|
 | RD 1619/2012 (Reglamento de facturación) | Contenido obligatorio validado al emitir; numeración correlativa por serie sin huecos; serie propia de rectificativas; límites de simplificadas; menciones de exención, ISP y operaciones intracomunitarias; orden cronológico |
-| Ley 58/2003 General Tributaria (art. 29.2.j) y RD 1007/2023 (Verifactu) | Facturas emitidas inalterables; registros encadenados con huella SHA-256, QR y declaración responsable; registro de eventos |
+| Ley 58/2003 General Tributaria (art. 29.2.j) y RD 1007/2023 (Verifactu) | Facturas emitidas inalterables; registros encadenados con huella SHA-256, QR y declaración responsable; remisión a la AEAT en el entorno de producción (el sistema funciona solo como «VERI*FACTU», por lo que no lleva el registro de eventos de la modalidad no verificable) |
 | Orden HAC/1177/2024 | Especificaciones técnicas de los registros, la huella y el QR Verifactu |
 | Órdenes de aprobación de cada modelo | Ficheros en el formato de diseño de registro publicado por la AEAT (ISO-8859-1, posiciones fijas) |
 | Arts. 62 a 70 RIVA | Libros registro de facturas expedidas y recibidas en el formato electrónico común de la AEAT |

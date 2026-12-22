@@ -39,10 +39,15 @@ def index():
                 profile.rendimiento_penultimo = f["rendimiento_penultimo"].replace(",", ".")
             settings.ticketbai_license = (f.get("licencia") or "").strip() or None
             settings.ticketbai_developer_nif = (f.get("nif_desarrollador") or "").strip().upper() or None
-            if f.get("entorno") in ("pruebas", "produccion"):
+            warn = None
+            if f.get("entorno") == "produccion" and settings.ticketbai_environment != "produccion":
+                warn = service.production_blocker(current_holder.id, settings.ticketbai_license)
+            if f.get("entorno") in ("pruebas", "produccion") and not warn:
                 settings.ticketbai_environment = f["entorno"]
             db.session.commit()
             flash("Datos forales guardados.", "success")
+            if warn:
+                flash(warn + " El entorno sigue en pruebas.", "warning")
         return redirect(url_for("ticketbai.index"))
     st = service.status(current_holder.id)
     t = st["territorio"]

@@ -65,7 +65,10 @@ def invoices():
 
         rows = rows.filter(Invoice.contact_name == contact_name)
     out = []
-    for inv in rows.order_by("issue_date").limit(500).all():
+    from ..extensions import db
+    from ..models import Invoice as _Invoice
+
+    for inv in rows.options(db.selectinload(_Invoice.documents)).order_by("issue_date").limit(500).all():
         doc = next(iter(inv.documents), None)
         out.append({
             "id": inv.id, "number": inv.display_number, "date": inv.issue_date.strftime("%d/%m/%Y"),

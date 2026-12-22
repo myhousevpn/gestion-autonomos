@@ -243,7 +243,8 @@ SECURITY_ACTIONS = {
     "login", "login_failed", "logout", "account_locked", "2fa_enabled", "2fa_failed", "2fa_reset_self",
     "recovery_code_used", "recovery_codes_regenerated", "password_changed", "setup_admin", "terms_accepted",
     "user_created", "user_role", "user_active", "user_reset_2fa", "user_reset_password", "user_deleted",
-    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled",
+    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled", "admin_confirmed",
+    "user_certificate", "account_deletion_requested", "account_deletion_cancelled",
 }
 # Eventos de la cuenta y no de un titular concreto: no llevan delante el nombre de la entidad
 ACCOUNT_ACTIONS = (SECURITY_ACTIONS - {"verifactu_enabled"}) | {"holder_created", "holder_deleted"}

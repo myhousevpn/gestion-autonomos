@@ -153,6 +153,24 @@ def load_layout(model: str, year: int | None = None) -> dict:
     return json.loads((LAYOUT_DIR / f"{model}.json").read_text(encoding="utf-8"))
 
 
+def layout_year_note(model: str, year: int | None) -> str | None:
+    """Aviso cuando el fichero de un ejercicio se genera con el diseño de registro de uno anterior.
+
+    La AEAT publica un diseño por ejercicio para algunos modelos (190, 390): si el del año pedido todavía no está
+    en la app se usa el último, y hay que comprobar en la sede que no haya cambiado antes de importarlo.
+    """
+    if year is None:
+        return None
+    years = sorted(int(m.group(1)) for path in LAYOUT_DIR.glob(f"{model}_*.json")
+                   if (m := re.fullmatch(rf"{model}_(\d{{4}})\.json", path.name)))
+    applicable = [y for y in years if y <= int(year)]
+    if applicable and applicable[-1] < int(year):
+        return (f"El fichero del modelo {model} de {year} se genera con el diseño de registro de {applicable[-1]}, "
+                "el último incorporado. Antes de importarlo, comprueba en la sede de la AEAT si se ha publicado un "
+                f"diseño nuevo para {year}.")
+    return None
+
+
 def _value(src: dict, ctx: dict, boxes, rec: dict | None):
     kind = src.get("k")
     if kind == "fixed":

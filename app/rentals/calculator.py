@@ -424,6 +424,9 @@ def compute(prop: Property, year: int) -> RentalYear:
         lr.share = money(r.net * inc / total_income) if total_income else ZERO
         base_red = rules.contract_reduction(lease, prop) if not company else \
             rules.Reduction(ZERO, "Sin reducción: la aplica solo quien declara el alquiler en su Renta (IRPF).")
+        vat_warning = rules.short_let_vat_warning(lease, prop)
+        if vat_warning and vat_warning not in r.warnings:
+            r.warnings.append(vat_warning)
         ext = rules.extension_reduction(lease) if not company else None
         lr.reasons.append(base_red.reason)
         r.warnings += [w for w in base_red.warnings if w not in r.warnings]

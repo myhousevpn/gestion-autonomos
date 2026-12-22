@@ -613,10 +613,21 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
     ceuta = profile is not None and profile.comunidad_autonoma == "CE"
     # Ceuta y Melilla: los pagos a cuenta de rendimientos con derecho a la deducción del art. 68.4 LIRPF se reducen
     # un 60 % (art. 110 RIRPF, en la redacción del RD 1461/2018): 20 % → 8 %.
-    cm_default = "1" if profile is not None and profile.comunidad_autonoma in {"CE", "ML"} else "0"
+    # La Palma: en 2026 la deducción del art. 68.4 se aplica también a los residentes en la isla y, con ella, la
+    # reducción del pago fraccionado, pero solo en los pagos cuyo plazo empezó tras el RDL 23/2026 (3.º y 4.º
+    # trimestre): DA 57.ª LIRPF. Se reconoce por el código postal (387xx) del perfil.
+    la_palma = (profile is not None and profile.comunidad_autonoma == "CN" and year == 2026
+                and (profile.codigo_postal or "").strip().startswith("387"))
+    in_ceuta_melilla = profile is not None and profile.comunidad_autonoma in {"CE", "ML"}
+    cm_default = "1" if in_ceuta_melilla or (la_palma and target_q >= 3) else "0"
     ceuta_melilla = str(inputs.get("ceuta_melilla", cm_default)) in {"1", "true", "on"}
-    if ceuta_melilla:
-        pf_rate = (Decimal(pf_rate) * Decimal("0.4")).normalize()
+    base_rate = Decimal(pf_rate)
+
+    def rate_for(q: int) -> Decimal:
+        reduced = ceuta_melilla and (in_ceuta_melilla or not la_palma or q >= 3)
+        return (base_rate * Decimal("0.4")).normalize() if reduced else base_rate
+
+    pf_rate = rate_for(target_q)
 
     # Encadenamiento entre trimestres según las instrucciones del modelo:
     #   05 = casillas 07 positivas de los trimestres anteriores, menos sus casillas 16;
@@ -649,7 +660,8 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
         c02 = r.add("02", "Gastos fiscalmente deducibles" +
                     (f" (incl. {dj_pct:g} % difícil justificación)" if dj else ""), expenses + dj, S1)
         c03 = r.add("03", "Rendimiento neto (01 − 02)", c01 - c02, S1)
-        c04 = r.add("04", f"{pf_rate:g} % del rendimiento neto (si es positivo)", max(c03, ZERO) * pf_rate / 100, S1)
+        rate_q = rate_for(q)
+        c04 = r.add("04", f"{rate_q:g} % del rendimiento neto (si es positivo)", max(c03, ZERO) * rate_q / 100, S1)
         c05 = r.add("05", "Pagos fraccionados de trimestres anteriores", paid_before, S1)
         c06 = r.add("06", "Retenciones e ingresos a cuenta", withholdings, S1)
         c07 = r.add("07", "Pago fraccionado previo (04 − 05 − 06)", c04 - c05 - c06, S1)
@@ -685,7 +697,12 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
             negatives_pending = max(negatives_pending, ZERO)
     r.inputs.update({"amortizaciones": _d(inputs, "amortizaciones", ZERO), "dificil_justificacion": "1" if apply_dj else "0",
                      "ceuta_melilla": "1" if ceuta_melilla else "0"})
-    if ceuta_melilla:
+    if ceuta_melilla and la_palma and not in_ceuta_melilla:
+        r.warnings.append(f"Residencia en La Palma: en el 3.º y 4.º trimestre de 2026 el pago fraccionado se reduce un "
+                          f"60 % ({pf_rate:g} % en vez del general), porque la deducción del art. 68.4 de la Ley del "
+                          "IRPF se aplica también a la isla (DA 57.ª LIRPF, Real Decreto-ley 23/2026). Exige "
+                          "residencia habitual y efectiva en La Palma: si no es tu caso, desmárcalo.")
+    elif ceuta_melilla:
         r.warnings.append(f"Rendimientos obtenidos en Ceuta o Melilla: el pago fraccionado se reduce un 60 % ({pf_rate:g} % "
                           "en vez del general) porque tienen derecho a la deducción del art. 68.4 de la Ley del IRPF "
                           "(art. 110 del Reglamento). Si tu actividad no cumple los requisitos, desmárcalo.")

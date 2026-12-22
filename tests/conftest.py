@@ -75,3 +75,15 @@ def user(app):
 def auth_client(client, user, app):
     login(client, user, app)
     return client
+
+
+def admin_confirm(client, user, offset: int = 30):
+    """Confirma el código 2FA del administrador para gestionar cuentas (válido 10 minutos).
+
+    ``offset`` desplaza el paso de tiempo del TOTP para no repetir el usado al iniciar sesión."""
+    import time
+
+    db.session.refresh(user)
+    code = pyotp.TOTP(decrypt_secret(user.totp_secret_enc)).at(time.time() + offset)
+    r = client.post("/admin/confirmar", data={"code": code})
+    assert r.status_code == 302

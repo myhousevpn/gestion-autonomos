@@ -6,16 +6,56 @@ must change it on first login and must configure 2FA before accessing anything.
 from __future__ import annotations
 
 import secrets
+import time
+from functools import wraps
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 
 from ..auth.routes import ensure_user_rows
-from ..extensions import db
+from ..extensions import db, limiter
 from ..models import AuditLog, RecoveryCode, User
-from ..security import SECURITY_ACTIONS, admin_required, audit, hash_password, pop_secret, stash_secret
+from ..security import (SECURITY_ACTIONS, admin_required, audit, hash_password, pop_secret, stash_secret,
+                        step_up_failed, verify_totp)
+from ..tenancy import holder_name
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+# Gestionar cuentas (crear, restablecer accesos, eliminar) permite tomar el control de las de los demás: además de
+# la sesión, se pide el código 2FA del administrador, válido unos minutos. Así, una sesión de administrador robada
+# o un equipo desatendido no bastan.
+ADMIN_CONFIRM_KEY = "_admin_ok"
+ADMIN_CONFIRM_SECONDS = 10 * 60
+
+
+def admin_confirmed() -> bool:
+    return time.time() - float(session.get(ADMIN_CONFIRM_KEY) or 0) < ADMIN_CONFIRM_SECONDS
+
+
+def confirmation_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not admin_confirmed():
+            flash("Por seguridad, confirma tu código 2FA antes de gestionar cuentas.", "warning")
+            return redirect(url_for("admin.users"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+@bp.route("/confirmar", methods=["POST"])
+@login_required
+@admin_required
+@limiter.limit("5/minute;20/hour", methods=["POST"])
+def confirm():
+    if not verify_totp(current_user, request.form.get("code", "")):
+        flash("Código 2FA incorrecto.", "danger")
+        return step_up_failed() or redirect(url_for("admin.users"))
+    session[ADMIN_CONFIRM_KEY] = time.time()
+    audit("admin_confirmed", "Código 2FA confirmado para gestionar cuentas")
+    db.session.commit()
+    flash("Confirmado: puedes gestionar cuentas durante 10 minutos.", "success")
+    return redirect(url_for("admin.users"))
 
 
 def _temp_password() -> str:
@@ -30,13 +70,20 @@ def _temp_password() -> str:
 @login_required
 @admin_required
 def users():
-    return render_template("admin/users.html", users=User.query.filter(User.owner_id.is_(None)).order_by(User.created_at).all(),
-                           temp_password=pop_secret("_temp_password"))
+    users = User.query.filter(User.owner_id.is_(None)).order_by(User.created_at).all()
+    # Cada sociedad o comunidad es otro obligado tributario: el certificado se autoriza una a una
+    entities = {}
+    for e in User.query.filter(User.owner_id.isnot(None)).order_by(User.name, User.id):
+        if e.is_active or e.can_use_certificate:
+            entities.setdefault(e.owner_id, []).append(e)
+    return render_template("admin/users.html", users=users, entities=entities, holder_name=holder_name,
+                           temp_password=pop_secret("_temp_password"), confirmed=admin_confirmed())
 
 
 @bp.route("/usuarios/nuevo", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def create_user():
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
@@ -70,6 +117,7 @@ def _get_other_user(user_id: int) -> User:
 @bp.route("/usuarios/<int:user_id>/rol", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def change_role(user_id):
     user = _get_other_user(user_id)
     role = request.form.get("role")
@@ -84,6 +132,7 @@ def change_role(user_id):
 @bp.route("/usuarios/<int:user_id>/activo", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def toggle_active(user_id):
     user = _get_other_user(user_id)
     user.is_active_flag = not user.is_active_flag
@@ -97,6 +146,7 @@ def toggle_active(user_id):
 @bp.route("/usuarios/<int:user_id>/reset-2fa", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def reset_2fa(user_id):
     user = _get_other_user(user_id)
     user.totp_secret_enc = None
@@ -113,6 +163,7 @@ def reset_2fa(user_id):
 @bp.route("/usuarios/<int:user_id>/reset-password", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def reset_password(user_id):
     user = _get_other_user(user_id)
     temp = _temp_password()
@@ -131,9 +182,31 @@ def reset_password(user_id):
     return redirect(url_for("admin.users"))
 
 
+@bp.route("/usuarios/<int:user_id>/certificado", methods=["POST"])
+@login_required
+@admin_required
+@confirmation_required
+def toggle_certificate(user_id):
+    """Autoriza (o deja de autorizar) a un titular (la persona o una de sus sociedades) a remitir a la administración
+    tributaria con el certificado de la instalación. El administrador debe tener el apoderamiento de ese titular o actuar
+    como colaborador social."""
+    user = db.session.get(User, user_id) or abort(404)  # también vale para uno mismo
+    user.can_use_certificate = not user.can_use_certificate
+    who = user.email
+    if user.is_entity:
+        nif = f", NIF {user.profile.nif}" if user.profile and user.profile.nif else ""
+        who = f"{holder_name(user)}{nif} (cuenta {db.session.get(User, user.owner_id).email})"
+    audit("user_certificate", f"{who} -> {'autorizado' if user.can_use_certificate else 'sin autorización'}")
+    db.session.commit()
+    flash(f"{who}: " + ("autorización concedida para remitir con el certificado de la instalación."
+                    if user.can_use_certificate else "ya no puede remitir con el certificado."), "success")
+    return redirect(url_for("admin.users"))
+
+
 @bp.route("/usuarios/<int:user_id>/eliminar", methods=["POST"])
 @login_required
 @admin_required
+@confirmation_required
 def delete_user(user_id):
     """Supresión (art. 17 RGPD) limitada por la obligación legal de conservar la documentación fiscal."""
     from ..account_data import delete_all, retention_blockers

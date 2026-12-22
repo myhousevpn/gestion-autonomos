@@ -110,12 +110,39 @@ def is_enabled(user_id: int) -> bool:
     return applies(user_id) is None
 
 
-def production_blockers() -> list[str]:
-    """Lo que falta en la instalación para emitir facturas verificables de verdad (entorno de producción)."""
+def certificate_authorized(user_id: int) -> bool:
+    """¿Ha autorizado el administrador a este titular a remitir con el certificado de la instalación?
+
+    El certificado es uno solo para todos: remitir registros de otro obligado tributario exige que haya otorgado
+    su apoderamiento o que exista colaboración social. El administrador lo confirma titular a titular:
+    la autorización de una persona no alcanza a sus sociedades ni comunidades de bienes, que son otros obligados
+    tributarios y necesitan su propio apoderamiento.
+    """
+    from ..models import User
+
+    user = db.session.get(User, user_id)
+    return bool(user and user.can_use_certificate)
+
+
+def _whom(user_id: int) -> tuple[str, str]:
+    """(«te autorice», «tu»), o («autorice a «Alquileres CB»», «su») si es una sociedad: cada una lleva la suya."""
+    from ..models import User
+    from ..tenancy import holder_name
+
+    user = db.session.get(User, user_id)
+    return (f"autorice a «{holder_name(user)}»", "su") if user and user.is_entity else ("te autorice", "tu")
+
+
+def production_blockers(user_id: int | None = None) -> list[str]:
+    """Lo que falta para que este usuario emita facturas verificables de verdad (entorno de producción)."""
     from .sender import certificate_configured
 
     cfg = current_app.config
     out = []
+    if user_id is not None and not certificate_authorized(user_id):
+        whom, whose = _whom(user_id)
+        out.append(f"que el administrador {whom} a remitir a la AEAT con el certificado de la instalación "
+                   f"(requiere {whose} apoderamiento o colaboración social)")
     if not certificate_configured():
         out.append("el certificado electrónico para remitir los registros a la AEAT (VERIFACTU_CERT_PEM y "
                    "VERIFACTU_KEY_PEM)")
@@ -125,8 +152,8 @@ def production_blockers() -> list[str]:
     return out
 
 
-def _check_production() -> None:
-    lack = production_blockers()
+def _check_production(user_id: int | None = None) -> None:
+    lack = production_blockers(user_id)
     if lack:
         raise VerifactuError("No se puede usar el entorno de producción: una factura con la leyenda VERI*FACTU tiene "
                              "que remitirse a la AEAT y en esta instalación falta " + " y ".join(lack) +
@@ -143,7 +170,7 @@ def activate(user_id: int, environment: str = "pruebas") -> UserSettings:
         return s
     environment = environment if environment in QR_BASE else "pruebas"
     if environment == "produccion":
-        _check_production()
+        _check_production(user_id)
     s.verifactu_enabled = True
     s.verifactu_enabled_at = utcnow()
     s.verifactu_environment = environment
@@ -157,7 +184,7 @@ def go_live(user_id: int) -> UserSettings:
         raise VerifactuError("Verifactu no está activado.")
     if s.verifactu_environment == "produccion":
         return s
-    _check_production()
+    _check_production(user_id)
     s.verifactu_environment = "produccion"
     return s
 

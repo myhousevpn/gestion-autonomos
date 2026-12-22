@@ -36,7 +36,7 @@ def _load(token: str, action: str, max_age: int) -> tuple[dict, User]:
         from ..models import ApiToken
 
         tok = db.session.get(ApiToken, data["t"])
-        if not tok or tok.user_id != user.account_id or tok.revoked_at is not None:
+        if not tok or tok.user_id != user.account_id or not tok.usable:
             abort(404)
         if action == "justificante" and not tok.can_write:
             abort(404)

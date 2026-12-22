@@ -90,11 +90,14 @@ def index():
     term = request.args.get("q", "").strip()
     if term:
         q = q.filter(db.or_(Contact.name.ilike(f"%{term}%"), Contact.nif.ilike(f"%{term}%")))
-    contacts = q.order_by(Contact.name).all()
+    page = q.order_by(Contact.name).paginate(page=request.args.get("page", 1, type=int), per_page=50,
+                                             error_out=False)
+    ids = [c.id for c in page.items]
     stats = dict(db.session.query(Invoice.contact_id, db.func.coalesce(db.func.sum(Invoice.total), 0))
-                 .filter(Invoice.user_id == current_holder.id, Invoice.status != "borrador")
-                 .group_by(Invoice.contact_id).all())
-    return render_template("contacts/index.html", contacts=contacts, stats=stats, kind=kind, term=term)
+                 .filter(Invoice.user_id == current_holder.id, Invoice.status != "borrador",
+                         Invoice.contact_id.in_(ids))
+                 .group_by(Invoice.contact_id).all()) if ids else {}
+    return render_template("contacts/index.html", contacts=page.items, page=page, stats=stats, kind=kind, term=term)
 
 
 @bp.route("/nuevo", methods=["GET", "POST"])

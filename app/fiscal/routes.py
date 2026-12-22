@@ -10,7 +10,7 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import login_required
 
 from ..documents.storage import UploadError, save_upload
@@ -199,15 +199,18 @@ def model_detail(code):
     deadline = next((d for d in deadlines_for_fiscal_year(year, [code]) if d.period == period), None)
     foral = profile is not None and profile.comunidad_autonoma in FORAL
     no_iva = profile is not None and profile.comunidad_autonoma in NO_IVA and code in {"303", "390"}
-    from .boe import NOT_APPLICABLE, SUPPORTED, load_layout
+    from .boe import NOT_APPLICABLE, SUPPORTED, layout_year_note, load_layout
 
     boe_info = {"supported": code in SUPPORTED, "reason": NOT_APPLICABLE.get(code),
                 "design": load_layout(code, year)["design"] if code in SUPPORTED else None,
+                "design_note": layout_year_note(code, year) if code in SUPPORTED else None,
                 "informative": code in {"190", "180", "347", "349"}}
     from . import presentacion as pres
 
     def _ext(endpoint, **kw):
-        return url_for(endpoint, _external=True, **kw)
+        # Con PUBLIC_BASE_URL (detrás de un proxy, la app no siempre sabe que se sirve por https)
+        base = current_app.config.get("PUBLIC_BASE_URL")
+        return (base + url_for(endpoint, **kw)) if base else url_for(endpoint, _external=True, **kw)
 
     guide = pres.guide(current_holder.id, code, year, period, _ext, include_iban=False)
     return render_template("fiscal/model_detail.html", model=model, result=result, year=year, period=period,

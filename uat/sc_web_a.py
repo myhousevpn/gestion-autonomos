@@ -70,10 +70,25 @@ def run(u, env, P):
             return see(A, "códigos")
         u.step("Escanear el QR e introducir el código de la app de autenticación",
                "Activa el 2FA y muestra 10 códigos de recuperación.", ok2fa, A)
-        u.step("Confirmar que se han guardado los códigos y entrar", "Entra en la aplicación (inicio).",
+        u.step("Confirmar que se han guardado los códigos y continuar",
+               "Pide aceptar las condiciones de uso y la política de privacidad (solo la primera vez).",
                lambda: (A.check("#ack"), A.click("form button.btn-primary"), A.wait_for_load_state("networkidle"),
-                        "/inicio" in A.url or "/mi-perfil" in A.url or (_ for _ in ()).throw(CheckFailed(A.url)),
-                        f"Abierta la pantalla {A.url.replace(env.base, '')}")[4], A)
+                        "/condiciones/aceptar" in A.url or (_ for _ in ()).throw(CheckFailed(A.url)),
+                        see(A, "Antes de empezar", "Condiciones de uso", "Política de privacidad"))[4], A)
+
+        def accept_terms():
+            A.click("form button.btn-primary")           # sin marcar la casilla no deja pasar
+            A.wait_for_load_state("networkidle")
+            if "/condiciones/aceptar" not in A.url:
+                raise CheckFailed("Ha dejado continuar sin aceptar las condiciones")
+            A.check("#accept")
+            A.click("form button.btn-primary")
+            A.wait_for_load_state("networkidle")
+            if "/inicio" not in A.url and "/mi-perfil" not in A.url:
+                raise CheckFailed(A.url)
+            return f"Condiciones aceptadas; abierta la pantalla {A.url.replace(env.base, '')}"
+        u.step("Aceptar las condiciones de uso y la política de privacidad", "Entra en la aplicación (inicio).",
+               accept_terms, A)
         u.step("Volver a abrir la instalación", "Ya no se puede crear otro administrador: lleva al inicio.",
                lambda: (env.go(A, "/setup"), "/setup" not in A.url or (_ for _ in ()).throw(CheckFailed(A.url)),
                         f"Redirige a {A.url.replace(env.base, '')}")[2], A)
@@ -127,6 +142,9 @@ def run(u, env, P):
         u.step("Intentar volver atrás a una página privada", "Sin sesión, vuelve a pedir acceso.",
                lambda: (env.go(L, "/inicio"), "/login" in L.url or (_ for _ in ()).throw(CheckFailed(L.url)),
                         "Redirige a /login")[2], L)
+
+    # Cerrar sesión cierra todas las sesiones del usuario (también la del otro navegador): Ana vuelve a entrar.
+    env.login(A, ANA)
 
     # ------------------------------------------------------------------ UAT-03
     with u.scenario("UAT-03", "Perfil fiscal de una autónoma profesional", "Perfil fiscal",
@@ -212,10 +230,10 @@ def run(u, env, P):
             if f.locator("[name='description']").count():
                 f.locator("[name='description']").fill("Facturas de la tienda web")
             if f.locator("[name='number_format']").count():
-                f.locator("[name='number_format']").fill("W{YYYY}-{NUM:4}")
+                f.locator("[name='number_format']").fill("W{year}-{num:04d}")
             f.locator("button").last.click()
             A.wait_for_load_state("networkidle")
-            return expect_flash(A, "serie")
+            return expect_flash(A, "Serie guardada")
         u.step("Crear la serie de facturación «W»", "Serie creada y visible en la lista.", new_series, A,
                focus="form[action$='/ajustes/series']")
 

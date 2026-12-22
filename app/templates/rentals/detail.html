@@ -126,7 +126,7 @@
     <div class="d-flex flex-wrap gap-2 mt-3">
       <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.lease_form', lid=lz.id) }}"><i class="bi bi-pencil"></i> Editar</a>
       <form method="post" action="{{ url_for('rentals.lease_generate', lid=lz.id, ejercicio=year) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-primary" title="Crea una renta por cada mes de {{ year }} con contrato vigente"><i class="bi bi-calendar-plus"></i> Generar rentas {{ year }}</button></form>
-      <form method="post" action="{{ url_for('rentals.lease_delete', lid=lz.id) }}" data-confirm="¿Eliminar este contrato?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+      <form method="post" action="{{ url_for('rentals.lease_delete', lid=lz.id) }}" data-confirm="¿Eliminar este contrato?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger" title="Eliminar" aria-label="Eliminar"><i class="bi bi-trash"></i></button></form>
     </div>
   </div></div></div>
 {% endfor %}

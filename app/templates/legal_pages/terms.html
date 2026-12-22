@@ -23,7 +23,7 @@
 <h2>4. Facturación, VERI*FACTU y TicketBAI</h2>
 <ul>
   <li>El emisor de las facturas eres tú. Una factura emitida no se puede modificar ni borrar: se corrige con una factura rectificativa, como exige el Reglamento de facturación (Real Decreto 1619/2012).</li>
-  <li>Si activas VERI*FACTU o tributas en un territorio con TicketBAI, los registros de facturación se generan encadenados y son inalterables. En el entorno de pruebas las facturas no son verificables y así lo indican. En el entorno de producción los registros se remiten a la administración tributaria con el certificado electrónico configurado en la instalación: al pasar a producción autorizas al titular a remitirlos en tu nombre, para lo que debe constar el apoderamiento o la colaboración social que la administración exija.</li>
+  <li>Si activas VERI*FACTU o tributas en un territorio con TicketBAI, los registros de facturación se generan encadenados y son inalterables. En el entorno de pruebas las facturas no son verificables y así lo indican. En el entorno de producción los registros se remiten a la administración tributaria con el certificado electrónico configurado en la instalación: al pasar a producción autorizas al titular a remitirlos en tu nombre, para lo que debe constar el apoderamiento o la colaboración social que la administración exija; por eso el paso a producción requiere la autorización previa del administrador.</li>
   <li>La aplicación conserva tus registros mientras tu cuenta exista, pero la obligación legal de conservar facturas, libros y justificantes es tuya: descarga periódicamente una copia desde <em>Ajustes → Seguridad → Exportar mis datos</em>.</li>
 </ul>
 
@@ -32,7 +32,7 @@
   <li>Conectar un asistente de IA es opcional. Si lo haces, el asistente podrá consultar —y, con un token de escritura, modificar— los datos de tu cuenta, y esos datos se transmitirán al proveedor del asistente que tú elijas, con el que tú mantienes la relación.</li>
   <li>Las respuestas de un asistente pueden contener errores. La aplicación indica al asistente que te pida confirmación antes de las acciones irreversibles (emitir, enviar, presentar), pero quien controla el asistente eres tú: revisa siempre lo que propone y empieza con un token de solo lectura.</li>
   <li>Los datos que el asistente consulte pueden incluir los de tus clientes, proveedores y trabajadores. Tú eliges el proveedor del asistente y respondes de esa comunicación de datos: comprueba sus condiciones y, si trata datos de tus trabajadores, que te ofrezca un contrato de encargo del tratamiento.</li>
-  <li>Puedes revocar cada token en cualquier momento en <em>Ajustes → Integración IA (MCP)</em>.</li>
+  <li>Los tokens caducan (tú eliges el plazo al crearlos) y puedes revocarlos en cualquier momento en <em>Ajustes → Integración IA (MCP)</em>. Las consultas hechas con cada token quedan anotadas en el registro de actividad de tu cuenta.</li>
 </ul>
 
 <h2>6. Datos de tus clientes, proveedores y trabajadores</h2>
@@ -61,7 +61,7 @@
 <p>La aplicación se ofrece como herramienta de apoyo. En la medida que permita la ley, el titular no responde de los recargos, sanciones, intereses u otros perjuicios derivados de datos incorrectos o incompletos introducidos por el usuario, de no haber revisado los resultados, de presentaciones fuera de plazo, de cambios normativos aún no incorporados o del uso de asistentes de IA de terceros. Esta limitación no se aplica en caso de dolo o culpa grave del titular ni restringe los derechos que una norma imperativa reconozca al usuario.</p>
 
 <h2>10. Baja y conservación de los datos</h2>
-<p>Puedes pedir la baja de tu cuenta al titular en cualquier momento{% if op.email %}, escribiendo a <a href="mailto:{{ op.email }}">{{ op.email }}</a>{% endif %}. Antes, exporta tus datos. Si tu cuenta no contiene documentación sujeta a conservación legal, se suprime por completo. Si contiene facturas, registros de facturación, nóminas, seguros sociales o registro de jornada dentro de los plazos legales, la cuenta se desactiva y esos datos quedan bloqueados, sin más uso que su conservación, hasta que venzan los plazos indicados en la Política de privacidad; entonces se suprimen.</p>
+<p>Puedes pedir la baja de tu cuenta en cualquier momento desde <em>Ajustes → Seguridad → Darme de baja</em>{% if op.email %} o escribiendo a <a href="mailto:{{ op.email }}">{{ op.email }}</a>{% endif %}. Antes, exporta tus datos. Si tu cuenta no contiene documentación sujeta a conservación legal, se suprime por completo. Si contiene facturas, registros de facturación, nóminas, seguros sociales o registro de jornada dentro de los plazos legales, la cuenta se desactiva y esos datos quedan bloqueados, sin más uso que su conservación, hasta que venzan los plazos indicados en la Política de privacidad; entonces se suprimen.</p>
 
 <h2>11. Cambios en estas condiciones</h2>
 <p>Si las condiciones cambian de forma relevante se publicará una nueva versión y la aplicación te pedirá que la aceptes al iniciar sesión. La fecha y la versión aceptadas quedan registradas en tu cuenta.</p>

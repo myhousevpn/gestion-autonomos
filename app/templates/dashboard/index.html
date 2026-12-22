@@ -99,6 +99,7 @@
     const p = new URLSearchParams(new FormData(form));
     for (const [k, v] of Object.entries(extra || {})) if (v) p.set(k, v);
     for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
+    if (window.holderId) p.set('titular', window.holderId);  // los datos son los de la sociedad que se está viendo
     return p;
   }
   function periodRange(label, gran) {

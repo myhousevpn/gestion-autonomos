@@ -22,7 +22,10 @@ from .ccaa import CCAA, is_foral, uses_iva
 SITUACIONES = {
     "autonomo": "Autónomo persona física (trabajo por mi cuenta)",
     "empresa": "Empresa (una sociedad: SL, SA, cooperativa…; la app lleva sus impuestos)",
+    "atribucion": "Comunidad de bienes u otra entidad en atribución de rentas (sociedad civil sin objeto mercantil, "
+                  "herencia yacente…)",
     "societario": "Autónomo societario (administrador o socio de una sociedad; aquí llevo lo mío)",
+    "comunero": "Autónomo comunero (trabajo solo a través de una comunidad de bienes; aquí llevo lo mío)",
     "no_autonomo": "No soy autónomo",
 }
 SITUACIONES_LABORALES = {
@@ -68,6 +71,12 @@ class Summary:
         return [o for o in self.items if not o.applies]
 
 
+def _exempt_130(p) -> bool:
+    """Sin pago fraccionado: 70 % de ingresos con retención (profesionales y agrarios) o la exención desde 2027."""
+    return bool(p.tipo_actividad in {"profesional", "agraria"} and p.retenciones_70) or \
+        soc.irpf_pf_exempt(date.today().year, p.cifra_negocios_anterior, p.renta_anterior_a_devolver)
+
+
 def derive(p) -> None:
     """Aplica la bio a los regímenes y a los indicadores de obligaciones del perfil."""
     if p.situacion == "empresa":
@@ -81,6 +90,27 @@ def derive(p) -> None:
         if p.irpf_default_rate is None or p.irpf_default_rate in (Decimal("15"), Decimal("7")):
             p.irpf_default_rate = Decimal("0")  # las facturas de una sociedad no llevan retención por defecto
         return
+    if p.situacion == "atribucion":
+        # Régimen de atribución de rentas: IVA y retenciones con su NIF; el pago fraccionado lo hace cada comunero.
+        # El recargo de equivalencia y el simplificado también caben si todos los miembros son personas físicas.
+        if p.actividad_exenta:
+            p.regimen_iva = "exento"
+        elif p.tipo_actividad == "comercio_minorista":
+            p.regimen_iva = "recargo_equivalencia"
+        elif p.regimen_irpf == "modulos":
+            p.regimen_iva = "simplificado"
+        else:
+            p.regimen_iva = "general"
+        p.obligado_130 = False
+        p.obligado_111 = bool(p.tiene_empleados or p.paga_profesionales)
+        p.obligado_115 = bool(p.alquila_local)
+        p.obligado_349 = bool(p.operaciones_ue)
+        p.obligado_347 = bool(p.operaciones_347)
+        return
+    if p.situacion == "comunero":
+        p.obligado_111 = p.obligado_115 = p.obligado_349 = p.obligado_347 = False
+        p.obligado_130 = p.regimen_irpf != "modulos" and not _exempt_130(p)
+        return
     if not p.is_autonomo:
         p.obligado_130 = p.obligado_111 = p.obligado_115 = p.obligado_349 = p.obligado_347 = False
         return
@@ -92,10 +122,7 @@ def derive(p) -> None:
         p.regimen_iva = "simplificado"
     else:
         p.regimen_iva = "general"
-    exempt_130 = p.tipo_actividad in {"profesional", "agraria"} and p.retenciones_70
-    exempt_130 = exempt_130 or soc.irpf_pf_exempt(date.today().year, p.cifra_negocios_anterior,
-                                                   p.renta_anterior_a_devolver)
-    p.obligado_130 = p.regimen_irpf != "modulos" and not exempt_130
+    p.obligado_130 = p.regimen_irpf != "modulos" and not _exempt_130(p)
     p.obligado_111 = bool(p.tiene_empleados or p.paga_profesionales)
     p.obligado_115 = bool(p.alquila_local)
     p.obligado_349 = bool(p.operaciones_ue)
@@ -138,10 +165,16 @@ def obligations(p) -> Summary:
         add(Obligation("SL", "Modelos de la sociedad", "Trimestral y anual", False,
                        "IVA (303/390), retenciones (111/115/190/180), Impuesto sobre Sociedades (200/202), 347, "
                        "349… los presenta la sociedad con su propio NIF, no tú como persona física.",
-                       note="Si quieres llevar también los impuestos de la sociedad, crea otro usuario para ella y "
-                            "elige «Empresa» en su perfil."))
+                       note="Para llevar también los impuestos de la sociedad, añádela en «Mis sociedades»: tendrá sus "
+                            "propias facturas, modelos y contabilidad dentro de tu misma cuenta."))
         return Summary("Eres autónomo societario: la sociedad presenta sus modelos; tú, la Renta y la cuota "
                        "del RETA.", items, warn)
+
+    if p.situacion == "comunero":
+        return _comunero_obligations(p, items, warn)
+
+    if p.situacion == "atribucion":
+        return _attribution_obligations(p, ccaa, items, warn)
 
     if p.situacion == "empresa":
         return _company_obligations(p, ccaa, items, warn)
@@ -346,6 +379,10 @@ def as_dict(p) -> dict:
                    "modalidad_202": p.modalidad_202, "tamano": soc.size_label(p.cifra_negocios_anterior),
                    "tipo_impuesto_sociedades": rate_text,
                    "cuentas_anuales": soc.mercantile_size(p.activo_total, p.cifra_negocios_anterior, p.plantilla_media)}
+    elif p.is_atribucion:
+        company = {"forma_juridica": p.forma_juridica, "fecha_constitucion": p.fecha_constitucion.isoformat()
+                   if p.fecha_constitucion else None,
+                   "tributacion": "Atribución de rentas: no paga IRPF ni Sociedades; tributan sus miembros"}
     return {
         "situacion": p.situacion, "situacion_texto": SITUACIONES.get(p.situacion, ""),
         "bio": p.bio, "actividad": p.actividad, "epigrafe_iae": p.epigrafe_iae,
@@ -360,6 +397,105 @@ def as_dict(p) -> dict:
                              if o.applies and o.code in links else {})} for o in s.items],
         "avisos": s.warnings,
     }
+
+
+# ---------------------------------------------------------------------------
+# Comunidades de bienes y otras entidades en atribución de rentas, y sus comuneros
+# ---------------------------------------------------------------------------
+def _comunero_obligations(p, items: list, warn: list) -> Summary:
+    add = items.append
+    add(Obligation("036", "Declaración censal (alta y modificaciones)", "Cuando cambie algo", True,
+                   "Cada comunero presenta también su alta censal, además de la de la comunidad."))
+    add(Obligation("RETA", "Cuota de autónomo", "Mensual", True,
+                   "Los comuneros que trabajan en el negocio de la comunidad cotizan cada uno en el RETA.",
+                   org="Seguridad Social"))
+    code, other = ("131", "130") if p.regimen_irpf == "modulos" else ("130", "131")
+    applies = code == "131" or p.obligado_130
+    add(Obligation(code, "Pago fraccionado de IRPF", "Abril, julio, octubre y enero" if applies else "—", applies,
+                   "La comunidad no hace pagos fraccionados: los hace cada comunero por su participación (art. 112 "
+                   "RIRPF). Si llevas la comunidad en esta cuenta, tu parte entra sola en el cálculo." if applies else
+                   "Exento: al menos el 70 % de los ingresos llevó retención, o cumples la exención de 2027."))
+    add(Obligation(other, "Pago fraccionado (otro método)", "—", False,
+                   f"Según cómo calculas el IRPF te corresponde el {code}."))
+    for c, name in (("303", "IVA trimestral"), ("390", "Resumen anual de IVA")):
+        add(Obligation(c, name, "—", False, "El IVA lo presenta la comunidad con su propio NIF."))
+    add(Obligation("100", "Declaración de la Renta", "Anual (abril-junio)", True,
+                   "Declaras la parte de los rendimientos y retenciones que te atribuye la comunidad (coincide con su "
+                   "modelo 184) y tus demás rentas."))
+    return Summary("Eres autónomo comunero: la comunidad presenta el IVA, las retenciones y el 184; tú, tu cuota del "
+                   "RETA, tu pago fraccionado y la Renta.", items, warn)
+
+
+def _attribution_obligations(p, ccaa: str, items: list, warn: list) -> Summary:
+    from .atribucion import is_legal_person
+
+    add = items.append
+    forma = soc.FORMAS_ATRIBUCION.get(p.forma_juridica or "", "Entidad en atribución de rentas")
+    if is_foral(ccaa):
+        warn.append(f"Domicilio fiscal en {CCAA.get(ccaa)}: la atribución de rentas, sus modelos y sus plazos son los de "
+                    "la Hacienda Foral. Usa esta lista como orientación.")
+    add(Obligation("036", "Declaración censal", "Alta y cada cambio", True,
+                   "Alta de la entidad con su NIF, la relación de comuneros y sus porcentajes, y modificación en el plazo "
+                   "de un mes cuando cambie algo. Cada comunero que ejerza la actividad presenta además el suyo."))
+    add(Obligation("184", "Declaración anual de atribución de rentas", "Enero", True,
+                   "Informa de la renta de la entidad y de la parte de cada comunero (art. 90 LIRPF).",
+                   note="No la presentan las entidades sin actividad económica y con rentas de hasta 3.000 € al año. Un "
+                        "mes después del plazo hay que notificar a cada comunero sus cifras."))
+    for c, name in (("200", "Impuesto sobre Sociedades"), ("130", "Pago fraccionado de IRPF"), ("100", "Renta")):
+        add(Obligation(c, name, "—", False, {
+            "200": "Las entidades en atribución de rentas no tributan por el Impuesto sobre Sociedades (art. 6 LIS).",
+            "130": "Lo presenta cada comunero por su participación (art. 112 RIRPF), no la entidad.",
+            "100": "La entidad no presenta la Renta: cada comunero declara su parte."}[c]))
+    if not uses_iva(ccaa):
+        _indirect_outside_iva(p, ccaa, add)
+    elif p.regimen_iva in {"exento", "recargo_equivalencia"}:
+        why = ("Actividad exenta de IVA (art. 20 LIVA), como el alquiler de viviendas." if p.regimen_iva == "exento" else
+               "En recargo de equivalencia el proveedor cobra el IVA más el recargo y no se presenta el 303.")
+        add(Obligation("303", "IVA trimestral", "—", False, why,
+                       note="Se presenta si hay adquisiciones intracomunitarias o inversión del sujeto pasivo."))
+        add(Obligation("390", "Resumen anual de IVA", "—", False, "Sin 303 no hay resumen anual."))
+    else:
+        add(Obligation("303", "IVA trimestral", "Abril, julio, octubre y enero", True,
+                       "La entidad es sujeto pasivo del IVA con su propio NIF (art. 84.Tres LIVA).",
+                       note="El alquiler de locales lleva IVA; el de viviendas está exento."))
+        add(Obligation("390", "Resumen anual de IVA", "Enero", True, "Resumen anual con el 303 del 4.º trimestre.",
+                       note="No lo presentan quienes solo alquilan inmuebles urbanos."))
+    add(Obligation("111", "Retenciones de trabajadores y profesionales", "Trimestral (1-20)", p.obligado_111,
+                   "La entidad retiene en las nóminas y a los profesionales que paga." if p.obligado_111 else
+                   "No paga nóminas ni a profesionales con retención."))
+    add(Obligation("190", "Resumen anual de retenciones", "Enero", p.obligado_111,
+                   "Resumen del 111 con cada perceptor." if p.obligado_111 else "Sin 111 no hay 190."))
+    add(Obligation("115", "Retenciones por alquiler de local", "Trimestral (1-20)", p.obligado_115,
+                   "La entidad alquila un local: retiene el 19 % de la renta." if p.obligado_115 else
+                   "La entidad no paga el alquiler de ningún local."))
+    add(Obligation("180", "Resumen anual del alquiler de local", "Enero", p.obligado_115,
+                   "Resumen del 115." if p.obligado_115 else "Sin 115 no hay 180."))
+    add(Obligation("349", "Operaciones intracomunitarias", "Trimestral", p.obligado_349,
+                   "Opera con empresas de otros países de la UE (alta en el ROI)." if p.obligado_349 else
+                   "No opera con empresas de la UE."))
+    add(Obligation("347", "Operaciones con terceros", "Febrero", p.obligado_347,
+                   "Algún cliente o proveedor supera 3.005,06 € en el año." if p.obligado_347 else
+                   "Ningún cliente ni proveedor supera 3.005,06 € al año."))
+    add(Obligation("SS", "Seguridad Social de los trabajadores", "Mensual", bool(p.tiene_empleados),
+                   "Cotiza por sus trabajadores cada mes (Sistema RED)." if p.tiene_empleados else
+                   "Sin trabajadores no hay cotizaciones de la entidad.", org="Seguridad Social",
+                   note="Los comuneros que trabajan en el negocio cotizan cada uno en el RETA, a título personal."))
+    _oss_and_foreign(p, add, warn)
+    uid = getattr(p, "user_id", None)
+    if uid:
+        from ..tenancy import member_warnings, members_of
+
+        mm = members_of(uid)
+        warn += member_warnings(mm)
+        if any(is_legal_person(m.nif) for m in mm):
+            warn.append("Algún miembro es una sociedad u otra entidad: no cabe la estimación directa simplificada ni los "
+                        "regímenes de IVA reservados a personas físicas (simplificado y recargo de equivalencia).")
+    warn.append("Una sociedad civil con objeto mercantil (comercio, industria, servicios…) no va aquí: paga el Impuesto "
+                "sobre Sociedades y se da de alta como «Empresa».")
+    headline = (f"{forma}: presentas " + ", ".join(o.code for o in items if o.applies and o.code.isdigit()
+                                                    and o.code != "036") +
+                "; no paga IRPF ni Sociedades: cada comunero declara su parte.")
+    return Summary(headline, items, warn)
 
 
 # ---------------------------------------------------------------------------

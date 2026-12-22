@@ -12,6 +12,7 @@ from ..fiscal.calendar import upcoming
 from ..fiscal.routes import deadline_status, filings_map
 from ..models import Invoice, TaxProfile, UserSettings
 from ..stats import totals_between
+from ..tenancy import current_holder
 from ..utils import quarter_of, quarter_range
 
 bp = Blueprint("main", __name__)
@@ -126,10 +127,10 @@ def index():
     today = date.today()
     q = quarter_of(today)
     start, end = quarter_range(today.year, q)
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
-    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-    quarter = totals_between(current_user.id, start, end)
-    year = totals_between(current_user.id, date(today.year, 1, 1), date(today.year, 12, 31))
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
+    settings = UserSettings.query.filter_by(user_id=current_holder.id).first()
+    quarter = totals_between(current_holder.id, start, end)
+    year = totals_between(current_holder.id, date(today.year, 1, 1), date(today.year, 12, 31))
 
     from ..fiscal import indirectos
     from ..fiscal.calculators import calculate
@@ -137,31 +138,33 @@ def index():
     # Impuesto indirecto del trimestre según el territorio: 303 (IVA), 420 (IGIC; nada en el REPEP) o IPSI.
     home_tax = indirectos.tax_for_profile(profile)
     ind_code = {"IVA": "303", "IGIC": None if indirectos.is_repep(profile) else "420", "IPSI": "IPSI"}[home_tax]
-    iva = calculate(ind_code, current_user.id, today.year, f"{q}T", {"compensar_anteriores": "0"}) if ind_code \
+    iva = calculate(ind_code, current_holder.id, today.year, f"{q}T", {"compensar_anteriores": "0"}) if ind_code \
         else None
-    oss = calculate("369", current_user.id, today.year, f"{q}T") \
+    oss = calculate("369", current_holder.id, today.year, f"{q}T") \
         if home_tax == "IVA" and profile and profile.oss_registrado else None
     irpf = None
-    sociedades = None
+    sociedades = atribucion = None
     if profile and profile.situacion == "empresa":
         from ..fiscal.calculators import _saved_inputs, calc_200
 
-        sociedades = calc_200(current_user.id, today.year, "0A",
-                              {**_saved_inputs(current_user.id, "200", today.year, "0A"), "_sin_pf": "1"})
-    elif profile and profile.regimen_irpf != "modulos" and profile.obligado_130:
-        irpf = calc_130(current_user.id, today.year, f"{q}T", {})
+        sociedades = calc_200(current_holder.id, today.year, "0A",
+                              {**_saved_inputs(current_holder.id, "200", today.year, "0A"), "_sin_pf": "1"})
+    elif profile and profile.is_atribucion:
+        atribucion = calculate("184", current_holder.id, today.year, "0A")
+    elif profile and profile.situacion in {"autonomo", "comunero"} and profile.regimen_irpf != "modulos" and profile.obligado_130:
+        irpf = calc_130(current_holder.id, today.year, f"{q}T", {})
 
-    filings = filings_map(current_user.id)
+    filings = filings_map(current_holder.id)
     next_deadlines = [{"d": d, "status": deadline_status(d, filings, today)} for d in upcoming(profile, today, 75)][:6]
-    pending_collect = (Invoice.query.filter_by(user_id=current_user.id, direction="emitida", status="emitida")
+    pending_collect = (Invoice.query.filter_by(user_id=current_holder.id, direction="emitida", status="emitida")
                        .order_by(Invoice.issue_date.asc())
                        .limit(5).all())
-    recent = (Invoice.query.filter_by(user_id=current_user.id).order_by(Invoice.created_at.desc()).limit(6).all())
+    recent = (Invoice.query.filter_by(user_id=current_holder.id).order_by(Invoice.created_at.desc()).limit(6).all())
     from ..models import PersonalExpense
     from ..social.services import upcoming as ss_upcoming
 
-    ss_next = (ss_upcoming(current_user.id, today, 1) or [None])[0]
-    pending_expenses = PersonalExpense.query.filter_by(user_id=current_user.id, fiscal_status="pendiente").count()
+    ss_next = (ss_upcoming(current_holder.id, today, 1) or [None])[0]
+    pending_expenses = PersonalExpense.query.filter_by(user_id=current_holder.id, fiscal_status="pendiente").count()
     from ..fiscal import foral
     from ..ticketbai.service import territory_of
     from ..todo import tasks
@@ -171,10 +174,10 @@ def index():
     if territory != "comun":
         foral_deadlines = [d for d in foral.deadlines(territory, today.year - 1, profile) +
                            foral.deadlines(territory, today.year, profile) if d["fin"] >= today][:6]
-    return render_template("main/index.html", todo=tasks(current_user.id, today), territory=territory,
+    return render_template("main/index.html", todo=tasks(current_holder.id, today), territory=territory,
                            foral_deadlines=foral_deadlines, foral_name=foral.NAMES.get(territory),
                            quarter=quarter, year=year, q=q, iva=iva, ind_code=ind_code, home_tax=home_tax, oss=oss,
-                           irpf=irpf, sociedades=sociedades,
+                           irpf=irpf, sociedades=sociedades, atribucion=atribucion,
                            ss_next=ss_next, pending_expenses=pending_expenses,
                            deadlines=next_deadlines, pending_collect=pending_collect, recent=recent,
                            profile=profile, settings=settings, today=today)

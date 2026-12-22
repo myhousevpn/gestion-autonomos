@@ -33,7 +33,7 @@ def _estado(text: str) -> tuple[str, str]:
 
 
 def lroe_envelope(records: list[TicketBaiRecord], profile: TaxProfile) -> tuple[bytes, dict]:
-    persona_fisica = (profile.situacion or "autonomo") != "empresa"
+    persona_fisica = (profile.situacion or "autonomo") not in {"empresa", "atribucion"}
     year = records[0].fecha_expedicion[-4:]
     nombre = core._e(profile.nombre_fiscal or "")
     if persona_fisica:

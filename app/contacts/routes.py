@@ -4,10 +4,11 @@ from __future__ import annotations
 import re
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..extensions import db
 from ..models import Contact, Invoice
+from ..tenancy import current_holder
 from ..utils import safe_next
 
 bp = Blueprint("contacts", __name__, url_prefix="/contactos")
@@ -82,7 +83,7 @@ def _fill(c: Contact, form) -> list[str]:
 @bp.route("/")
 @login_required
 def index():
-    q = Contact.query.filter_by(user_id=current_user.id)
+    q = Contact.query.filter_by(user_id=current_holder.id)
     kind = request.args.get("tipo")
     if kind in {"cliente", "proveedor"}:
         q = q.filter(Contact.kind.in_([kind, "ambos"]))
@@ -91,7 +92,7 @@ def index():
         q = q.filter(db.or_(Contact.name.ilike(f"%{term}%"), Contact.nif.ilike(f"%{term}%")))
     contacts = q.order_by(Contact.name).all()
     stats = dict(db.session.query(Invoice.contact_id, db.func.coalesce(db.func.sum(Invoice.total), 0))
-                 .filter(Invoice.user_id == current_user.id, Invoice.status != "borrador")
+                 .filter(Invoice.user_id == current_holder.id, Invoice.status != "borrador")
                  .group_by(Invoice.contact_id).all())
     return render_template("contacts/index.html", contacts=contacts, stats=stats, kind=kind, term=term)
 
@@ -100,8 +101,8 @@ def index():
 @bp.route("/<int:contact_id>/editar", methods=["GET", "POST"])
 @login_required
 def form(contact_id=None):
-    c = Contact.query.filter_by(id=contact_id, user_id=current_user.id).first_or_404() if contact_id else \
-        Contact(user_id=current_user.id, kind=request.args.get("tipo", "cliente"))
+    c = Contact.query.filter_by(id=contact_id, user_id=current_holder.id).first_or_404() if contact_id else \
+        Contact(user_id=current_holder.id, kind=request.args.get("tipo", "cliente"))
     if request.method == "POST":
         errors = _fill(c, request.form)
         if errors:
@@ -121,7 +122,7 @@ def form(contact_id=None):
 @bp.route("/<int:contact_id>/eliminar", methods=["POST"])
 @login_required
 def delete(contact_id):
-    c = Contact.query.filter_by(id=contact_id, user_id=current_user.id).first_or_404()
+    c = Contact.query.filter_by(id=contact_id, user_id=current_holder.id).first_or_404()
     if Invoice.query.filter_by(contact_id=c.id).first():
         flash("No se puede eliminar: tiene facturas asociadas.", "warning")
     else:
@@ -135,7 +136,7 @@ def delete(contact_id):
 @login_required
 def quick_create():
     """Create a contact from the invoice form without leaving it (AJAX)."""
-    c = Contact(user_id=current_user.id)
+    c = Contact(user_id=current_holder.id)
     errors = _fill(c, request.form)
     if errors:
         return jsonify({"ok": False, "errors": errors}), 400

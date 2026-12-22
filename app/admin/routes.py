@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 from ..auth.routes import ensure_user_rows
 from ..extensions import db
 from ..models import AuditLog, RecoveryCode, User
-from ..security import admin_required, audit, hash_password, pop_secret, stash_secret
+from ..security import SECURITY_ACTIONS, admin_required, audit, hash_password, pop_secret, stash_secret
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -30,7 +30,7 @@ def _temp_password() -> str:
 @login_required
 @admin_required
 def users():
-    return render_template("admin/users.html", users=User.query.order_by(User.created_at).all(),
+    return render_template("admin/users.html", users=User.query.filter(User.owner_id.is_(None)).order_by(User.created_at).all(),
                            temp_password=pop_secret("_temp_password"))
 
 
@@ -60,6 +60,8 @@ def create_user():
 
 def _get_other_user(user_id: int) -> User:
     user = db.session.get(User, user_id) or abort(404)
+    if user.is_entity:  # las sociedades se llevan desde la cuenta de su dueño, no desde la administración
+        abort(404)
     if user.id == current_user.id:
         abort(403)
     return user
@@ -134,38 +136,30 @@ def reset_password(user_id):
 @admin_required
 def delete_user(user_id):
     """Supresión (art. 17 RGPD) limitada por la obligación legal de conservar la documentación fiscal."""
-    import shutil
-
-    from flask import current_app
-
     from ..account_data import delete_all, retention_blockers
+    from ..tenancy import account_user_ids, remove_upload_folder, upload_folder
 
     user = _get_other_user(user_id)
-    blockers = retention_blockers(user.id)
+    ids = account_user_ids(user.id)  # la persona y todas sus sociedades y comunidades, archivadas incluidas
+    blockers = list(dict.fromkeys(b for uid in ids for b in retention_blockers(uid)))
     if blockers:
         flash("No se puede eliminar todavía: tiene " + "; ".join(blockers) + ". La ley obliga a conservarlos. "
               "Desactiva la cuenta (sus datos quedan bloqueados, sin más uso que su conservación) y elimínala cuando "
               "venzan esos plazos; antes, ofrécele «Exportar mis datos».", "warning")
         return redirect(url_for("admin.users"))
     email = user.email
-    folder = current_app.config["UPLOAD_FOLDER"] + f"/{user.id}"
-    delete_all(user.id)
-    db.session.delete(user)
+    folders = [upload_folder(uid) for uid in ids]
+    for uid in reversed(ids):
+        delete_all(uid)
+        db.session.expire_all()
+        db.session.delete(db.session.get(User, uid))
+        db.session.flush()
     audit("user_deleted", email)
     db.session.commit()
-    shutil.rmtree(folder, ignore_errors=True)
+    for folder in folders:
+        remove_upload_folder(folder)
     flash(f"Usuario {email} eliminado junto con sus datos.", "success")
     return redirect(url_for("admin.users"))
-
-
-# Eventos de seguridad y de administración: el administrador ve su detalle. De los eventos de negocio de otros
-# usuarios (facturas, asientos, inquilinos, documentos…) solo ve el tipo y la fecha: su detalle es del usuario.
-SECURITY_ACTIONS = {
-    "login", "login_failed", "logout", "account_locked", "2fa_enabled", "2fa_failed", "2fa_reset_self",
-    "recovery_code_used", "recovery_codes_regenerated", "password_changed", "setup_admin", "terms_accepted",
-    "user_created", "user_role", "user_active", "user_reset_2fa", "user_reset_password", "user_deleted",
-    "mcp_token_created", "mcp_token_revoked", "data_export", "verifactu_enabled",
-}
 
 
 @bp.route("/auditoria")

@@ -9,8 +9,8 @@ from datetime import date
 
 from ..documents.storage import UploadError, save_bytes
 from ..extensions import db
-from ..models import Lease, Property, RentalExpense, RentalIncome, User
-from ..rentals import rules
+from ..models import Lease, LeaseRent, Property, RentalExpense, RentalIncome, Tenant, User
+from ..rentals import rules, service
 from ..rentals.calculator import as_dict, compute, renta_sheet
 from ..rentals.routes import _fill_expense, _fill_income, _fill_lease, _fill_property, generate_monthly_incomes
 from .tools import _DATE, Tool, ToolError, _abs_url, _decode_file, _reg
@@ -30,6 +30,9 @@ class _Form(dict):
 
 
 def _s(v):
+    """Texto de un campo de formulario. Los decimales van con coma: «123.456» se leería como 123.456 €."""
+    if isinstance(v, float):
+        return str(v).replace(".", ",")
     return "" if v is None else str(v)
 
 
@@ -68,11 +71,38 @@ def _attach_b64(user: User, args: dict, obj) -> dict | None:
     return {"id": doc.id, "url": _abs_url("documents.view", doc_id=doc.id)}
 
 
+def _property_info(p: Property) -> dict:
+    """Todos los datos registrados del inmueble, con los mismos nombres que en guardar_inmueble."""
+    return {"id": p.id, "nombre": p.alias, "uso": p.use, "urbano": p.urban, "referencia_catastral": p.catastral_ref,
+            "direccion": p.address, "codigo_postal": p.postal_code, "municipio": p.city, "provincia": p.province,
+            "titularidad_pct": float(p.ownership_pct or 0), "forma_adquisicion": p.acquisition_kind,
+            "fecha_adquisicion": _iso(p.acquisition_date), "fecha_venta": _iso(p.sale_date),
+            "precio_adquisicion": float(p.acquisition_price or 0), "gastos_adquisicion": float(p.acquisition_costs or 0),
+            "valor_catastral": float(p.cadastral_value or 0),
+            "valor_catastral_construccion": float(p.cadastral_building_value or 0),
+            "valores_catastrales_revisados": p.cadastral_revised, "amortizacion_pct": float(p.depreciation_pct or 0),
+            "amortizacion_anterior": float(p.prior_depreciation or 0), "notas": p.notes}
+
+
+def _iso(d) -> str | None:
+    return d.isoformat() if d else None
+
+
+def _rent_steps(lz: Lease) -> list[dict]:
+    return [{"actualizacion_id": s["id"], "desde": _iso(s["from"]), "hasta": _iso(s["to"]),
+             "renta_mensual": float(s["rent"]), "variacion_pct": float(s["change"]) if s["change"] is not None else None,
+             "motivo": s["reason"], "notas": s["notes"], "vigente": s["current"]} for s in service.rent_history(lz)]
+
+
 def _lease_info(lz: Lease) -> dict:
     red = rules.contract_reduction(lz, lz.property)
     return {"id": lz.id, "arrendatario": lz.tenant_name, "nif": lz.tenant_nif, "tipo": lz.kind,
             "fecha_contrato": lz.contract_date.isoformat(), "inicio": lz.start_date.isoformat(),
-            "fin": lz.end_date.isoformat() if lz.end_date else None, "renta_mensual": float(lz.monthly_rent),
+            "fin": lz.end_date.isoformat() if lz.end_date else None, "inquilino_id": lz.tenant_id,
+            "renta_mensual": float(lz.monthly_rent or 0), "renta_actual": float(lz.current_rent),
+            "historico_rentas": _rent_steps(lz), "fianza": float(lz.deposit) if lz.deposit is not None else None,
+            "garantia_adicional": float(lz.extra_guarantee) if lz.extra_guarantee is not None else None,
+            "fianza_devuelta_el": _iso(lz.deposit_returned_on),
             "pariente": lz.related_party, "reduccion_sugerida_pct": float(red.pct), "motivo_reduccion": red.reason,
             "avisos": red.warnings}
 
@@ -85,8 +115,7 @@ def listar_inmuebles(user: User, args: dict) -> dict:
     out = []
     for p in Property.query.filter_by(user_id=user.id).order_by(Property.alias):
         r = compute(p, year)
-        out.append({"id": p.id, "nombre": p.alias, "uso": p.use, "referencia_catastral": p.catastral_ref,
-                    "direccion": p.address, "titularidad_pct": float(p.ownership_pct),
+        out.append({**_property_info(p),
                     "contratos": [_lease_info(lz) for lz in p.leases],
                     "resumen": {"dias_arrendado": r.days_rented, "ingresos": float(r.income),
                                 "rendimiento_neto": float(r.net), "reduccion": float(r.reduction),
@@ -182,7 +211,8 @@ _LEASE_MAP = {"arrendatario": "tenant_name", "nif_arrendatario": "tenant_nif", "
               "renta_mensual": "monthly_rent", "iva_pct": "vat_rate", "retencion_pct": "withholding_rate",
               "renta_contrato_anterior": "previous_rent", "limite_indice_precios": "price_limit",
               "inicio_prorroga_tacita": "tacit_extension_from", "reduccion_manual_pct": "reduction_override",
-              "notas": "notes"}
+              "notas": "notes", "inquilino_id": "tenant_id", "fianza": "deposit",
+              "garantia_adicional": "extra_guarantee", "fianza_devuelta_el": "deposit_returned_on"}
 _LEASE_FLAGS = {"pariente": "related_party", "zona_tensionada": "tense_zone", "inquilino_18_35": "young_tenant",
                 "primer_alquiler": "first_rental", "alquiler_social": "social_rental", "rehabilitada": "rehabilitated",
                 "gran_tenedor": "large_holder", "renovacion_mismo_inquilino": "renewal_same_tenant"}
@@ -203,7 +233,8 @@ def guardar_contrato_alquiler(user: User, args: dict) -> dict:
         "monthly_rent": lz.monthly_rent, "vat_rate": lz.vat_rate or 0, "withholding_rate": lz.withholding_rate or 0,
         "previous_rent": lz.previous_rent, "price_limit": lz.price_limit or "sin_limite",
         "tacit_extension_from": lz.tacit_extension_from, "reduction_override": lz.reduction_override,
-        "notes": lz.notes, **{dst: _on(getattr(lz, dst)) for dst in _LEASE_FLAGS.values()}})
+        "notes": lz.notes, "deposit": lz.deposit, "extra_guarantee": lz.extra_guarantee,
+        "deposit_returned_on": lz.deposit_returned_on, **{dst: _on(getattr(lz, dst)) for dst in _LEASE_FLAGS.values()}})
     form = _Form({k: _s(v) for k, v in form.items()})
     for src, dst in _LEASE_MAP.items():
         if src in args:
@@ -211,6 +242,13 @@ def guardar_contrato_alquiler(user: User, args: dict) -> dict:
     for src, dst in _LEASE_FLAGS.items():
         if src in args:
             form[dst] = _on(args[src])
+    if args.get("inquilino_id"):
+        t = _tenant(user, args["inquilino_id"])
+        nif = _s(args.get("nif_arrendatario")).upper().replace(" ", "").replace("-", "")
+        if nif and t.nif and nif != t.nif:
+            raise ToolError(f"El NIF no coincide con el de la ficha de {t.name} ({t.nif}): corrígelo con guardar_inquilino.")
+        if "nif_arrendatario" not in args:
+            form["tenant_nif"] = _s(t.nif)
     errors = _fill_lease(lz, form)
     if errors:
         _fail(errors)
@@ -227,11 +265,130 @@ def generar_rentas_alquiler(user: User, args: dict) -> dict:
     lz = Lease.query.filter_by(id=int(args.get("contrato_id") or 0), user_id=user.id).first()
     if not lz:
         raise ToolError("No existe ese contrato.")
-    if not lz.monthly_rent or lz.monthly_rent <= 0:
+    if lz.current_rent <= 0:
         raise ToolError("El contrato no tiene renta mensual.")
     n = generate_monthly_incomes(lz, _year(args))
     db.session.commit()
     return {"ok": True, "mensualidades_creadas": n}
+
+
+# ---------------------------------------------------------------------------
+# Inquilinos e histórico de rentas
+# ---------------------------------------------------------------------------
+def _lease(user: User, lid) -> Lease:
+    lz = Lease.query.filter_by(id=int(lid or 0), user_id=user.id).first()
+    if not lz:
+        raise ToolError("No existe ese contrato. Usa listar_inmuebles u obtener_inmueble.")
+    return lz
+
+
+def _tenant(user: User, tid) -> Tenant:
+    t = service.own_tenant(user.id, tid)
+    if t is None:
+        raise ToolError("No existe ningún inquilino con ese id. Usa listar_inquilinos.")
+    return t
+
+
+def _entry_info(e: dict, with_property: bool) -> dict:
+    lz = e["lease"]
+    out = {"contrato_id": lz.id, "estado": e["status"], "inicio": _iso(lz.start_date), "fin": _iso(lz.end_date),
+           "tipo": lz.kind, "renta_inicial": float(lz.monthly_rent or 0), "renta_actual": float(e["current"]),
+           "historico_rentas": _rent_steps(lz), "cobrado": float(e["received"]), "sin_cobrar": float(e["unpaid"]),
+           "fianza": float(lz.deposit) if lz.deposit is not None else None,
+           "fianza_devuelta_el": _iso(lz.deposit_returned_on)}
+    if with_property:
+        out.update(inmueble_id=lz.property_id, inmueble=lz.property.alias)
+    else:
+        out.update(inquilino_id=lz.tenant_id, inquilino=lz.tenant_name, nif=lz.tenant_nif)
+    return out
+
+
+def _tenant_info(t: Tenant) -> dict:
+    return {"id": t.id, "nombre": t.name, "nif": t.nif, "email": t.email, "telefono": t.phone,
+            "fecha_nacimiento": _iso(t.birth_date), "direccion": t.address, "iban": t.iban, "notas": t.notes,
+            "url": _abs_url("rentals.tenant_detail", tid=t.id) if t.id else None}
+
+
+def listar_inquilinos(user: User, args: dict) -> dict:
+    q = (args.get("texto") or "").strip().casefold()
+    out = []
+    for t in service.tenants_of(user.id):
+        if q and q not in t.name.casefold() and q not in (t.nif or "").casefold():
+            continue
+        entries = service.tenant_history(t)
+        current = [e for e in entries if e["status"] == "vigente"]
+        if args.get("solo_actuales") and not current:
+            continue
+        out.append({**_tenant_info(t), "contratos": len(entries),
+                    "vive_o_alquila": [{"inmueble_id": e["lease"].property_id, "inmueble": e["lease"].property.alias,
+                                        "contrato_id": e["lease"].id, "renta_actual": float(e["current"])}
+                                       for e in current]})
+    return {"inquilinos": out}
+
+
+def obtener_inquilino(user: User, args: dict) -> dict:
+    t = _tenant(user, args.get("id"))
+    return {**_tenant_info(t), "contratos": [_entry_info(e, True) for e in service.tenant_history(t)]}
+
+
+_TENANT_MAP = {"nombre": "name", "nif": "nif", "email": "email", "telefono": "phone", "fecha_nacimiento": "birth_date",
+               "direccion": "address", "iban": "iban", "notas": "notes"}
+
+
+def guardar_inquilino(user: User, args: dict) -> dict:
+    t = _tenant(user, args["id"]) if args.get("id") else Tenant(user_id=user.id)
+    form = _Form({k: _s(getattr(t, k)) for k in _TENANT_MAP.values()})
+    form.update({dst: _s(args[src]) for src, dst in _TENANT_MAP.items() if src in args})
+    errors = service.fill_tenant(t, form)
+    if errors:
+        _fail(errors)
+    db.session.add(t)
+    db.session.commit()
+    return {"ok": True, "inquilino": _tenant_info(t)}
+
+
+def eliminar_inquilino(user: User, args: dict) -> dict:
+    t = _tenant(user, args.get("id"))
+    name = t.name
+    service.delete_tenant(t)
+    db.session.commit()
+    return {"ok": True, "mensaje": f"Inquilino {name} eliminado."}
+
+
+def actualizar_renta_alquiler(user: User, args: dict) -> dict:
+    lz = _lease(user, args.get("contrato_id"))
+    row, done, pending = service.update_rent(
+        lz, args.get("desde"), amount=args.get("renta_mensual"), pct=args.get("porcentaje"),
+        reason=args.get("motivo") or "acuerdo", notes=args.get("notas"),
+        recalc=bool(args.get("recalcular_mensualidades")))
+    db.session.commit()
+    out = {"ok": True, "contrato_id": lz.id, "actualizacion_id": row.id, "desde": _iso(row.effective_date),
+           "renta_mensual": float(row.monthly_rent), "historico_rentas": _rent_steps(lz),
+           "mensualidades_recalculadas": done}
+    if pending:
+        out["aviso"] = (f"{pending} mensualidad(es) ya creadas desde esa fecha siguen con la renta anterior. Si se cobró la "
+                        "nueva, corrígelas con editar_ingreso_inmueble.")
+    return out
+
+
+def eliminar_actualizacion_renta(user: User, args: dict) -> dict:
+    row = LeaseRent.query.filter_by(id=int(args.get("actualizacion_id") or 0), user_id=user.id).first()
+    if row is None:
+        raise ToolError("No existe esa actualización de renta (ver historial_inmueble).")
+    lz = row.lease
+    done, pending = service.delete_rent(row, recalc=bool(args.get("recalcular_mensualidades")))
+    db.session.commit()
+    return {"ok": True, "historico_rentas": _rent_steps(lz), "mensualidades_recalculadas": done,
+            "mensualidades_por_revisar": pending}
+
+
+def historial_inmueble(user: User, args: dict) -> dict:
+    p = _property(user, args.get("inmueble_id"))
+    h = service.property_history(p)
+    return {"inmueble": _property_info(p), "inquilinos": [_entry_info(e, False) for e in h["entries"]],
+            "periodos_vacios": [{"desde": _iso(g["from"]), "hasta": _iso(g["to"]), "dias": g["days"]} for g in h["gaps"]],
+            "contratos_solapados": [lz.id for lz in h["overlaps"]],
+            "url": _abs_url("rentals.detail", pid=p.id, tab="historial")}
 
 
 def registrar_ingreso_inmueble(user: User, args: dict) -> dict:
@@ -276,7 +433,7 @@ _FILE = {"nombre_fichero": {"type": "string"},
          "contenido_base64": {"type": "string", "description": "Factura o recibo en PDF/imagen, en Base64"}}
 
 _reg(Tool("listar_inmuebles", "Listar inmuebles en alquiler",
-          "Inmuebles alquilados del usuario con sus contratos, la reducción sugerida de cada contrato y un resumen "
+          "Inmuebles alquilados del usuario con sus datos (referencia y valor catastral, precio de adquisición…), sus contratos, la reducción sugerida de cada contrato y un resumen "
           "del rendimiento del ejercicio.",
           {"type": "object", "properties": {"ejercicio": _YEAR}, "additionalProperties": False}, listar_inmuebles))
 _reg(Tool("calcular_rendimiento_alquiler", "Calcular el rendimiento del alquiler (Renta)",
@@ -310,14 +467,21 @@ _reg(Tool("guardar_inmueble", "Crear o modificar un inmueble",
               "amortizacion_anterior": {"type": "number"}, "notas": {"type": "string"}},
            "additionalProperties": False}, guardar_inmueble, write=True))
 _reg(Tool("guardar_contrato_alquiler", "Crear o modificar un contrato de alquiler",
-          "Registra un contrato de un inmueble (o lo modifica con id). La fecha de firma y las circunstancias "
+          "Registra un contrato de un inmueble (o lo modifica con id). Indica 'inquilino_id' o su nombre y NIF (se crea "
+          "la ficha si no existe). La fecha de firma y las circunstancias "
           "determinan la reducción. Opcionalmente genera las mensualidades de un ejercicio.",
           {"type": "object", "properties": {
               "id": {"type": "integer"}, "inmueble_id": {"type": "integer"},
+              "inquilino_id": {"type": "integer"},
               "arrendatario": {"type": "string"}, "nif_arrendatario": {"type": "string"},
               "tipo": {"type": "string", "enum": list(rules.LEASE_KINDS)},
               "fecha_contrato": _DATE, "fecha_inicio": _DATE, "fecha_fin": _DATE,
-              "renta_mensual": {"type": "number"}, "iva_pct": {"type": "number", "enum": [0, 21]},
+              "renta_mensual": {"type": "number", "description": "Renta mensual INICIAL, sin IVA. Para una subida o "
+                                "bajada posterior usa actualizar_renta_alquiler: si la cambias aquí se pierde el histórico"},
+              "fianza": {"type": "number", "minimum": 0, "description": "Fianza legal en euros (no es ingreso)"},
+              "garantia_adicional": {"type": "number", "minimum": 0,
+                                     "description": "Aval o depósito adicional a la fianza, en euros"},
+              "fianza_devuelta_el": _DATE, "iva_pct": {"type": "number", "enum": [0, 21]},
               "retencion_pct": {"type": "number", "enum": [0, 19]},
               "pariente": {"type": "boolean", "description": "Cónyuge o pariente hasta 3.er grado"},
               "zona_tensionada": {"type": "boolean"}, "inquilino_18_35": {"type": "boolean"},
@@ -331,10 +495,59 @@ _reg(Tool("guardar_contrato_alquiler", "Crear o modificar un contrato de alquile
               "generar_rentas_ejercicio": {"type": "integer"}, "notas": {"type": "string"}},
            "additionalProperties": False}, guardar_contrato_alquiler, write=True))
 _reg(Tool("generar_rentas_alquiler", "Generar las mensualidades de un contrato",
-          "Crea una renta por cada mes del ejercicio con el contrato vigente (prorrateada en meses incompletos); "
+          "Crea una renta por cada mes del ejercicio con el contrato vigente, con la renta que hubiera en cada fecha "
+          "(prorrateada en meses incompletos o en los que cambia el precio); "
           "no duplica las que ya existen.",
           {"type": "object", "properties": {"contrato_id": {"type": "integer"}, "ejercicio": _YEAR},
            "required": ["contrato_id"], "additionalProperties": False}, generar_rentas_alquiler, write=True))
+_reg(Tool("listar_inquilinos", "Listar inquilinos",
+          "Inquilinos actuales y anteriores con sus datos de contacto, y el inmueble y la renta de los que tienen contrato "
+          "vigente.", {"type": "object", "properties": {
+              "texto": {"type": "string"}, "solo_actuales": {"type": "boolean"}}, "additionalProperties": False},
+          listar_inquilinos))
+_reg(Tool("obtener_inquilino", "Ver un inquilino y su histórico",
+          "Ficha de un inquilino con todos los contratos que ha tenido, los precios que ha pagado, lo cobrado y lo pendiente.",
+          {"type": "object", "properties": {"id": {"type": "integer", "description": "Id de listar_inquilinos"}},
+           "required": ["id"], "additionalProperties": False}, obtener_inquilino))
+_reg(Tool("guardar_inquilino", "Crear o modificar un inquilino",
+          "Da de alta la ficha de un inquilino (o la modifica con id): NIF, contacto, fecha de nacimiento… Corregir el "
+          "nombre o el NIF lo corrige también en sus contratos.",
+          {"type": "object", "properties": {
+              "id": {"type": "integer", "description": "Solo para modificar"},
+              "nombre": {"type": "string", "description": "Nombre y apellidos o razón social"},
+              "nif": {"type": "string"}, "email": {"type": "string"}, "telefono": {"type": "string"},
+              "fecha_nacimiento": _DATE, "direccion": {"type": "string"},
+              "iban": {"type": "string", "description": "Cuenta desde la que paga (opcional)"},
+              "notas": {"type": "string"}}, "additionalProperties": False}, guardar_inquilino, write=True))
+_reg(Tool("eliminar_inquilino", "Eliminar un inquilino sin contratos",
+          "Borra la ficha de un inquilino creada por error. No se puede si tiene contratos: forman parte del histórico.",
+          {"type": "object", "properties": {"id": {"type": "integer", "description": "Id de listar_inquilinos"}},
+           "required": ["id"], "additionalProperties": False}, eliminar_inquilino, write=True, destructive=True))
+_reg(Tool("actualizar_renta_alquiler", "Subir o bajar la renta de un contrato",
+          "Registra la nueva renta de un contrato desde una fecha (IPC, índice de referencia, acuerdo…) y conserva el "
+          "histórico de precios. Indica 'renta_mensual' (importe nuevo) o 'porcentaje' (sobre la renta vigente), no ambos.",
+          {"type": "object", "properties": {
+              "contrato_id": {"type": "integer"},
+              "desde": {"type": "string", "description": "Primer día con la nueva renta, AAAA-MM-DD"},
+              "renta_mensual": {"type": "number", "exclusiveMinimum": 0, "description": "Nueva renta mensual sin IVA"},
+              "porcentaje": {"type": "number", "description": "Variación en %, p. ej. 2.2 o -5"},
+              "motivo": {"type": "string", "enum": list(service.RENT_REASONS)},
+              "recalcular_mensualidades": {"type": "boolean", "description": "Corrige las mensualidades ya creadas desde "
+                                           "esa fecha (solo las que tienen el importe automático)"},
+              "notas": {"type": "string"}},
+           "required": ["contrato_id", "desde"], "additionalProperties": False}, actualizar_renta_alquiler, write=True))
+_reg(Tool("eliminar_actualizacion_renta", "Eliminar una actualización de renta",
+          "Borra un cambio de renta registrado por error: vuelve a regir la renta anterior desde esa fecha.",
+          {"type": "object", "properties": {
+              "actualizacion_id": {"type": "integer"},
+              "recalcular_mensualidades": {"type": "boolean", "description": "Corrige también las mensualidades creadas"}},
+           "required": ["actualizacion_id"], "additionalProperties": False}, eliminar_actualizacion_renta, write=True,
+          destructive=True))
+_reg(Tool("historial_inmueble", "Histórico de inquilinos y precios de un inmueble",
+          "Todos los inquilinos que ha tenido un inmueble, con las fechas, la evolución de la renta, lo cobrado, la fianza y "
+          "los periodos vacíos entre contratos, además de sus datos (valor catastral, precio de adquisición…).",
+          {"type": "object", "properties": {"inmueble_id": {"type": "integer"}},
+           "required": ["inmueble_id"], "additionalProperties": False}, historial_inmueble))
 _reg(Tool("registrar_ingreso_inmueble", "Registrar un ingreso de alquiler",
           "Registra un cobro del inquilino (renta, gastos repercutidos u otros), sin IVA, con su retención si la hay.",
           {"type": "object", "properties": {

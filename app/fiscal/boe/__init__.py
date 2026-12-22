@@ -57,6 +57,8 @@ NOT_APPLICABLE = {
     "123": "El modelo 123 se presenta en el formulario de la Sede: copia la base y las retenciones del borrador.",
     "193": "El modelo 193 se presenta por formulario o fichero en la Sede, con el detalle de cada perceptor (NIF, clave de "
            "la renta, importe y retención), que la app no registra.",
+    "184": "El modelo 184 se presenta en el formulario de la Sede: copia las rentas de la entidad y la parte de cada "
+           "comunero de la tabla del borrador.",
     "232": "El modelo 232 se presenta por formulario o fichero en la Sede con el detalle de cada operación vinculada; la "
            "app te ayuda a detectar los terceros que superan 250.000 €.",
     "420": "El 420 se confecciona con el programa de ayuda de la Agencia Tributaria Canaria y se presenta en su sede: "

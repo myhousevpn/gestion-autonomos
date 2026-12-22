@@ -90,6 +90,12 @@ def models(territory: str, year: int | None = None, persona_fisica: bool = True)
 
 
 def _applies(m: ForalModel, profile) -> bool:
+    # Una comunidad de bienes no paga IRPF ni Sociedades (tributan los comuneros); un comunero no declara el IVA
+    situacion = getattr(profile, "situacion", "autonomo")
+    if situacion == "atribucion" and m.who in ("autonomo", "empresa"):
+        return False
+    if situacion == "comunero" and m.who != "autonomo":
+        return False
     if m.who in ("todos", "autonomo", "empresa"):
         return True
     if m.who == "empleador":
@@ -104,7 +110,7 @@ def _applies(m: ForalModel, profile) -> bool:
 
 def deadlines(territory: str, year: int, profile=None) -> list[dict]:
     """Plazos orientativos del ejercicio ``year`` (los del 4.º trimestre y los anuales caen en ``year + 1``)."""
-    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") != "empresa"
+    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") not in {"empresa", "atribucion"}
     out = []
     for m in models(territory, year, persona):
         if profile is not None and not _applies(m, profile):
@@ -142,7 +148,7 @@ def overview(territory: str, profile=None, year: int | None = None) -> dict:
     name, url = HACIENDAS[territory]
     today = date.today()
     dl = [d for d in deadlines(territory, year - 1, profile) + deadlines(territory, year, profile) if d["fin"] >= today]
-    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") != "empresa"
+    persona = (getattr(profile, "situacion", "autonomo") or "autonomo") not in {"empresa", "atribucion"}
     return {"territorio": territory, "nombre": NAMES[territory], "hacienda": name, "web": url,
             "modelos": [{"modelo": m.code, "nombre": m.name, "periodicidad": m.periodicity, "notas": m.notes}
                         for m in models(territory, year, persona) if profile is None or _applies(m, profile)],

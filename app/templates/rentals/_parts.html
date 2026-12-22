@@ -1,0 +1,23 @@
+{% macro regimen_note(regimen) -%}
+{% if regimen == 'empresa' %}
+<div class="alert alert-info"><i class="bi bi-building"></i> <strong>Alquileres de una sociedad.</strong> Tributan en el Impuesto sobre Sociedades (modelo 200), no en la Renta: no hay reducción por vivienda ni imputación de rentas. Cada mensualidad se factura (la vivienda, exenta de IVA) y son las facturas y la contabilidad las que cuentan para los modelos; aquí llevas el control de inmuebles, inquilinos y precios.</div>
+{% elif regimen == 'atribucion' %}
+<div class="alert alert-info"><i class="bi bi-people"></i> <strong>Alquileres de una comunidad.</strong> El rendimiento neto se reparte entre los comuneros según su porcentaje (<a href="{{ url_for('fiscal.model_detail', code='184') }}">modelo 184</a>) y cada uno lo declara en su Renta, donde aplica la reducción por vivienda. Pon en «% de titularidad» lo que tiene la comunidad (normalmente 100 %).</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro rent_steps(steps, delete=False) -%}
+<table class="table table-sm align-middle mb-0">
+  <thead><tr><th>Desde</th><th>Hasta</th><th class="text-end">Renta/mes</th><th class="text-end">Variación</th><th class="d-none d-sm-table-cell">Motivo</th>{% if delete %}<th></th>{% endif %}</tr></thead>
+  <tbody>{% for s in steps|reverse %}
+    <tr {{ 'class=table-active' if s.current }}><td class="text-nowrap">{{ s['from']|fdate }}</td><td class="text-nowrap">{{ s.to|fdate if s.to else 'hoy' }}</td><td class="text-end fw-semibold text-nowrap">{{ s.rent|eur }}</td>
+      <td class="text-end text-nowrap">{% if s.change is not none %}<span class="{{ 'text-success' if s.change > 0 else 'text-danger' if s.change < 0 }}">{{ '+' if s.change > 0 }}{{ s.change|num }} %</span>{% endif %}</td>
+      <td class="d-none d-sm-table-cell small">{{ s.reason }}{% if s.notes %}<div class="text-muted">{{ s.notes }}</div>{% endif %}</td>
+      {% if delete %}<td class="text-end">{% if s.id %}<form method="post" action="{{ url_for('rentals.rent_delete', rid=s.id) }}" data-confirm="¿Eliminar esta actualización de renta?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger p-0" title="Eliminar"><i class="bi bi-trash"></i></button></form>{% endif %}</td>{% endif %}</tr>
+  {% endfor %}</tbody>
+</table>
+{%- endmacro %}
+
+{% macro lease_status(status) -%}
+{% set m = {'vigente': 'success', 'terminado': 'secondary', 'futuro': 'info'} %}<span class="badge text-bg-{{ m[status] }}">{{ {'vigente':'Vigente','terminado':'Terminado','futuro':'Empieza más adelante'}[status] }}</span>
+{%- endmacro %}

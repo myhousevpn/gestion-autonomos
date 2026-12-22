@@ -235,14 +235,15 @@ class AssetError(ValueError):
     pass
 
 
-def _dec(v, field: str, required: bool = False) -> Decimal | None:
-    from ..utils import parse_decimal
+def _dec(v, field: str, required: bool = False, euros: bool = False) -> Decimal | None:
+    """``euros``: importe con punto de miles («80.000»); en monedas y cotizaciones el punto es decimal."""
+    from ..utils import parse_amount, parse_decimal
 
     if v is None or str(v).strip() == "":
         if required:
             raise AssetError(f"Indica {field}.")
         return None
-    d = parse_decimal(v, None)
+    d = parse_amount(v) if euros else parse_decimal(v, None)
     if d is None:
         raise AssetError(f"{field.capitalize()} no es un número válido.")
     if d < 0:
@@ -325,10 +326,10 @@ def set_value(asset: ForeignAsset, year: int, data: dict):
             raise AssetError("Indica de dónde sacas la cotización (p. ej. CoinMarketCap o el propio exchange).")
         v.value = money(units * price)
     else:
-        v.value = _dec(data.get("value"), "el valor a 31 de diciembre", required=True)
+        v.value = _dec(data.get("value"), "el valor a 31 de diciembre", required=True, euros=True)
         v.average_q4 = _dec(data.get("average_q4"), "el saldo medio del último trimestre",
-                            required=asset.kind == "C")
-        v.sale_amount = _dec(data.get("sale_amount"), "el importe de la venta")
+                            required=asset.kind == "C", euros=True)
+        v.sale_amount = _dec(data.get("sale_amount"), "el importe de la venta", euros=True)
     if v.id is None:
         asset.values.append(v)
         db.session.add(v)

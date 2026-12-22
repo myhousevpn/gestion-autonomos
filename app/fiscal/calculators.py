@@ -590,6 +590,13 @@ def _filed_boxes(user_id: int, model: str, year: int, period: str) -> dict[str, 
     return out
 
 
+def attributed(user_id: int, start: date, end: date) -> list[dict]:
+    """Rentas que le atribuyen las comunidades de bienes de su cuenta (ver ``atribucion.attributed``)."""
+    from .atribucion import attributed as _attributed
+
+    return _attributed(user_id, start, end)
+
+
 def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -> CalcResult:
     """Modelo 130. Los trimestres anteriores se recalculan en orden (o se toma el importe ya presentado)
     para obtener las casillas 05 (pagos anteriores) y 15 (resultados negativos pendientes)."""
@@ -625,11 +632,17 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
         income, expenses, withholdings, investments = _income_expense(user_id, date(year, 1, 1), end, profile)
         amortization = _d(q_inputs, "amortizaciones", ZERO)
         expenses += amortization
+        # Comunidades de bienes en las que participa: cada comunero paga por su parte (art. 112 RIRPF)
+        from_entities = attributed(user_id, date(year, 1, 1), end)
         dj = ZERO
         dj_pct, dj_max = soc.dificil_justificacion(year, q, cfg["DIFICIL_JUSTIFICACION_PCT"],
                                                    cfg["DIFICIL_JUSTIFICACION_MAX"], ceuta=ceuta)
         if simplified and apply_dj and income - expenses > 0:
             dj = money(min((income - expenses) * dj_pct / 100, dj_max))
+        # La renta atribuida llega ya calculada por la entidad, con sus propios gastos de difícil justificación
+        income += sum((x["ingresos"] for x in from_entities), ZERO)
+        expenses += sum((x["gastos"] + x["dificil"] for x in from_entities), ZERO)
+        withholdings += sum((x["retenciones"] for x in from_entities), ZERO)
         r = CalcResult("130", year, f"{q}T", inputs=dict(q_inputs))
         S1, S2 = "Actividades económicas (acumulado desde el 1 de enero)", "Liquidación"
         c01 = r.add("01", "Ingresos computables", income, S1)
@@ -676,6 +689,10 @@ def calc_130(user_id: int, year: int, period: str, inputs: dict | None = None) -
         r.warnings.append(f"Rendimientos obtenidos en Ceuta o Melilla: el pago fraccionado se reduce un 60 % ({pf_rate:g} % "
                           "en vez del general) porque tienen derecho a la deducción del art. 68.4 de la Ley del IRPF "
                           "(art. 110 del Reglamento). Si tu actividad no cumple los requisitos, desmárcalo.")
+    if from_entities and any(x["ingresos"] or x["gastos"] for x in from_entities):
+        r.warnings.append("Incluye tu parte de la actividad de " + ", ".join(
+            f"{x['entidad']} ({x['porcentaje'].normalize():f} %)" for x in from_entities) + ": la comunidad no presenta "
+            "el 130, lo hace cada comunero por su participación (art. 112 RIRPF).")
     c19 = r.box("19")
     r.result = money(c19)
     r.result_type = "ingresar" if c19 > 0 else ("cero" if c19 == 0 else "negativa")
@@ -1128,6 +1145,27 @@ def calc_100(user_id: int, year: int, period: str = "0A", inputs: dict | None = 
     if year == 2026:
         r.warnings.append("Renta 2026: gastos de difícil justificación del 10 % con un máximo de 3.000 € y reducción "
                           "general de módulos 5 puntos mayor. " + soc.RDL_43_2026_NOTE)
+    entities = attributed(user_id, date(year, 1, 1), date(year, 12, 31))
+    if entities:
+        S3 = "Rentas atribuidas por comunidades de bienes (régimen de atribución de rentas)"
+        r.add("ATA", "Rendimiento neto de actividades atribuido", sum((x["neto"] for x in entities), ZERO), S3)
+        r.add("ATI", "Rendimiento neto de alquileres atribuido (antes de la reducción)",
+              sum((x["alquiler_neto"] for x in entities), ZERO), S3)
+        r.add("ATV", "Reducción por alquiler de vivienda que puedes aplicar (art. 89.4 LIRPF)",
+              sum((x["alquiler_reduccion"] for x in entities), ZERO), S3)
+        r.add("ATR", "Retenciones atribuidas", sum((x["retenciones"] + x["alquiler_retenciones"] for x in entities),
+                                                   ZERO), S3)
+        r.tables.append({"title": "Entidades en las que participas", "columns": [
+            "Entidad", "Participación %", "Actividad", "Alquiler", "Retenciones"],
+            "keys": ["entidad", "pct", "neto", "alquiler_neto", "ret"], "rows": [
+                {"entidad": x["entidad"], "pct": f"{x['porcentaje'].normalize():f}", "neto": x["neto"],
+                 "alquiler_neto": x["alquiler_neto"], "ret": x["retenciones"] + x["alquiler_retenciones"]}
+                for x in entities]})
+        r.warnings.append("Las rentas atribuidas van en Renta WEB en el apartado de «Regímenes especiales · Atribución de "
+                          "rentas», con el NIF de la entidad y tu porcentaje. Deben coincidir con su modelo 184.")
+    if profile and profile.is_atribucion:
+        r.warnings.insert(0, "Una comunidad de bienes no presenta la Renta: presenta el modelo 184 y cada comunero "
+                             "declara su parte en la suya.")
     if profile and profile.situacion == "empresa":
         r.warnings.insert(0, "Las sociedades no presentan la Renta: su impuesto es el de Sociedades (modelo 200). "
                              "Los socios declaran en su Renta los sueldos y dividendos que cobren.")
@@ -1150,10 +1188,10 @@ def calc_036(user_id: int, year: int, period: str = "AL", inputs: dict | None = 
                "modulos": "Estimación objetiva (módulos)"}
     iva = {"general": "Régimen general", "simplificado": "Régimen simplificado",
            "recargo_equivalencia": "Recargo de equivalencia", "exento": "Exento"}
-    if p and p.situacion == "empresa":
+    if p and p.is_entidad:
         r.add("NIF", "NIF", p.nif or "—", S, kind="text")
         r.add("NOM", "Razón social", p.nombre_fiscal or "—", S, kind="text")
-        r.add("FJ", "Forma jurídica", soc.FORMAS_JURIDICAS.get(p.forma_juridica or "", "—"), S, kind="text")
+        r.add("FJ", "Forma jurídica", soc.FORMAS.get(p.forma_juridica or "", "—"), S, kind="text")
         r.add("DOM", "Domicilio fiscal", ", ".join(filter(None, [p.direccion, p.codigo_postal, p.municipio,
                                                                 p.provincia])) or "—", S, kind="text")
         r.add("CA", "Comunidad autónoma", CCAA.get(p.comunidad_autonoma, "—"), S, kind="text")
@@ -1161,13 +1199,27 @@ def calc_036(user_id: int, year: int, period: str = "AL", inputs: dict | None = 
         r.add("ACT", "Actividad", p.actividad or "—", S, kind="text")
         r.add("FC", "Fecha de constitución", p.fecha_constitucion.strftime("%d/%m/%Y") if p.fecha_constitucion
               else "—", S, kind="text")
-        r.add("IS", "Impuesto directo", "Impuesto sobre Sociedades", S, kind="text")
-        r.add("PF", "Pagos fraccionados (202)", soc.MODALIDADES_202.get(p.modalidad_202, "—"), S, kind="text")
+        if p.is_empresa:
+            r.add("IS", "Impuesto directo", "Impuesto sobre Sociedades", S, kind="text")
+            r.add("PF", "Pagos fraccionados (202)", soc.MODALIDADES_202.get(p.modalidad_202, "—"), S, kind="text")
+        else:
+            r.add("IS", "Impuesto directo", "Régimen de atribución de rentas (tributan los miembros)", S, kind="text")
+            r.add("IRPF", "Determinación del rendimiento", regimes.get(p.regimen_irpf, p.regimen_irpf), S, kind="text")
+            from ..tenancy import members_of
+
+            for n, m in enumerate(members_of(user_id), start=1):
+                r.add(f"M{n}", f"Miembro {n}", f"{m.name} · {m.nif or 'sin NIF'} · {Decimal(m.pct).normalize():f} %"
+                      + (f" · hasta {m.end_date:%d/%m/%Y}" if m.end_date else ""), S, kind="text")
         r.add("IVA", "Régimen IVA", iva.get(p.regimen_iva, p.regimen_iva), S, kind="text")
         r.add("ROI", "Registro de Operadores Intracomunitarios", "Sí" if p.obligado_349 else "No", S, kind="text")
         r.add("RET", "Obligado a retener (111/115/123)",
               "Sí" if (p.obligado_111 or p.obligado_115 or p.reparte_dividendos) else "No", S, kind="text")
-        r.warnings.append("La modalidad de base imponible del 202 se elige (o se renuncia a ella) con el 036 en febrero.")
+        if p.is_empresa:
+            r.warnings.append("La modalidad de base imponible del 202 se elige (o se renuncia a ella) con el 036 en "
+                              "febrero.")
+        else:
+            r.warnings.append("El 036 de la entidad incluye la relación de miembros con su porcentaje: comunica cada "
+                              "entrada, salida o cambio de participación en el plazo de un mes.")
     elif p:
         for code, label, value in [
             ("NIF", "NIF", p.nif or "—"), ("NOM", "Apellidos y nombre / razón social", p.nombre_fiscal or "—"),
@@ -1254,6 +1306,7 @@ def _company_result(user_id: int, start: date, end: date, inputs: dict, profile,
                 withholdings += d
         income = next(x["importe"] for x in rows if x["clave"] == "P01")
         nded = acc_reports.nondeductible_total(user_id, start, end)
+        _warn_unbilled_rents(user_id, start, end, r)
         r.inputs["fuente"] = "contabilidad"
         r.warnings.append("Cifras tomadas de tu contabilidad (cuenta de pérdidas y ganancias del PGC de pymes). Los "
                           "campos de gastos de personal, amortizaciones y otros gastos no se usan: apúntalos como "
@@ -1281,8 +1334,22 @@ def _company_result(user_id: int, start: date, end: date, inputs: dict, profile,
     g4 = r.add("G4", "Otros gastos sin factura (tributos, seguros, intereses, comisiones bancarias…)",
                _d(inputs, "otros_gastos"), section)
     rc = r.add("RC", "Resultado contable antes de impuestos", i1 + i2 - g1 - g2 - g3 - g4, section)
+    _warn_unbilled_rents(user_id, start, end, r)
     withholdings = sum((Decimal(i.irpf_total) for i in issued), ZERO)
     return rc, money(withholdings), money(investments), income, ZERO
+
+
+def _warn_unbilled_rents(user_id: int, start: date, end: date, r: "CalcResult") -> None:
+    """Una sociedad tributa por sus alquileres en el Impuesto sobre Sociedades: las rentas apuntadas solo en Inmuebles
+    (sin factura) no están en su cuenta de resultados."""
+    from ..models import RentalIncome
+
+    rents = sum((Decimal(i.amount) for i in RentalIncome.query.filter(
+        RentalIncome.user_id == user_id, RentalIncome.date >= start, RentalIncome.date <= end)), ZERO)
+    if rents:
+        r.warnings.append(f"En Inmuebles hay {rents:.2f} € de rentas de este periodo. Aquí solo cuentan las que tienen "
+                          "factura emitida: si no las has facturado, añádelas en «Otros ingresos» y los gastos de los "
+                          "inmuebles sin factura en «Otros gastos» y «Amortizaciones».")
 
 
 def _company_inputs(inputs: dict) -> dict:
@@ -1549,6 +1616,10 @@ CALCULATORS = {
     "115": calc_115, "180": calc_180, "349": calc_349, "347": calc_347, "100": calc_100, "036": calc_036,
     "200": calc_200, "202": calc_202, "123": calc_123, "193": calc_193, "232": calc_232,
 }
+
+from .atribucion import calc_184  # noqa: E402
+
+CALCULATORS["184"] = calc_184
 
 
 from .calc_territorial import CALCULATORS as _TERRITORIAL  # noqa: E402

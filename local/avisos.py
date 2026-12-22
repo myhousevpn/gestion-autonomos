@@ -36,7 +36,7 @@ def usuario_local(app=None):
     from app.models import User
 
     email = (c.leer_config().get("usuario_email") or "").strip().lower()
-    q = User.query.filter(User.is_active_flag.is_(True))
+    q = User.query.filter(User.is_active_flag.is_(True), User.owner_id.is_(None))  # las sociedades no son usuarios
     if email:
         u = q.filter(User.email == email).first()
         if u:
@@ -99,6 +99,22 @@ def calcular(user, dias: int, hoy: date | None = None) -> list[dict]:
     return out
 
 
+def calcular_todos(user, dias: int, hoy: date | None = None) -> list[dict]:
+    """Avisos de la persona y de todas sus sociedades y comunidades de bienes."""
+    from app.tenancy import holder_name, holders_of
+
+    titulares = holders_of(user)
+    if len(titulares) == 1:
+        return calcular(user, dias, hoy)
+    out = []
+    for h in titulares:
+        for a in calcular(h, dias, hoy):
+            out.append({**a, "id": a["id"] if h.id == user.id else f"{h.id}-{a['id']}", "titular_id": h.id,
+                        "titular": holder_name(h), "texto": f"{holder_name(h)} · {a['texto']}"})
+    out.sort(key=lambda a: (a.get("dias_restantes", 99), a["texto"]))
+    return out
+
+
 def ejecutar(notificar: bool = False, dias: int | None = None) -> dict:
     from app import create_app
 
@@ -109,7 +125,7 @@ def ejecutar(notificar: bool = False, dias: int | None = None) -> dict:
         user = usuario_local(app)
         if user is None:
             return {"ok": True, "avisos": [], "notificados": 0, "mensaje": "Todavía no hay ninguna cuenta creada."}
-        avisos = calcular(user, dias)
+        avisos = calcular_todos(user, dias)
     hoy = date.today().isoformat()
     est = c.leer_estado()
     hechos = {k: v for k, v in (est.get("avisos_notificados") or {}).items()

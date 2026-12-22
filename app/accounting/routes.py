@@ -5,11 +5,12 @@ from datetime import date
 from decimal import Decimal
 
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..extensions import db
 from ..models import JournalEntry, TaxProfile
 from ..security import audit
+from ..tenancy import current_holder
 from ..utils import parse_date, safe_next
 from . import engine, exports, pgc, reports
 
@@ -24,23 +25,23 @@ def _year() -> int:
 
 
 def _profile():
-    return TaxProfile.query.filter_by(user_id=current_user.id).first()
+    return TaxProfile.query.filter_by(user_id=current_holder.id).first()
 
 
 def _company_name() -> str:
     p = _profile()
-    return (p.nombre_fiscal if p and p.nombre_fiscal else current_user.name) + (f" · NIF {p.nif}" if p and p.nif else "")
+    return (p.nombre_fiscal if p and p.nombre_fiscal else current_holder.name) + (f" · NIF {p.nif}" if p and p.nif else "")
 
 
 def _sync(year: int) -> engine.SyncReport:
-    rep = engine.sync(current_user.id, year)
+    rep = engine.sync(current_holder.id, year)
     db.session.commit()
     return rep
 
 
 def _own_entry(entry_id: int) -> JournalEntry:
     e = db.session.get(JournalEntry, entry_id)
-    if not e or e.user_id != current_user.id:
+    if not e or e.user_id != current_holder.id:
         abort(404)
     return e
 
@@ -91,13 +92,13 @@ def steps(user_id: int, year: int) -> list[dict]:
 def index():
     year = _year()
     rep = _sync(year)
-    st = reports.income_statement(current_user.id, year, compare=False)
-    bs = reports.balance_sheet(current_user.id, year)
+    st = reports.income_statement(current_holder.id, year, compare=False)
+    bs = reports.balance_sheet(current_holder.id, year)
     cash = sum((r["importe"] for r in bs["activo"] if r["clave"] == "EFE"), Decimal(0))
-    checks = reports.reconciliation(current_user.id, year)
-    return render_template("accounting/index.html", year=year, years=engine.years_with_data(current_user.id), st=st,
-                           bs=bs, cash=cash, checks=checks, steps=steps(current_user.id, year), sync=rep,
-                           closed=engine.is_closed(current_user.id, year), groups=pgc.GROUPS, group_help=pgc.GROUP_HELP)
+    checks = reports.reconciliation(current_holder.id, year)
+    return render_template("accounting/index.html", year=year, years=engine.years_with_data(current_holder.id), st=st,
+                           bs=bs, cash=cash, checks=checks, steps=steps(current_holder.id, year), sync=rep,
+                           closed=engine.is_closed(current_holder.id, year), groups=pgc.GROUPS, group_help=pgc.GROUP_HELP)
 
 
 # ---------------------------------------------------------------------------
@@ -109,15 +110,15 @@ def entries():
     year = _year()
     _sync(year)
     acc = pgc.normalize(request.args.get("cuenta"))
-    rows = reports.journal(current_user.id, year, parse_date(request.args.get("desde")),
+    rows = reports.journal(current_holder.id, year, parse_date(request.args.get("desde")),
                            parse_date(request.args.get("hasta")), acc, request.args.get("q", "").strip(),
                            request.args.get("tipo", ""))
     page = max(request.args.get("pagina", 1, type=int) or 1, 1)
     per = 50
-    return render_template("accounting/entries.html", year=year, years=engine.years_with_data(current_user.id),
+    return render_template("accounting/entries.html", year=year, years=engine.years_with_data(current_holder.id),
                            rows=rows[(page - 1) * per: page * per], total=len(rows), page=page,
                            pages=max((len(rows) + per - 1) // per, 1), kinds=engine.KIND_LABELS,
-                           closed=engine.is_closed(current_user.id, year))
+                           closed=engine.is_closed(current_holder.id, year))
 
 
 def _lines_from_form(form) -> list[dict]:
@@ -132,7 +133,7 @@ def _lines_from_form(form) -> list[dict]:
 
 
 def _accounts_for_picker() -> list[tuple[str, str]]:
-    custom = engine.custom_accounts(current_user.id)
+    custom = engine.custom_accounts(current_holder.id)
     items = [(c, n) for c, n in pgc.ACCOUNTS.items() if len(c) >= 3]
     items += sorted(custom.items())
     return sorted(items)
@@ -150,10 +151,10 @@ def new_entry():
             if not when:
                 raise engine.AccountingError("Pon la fecha.")
             if request.form.get("mode") == "plantilla":
-                e = engine.post_template(current_user.id, request.form.get("template", ""), when,
+                e = engine.post_template(current_holder.id, request.form.get("template", ""), when,
                                          request.form.to_dict(), request.form.get("concept") or None)
             else:
-                e = engine.post(current_user.id, when, request.form.get("concept", ""),
+                e = engine.post(current_holder.id, when, request.form.get("concept", ""),
                                 _lines_from_form(request.form), document_ref=request.form.get("document_ref"))
             audit("asiento_creado", engine.audit_json(e))
             db.session.commit()
@@ -181,7 +182,7 @@ def edit_entry(entry_id):
         try:
             if not when:
                 raise engine.AccountingError("Pon la fecha.")
-            engine.post(current_user.id, when, request.form.get("concept", ""), _lines_from_form(request.form),
+            engine.post(current_holder.id, when, request.form.get("concept", ""), _lines_from_form(request.form),
                         kind="manual", document_ref=request.form.get("document_ref"), entry=e)
             audit("asiento_modificado", engine.audit_json(e))
             db.session.commit()
@@ -233,10 +234,10 @@ def chart():
     if request.method == "POST":
         try:
             if request.form.get("action") == "delete":
-                engine.delete_account(current_user.id, request.form.get("code"))
+                engine.delete_account(current_holder.id, request.form.get("code"))
                 flash("Subcuenta borrada.", "success")
             else:
-                engine.save_account(current_user.id, request.form.get("code"), request.form.get("name"))
+                engine.save_account(current_holder.id, request.form.get("code"), request.form.get("name"))
                 flash("Subcuenta guardada.", "success")
             db.session.commit()
         except engine.AccountingError as exc:
@@ -244,9 +245,9 @@ def chart():
             flash(str(exc), "danger")
         return redirect(url_for("accounting.chart", q=request.args.get("q", "")))
     q = (request.args.get("q") or "").strip().lower()
-    custom = engine.custom_accounts(current_user.id)
+    custom = engine.custom_accounts(current_holder.id)
     used = {a for (a,) in db.session.query(db.func.distinct(engine.JournalLine.account)).join(engine.JournalEntry)
-            .filter(engine.JournalEntry.user_id == current_user.id).all()}
+            .filter(engine.JournalEntry.user_id == current_holder.id).all()}
     items = [{"code": c, "name": n, "own": False} for c, n in pgc.ACCOUNTS.items()]
     items += [{"code": c, "name": n, "own": True} for c, n in custom.items()]
     items.sort(key=lambda x: x["code"])
@@ -266,11 +267,11 @@ def ledger():
     _sync(year)
     acc = pgc.normalize(request.args.get("cuenta")) or "572"
     try:
-        data = reports.ledger(current_user.id, year, acc)
+        data = reports.ledger(current_holder.id, year, acc)
     except engine.AccountingError as exc:
         flash(str(exc), "danger")
         return redirect(url_for("accounting.index", ejercicio=year))
-    return render_template("accounting/ledger.html", year=year, years=engine.years_with_data(current_user.id),
+    return render_template("accounting/ledger.html", year=year, years=engine.years_with_data(current_holder.id),
                            m=data, accounts=_accounts_for_picker())
 
 
@@ -280,9 +281,9 @@ def trial():
     year = _year()
     _sync(year)
     level = request.args.get("nivel", 0, type=int) or 0
-    data = reports.trial_balance(current_user.id, year, before_closing=request.args.get("cierre") != "1",
+    data = reports.trial_balance(current_holder.id, year, before_closing=request.args.get("cierre") != "1",
                                  level=level if level in {0, 1, 2, 3} else 0)
-    return render_template("accounting/trial.html", year=year, years=engine.years_with_data(current_user.id),
+    return render_template("accounting/trial.html", year=year, years=engine.years_with_data(current_holder.id),
                            tb=data, level=level)
 
 
@@ -291,8 +292,8 @@ def trial():
 def balance():
     year = _year()
     _sync(year)
-    return render_template("accounting/balance.html", year=year, years=engine.years_with_data(current_user.id),
-                           bs=reports.balance_sheet(current_user.id, year))
+    return render_template("accounting/balance.html", year=year, years=engine.years_with_data(current_holder.id),
+                           bs=reports.balance_sheet(current_holder.id, year))
 
 
 @bp.route("/perdidas-y-ganancias")
@@ -300,8 +301,8 @@ def balance():
 def pyg():
     year = _year()
     _sync(year)
-    return render_template("accounting/pyg.html", year=year, years=engine.years_with_data(current_user.id),
-                           st=reports.income_statement(current_user.id, year))
+    return render_template("accounting/pyg.html", year=year, years=engine.years_with_data(current_holder.id),
+                           st=reports.income_statement(current_holder.id, year))
 
 
 @bp.route("/cuadre")
@@ -309,8 +310,8 @@ def pyg():
 def reconcile():
     year = _year()
     _sync(year)
-    return render_template("accounting/reconcile.html", year=year, years=engine.years_with_data(current_user.id),
-                           checks=reports.reconciliation(current_user.id, year))
+    return render_template("accounting/reconcile.html", year=year, years=engine.years_with_data(current_holder.id),
+                           checks=reports.reconciliation(current_holder.id, year))
 
 
 @bp.route("/exportar/<book>.<fmt>")
@@ -321,7 +322,7 @@ def export(book, fmt):
     year = _year()
     _sync(year)
     try:
-        data, name, mime = exports.export(current_user.id, book, year, fmt, _company_name(),
+        data, name, mime = exports.export(current_holder.id, book, year, fmt, _company_name(),
                                           pgc.normalize(request.args.get("cuenta")))
     except (ValueError, engine.AccountingError) as exc:
         flash(str(exc), "danger")
@@ -336,7 +337,7 @@ def export(book, fmt):
 @login_required
 def closing():
     year = _year()
-    uid = current_user.id
+    uid = current_holder.id
     if request.method == "POST":
         action = request.form.get("action")
         try:

@@ -38,7 +38,8 @@ from ..utils import parse_date, parse_decimal, period_label, quarter_range
 from ..verifactu import sender
 from ..verifactu.service import activate, go_live, verify_chain
 from .billing_tools import _b64, _own, _r, _s, _w
-from .rental_tools import _Form, _attach_b64, _lease_info
+from .rental_tools import _Form, _attach_b64, _lease_info, _property_info
+from .rental_tools import _s as _s_rental
 from .tools import _DATE, ToolError, _abs_url, _decode_file
 
 
@@ -158,6 +159,23 @@ def ayuda_comunidad_autonoma(user: User, args: dict) -> dict:
             "particularidades": [{"tema": t, "detalle": d} for t, d in particularities_for(ccaa)]}
 
 
+def _other_holders(user: User, today: date) -> dict:
+    """Lo pendiente en los demás titulares de la cuenta, para no olvidar los plazos de una sociedad."""
+    from ..tenancy import holder_name, holders_of
+    from ..todo import tasks
+
+    account = db.session.get(User, user.account_id)
+    others = [h for h in holders_of(account) if h.id != user.id]
+    if not others:
+        return {}
+    out = []
+    for h in others:
+        todo = tasks(h.id, today)
+        out.append({"titular_id": h.id, "nombre": holder_name(h), "pendientes": len(todo),
+                    "urgente": [t["texto"] for t in todo if t["nivel"] == "urgente"]})
+    return {"otros_titulares": out}
+
+
 def panel_inicio(user: User, args: dict) -> dict:
     """Lo mismo que la pantalla de Inicio: lo que te toca hacer, trimestre en curso, impuestos estimados y plazos."""
     from ..fiscal.calculators import calc_130, calc_303
@@ -174,7 +192,7 @@ def panel_inicio(user: User, args: dict) -> dict:
     tq = totals_between(user.id, start, end)
     ty = totals_between(user.id, date(today.year, 1, 1), date(today.year, 12, 31))
     iva = calc_303(user.id, today.year, f"{q}T", {"compensar_anteriores": "0"})
-    irpf = calc_130(user.id, today.year, f"{q}T", {}) if profile and profile.situacion == "autonomo" and \
+    irpf = calc_130(user.id, today.year, f"{q}T", {}) if profile and profile.situacion in {"autonomo", "comunero"} and \
         profile.regimen_irpf != "modulos" and profile.obligado_130 else None
     filings = filings_map(user.id)
     from ..fiscal import foral
@@ -191,6 +209,12 @@ def panel_inicio(user: User, args: dict) -> dict:
 
         est = calc_200(user.id, today.year, "0A", {**_saved_inputs(user.id, "200", today.year, "0A"), "_sin_pf": "1"})
         is_est = {"base_imponible": _f(est.box("BI")), "cuota_liquida": _f(est.box("CL")), "resumen": est.summary}
+    attr = None
+    if profile and profile.is_atribucion:
+        from ..fiscal.calculators import calculate
+
+        est = calculate("184", user.id, today.year, "0A")
+        attr = {"actividad": _f(est.box("AN")), "alquileres": _f(est.box("IN")), "resumen": est.summary}
     return {
         "trimestre": f"{q}T {today.year}",
         "trimestre_ingresos": _f(tq["income"]), "trimestre_gastos": _f(tq["expenses"]),
@@ -198,6 +222,7 @@ def panel_inicio(user: User, args: dict) -> dict:
         "iva_estimado": {"resultado": _f(iva.result), "tipo": iva.result_type},
         "pago_fraccionado_130_estimado": {"resultado": _f(irpf.result), "tipo": irpf.result_type} if irpf else None,
         "impuesto_sociedades_estimado": is_est,
+        **({"renta_a_atribuir_a_los_comuneros": attr} if attr else {}),
         "proximos_plazos": ([{"modelo": d.model, "periodo": d.period, "ejercicio": d.fiscal_year,
                               "hasta": d.end.isoformat(), "estado": deadline_status(d, filings, today)}
                              for d in upcoming(profile, today, 75)][:6] if territory == "comun" else
@@ -216,6 +241,7 @@ def panel_inicio(user: User, args: dict) -> dict:
         "lo_que_te_toca": [{"nivel": t["nivel"], "texto": t["texto"], "herramienta": t["herramienta_mcp"],
                             "url": _abs_url(t["endpoint"], **t["params"])} for t in tasks(user.id, today)],
         "territorio": territory,
+        **_other_holders(user, today),
         "url": _abs_url("main.index"),
     }
 
@@ -425,8 +451,7 @@ def obtener_inmueble(user: User, args: dict) -> dict:
     year = int(args.get("ejercicio") or date.today().year)
     r = compute(p, year)
     return {
-        "id": p.id, "nombre": p.alias, "uso": p.use, "referencia_catastral": p.catastral_ref, "direccion": p.address,
-        "titularidad_pct": _f(p.ownership_pct), "ejercicio": year,
+        **_property_info(p), "ejercicio": year,
         "contratos": [_lease_info(lz) for lz in p.leases],
         "ingresos": [{"id": i.id, "fecha": i.date.isoformat(), "concepto": i.concept, "importe": _f(i.amount),
                       "retencion": _f(i.withholding), "cobrado": i.collected, "contrato_id": i.lease_id,
@@ -450,7 +475,7 @@ def editar_ingreso_inmueble(user: User, args: dict) -> dict:
     for arg, key in (("fecha", "date"), ("concepto", "concept"), ("importe", "amount"), ("retencion", "withholding"),
                      ("contrato_id", "lease_id"), ("descripcion", "description")):
         if arg in args:
-            form[key] = _s(args[arg])
+            form[key] = _s_rental(args[arg])
     if "cobrado" in args:
         form["collected"] = "on" if args["cobrado"] else ""
     with db.session.no_autoflush:
@@ -470,7 +495,7 @@ def editar_gasto_inmueble(user: User, args: dict) -> dict:
     for arg, key in (("fecha", "date"), ("categoria", "category"), ("importe", "amount"), ("reparto", "allocation"),
                      ("descripcion", "description"), ("proveedor", "provider_name"), ("nif_proveedor", "provider_nif")):
         if arg in args:
-            form[key] = _s(args[arg])
+            form[key] = _s_rental(args[arg])
     with db.session.no_autoflush:
         errors = _fill_expense(e, form, {})
     if errors:

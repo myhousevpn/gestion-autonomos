@@ -7,11 +7,12 @@ import json
 from datetime import date
 
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..accounting import engine
 from ..extensions import db
 from ..models import Employee, EmploymentContract, Payslip, TaxProfile, TimeEntry, UserSettings
+from ..tenancy import current_holder
 from ..utils import csv_row
 from . import pdfs, service
 from .finiquito import CAUSES
@@ -22,25 +23,25 @@ bp = Blueprint("labor", __name__, url_prefix="/personal")
 
 
 def _ctx():
-    return (TaxProfile.query.filter_by(user_id=current_user.id).first(),
-            UserSettings.query.filter_by(user_id=current_user.id).first())
+    return (TaxProfile.query.filter_by(user_id=current_holder.id).first(),
+            UserSettings.query.filter_by(user_id=current_holder.id).first())
 
 
 def _emp(eid) -> Employee:
-    return Employee.query.filter_by(id=eid, user_id=current_user.id).first_or_404()
+    return Employee.query.filter_by(id=eid, user_id=current_holder.id).first_or_404()
 
 
 def _contract(cid) -> EmploymentContract:
-    return EmploymentContract.query.filter_by(id=cid, user_id=current_user.id).first_or_404()
+    return EmploymentContract.query.filter_by(id=cid, user_id=current_holder.id).first_or_404()
 
 
 def _slip(sid) -> Payslip:
-    return Payslip.query.filter_by(id=sid, user_id=current_user.id).first_or_404()
+    return Payslip.query.filter_by(id=sid, user_id=current_holder.id).first_or_404()
 
 
 def _sync(year):
     try:
-        engine.sync(current_user.id, year)
+        engine.sync(current_holder.id, year)
     except Exception:  # noqa: BLE001 - un año cerrado no debe impedir guardar la nómina
         db.session.rollback()
 
@@ -65,10 +66,10 @@ def _ym():
 @bp.route("/")
 @login_required
 def index():
-    emps = Employee.query.filter_by(user_id=current_user.id).order_by(Employee.last_names).all()
+    emps = Employee.query.filter_by(user_id=current_holder.id).order_by(Employee.last_names).all()
     y, m = _ym()
-    return render_template("labor/index.html", employees=emps, summary=service.summary(current_user.id),
-                           ss=service.ss_month(current_user.id, y, m), year=y, month=m)
+    return render_template("labor/index.html", employees=emps, summary=service.summary(current_holder.id),
+                           ss=service.ss_month(current_holder.id, y, m), year=y, month=m)
 
 
 @bp.route("/tramites")
@@ -102,7 +103,7 @@ def employee_form(eid=None):
                             "discapacidad": request.form.get(f"asc_disc_{i}", "")})
         data["descendientes"], data["ascendientes"] = desc, asc
         try:
-            e = service.save_employee(current_user.id, data, e)
+            e = service.save_employee(current_holder.id, data, e)
             db.session.commit()
             flash("Trabajador guardado.", "success")
             return redirect(url_for("labor.employee", eid=e.id))
@@ -148,7 +149,7 @@ def contract_form(eid=None, cid=None):
         data = request.form.to_dict()
         data.setdefault("pagas_prorrateadas", "")
         try:
-            c, avisos = service.save_contract(current_user.id, e, data, c)
+            c, avisos = service.save_contract(current_holder.id, e, data, c)
             db.session.commit()
             flash("Contrato guardado.", "success")
             for a in avisos:
@@ -180,7 +181,7 @@ def contract_end(cid):
         f = request.form
         try:
             if f.get("accion") == "confirmar":
-                res = service.extinguish(current_user.id, c, f.get("fecha"), f.get("causa"),
+                res = service.extinguish(current_holder.id, c, f.get("fecha"), f.get("causa"),
                                          f.get("vacaciones_disfrutadas") or 0, f.get("preaviso_no_dado_dias") or None)
                 db.session.commit()
                 flash("Contrato extinguido. Revisa y confirma la nómina del mes y la de liquidación.", "success")
@@ -211,11 +212,11 @@ def finiquito_pdf(cid):
 @login_required
 def payslips():
     y, m = _ym()
-    rows = Payslip.query.filter_by(user_id=current_user.id, year=y, month=m).all()
+    rows = Payslip.query.filter_by(user_id=current_holder.id, year=y, month=m).all()
     rows.sort(key=lambda s: (s.employee.last_names, s.kind))
     return render_template("labor/payslips.html", rows=rows, year=y, month=m,
-                           has_contracts=EmploymentContract.query.filter_by(user_id=current_user.id).first() is not None,
-                           foral=service.is_foral(current_user.id), provisional=params_for(y).provisional)
+                           has_contracts=EmploymentContract.query.filter_by(user_id=current_holder.id).first() is not None,
+                           foral=service.is_foral(current_holder.id), provisional=params_for(y).provisional)
 
 
 @bp.route("/nominas/generar", methods=["POST"])
@@ -225,7 +226,7 @@ def payslips_generate():
     if not y or not m:
         abort(400)
     try:
-        rows = service.generate_month(current_user.id, y, m)
+        rows = service.generate_month(current_holder.id, y, m)
         db.session.commit()
         flash((f"{len(rows)} nóminas calculadas" if len(rows) != 1 else "1 nómina calculada") +
               ". Revísalas y confírmalas." if rows else "No hay contratos vigentes ese mes: no se ha calculado ninguna "
@@ -260,7 +261,7 @@ def payslip(sid):
                 if f.get("ded_concepto") and f.get("ded_importe"):
                     v["otras_deducciones"] = [{"concepto": f["ded_concepto"], "importe": f["ded_importe"]}]
                 fin = json.loads(s.contract.finiquito) if s.kind == "finiquito" and s.contract.finiquito else None
-                service.generate_one(current_user.id, s.contract, s.year, s.month, v, kind=s.kind, finiquito=fin)
+                service.generate_one(current_holder.id, s.contract, s.year, s.month, v, kind=s.kind, finiquito=fin)
                 flash("Nómina recalculada.", "success")
             elif action in ("confirmada", "pagada", "borrador"):
                 service.set_status(s, action, f.get("fecha_pago"))
@@ -298,7 +299,7 @@ def social_security():
     y, m = _ym()
     if request.method == "POST":
         try:
-            service.mark_ss_paid(current_user.id, y, m, request.form.get("fecha"), request.form.get("importe"),
+            service.mark_ss_paid(current_holder.id, y, m, request.form.get("fecha"), request.form.get("importe"),
                                  request.form.get("referencia"))
             db.session.commit()
             _sync(y)
@@ -308,7 +309,7 @@ def social_security():
             db.session.rollback()
             flash(str(exc), "danger")
         return redirect(url_for("labor.social_security", anio=y, mes=m))
-    return render_template("labor/ss.html", ss=service.ss_month(current_user.id, y, m), year=y, month=m)
+    return render_template("labor/ss.html", ss=service.ss_month(current_holder.id, y, m), year=y, month=m)
 
 
 # ---------------------------------------------------------------- jornada
@@ -321,10 +322,10 @@ def timesheet():
         f = request.form
         try:
             if f.get("accion") == "anular":
-                t = TimeEntry.query.filter_by(id=int(f["id"]), user_id=current_user.id).first_or_404()
+                t = TimeEntry.query.filter_by(id=int(f["id"]), user_id=current_holder.id).first_or_404()
                 service.void_time_entry(t, f.get("motivo"))
             else:
-                service.add_time_entry(current_user.id, _emp(int(f["trabajador"])), f.get("dia"), f.get("entrada"),
+                service.add_time_entry(current_holder.id, _emp(int(f["trabajador"])), f.get("dia"), f.get("entrada"),
                                        f.get("salida"), f.get("pausa") or 0, f.get("notas"))
             db.session.commit()
             flash("Registro de jornada guardado.", "success")
@@ -332,7 +333,7 @@ def timesheet():
             db.session.rollback()
             flash(str(exc), "danger")
         return redirect(url_for("labor.timesheet", anio=y, mes=m, trabajador=eid))
-    data = service.time_summary(current_user.id, y, m, eid)
+    data = service.time_summary(current_holder.id, y, m, eid)
     if request.args.get("formato") == "csv":
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
@@ -344,7 +345,7 @@ def timesheet():
                                 r["anulado"] or "", r["motivo_anulacion"] or ""]))
         return Response("﻿" + buf.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="registro-jornada-{y}-{m:02d}.csv"'})
-    emps = Employee.query.filter_by(user_id=current_user.id, active=True).order_by(Employee.last_names).all()
+    emps = Employee.query.filter_by(user_id=current_holder.id, active=True).order_by(Employee.last_names).all()
     return render_template("labor/timesheet.html", data=data, year=y, month=m, employees=emps, eid=eid,
                            today=date.today())
 
@@ -354,7 +355,7 @@ def timesheet():
 def certificate_pdf(eid, year):
     e = _emp(eid)
     try:
-        cert = service.certificate(current_user.id, e, year)
+        cert = service.certificate(current_holder.id, e, year)
     except LaborError as exc:
         flash(str(exc), "warning")
         return redirect(url_for("labor.employee", eid=eid))

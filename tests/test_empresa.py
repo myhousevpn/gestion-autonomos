@@ -168,7 +168,7 @@ def test_societario_y_no_autonomo_no_cambian(app, user):
     assert apply_bio(p, {"situacion": "societario", "comunidad_autonoma": "MD"}) == []
     assert applicable_models(p) == ["100"]
     s = ob.obligations(p)
-    assert any("Empresa" in (o.note or "") for o in s.items)
+    assert any("Mis sociedades" in (o.note or "") for o in s.items)
 
 
 def test_parse_amount_y_errores(app, user):

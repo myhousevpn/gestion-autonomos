@@ -6,13 +6,14 @@ from datetime import date
 from decimal import Decimal
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
 
 from ..documents.storage import UploadError, save_upload
 from ..extensions import db
 from ..models import SocialSecurityPayment
 from ..security import audit
-from ..utils import parse_date, parse_decimal
+from ..tenancy import current_holder
+from ..utils import parse_date, parse_amount
 from . import rules
 from .rules import money
 from .services import (estimate_regularization, generate_year, get_profile, mark_overdue_paid, mark_paid,
@@ -34,28 +35,28 @@ def _year() -> int:
 
 
 def _own(pid: int) -> SocialSecurityPayment:
-    return SocialSecurityPayment.query.filter_by(id=pid, user_id=current_user.id).first_or_404()
+    return SocialSecurityPayment.query.filter_by(id=pid, user_id=current_holder.id).first_or_404()
 
 
 @bp.route("/")
 @login_required
 def index():
     year = _year()
-    p = get_profile(current_user.id)
+    p = get_profile(current_holder.id)
     db.session.commit()
-    pays = (SocialSecurityPayment.query.filter_by(user_id=current_user.id, year=year)
+    pays = (SocialSecurityPayment.query.filter_by(user_id=current_holder.id, year=year)
             .order_by(SocialSecurityPayment.month, SocialSecurityPayment.id).all())
     paid = sum((Decimal(x.amount) for x in pays if x.status == "pagada" and x.kind != "devolucion"), Decimal(0))
     refunds = sum((Decimal(x.amount) for x in pays if x.status == "pagada" and x.kind == "devolucion"), Decimal(0))
     pending = sum((Decimal(x.amount) for x in pays if x.status != "pagada" and x.kind != "devolucion"), Decimal(0))
     overdue = [x for x in pays if x.status == "prevista" and x.due_date < date.today() and x.kind == "cuota"]
-    reg = estimate_regularization(current_user.id, year)
+    reg = estimate_regularization(current_holder.id, year)
     deadline, effect = rules.next_base_change(date.today())
     yr = rules.year_rules(year)
     base = planned_base(p, year) if p.start_date else None
     return render_template("social/index.html", p=p, pays=pays, year=year, paid=money(paid), refunds=money(refunds),
                            pending=money(pending), overdue=overdue, reg=reg, base_deadline=deadline,
-                           base_effect=effect, yr=yr, tramos=rules.tramos(year), next_fees=upcoming(current_user.id),
+                           base_effect=effect, yr=yr, tramos=rules.tramos(year), next_fees=upcoming(current_holder.id),
                            kinds=KINDS, pay_kinds=PAY_KINDS, status=STATUS, planned=base,
                            fee=rules.monthly_fee(base, year) if base else None, today=date.today())
 
@@ -72,9 +73,9 @@ def apply_ss_profile(p, f) -> list[str]:
     if p.start_date and p.end_date and p.end_date < p.start_date:
         errors.append("La baja no puede ser anterior al alta.")
     p.kind = f.get("kind") if f.get("kind") in KINDS else "persona_fisica"
-    inc = parse_decimal(f.get("expected_monthly_income"), None)
+    inc = parse_amount(f.get("expected_monthly_income"))
     p.expected_monthly_income = money(inc) if inc is not None and inc >= 0 else None
-    base = parse_decimal(f.get("chosen_base"), None)
+    base = parse_amount(f.get("chosen_base"))
     year = (p.start_date.year if p.start_date and p.start_date.year > date.today().year else date.today().year)
     yr = rules.year_rules(year)
     if base is not None:
@@ -103,7 +104,7 @@ def apply_ss_profile(p, f) -> list[str]:
 @bp.route("/perfil", methods=["GET", "POST"])
 @login_required
 def profile():
-    p = get_profile(current_user.id)
+    p = get_profile(current_holder.id)
     if request.method == "POST":
         errors = apply_ss_profile(p, request.form)
         year = (p.start_date.year if p.start_date and p.start_date.year > date.today().year else date.today().year)
@@ -115,7 +116,7 @@ def profile():
             db.session.rollback()
             return html
         db.session.commit()
-        n = generate_year(current_user.id, date.today().year)
+        n = generate_year(current_holder.id, date.today().year)
         audit("ss_profile", "perfil RETA actualizado")
         flash("Datos guardados. Cuotas del año actualizadas." + (f" {n} nueva(s)." if n else ""), "success")
         return redirect(url_for("social.index"))
@@ -127,11 +128,11 @@ def profile():
 @login_required
 def generate():
     year = _year()
-    p = get_profile(current_user.id)
+    p = get_profile(current_holder.id)
     if not p.start_date:
         flash("Primero indica tu fecha de alta en el RETA.", "warning")
         return redirect(url_for("social.profile"))
-    n = generate_year(current_user.id, year)
+    n = generate_year(current_holder.id, year)
     flash(f"Cuotas previstas de {year} actualizadas ({n} nueva(s)). Las pagadas no se tocan.", "success")
     return redirect(url_for("social.index", ejercicio=year))
 
@@ -139,7 +140,7 @@ def generate():
 @bp.route("/pagar-vencidas", methods=["POST"])
 @login_required
 def pay_overdue():
-    n = mark_overdue_paid(current_user)
+    n = mark_overdue_paid(current_holder)
     flash(f"{n} cuota(s) vencida(s) marcada(s) como pagadas." if n else "No hay cuotas vencidas pendientes.",
           "success" if n else "info")
     return redirect(url_for("social.index", ejercicio=_year()))
@@ -149,7 +150,7 @@ def pay_overdue():
 @bp.route("/pagos/<int:pid>", methods=["GET", "POST"])
 @login_required
 def payment(pid=None):
-    pay = _own(pid) if pid else SocialSecurityPayment(user_id=current_user.id, year=_year(), month=date.today().month,
+    pay = _own(pid) if pid else SocialSecurityPayment(user_id=current_holder.id, year=_year(), month=date.today().month,
                                                       kind=request.args.get("tipo", "regularizacion"),
                                                       status="prevista", due_date=date.today(), amount=Decimal(0))
     if request.method == "POST":
@@ -159,12 +160,12 @@ def payment(pid=None):
             pay.kind = f.get("kind") if f.get("kind") in PAY_KINDS else "regularizacion"
             pay.year = f.get("year", type=int) or date.today().year
             pay.month = min(max(f.get("month", type=int) or 1, 1), 12)
-        amount = parse_decimal(f.get("amount"), None)
+        amount = parse_amount(f.get("amount"))
         if amount is None or amount <= 0:
             errors.append("El importe debe ser mayor que 0.")
         else:
             pay.amount = money(amount)
-        base = parse_decimal(f.get("base"), None)
+        base = parse_amount(f.get("base"))
         pay.base = money(base) if base else pay.base
         pay.due_date = parse_date(f.get("due_date"), pay.due_date)
         pay.description = (f.get("description") or "").strip()[:255] or PAY_KINDS[pay.kind]
@@ -172,7 +173,7 @@ def payment(pid=None):
         up = request.files.get("documento")
         if up and up.filename and not errors:
             try:
-                doc_id = save_upload(current_user.id, up, kind="justificante").id
+                doc_id = save_upload(current_holder.id, up, kind="justificante").id
             except UploadError as exc:
                 errors.append(f"Justificante: {exc}")
         if errors:
@@ -184,7 +185,7 @@ def payment(pid=None):
         db.session.add(pay)
         if action == "pay" and pay.status != "pagada":
             db.session.flush()
-            mark_paid(current_user, pay, parse_date(f.get("paid_date"), date.today()), None, doc_id)
+            mark_paid(current_holder, pay, parse_date(f.get("paid_date"), date.today()), None, doc_id)
             flash("Pago registrado." + (" Se ha anotado como gasto de la actividad." if pay.invoice_id else ""),
                   "success")
         else:
@@ -231,7 +232,7 @@ def procedures():
     from ..fiscal import tramites
     from ..models import TaxProfile
 
-    profile = TaxProfile.query.filter_by(user_id=current_user.id).first()
+    profile = TaxProfile.query.filter_by(user_id=current_holder.id).first()
     return render_template("social/procedures.html", groups=groups, base_deadline=deadline, base_effect=effect,
                            yr=rules.year_rules(date.today().year), mine=tramites.for_profile(profile),
                            profile=profile)

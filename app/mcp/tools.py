@@ -40,11 +40,15 @@ class Tool:
     fn: Callable
     write: bool = False
     destructive: bool = False  # borra o anula datos: el cliente MCP debe pedir confirmación
+    account: bool = False      # es de la cuenta y no de un titular: recibe a la persona y no admite el titular común
 
 
 def _abs_url(endpoint: str, **kw) -> str:
-    from flask import has_request_context
+    from flask import g, has_request_context
 
+    holder_id = g.get("mcp_holder_id")  # con varias sociedades, el enlace abre la web en la que corresponde
+    if holder_id and not endpoint.startswith("presentacion."):
+        kw.setdefault("titular", holder_id)
     if not has_request_context():  # llamada desde la CLI o una tarea programada
         base = current_app.config.get("PUBLIC_BASE_URL")
         if not base:
@@ -467,6 +471,8 @@ from . import legal_tools  # noqa: E402,F401
 from . import labor_tools  # noqa: E402,F401
 from . import foral_tools  # noqa: E402,F401
 from . import territorial_tools  # noqa: E402,F401
+from . import holder_tools  # noqa: E402
 from . import glossary  # noqa: E402
 
 glossary.apply(TOOLS)
+holder_tools.inject(TOOLS)

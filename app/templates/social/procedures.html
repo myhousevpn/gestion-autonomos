@@ -31,7 +31,7 @@
 <h2 class="section-title"><i class="bi bi-2-circle text-primary"></i> Lo que te toca a ti</h2>
 <div class="row g-3 mb-4">{% for c in mine.tuyos %}{{ card(c.t, c.period, c.reason) }}{% endfor %}
   {% if not mine.tuyos %}<p class="text-muted">No hay trámites para tu perfil.</p>{% endif %}</div>
-{% if not profile or profile.situacion != 'empresa' %}
+{% if not profile or not profile.is_entidad %}
 <h2 class="section-title"><i class="bi bi-3-circle text-primary"></i> Guía general del autónomo</h2>
 <div class="explain mb-4">
   <h6><i class="bi bi-lightbulb"></i> Tus obligaciones con la Seguridad Social, Hacienda y otros organismos</h6>

@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from 'partials/_macros.html' import kpi, help_tip, doc_button %}
+{% from 'rentals/_parts.html' import regimen_note, rent_steps, lease_status with context %}
 {% block title %}{{ p.alias }}{% endblock %}
 {% block page_title %}{{ p.alias }}{% endblock %}
 {% block page_actions %}
@@ -14,29 +15,91 @@
 {% endblock %}
 {% block content %}
 <nav class="mb-3"><a href="{{ url_for('rentals.index', ejercicio=year) }}" class="small"><i class="bi bi-arrow-left"></i> Inmuebles</a></nav>
+{{ regimen_note(regimen) }}
 <div class="row g-3 mb-3">
   <div class="col-6 col-xl-3">{{ kpi('Ingresos íntegros', r.income|eur, 'cash-coin', 'primary', r.days_rented ~ ' días alquilado') }}</div>
   <div class="col-6 col-xl-3">{{ kpi('Gastos deducibles', (r.limited_total + r.general_total)|eur, 'receipt', 'info', 'Amortización: ' ~ r.depreciation|eur) }}</div>
   <div class="col-6 col-xl-3">{{ kpi('Rendimiento neto', r.net|eur, 'calculator', 'secondary', 'Reducción: ' ~ r.reduction|eur) }}</div>
-  <div class="col-6 col-xl-3">{{ kpi('Neto reducido', r.reduced_net|eur, 'buildings', 'warning', ('Imputación: ' ~ r.imputed_income|eur) if r.imputed_days else 'Tu parte: ' ~ p.ownership_pct|num ~ ' %') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Neto reducido', r.reduced_net|eur, 'buildings', 'warning', ('Imputación: ' ~ r.imputed_income|eur) if r.imputed_days else ('La reducción la aplica cada comunero' if regimen == 'atribucion' else 'Tu parte: ' ~ p.ownership_pct|num ~ ' %')) }}</div>
 </div>
 {% if r.warnings %}
 <div class="alert alert-warning"><i class="bi bi-exclamation-triangle-fill"></i> <strong>Revisa:</strong>
   <ul class="mb-0 mt-1">{% for w in r.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
 {% endif %}
 
-{% set tabs = [('resumen','clipboard-data','Ficha Renta'),('contratos','file-earmark-text','Contratos'),('ingresos','cash-coin','Ingresos'),('gastos','receipt','Gastos'),('pendientes','hourglass-split','Pendientes')] %}
+{% set tabs = [('resumen','clipboard-data','Resultado' if regimen == 'empresa' else 'Ficha Renta'),('datos','house','Datos del inmueble'),('historial','clock-history','Inquilinos y precios'),('contratos','file-earmark-text','Contratos'),('ingresos','cash-coin','Ingresos'),('gastos','receipt','Gastos'),('pendientes','hourglass-split','Pendientes')] %}
 <ul class="nav nav-tabs mb-3 flex-nowrap overflow-auto">
   {% for k, icon, label in tabs %}<li class="nav-item"><a class="nav-link text-nowrap {{ 'active' if tab == k }}" href="{{ url_for('rentals.detail', pid=p.id, ejercicio=year, tab=k) }}"><i class="bi bi-{{ icon }}"></i> {{ label }}</a></li>{% endfor %}
 </ul>
 
-{% if tab == 'resumen' %}
+{% if tab == 'datos' %}
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header fw-semibold d-flex justify-content-between align-items-center"><span><i class="bi bi-house"></i> Inmueble</span><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.property_form', pid=p.id) }}"><i class="bi bi-pencil"></i> Editar</a></div>
+    <table class="table table-sm mb-0"><tbody>
+      <tr><td>Referencia catastral</td><td class="text-end fw-semibold">{{ p.catastral_ref or '—' }}</td></tr>
+      <tr><td>Dirección</td><td class="text-end">{{ [p.address, p.postal_code, p.city, p.province]|select|join(', ') or '—' }}</td></tr>
+      <tr><td>Tipo</td><td class="text-end">{{ {'vivienda':'Vivienda','local':'Local','garaje':'Garaje','otro':'Otro'}[p.use] }} · {{ 'urbano' if p.urban else 'rústico' }}</td></tr>
+      <tr><td>Titularidad</td><td class="text-end">{{ p.ownership_pct|num }} %</td></tr>
+      <tr><td>Valor catastral total</td><td class="text-end fw-semibold">{{ p.cadastral_value|eur if p.cadastral_value else 'Sin indicar' }}</td></tr>
+      <tr><td>· Construcción</td><td class="text-end">{{ p.cadastral_building_value|eur if p.cadastral_building_value else 'Sin indicar' }}</td></tr>
+      <tr><td>· Suelo</td><td class="text-end">{{ (p.cadastral_value - p.cadastral_building_value)|eur if p.cadastral_value and p.cadastral_building_value else '—' }}</td></tr>
+      <tr><td>Valores revisados desde 2012</td><td class="text-end">{{ 'Sí' if p.cadastral_revised else 'No' }}</td></tr>
+      {% if p.notes %}<tr><td>Notas</td><td class="text-end">{{ p.notes }}</td></tr>{% endif %}
+    </tbody></table></div></div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header fw-semibold"><i class="bi bi-cash-stack"></i> Adquisición</div>
+    <table class="table table-sm mb-0"><tbody>
+      <tr><td>Forma</td><td class="text-end">{{ 'Herencia o donación' if p.acquisition_kind == 'lucrativa' else 'Compra' }}</td></tr>
+      <tr><td>Fecha de adquisición</td><td class="text-end">{{ p.acquisition_date|fdate if p.acquisition_date else 'Sin indicar' }}</td></tr>
+      <tr><td>Precio de adquisición</td><td class="text-end fw-semibold">{{ p.acquisition_price|eur if p.acquisition_price else 'Sin indicar' }}</td></tr>
+      <tr><td>Gastos y tributos</td><td class="text-end">{{ p.acquisition_costs|eur }}</td></tr>
+      <tr><td>Mejoras registradas</td><td class="text-end">{{ p.expenses|selectattr('category', 'equalto', 'mejora')|map(attribute='amount')|sum|eur }}</td></tr>
+      <tr><td>Coste total</td><td class="text-end fw-semibold">{{ ((p.acquisition_price or 0) + (p.acquisition_costs or 0) + p.expenses|selectattr('category', 'equalto', 'mejora')|map(attribute='amount')|sum)|eur }}</td></tr>
+      <tr><td>Amortización del año {{ year }} (tu parte)</td><td class="text-end">{{ r.depreciation|eur }}</td></tr>
+      {% if p.sale_date %}<tr><td>Fecha de venta</td><td class="text-end">{{ p.sale_date|fdate }}</td></tr>{% endif %}
+    </tbody></table></div></div>
+</div>
+
+{% elif tab == 'historial' %}
+<div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap"><span class="small text-muted">Todos los inquilinos que ha tenido el inmueble y lo que ha pagado cada uno.</span>
+  <span class="d-flex gap-2">{% if history.entries %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.history_csv', pid=p.id) }}"><i class="bi bi-filetype-csv"></i> CSV</a>{% endif %}<a class="btn btn-primary btn-sm" href="{{ url_for('rentals.lease_form', pid=p.id) }}"><i class="bi bi-plus-lg"></i> Nuevo contrato</a></span></div>
+{% for lz in history.overlaps %}<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i> El contrato de {{ lz.tenant_name }} ({{ lz.start_date|fdate }}) empieza antes de que termine otro. Si no alquilas por habitaciones, pon la fecha de fin del anterior.</div>{% endfor %}
+{% for e in history.entries %}
+{% set lz = e.lease %}
+<div class="card mb-3">
+  <div class="card-header d-flex flex-wrap gap-2 align-items-center">{% if lz.tenant_id %}<a class="fw-semibold" href="{{ url_for('rentals.tenant_detail', tid=lz.tenant_id) }}">{{ lz.tenant_name }}</a>{% else %}<span class="fw-semibold">{{ lz.tenant_name }}</span>{% endif %} {{ lease_status(e.status) }}
+    <span class="small text-muted ms-auto">{{ lz.start_date|fdate }} – {{ lz.end_date|fdate if lz.end_date else 'hoy' }}</span></div>
+  <div class="table-responsive">{{ rent_steps(e.history, True) }}</div>
+  <div class="card-body border-top small d-flex flex-wrap gap-3">
+    <span>Cobrado: <strong>{{ e.received|eur }}</strong></span>{% if e.unpaid %}<span class="text-danger">Sin cobrar: <strong>{{ e.unpaid|eur }}</strong></span>{% endif %}
+    {% if lz.deposit %}<span>Fianza: <strong>{{ lz.deposit|eur }}</strong>{% if lz.deposit_returned_on %} (devuelta el {{ lz.deposit_returned_on|fdate }}){% endif %}</span>{% endif %}
+    <a class="ms-auto" href="{{ url_for('rentals.lease_form', lid=lz.id) }}">Ver contrato</a>
+  </div>
+  {% if e.status != 'futuro' %}
+  <details class="card-body border-top py-2"><summary class="small fw-semibold"><i class="bi bi-graph-up-arrow"></i> Actualizar renta</summary>
+    <form method="post" action="{{ url_for('rentals.rent_update', lid=lz.id) }}" class="row g-2 align-items-end mt-1">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-6 col-md-3"><label class="form-label small" for="ed{{ lz.id }}">Desde</label><input type="date" class="form-control form-control-sm" id="ed{{ lz.id }}" name="effective_date" required></div>
+      <div class="col-6 col-md-3"><label class="form-label small" for="rm{{ lz.id }}">Nueva renta</label><div class="input-group input-group-sm"><input class="form-control" id="rm{{ lz.id }}" name="monthly_rent" inputmode="decimal"><span class="input-group-text">€/mes</span></div></div>
+      <div class="col-6 col-md-2"><label class="form-label small" for="rp{{ lz.id }}">o variación</label><div class="input-group input-group-sm"><input class="form-control" id="rp{{ lz.id }}" name="pct" inputmode="text" placeholder="2,2"><span class="input-group-text">%</span></div></div>
+      <div class="col-6 col-md-4"><label class="form-label small" for="rr{{ lz.id }}">Motivo</label><select class="form-select form-select-sm" id="rr{{ lz.id }}" name="reason">{% for k, l in reasons.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-md-8"><input class="form-control form-control-sm" name="notes" maxlength="255" placeholder="Notas (opcional)" aria-label="Notas"></div>
+      <div class="col-md-4 d-grid"><button class="btn btn-sm btn-primary">Guardar nueva renta</button></div>
+      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="rc{{ lz.id }}" name="recalc" checked><label class="form-check-label small" for="rc{{ lz.id }}">Corregir también las mensualidades ya creadas desde esa fecha</label></div></div>
+    </form></details>
+  {% endif %}
+</div>
+{% else %}<div class="card card-body text-center text-muted">Aún no hay contratos. Añade el actual y, si quieres, los anteriores con sus fechas y rentas.</div>{% endfor %}
+{% if history.gaps %}<div class="card"><div class="card-header fw-semibold small">Periodos vacíos</div><ul class="list-group list-group-flush small">{% for g in history.gaps %}<li class="list-group-item d-flex justify-content-between"><span>{{ g['from']|fdate }} – {{ g.to|fdate if g.to else 'hoy' }}</span><span>{{ g.days }} días</span></li>{% endfor %}</ul></div>{% endif %}
+
+{% elif tab == 'resumen' %}
+{% if regimen == 'persona' %}
 <div class="explain mb-3">
   <h6><i class="bi bi-lightbulb"></i> Cómo pasarlo a la Renta {{ year }}</h6>
   <p>En Renta WEB entra en <strong>«Rendimientos del capital inmobiliario»</strong> → añade el inmueble (referencia catastral, % de titularidad) → marca el uso <strong>«Arrendamiento»</strong> y rellena los datos del alquiler con los importes de esta ficha. Son <strong>tu parte</strong> ({{ p.ownership_pct|num }} %). Si Renta WEB ya trae el inmueble en tus datos fiscales, comprueba que coincide.</p>
 </div>
+{% endif %}
 <div class="card mb-3">
-  <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold"><i class="bi bi-clipboard-data"></i> Ficha para Renta WEB — {{ year }}</span>
+  <div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold"><i class="bi bi-clipboard-data"></i> {{ 'Ficha para Renta WEB' if regimen == 'persona' else 'Resultado del inmueble' }} — {{ year }}</span>
     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.sheet_csv', pid=p.id, ejercicio=year) }}"><i class="bi bi-filetype-csv"></i> CSV</a></div>
   <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
     {% set ns = namespace(sec='') %}
@@ -47,7 +110,7 @@
     {% endfor %}
   </table></div>
 </div>
-<p class="small text-muted">La numeración de las casillas cambia cada año; por eso la ficha va por conceptos, en el mismo orden que el formulario de datos del alquiler. Gastos no deducibles registrados: {{ r.non_deductible|eur }}.</p>
+<p class="small text-muted">{% if regimen == 'persona' %}La numeración de las casillas cambia cada año; por eso la ficha va por conceptos, en el mismo orden que el formulario de datos del alquiler. {% endif %}Gastos no deducibles registrados: {{ r.non_deductible|eur }}.</p>
 
 {% elif tab == 'contratos' %}
 <div class="d-flex justify-content-end mb-2"><a class="btn btn-primary btn-sm" href="{{ url_for('rentals.lease_form', pid=p.id) }}"><i class="bi bi-plus-lg"></i> Nuevo contrato</a></div>
@@ -58,7 +121,7 @@
   <div class="col-lg-6"><div class="card h-100"><div class="card-body">
     <div class="d-flex justify-content-between"><h6 class="mb-1">{{ lz.tenant_name }}</h6><span class="badge text-bg-light">{{ lease_kinds[lz.kind].split(' (')[0] }}</span></div>
     <div class="small text-muted mb-2">{{ lz.tenant_nif or 'Sin NIF' }} · firmado el {{ lz.contract_date|fdate }} · del {{ lz.start_date|fdate }} {% if lz.end_date %}al {{ lz.end_date|fdate }}{% else %}(vigente){% endif %}</div>
-    <div class="small">Renta: <strong>{{ lz.monthly_rent|eur }}/mes</strong>{% if lz.withholding_rate %} · retención {{ lz.withholding_rate|num(0) }} %{% endif %}{% if lz.vat_rate %} · IVA {{ lz.vat_rate|num(0) }} %{% endif %}{% if lz.related_party %} · <span class="text-warning-emphasis">pariente</span>{% endif %}</div>
+    <div class="small">Renta: <strong>{{ lz.current_rent|eur }}/mes</strong>{% if lz.rents %} <a href="{{ url_for('rentals.detail', pid=p.id, tab='historial') }}">(empezó en {{ lz.monthly_rent|eur }})</a>{% endif %}{% if lz.deposit %} · fianza {{ lz.deposit|eur }}{% endif %}{% if lz.withholding_rate %} · retención {{ lz.withholding_rate|num(0) }} %{% endif %}{% if lz.vat_rate %} · IVA {{ lz.vat_rate|num(0) }} %{% endif %}{% if lz.related_party %} · <span class="text-warning-emphasis">pariente</span>{% endif %}</div>
     {% if lr %}<div class="small mt-2 p-2 rounded bg-body-tertiary">En {{ year }}: {{ lr.days }} días · reducción <strong>{{ lr.pct|num }} %</strong> ({{ lr.reduction|eur }})<br><span class="text-muted">{{ lr.reasons|join(' ') }}</span></div>{% endif %}
     <div class="d-flex flex-wrap gap-2 mt-3">
       <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('rentals.lease_form', lid=lz.id) }}"><i class="bi bi-pencil"></i> Editar</a>
